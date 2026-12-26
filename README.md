@@ -19,6 +19,14 @@ See [architecture decision records](docs/adr).
 
 These are living design records. Update the relevant ADR as decisions evolve; do not create competing records for the same topic simply because a detail changes. Status **Accepted (provisional)** records an agreement in the design discussion, not a completed implementation.
 
+## Design tracks
+
+- **Language design:** source syntax, types, ownership, initialization, effects, and observable behavior. Validate these semantics independently of the VM implementation, using [language design review cases](docs/language-validation.md).
+- **Runtime design:** bytecode execution, verification, allocation, scheduling, native capabilities, application lifecycle, hardware abstraction and safe reload. The runtime implements the language contract without dictating source syntax.
+- **Toolchain design:** compilation, project/dependency resolution, deployment, diagnostics, debugger, and developer workflow. It connects the source language to the runtime.
+
+The tracks have separate decisions and validation criteria; cross-cutting guarantees such as faults, effect contracts and state compatibility must agree at their boundary.
+
 ## Open design questions
 
 - Language syntax, type system details, bytecode format and instruction encoding.

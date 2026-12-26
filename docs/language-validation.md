@@ -1,0 +1,30 @@
+# Language design validation
+
+This is a paper review of the provisional language semantics, not an implementation or executed compiler test suite. Syntax used in scenarios is illustrative. The ADRs remain authoritative for accepted decisions. Runtime architecture and toolchain implementation are separate tracks.
+
+## Review cases
+
+| Scenario | Expected from agreed semantics | Remaining question |
+|---|---|---|
+| Point struct copied, then mutated | Original unchanged; inline values copy only if recursively copyable. | Exact equality and copyability rules for nested types. |
+| Owned screen passed by value, mutable borrow, then explicit move | Plain argument borrows read-only; explicit mutable access is exclusive; use after move rejected. | Borrow syntax and precise alias analysis across subfields. |
+| Returned borrow of a field, then move of the owner | Reject move if returned borrow is still live; allow after last use. | Ownership/lifetime relationship in signatures with multiple possible owners. |
+| Borrow wrapped in an enum, generic list or struct | Cannot bypass the ban on storing borrowed references in fields. | Specify transitive borrow containment and whether temporary span values may appear in aggregate locals. |
+| List insertion/removal while an element is borrowed | Reject structural mutation; remove otherwise returns ownership. | Replacement and multiple disjoint element borrows; conservative whole-owner policy is a v1 candidate. |
+| Fixed array of nondefaultable elements | Require complete initialization; list spare capacity is inaccessible. | Library construction of length-typed arrays needs a way to express compile-time lengths. |
+| Required init property plus constructor | Every required value must be supplied, and incomplete receiver cannot escape. | Initialization order and whether constructor/accessor may read not-yet-initialized fields. |
+| Pure function constructs and destroys temporary resource | Only observable effects matter; no-allocation and nonblocking are independent. | Destructors and initializer calls must participate in transitive effect analysis. |
+| Result propagated with try, including owned error | Success extracts payload; error follows normal return and scope cleanup; named owner requires explicit move. | Distinguish storing a result from actually handling it before scope exit. |
+| Match consumes an enum in one expression | Own selected payload; cleanup at branch exit; original consumed on every path. | Guarded arms, nested patterns, and branch result type unification. |
+| Enum with numeric aliases reordered | Stable numeric values and canonical text names; exhaustive over values, not alias spellings. | Exact backing conversion and equality APIs. |
+| Two imported packages export the same qualified name | Ambiguous short names cannot be chosen arbitrarily. | Fully qualified package identity/resolution when namespaces collide across packages. |
+| Overloaded callback with NoAlloc requirement | Resolve before upload; reject incompatible effects or ambiguous signatures. | Exact callable syntax and overload ranking, including numeric promotions/default arguments. |
+| Immutable global constant with runtime-owned value | No mutable global state. | Which constant expressions and static storage representations are valid. |
+| Narrowing integer or float conversion | Explicit operation required for potentially lossy conversion. | Checked versus truncating/saturating cast semantics, NaN and infinity behavior. |
+
+## Suggested review order
+
+1. Validate everyday source examples first: immutable and mutable data, functions, construction, error propagation, collections, and rendering an application state without hardware dependencies.
+2. Resolve safety gaps in ownership containment, init ordering, cleanup effects and unused results.
+3. Settle the remaining source-level syntax and type rules as needed by these scenarios: casts, patterns, callable types, generic lengths, imports, and primitive text/boolean behavior.
+4. Review the resulting language contract before selecting runtime execution mechanisms. Actual compiler acceptance/rejection tests and resource measurements become implementation work after the design is approved.
