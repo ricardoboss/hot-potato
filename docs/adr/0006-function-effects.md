@@ -39,6 +39,8 @@ A pure function can allocate temporary values or return newly owned objects. Int
 
 Infer the same guarantees for unannotated functions when they can be proved. Explicit attributes are proof obligations: a violated or unprovable guarantee is a compiler error. In a pure context, a function whose purity cannot be established cannot be called. Absence of established guarantees is unknown, not proof of impurity.
 
+Callable types can require the same effect guarantees as function declarations, using the existing attributes where applicable. A function value is assignable only if its signature and ownership modes are compatible and its verified guarantees satisfy every requirement of the expected callable type. Stronger guarantees satisfy weaker requirements. Indirect invocations are checked against the callable type; receiver-free functions do not require a separate receiver-access assertion. Exact attribute placement and callable type syntax remain open.
+
 ## Enforcement
 
 - **Compiler:** check typing, ownership, borrow lifetimes and transitive effects through calls. Combine guarantees by conjunction. Infer and fold compile-time expressions whenever safe; an immutable runtime value is not necessarily compile-time known. Preserve failure, termination and observable behavior when optimizing.
