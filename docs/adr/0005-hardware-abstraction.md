@@ -15,4 +15,4 @@ The initial implementation supports and tests one concrete board, not the entire
 
 ## Open
 
-HAL interfaces, board configurations, supported peripherals, runtime implementation language, SDK version/configuration, and additional board support criteria. Portable bytecode and native capability availability are distinct concerns.
+HAL interfaces, board configurations, supported peripherals, SDK version/configuration, and additional board support criteria. Portable bytecode and native capability availability are distinct concerns.

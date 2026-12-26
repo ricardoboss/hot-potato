@@ -21,8 +21,8 @@ These are living design records. Update the relevant ADR as decisions evolve; do
 
 ## Open design questions
 
-- Language syntax, type system details, bytecode format, VM instruction model and compiler implementation language.
-- Runtime implementation language and underlying platform/boot infrastructure.
+- Language syntax, type system details, bytecode format, VM instruction model.
+- Runtime SDK configuration and boot infrastructure.
 - Host tooling and USB transport/protocol, debugger and diagnostics, including how updates are staged and rejected safely.
 - Memory budgets, stack/heap layout, verification, actual power measurements, and state compatibility representation.
 - UI representation and e-paper redraw rules; the app produces a view from state, but no widget or diffing scheme is settled.
