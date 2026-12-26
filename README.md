@@ -1,6 +1,6 @@
 # Hot Potato
 
-A live-programmable embedded runtime, compiler, and development workflow for a microcontroller. The BSAG e-paper departure clock is the first intended application, not the limit of the project.
+A live-programmable embedded runtime, compiler, and development workflow for a microcontroller. An e-paper information display is an intended first example, not the limit of the project.
 
 ## Goals
 
@@ -11,7 +11,7 @@ A live-programmable embedded runtime, compiler, and development workflow for a m
 
 ## Hardware
 
-Initial target: LILYGO T5 V2.4 Q299-A with DEPG0213BN black/white e-paper panel (250 × 122 landscape). The normal USB upload reported ESP32-D0WD-V3, revision 3.1; the PlatformIO board definition reports dual-core ESP32, up to 240 MHz, 320 KB RAM and 4 MB flash. These are starting constraints, not a measured free-memory budget. The board has a microSD slot; no card is installed yet.
+Initial target: LILYGO T5 V2.4 Q299-A with DEPG0213BN black/white e-paper panel (250 × 122 landscape), ESP32-D0WD-V3 revision 3.1, and microSD slot. Resource and power budgets must be measured on the target hardware.
 
 ## Architecture decisions
 
@@ -36,4 +36,4 @@ These are living design records. Update the relevant ADR as decisions evolve; do
 - [Espruino](https://www.espruino.com/ESP32) — live code changes through a serial REPL.
 - [Espressif ELF Loader](https://components.espressif.com/components/espressif/elf_loader/versions/2.1.0/readme) — independently loaded native modules.
 
-These are inspiration, not chosen dependencies. The existing LilyGO PlatformIO test project is separate. A 26 December benchmark there measured 19.03 s for an incremental build and upload and 7.64 s for a no-change build; the application image alone uploaded in 2.7 s. Manual library dependency scanning was tested and reverted because headers could not be resolved. The original build was restored and passed. Hot Potato is an exploration of a different workflow, not a migration of that demo.
+These are inspiration, not chosen dependencies.

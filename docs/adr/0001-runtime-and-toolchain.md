@@ -5,7 +5,7 @@
 
 ## Context
 
-The project explores what can be done with a microcontroller from a PC, emphasizing quick feedback, constrained memory, and energy efficiency. Ricardo: “The project isn't the clock itself. The project is exploring what I can do with a microcontroller from my PC, starting from scratch basically.”
+The project explores what can be done with a microcontroller from a PC, emphasizing quick feedback, constrained memory, and energy efficiency.
 
 Existing native builds require repeated firmware compilation and flashing. A native dynamic loader would reduce runtime overhead but adds linking, ABI and memory-management complexity.
 
@@ -16,8 +16,6 @@ Existing native builds require repeated firmware compilation and flashing. A nat
 - Compile application logic to a compact bytecode that the runtime interprets. Normal application changes should not require reflashing the entire resident firmware.
 - Keep expensive hardware and system operations native, including graphics/display and networking.
 - Favor fast feedback, bounded resource use and energy efficiency over maximal generality.
-
-Ricardo: “I think ... interpreting bytecode might be the way to go here.” Native code is still useful at the library boundary; an instruction-set design and compiler aren't yet chosen.
 
 ## Consequences
 

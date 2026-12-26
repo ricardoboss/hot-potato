@@ -11,10 +11,6 @@
 - Borrowed access does not transfer ownership and cannot outlive the owner. Native C++ resources are accessed through typed handles, not unrestricted pointers.
 - Retained state must also obey ownership and lifetime rules; hot reload may retain only compatible state.
 
-Ricardo: “Oh yeah, definitely static.”
-Ricardo: “I think static and no garbage collector is the way, but then we need to implement something like the borrow checker or something similar.”
-Ricardo: “the owner may pass ownership to another object.”
-
 ## Consequences
 
 Prefer a small ownership model with predictable cleanup instead of implementing every feature of Rust or relying on a collector. The runtime must protect lifetimes at native and application reload boundaries. The compiler's guarantees need to be tested rather than asserted prematurely.

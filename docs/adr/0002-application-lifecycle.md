@@ -11,9 +11,6 @@
 - Reload replaces the application behavior at a safe boundary without rebooting the runtime. Compatible state is retained; incompatible state is discarded and the new application starts with initial state.
 - No explicit state migrations in v1.
 
-Ricardo: “the app itself just declares how to handle any given state and hot reloads just replace the function, but the state is kept.”
-Ricardo: “If the state is incompatible with the new app that was uploaded, just uh... throw it away and restart.”
-
 ## Consequences
 
 Inspired by Flutter's separation of state and UI, and event-driven UI models. Application code does not own an infinite main loop. A failed or incompatible native dependency check must not activate a new application. Schema identity/compatibility and safe replacement need a concrete implementation; arbitrary state objects cannot be blindly reinterpreted.
