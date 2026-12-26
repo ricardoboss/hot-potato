@@ -52,7 +52,7 @@ Do not add an explicit compile-time evaluation attribute until a demonstrated ne
 
 ## Open
 
-Attribute grammar and user-defined attribute support; effects of generics, indirect calls and recursion; treatment of deterministic failure and native effects; compiler proof strategy, bytecode verification details, allocation accounting, blocking/cancellation and behavior on budget exhaustion. Result handling syntax and explicit discard rules remain open. No implementation or measured performance guarantee is implied by this record.
+Attribute grammar and user-defined attribute support; effects of generics, indirect calls and recursion; treatment of deterministic failure and native effects; compiler proof strategy, bytecode verification details, allocation accounting, blocking/cancellation and behavior on budget exhaustion. Typed-result propagation and explicit discard semantics are defined in the language and memory ADR; detailed syntax remains to be specified. No implementation or measured performance guarantee is implied by this record.
 
 ## Reference languages
 
