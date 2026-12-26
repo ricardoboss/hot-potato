@@ -13,7 +13,7 @@ Existing native builds require repeated firmware compilation and flashing. A nat
 
 - Install a resident embedded runtime on the ESP32.
 - Develop a custom statically typed application language and host-side compilation/tooling.
-- Compile application logic to a compact bytecode that the runtime interprets. Normal application changes should not require reflashing the entire resident firmware.
+- Compile application logic to compact stack-based bytecode with indexed local-variable slots. The runtime interprets it; normal application changes should not require reflashing the resident firmware.
 - Keep expensive hardware and system operations native, including graphics/display and networking.
 - Favor fast feedback, bounded resource use and energy efficiency over maximal generality.
 - Implement the resident runtime in minimal C++ for native ESP-IDF and library interoperability.
@@ -21,8 +21,8 @@ Existing native builds require repeated firmware compilation and flashing. A nat
 
 ## Consequences
 
-Bytecode interpretation consumes CPU time and RAM, but applications can be small and the runtime can handle expensive operations directly. Measure development latency, memory, and energy rather than assume the design meets its goals.
+A stack VM has compact instructions and simpler compiler lowering than a register VM. Its additional dispatches and stack traffic may cost execution time and energy; a register VM was considered but is not selected for v1. Virtual registers do not automatically map to physical CPU registers. Bytecode interpretation consumes CPU time and RAM, but applications can be small and the runtime can handle expensive operations directly. Measure development latency, memory, and energy rather than assume the design meets its goals.
 
 ## Open
 
-VM architecture, instruction encoding, executable packaging, serial protocol, scheduling limits, and exact build system. No custom bootloader, RTOS, or OS kernel has been selected.
+Instruction encoding, value representation, call frames, executable packaging, serial protocol, scheduling limits, and exact build system. No custom bootloader, RTOS, or OS kernel has been selected.
