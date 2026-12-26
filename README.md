@@ -15,10 +15,7 @@ Initial target: LILYGO T5 V2.4 Q299-A with DEPG0213BN black/white e-paper panel 
 
 ## Architecture decisions
 
-- [ADR 0001 — Resident bytecode runtime and custom toolchain](docs/adr/0001-runtime-and-toolchain.md)
-- [ADR 0002 — Single event-driven application and hot reload](docs/adr/0002-application-lifecycle.md)
-- [ADR 0003 — Native library capabilities](docs/adr/0003-native-libraries.md)
-- [ADR 0004 — Static types and deterministic ownership](docs/adr/0004-language-memory.md)
+See [architecture decision records](docs/adr).
 
 These are living design records. Update the relevant ADR as decisions evolve; do not create competing records for the same topic simply because a detail changes. Status **Accepted (provisional)** records an agreement in the design discussion, not a completed implementation.
 
