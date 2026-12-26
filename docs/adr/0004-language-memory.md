@@ -7,6 +7,8 @@
 
 - The application language is statically typed. Type errors should be diagnosed before upload.
 - Favor familiar C-family syntax inspired by C#, with new syntax when it improves ownership, events, or developer experience.
+- Use explicit-width Rust-style numeric type names: `i8`, `i16`, `i32`, `i64`, `u8`, `u16`, `u32`, `u64`, `f32`, `f64`. Specify these types independent of the target CPU; implementation may arrive in tested increments. Type aliases can be considered later.
+- Support `var` wherever the compiler can unambiguously infer the static type. All inferred types must be fully resolved at compile time, including in emitted module interfaces and state schemas. Explicit annotations remain available; expand inference coverage incrementally. Unresolved or ambiguous inference is a compile-time error.
 - Support structs as inline value types and classes as explicitly owned reference types with methods. Composition is the initial reuse mechanism. Implement classes first, single class inheritance as a later milestone; multiple class inheritance is outside the design scope.
 - No general-purpose garbage collector. Use deterministic cleanup and compiler-checked ownership, borrowing and lifetime rules.
 - Each owned value has one current owner. Ownership can transfer between variables, functions, or objects. After transfer, the previous owner cannot use or destroy that value.
@@ -19,4 +21,4 @@ Prefer a small ownership model with predictable cleanup instead of implementing 
 
 ## Open
 
-Detailed grammar, primitive and compound types, interface/trait design, move/copy rules, immutable/mutable borrow rules, destructor execution and error handling, allocation strategy, reference representation, and memory limits. Bounded temporary allocations per event and a separate state area are candidates, not an accepted concrete allocator design.
+Detailed grammar, non-numeric primitive and compound types, numeric conversions/overflow/literal inference, interface/trait design, move/copy rules, immutable/mutable borrow rules, destructor execution and error handling, allocation strategy, reference representation, and memory limits. Bounded temporary allocations per event and a separate state area are candidates, not an accepted concrete allocator design.
