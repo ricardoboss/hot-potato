@@ -20,7 +20,7 @@ This is a paper review of the provisional language semantics, not an implementat
 | Two imported packages export the same qualified name | Ambiguous short names cannot be chosen arbitrarily. | Fully qualified package identity/resolution when namespaces collide across packages. |
 | Overloaded callback with NoAlloc requirement | Resolve before upload; reject incompatible effects or ambiguous signatures. | Exact callable syntax and overload ranking, including numeric promotions/default arguments. |
 | Immutable global constant with runtime-owned value | No mutable global state. | Which constant expressions and static storage representations are valid. |
-| Narrowing integer or float conversion | Explicit operation required for potentially lossy conversion. | Checked versus truncating/saturating cast semantics, NaN and infinity behavior. |
+| Narrowing integer or float conversion | Explicit operation required for potentially lossy conversion. | Resolved: checked casts by default, typed-result conversion, explicit masks/clamping; floating-to-integer truncation rejects invalid or out-of-range values. |
 
 ## Suggested review order
 
