@@ -6,7 +6,7 @@ This is a paper review of the provisional language semantics, not an implementat
 
 | Scenario | Expected from agreed semantics | Remaining question |
 |---|---|---|
-| Point struct copied, then mutated | Original unchanged; inline values copy only if recursively copyable. | Exact equality and copyability rules for nested types. |
+| Point struct copied, then mutated | Original unchanged; inline values copy only if recursively copyable. | Resolved: recursively copyable values copy; structs compare structurally without overrides, classes allow pure custom equality and separate identity comparisons. |
 | Owned screen passed by value, mutable borrow, then explicit move | Plain argument borrows read-only; explicit mutable access is exclusive; use after move rejected. | Resolved: allow proven-disjoint field/element access; prohibit overlapping access or invalidation. Detailed inference remains implementation work. |
 | Returned borrow of a field, then move of the owner | Reject move if returned borrow is still live; allow after last use. | Resolved: restrict every possible source owner until the returned borrow ends; narrow only when provable. |
 | Borrow wrapped in an enum, generic list or struct | Cannot bypass the ban on storing borrowed references in fields. | Resolved: generic arguments are ordinary types; borrowed access is a separate mode, and recursively stored borrowed values are rejected. Scoped aggregate borrows deferred. |
