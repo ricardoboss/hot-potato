@@ -19,6 +19,7 @@
 - No general-purpose garbage collector. Use deterministic cleanup and compiler-checked ownership, borrowing and lifetime rules.
 - Each owned value has one current owner. Ownership transfer requires an explicit `move` operation; the compiler rejects use after move and cleanup follows the new owner. Plain assignment copies primitives and recursively copyable inline values (including structs whose fields are all copyable). Values owning resources cannot be implicitly copied or moved by assignment; explicit cloning may be provided by a type.
 - Borrowed access does not transfer ownership and cannot outlive the owner. Plain function arguments copy copyable values and implicitly borrow owned objects read-only. Explicit `mutable` and `move` at the call site grant mutable access or transfer ownership respectively; the declared parameter mode must agree. Copying a value into a parameter does not allow mutation of the caller's original value. Use `borrow` and `borrow mutable` for explicit read-only and mutable borrow expressions outside calls. Native C++ resources are accessed through typed handles, not unrestricted pointers.
+- Borrow lifetimes are inferred from the last use along each control-flow path rather than automatically lasting to the end of lexical scope. A borrow must never outlive its owner.
 - Retained state must also obey ownership and lifetime rules; hot reload may retain only compatible state.
 
 ## Consequences
