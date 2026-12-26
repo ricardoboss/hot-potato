@@ -36,4 +36,6 @@ These are living design records. Update the relevant ADR as decisions evolve; do
 - [Espruino](https://www.espruino.com/ESP32) — live code changes through a serial REPL.
 - [Espressif ELF Loader](https://components.espressif.com/components/espressif/elf_loader/versions/2.1.0/readme) — independently loaded native modules.
 
+- [.NET nanoFramework](https://nanoframework.net/) — embedded CLR, separately deployed managed applications, native interop, and [deployment compatibility checks](https://docs.nanoframework.net/content/architecture/deployment.html). Unlike Hot Potato, it has a garbage collector.
+
 These are inspiration, not chosen dependencies.
