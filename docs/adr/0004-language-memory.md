@@ -7,6 +7,8 @@
 
 - The application language is statically typed. Type errors should be diagnosed before upload.
 - Favor familiar C-family syntax inspired by C#, with new syntax when it improves ownership, events, or developer experience. All language keywords are lowercase; attributes and type names are identifiers, not keywords.
+- A package consists of a project manifest and its source tree. The manifest declares a base namespace and source root; source files derive their namespace from the root and relative directory segments. Source files cannot independently declare a different namespace. Moving a file between namespace directories changes its qualified declaration names and may invalidate retained state on hot reload. Manifest schema, dependencies, and import syntax are separate decisions.
+- Prefer least visibility. Top-level declarations without a visibility modifier are file-private; `internal` exposes them to the same package; `public` permits access from other packages. Namespace-only visibility is deferred. Member-level visibility remains a separate decision.
 - Use familiar C#-style conditionals, loops, early returns, and match expressions. The compiler tracks ownership, initialization and borrow validity along every control-flow branch and loop.
 - Use explicit-width Rust-style numeric type names: `i8`, `i16`, `i32`, `i64`, `u8`, `u16`, `u32`, `u64`, `f32`, `f64`. Specify these types independent of the target CPU; implementation may arrive in tested increments. Type aliases can be considered later.
 - Integer arithmetic is checked by default. Provable overflow is a compile-time error; otherwise overflow is an application fault. Provide explicit wrapping and saturating arithmetic for intentional overflow behavior.
