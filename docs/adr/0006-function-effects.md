@@ -43,7 +43,7 @@ Callable types can require the same effect guarantees as function declarations, 
 
 ## Enforcement
 
-- **Compiler:** check typing, ownership, borrow lifetimes and transitive effects through calls. Combine guarantees by conjunction. Infer and fold compile-time expressions whenever safe; an immutable runtime value is not necessarily compile-time known. Preserve failure, termination and observable behavior when optimizing.
+- **Compiler:** check typing, ownership, borrow lifetimes and transitive effects through calls, including implicit construction, property accessors, initialization, and deterministic destruction of owned values on every exit path. These operations cannot bypass a function effect contract. Fold constructor computations when compile-time inputs and evaluation safety are established; `const` alone does not establish compile-time knowledge. Combine guarantees by conjunction. Infer and fold compile-time expressions whenever safe; an immutable runtime value is not necessarily compile-time known. Preserve failure, termination and observable behavior when optimizing.
 - **Native bindings:** provide trusted version, capability, effect and lifetime contracts. Unknown native effects are conservative. Binding implementations must uphold the contracts; the compiler cannot prove arbitrary C/C++ code correct.
 - **Runtime:** validate incoming bytecode and enforce concrete memory and execution limits. Runtime checks complement source-level proofs. Exact validation, resource budgets and native cancellation policy remain open.
 - **Language semantics:** ownership, borrowing and typed error outcomes are required, not optional effect attributes. See [language and memory ADR](0004-language-memory.md).
