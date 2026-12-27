@@ -32,8 +32,13 @@ internal static class InspectionCommand
 		if (ReadSource(file) is not { } text)
 			return 1;
 
+		return RunCompilation(file, text, inspect);
+	}
+
+	public static int RunCompilation(string file, string text, Action<IrProgram> inspect)
+	{
 		var result = new CompilerService().Compile(text, file);
-		if (result.Program is { } program)
+		if (result.Succeeded && result.Program is { } program)
 			inspect(program);
 
 		return Report(result.Source, result.Diagnostics);

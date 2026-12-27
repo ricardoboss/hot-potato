@@ -20,7 +20,8 @@ Hot Potato is an experimental toolchain. The syntax baseline is broader than the
 | Installer, packaged SDK and automated device bootstrap | Planned |
 | Multi-file projects, dependency resolution, target manifests | Planned |
 | Event scheduling, native jobs and component lifecycle | Planned |
-| Debug incremental builds, differential reload, flash persistence, watch-on-save, Wi-Fi | Planned |
+| Automatic compile and complete RAM-image upload on save | Implemented and tested on hardware |
+| Debug incremental builds, differential reload, flash persistence, Wi-Fi | Planned |
 
 The source examples are automatically discovered by parser tests. A successful parse does not imply successful compilation. To check a specific program, use `hotpotato ir` or `hotpotato compile`. Unsupported features report diagnostics rather than pretending to run.
 

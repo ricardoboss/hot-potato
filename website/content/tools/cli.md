@@ -16,6 +16,7 @@ The `hotpotato` executable is the main development tool. Run `hotpotato --help` 
 | `compile FILE` | Write executable HPBC bytecode. |
 | `upload FILE --port PORT` | Compile source or upload an existing HPBC image into device RAM. |
 | `invoke NAME [ARGS...] --port PORT` | Invoke a named function in the active device application. |
+| `watch FILE --port PORT [--invoke NAME] [--arg VALUE]` | Compile and upload on save; optionally invoke a function. |
 
 ## Syntax inspection
 
@@ -50,8 +51,16 @@ hotpotato invoke Fibonacci 10 --port COM3
 
 Upload accepts a source file or a compiled `.hpbc` file. Invocation arguments are decimal integers; pass 0 or 1 for boolean inputs. Results are printed as signed/unsigned values or booleans. A void result prints nothing.
 
+## Watch and upload on save
+
+```sh
+hotpotato watch Fibonacci.hp --port COM3 --invoke Fibonacci --arg 10
+```
+
+The command compiles once, keeps the serial connection open, and recompiles after a source save. A successful build replaces the RAM image; a failed build reports diagnostics and retains the previous application. The optional invocation prints the result after each successful upload. Repeat --arg for multiple scalar arguments. Press Ctrl+C to stop and release the port.
+
 ## Diagnostics
 
 Syntax and compiler failures use source-highlighted diagnostic cards with identifiers, messages, file names and range markers. Runtime faults report the function and bytecode offset. Exit codes distinguish success from failure.
 
-There is no project creation, package management, automatic watch or integrated debugger command yet.
+Project creation, package management and an integrated debugger are planned.

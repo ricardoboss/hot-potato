@@ -40,3 +40,5 @@ IR instruction contracts, compilation artifact/cache format and invalidation imp
 ## Implementation evidence
 
 2026-12-27: Complete RAM-image upload and named scalar invocation are implemented with a [checksummed binary protocol](../deployment-protocol.md). The physical ESP32 accepted two different images without reflashing, and retained the previous image after invalid or incomplete transfers. Differential updates, component replacement and persistent deployment remain separate work.
+
+2026-12-27: Watch mode compiles the saved source and uploads the complete RAM image over a persistent USB connection. On hardware, a saved scalar change returned 43 after 10 ms compile and upload (excluding the debounce and invocation); an invalid save preserved the 43 result. The ordered implementation path is watch, differential and safe component replacement, then component lifecycle/event scheduling and native driver bindings.
