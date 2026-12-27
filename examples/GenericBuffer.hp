@@ -2,7 +2,7 @@ public struct Buffer<T, N: const u32> {
     public T[N] Data { get; init; }
 }
 
-// The spelling of built-in generic constraints is provisional.
+// A copyable element can be returned without transferring ownership.
 [Pure, NoAlloc]
 public T? TryAt<T: copyable, N: const u32>(borrow T[N] data, u32 index) {
     if (index >= N) {
