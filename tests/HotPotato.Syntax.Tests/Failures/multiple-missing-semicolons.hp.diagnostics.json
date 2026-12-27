@@ -1,0 +1,16 @@
+[
+  {
+    "Code": "HP1002",
+    "Message": "missing ';' at '}'",
+    "Line": 3,
+    "Column": 1,
+    "Length": 1
+  },
+  {
+    "Code": "HP1002",
+    "Message": "missing ';' at '}'",
+    "Line": 6,
+    "Column": 1,
+    "Length": 1
+  }
+]

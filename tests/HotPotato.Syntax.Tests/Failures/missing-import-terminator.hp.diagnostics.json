@@ -1,0 +1,9 @@
+[
+  {
+    "Code": "HP1002",
+    "Message": "missing ';' at '<EOF>'",
+    "Line": 2,
+    "Column": 1,
+    "Length": 0
+  }
+]

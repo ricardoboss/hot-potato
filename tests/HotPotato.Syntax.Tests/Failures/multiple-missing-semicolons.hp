@@ -1,0 +1,6 @@
+i32 A() {
+    return 1
+}
+i32 B() {
+    return 2
+}

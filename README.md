@@ -28,7 +28,7 @@ The first build downloads the pinned ANTLR generator into the grammar project's 
 - `src/HotPotato.Syntax`: source spans, tokens, diagnostics, parse service, grammar-level syntax tree and syntax-only AST independent of generated ANTLR types.
 - `src/HotPotato.Tooling`: reusable syntax inspection and Mermaid serialization.
 - `src/HotPotato.Cli`: command-line arguments and terminal rendering using System.CommandLine and Spectre.Console.
-- `tests/HotPotato.Syntax.Tests`: tests discovering every `.hp` example, plus diagnostic and malformed-syntax tests.
+- `tests/HotPotato.Syntax.Tests`: tests discovering every `.hp` example and negative fixtures in `Failures/`; each invalid source requires a `.hp.diagnostics.json` sidecar with exact diagnostic code, message, line, column and span length.
 - `tests/HotPotato.Tooling.Tests`: Mermaid generation, URL round-trip and example formatter tests.
 - `tests/HotPotato.Cli.Tests`: integration tests invoking the actual CLI and validating output, errors, and explicit file formatting.
 

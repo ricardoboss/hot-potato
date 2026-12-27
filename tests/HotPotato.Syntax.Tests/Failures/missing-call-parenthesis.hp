@@ -1,0 +1,1 @@
+i32 F() { return Call(1; }

@@ -9,5 +9,6 @@
     <PackageReference Include="NUnit" />
     <PackageReference Include="NUnit3TestAdapter" />
     <None Include="../../examples/**/*.hp" Link="Examples/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+      <None Update="Failures/**/*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

@@ -1,0 +1,9 @@
+[
+  {
+    "Code": "HP1001",
+    "Message": "token recognition error at: '@'",
+    "Line": 1,
+    "Column": 24,
+    "Length": 1
+  }
+]

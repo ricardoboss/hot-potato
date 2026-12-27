@@ -1,0 +1,9 @@
+[
+  {
+    "Code": "HP1002",
+    "Message": "missing Number at ';'",
+    "Line": 1,
+    "Column": 23,
+    "Length": 1
+  }
+]
