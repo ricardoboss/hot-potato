@@ -18,4 +18,4 @@ Normal application reloads are separate from rare firmware updates when native c
 
 ## Open
 
-Manifest schema and version compatibility, binding generation/registration, native ABI, handle lifetime/error semantics and dynamic native loading mechanism remain open. V1 blocking native jobs use the single-worker and completion contracts in the [application lifecycle ADR](0002-application-lifecycle.md). The runtime is C++; the host toolchain is C#.
+Manifest schema and version compatibility, binding generation/registration, native ABI, handle lifetime/error semantics and dynamic native loading mechanism remain open. V1 blocking native jobs use the single-worker and completion contracts in the [application lifecycle ADR](0002-application-lifecycle.md). The runtime is Rust; C and C++ libraries can bind through a controlled C ABI (wrapping C++ implementation details). The host toolchain is C#.

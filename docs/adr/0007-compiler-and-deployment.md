@@ -15,7 +15,7 @@ The primary engineering metric is latency from a source edit to running changed 
 - Lower into a separate typed intermediate representation (IR) with typed local slots and control-flow blocks. Ownership transfers and cleanup are explicit, including on early exits. Do not require SSA in V1; it can be introduced as an optimization pass later. Preserve source locations through lowering and expose IR through the CLI.
 - Independently cache compilation artifacts for Hot Potato modules and libraries. Recompile only affected code; track transitive semantic/interface/effect and generic-specialization dependencies so invalidation remains correct. Statically link one application bytecode image on the PC, independent of the resident firmware and its native bindings. Perform specialization and unused-code elimination as appropriate; no runtime dynamic linker for Hot Potato libraries in V1.
 - Compile offline against a versioned target capability manifest containing native signatures, ABI and memory profile. Compare the connected device's actual capabilities, compatibility and available resources before transfer.
-- Emit compact stack-based bytecode with indexed local-variable slots. Use the same portable C++ VM core on the host and ESP32, with test native bindings on the host and an ESP-IDF target adapter on the device.
+- Emit compact stack-based bytecode with indexed local-variable slots. Use the same portable Rust VM core on the host and ESP32, with test native bindings on the host and an ESP-IDF target adapter on the device.
 
 ### Deploy and run
 

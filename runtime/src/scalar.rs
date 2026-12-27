@@ -1,0 +1,186 @@
+use crate::instruction::BinaryOperator;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ScalarType {
+	Void,
+	Bool,
+	I8,
+	I16,
+	I32,
+	I64,
+	U8,
+	U16,
+	U32,
+	U64,
+}
+
+impl TryFrom<u8> for ScalarType {
+	type Error = &'static str;
+
+	fn try_from(value: u8) -> Result<Self, Self::Error> {
+		match value {
+			0 => Ok(Self::Void),
+			1 => Ok(Self::Bool),
+			2 => Ok(Self::I8),
+			3 => Ok(Self::I16),
+			4 => Ok(Self::I32),
+			5 => Ok(Self::I64),
+			6 => Ok(Self::U8),
+			7 => Ok(Self::U16),
+			8 => Ok(Self::U32),
+			9 => Ok(Self::U64),
+			_ => Err("invalid scalar type"),
+		}
+	}
+}
+
+impl ScalarType {
+	pub fn is_signed(self) -> bool {
+		matches!(self, Self::I8 | Self::I16 | Self::I32 | Self::I64)
+	}
+
+	pub fn is_integer(self) -> bool {
+		!matches!(self, Self::Void | Self::Bool)
+	}
+
+	pub fn valid_bits(self, bits: u64) -> bool {
+		match self {
+			Self::Void => false,
+			Self::Bool => bits <= 1,
+			Self::I8 => i8::try_from(bits as i64).is_ok(),
+			Self::I16 => i16::try_from(bits as i64).is_ok(),
+			Self::I32 => i32::try_from(bits as i64).is_ok(),
+			Self::I64 | Self::U64 => true,
+			Self::U8 => u8::try_from(bits).is_ok(),
+			Self::U16 => u16::try_from(bits).is_ok(),
+			Self::U32 => u32::try_from(bits).is_ok(),
+		}
+	}
+
+	pub(crate) fn convert(self, target: Self, bits: u64) -> Result<u64, &'static str> {
+		let error = "checked conversion failed";
+		if !self.valid_bits(bits) {
+			return Err(error);
+		}
+		if self == target {
+			return Ok(bits);
+		}
+		if !self.is_integer() || !target.is_integer() {
+			return Err(error);
+		}
+
+		let bits = match (self.is_signed(), target.is_signed()) {
+			(true, false) => u64::try_from(bits as i64).map_err(|_| error)?,
+			(false, true) => i64::try_from(bits).map_err(|_| error)? as u64,
+			_ => bits,
+		};
+
+		target.valid_bits(bits).then_some(bits).ok_or(error)
+	}
+
+	pub(crate) fn eval(
+		self,
+		operator: BinaryOperator,
+		left: u64,
+		right: u64,
+	) -> Result<u64, &'static str> {
+		if !self.valid_bits(left) || !self.valid_bits(right) {
+			return Err("invalid binary operands");
+		}
+		if self == Self::Bool
+			&& !matches!(operator, BinaryOperator::Equal | BinaryOperator::NotEqual)
+		{
+			return Err("invalid binary operands");
+		}
+
+		let order = if self.is_signed() {
+			(left as i64).cmp(&(right as i64))
+		} else {
+			left.cmp(&right)
+		};
+		let comparison = match operator {
+			BinaryOperator::Equal => Some(order.is_eq()),
+			BinaryOperator::NotEqual => Some(order.is_ne()),
+			BinaryOperator::Less => Some(order.is_lt()),
+			BinaryOperator::LessOrEqual => Some(order.is_le()),
+			BinaryOperator::Greater => Some(order.is_gt()),
+			BinaryOperator::GreaterOrEqual => Some(order.is_ge()),
+			_ => None,
+		};
+		if let Some(value) = comparison {
+			return Ok(u64::from(value));
+		}
+		if right == 0 && matches!(operator, BinaryOperator::Divide | BinaryOperator::Remainder) {
+			return Err("division by zero");
+		}
+
+		let result = if self.is_signed() {
+			let (a, b) = (left as i64, right as i64);
+			match operator {
+				BinaryOperator::Add => a.checked_add(b),
+				BinaryOperator::Subtract => a.checked_sub(b),
+				BinaryOperator::Multiply => a.checked_mul(b),
+				BinaryOperator::Divide => a.checked_div(b),
+				BinaryOperator::Remainder if a == i64::MIN && b == -1 => Some(0),
+				BinaryOperator::Remainder => a.checked_rem(b),
+				_ => None,
+			}
+			.map(|value| value as u64)
+		} else {
+			match operator {
+				BinaryOperator::Add => left.checked_add(right),
+				BinaryOperator::Subtract => left.checked_sub(right),
+				BinaryOperator::Multiply => left.checked_mul(right),
+				BinaryOperator::Divide => left.checked_div(right),
+				BinaryOperator::Remainder => left.checked_rem(right),
+				_ => None,
+			}
+		};
+
+		result
+			.filter(|&value| self.valid_bits(value))
+			.ok_or("integer overflow")
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	#[test]
+	fn checked_arithmetic() {
+		use BinaryOperator::*;
+
+		assert_eq!(ScalarType::U8.eval(Add, 2, 3), Ok(5));
+		assert_eq!(ScalarType::U8.eval(Add, 255, 1), Err("integer overflow"));
+		assert_eq!(
+			ScalarType::U64.eval(Subtract, 0, 1),
+			Err("integer overflow")
+		);
+		assert_eq!(
+			ScalarType::U64.eval(Multiply, u64::MAX, 2),
+			Err("integer overflow")
+		);
+		assert_eq!(
+			ScalarType::I64.eval(Divide, i64::MIN as u64, u64::MAX),
+			Err("integer overflow")
+		);
+		assert_eq!(
+			ScalarType::I64.eval(Remainder, i64::MIN as u64, u64::MAX),
+			Ok(0)
+		);
+		assert_eq!(ScalarType::I8.eval(Subtract, 3, 5), Ok((-2i64) as u64));
+		assert_eq!(ScalarType::U32.eval(Divide, 1, 0), Err("division by zero"));
+	}
+
+	#[test]
+	fn checked_conversion() {
+		assert!(ScalarType::U32.convert(ScalarType::U8, 256).is_err());
+		assert!(ScalarType::I8.convert(ScalarType::U8, u64::MAX).is_err());
+		assert!(ScalarType::U64.convert(ScalarType::I64, u64::MAX).is_err());
+		assert_eq!(
+			ScalarType::I8.convert(ScalarType::I64, u64::MAX),
+			Ok(u64::MAX)
+		);
+	}
+}

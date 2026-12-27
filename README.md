@@ -57,25 +57,22 @@ The basic V1 grammar baseline is accepted (2026-12-27). All 16 examples parse an
 
 ### Compiling and running bytecode
 
-Build the portable C++20 VM using CMake and a native C++ compiler, then compile and run an example:
+Build the portable Rust VM using Cargo and the stable Rust toolchain, then compile and run an example from the repository root:
 
 ```sh
-cmake -S runtime -B runtime/bin/host
-cmake --build runtime/bin/host --config Release
-dotnet run --project src/HotPotato.Cli -c Release -- compile examples/basics/Fibonacci.hp --output runtime/bin/host/Fibonacci.hpbc
+cargo build --manifest-path runtime/Cargo.toml --release
+dotnet run --project src/HotPotato.Cli -c Release -- compile examples/basics/Fibonacci.hp --output runtime/target/Fibonacci.hpbc
 ```
 
-On Windows with the Visual Studio generator:
+On Windows:
 
 ```powershell
-runtime/bin/host/Release/hotpotato-vm.exe runtime/bin/host/Fibonacci.hpbc Fibonacci 10
+runtime/target/release/hotpotato-vm.exe runtime/target/Fibonacci.hpbc Fibonacci 10
 ```
 
-With a single-configuration Unix generator, the executable is `runtime/bin/host/hotpotato-vm`.
+On Unix, omit the `.exe` extension. The result is `55`. Use `cargo test --manifest-path runtime/Cargo.toml --release` for VM unit tests and compiler-to-VM checks, including invalid images, checked overflow, conversions, and function calls.
 
-The result is `55`. Use `ctest --test-dir runtime/bin/host -C Release --output-on-failure` for VM unit tests and compiler-to-VM checks, including invalid images, checked overflow, conversions, and function calls. See the [bytecode format](docs/bytecode.md).
-
-The native VM executes the scalar subset of Hot Potato. It is not yet integrated with ESP32 firmware, native libraries or the component lifecycle; those remain separate runtime and deployment work.
+See the [runtime walkthrough](runtime) and the [bytecode format](docs/bytecode.md). The same library builds for the ESP32 using an ESP-IDF smoke-test firmware. Serial application deployment, native bindings, and the component lifecycle are separate implementation tasks.
 
 ## Architecture decisions
 

@@ -1,0 +1,14 @@
+[package]
+name = "hotpotato-esp32-smoke"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+hotpotato-vm = { path = ".." }
+esp-idf-sys = { git = "https://github.com/esp-rs/esp-idf.git", rev = "896f0d29a413a84c403f7cb84f1e0a03249d3de4" }
+
+[build-dependencies]
+embuild = "0.33.7"
+
+[profile.release]
+opt-level = "s"

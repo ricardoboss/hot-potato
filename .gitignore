@@ -6,3 +6,6 @@ TestResults/
 *.suo
 .idea/
 *.hpbc
+**/target/
+**/.embuild/
+**/.cargo/local.toml

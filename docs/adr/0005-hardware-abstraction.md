@@ -5,7 +5,7 @@
 
 ## Decision
 
-Focus initially on the ESP32 family, with the LILYGO T5 V2.4 Q299-A as the first hardware test target. Design a hardware abstraction layer (HAL) that separates the portable application runtime from board- and chip-specific functionality. Other boards should be able to integrate without changing the application language or VM design. Compile the same portable C++ VM core for host-side execution tests with test native bindings and for ESP32 with an ESP-IDF adapter.
+Focus initially on the ESP32 family, with the LILYGO T5 V2.4 Q299-A as the first hardware test target. Design a hardware abstraction layer (HAL) that separates the portable application runtime from board- and chip-specific functionality. Other boards should be able to integrate without changing the application language or VM design. Compile the same portable Rust VM core for host-side execution tests with test native bindings and for ESP32 with an ESP-IDF adapter.
 
 Use ESP-IDF beneath the HAL for the initial ESP32 port, including chip initialization, FreeRTOS, Wi-Fi, timers, Bluetooth where needed, and power management. Hot Potato retains control of the application VM, event dispatch, state, and native capability interfaces.
 

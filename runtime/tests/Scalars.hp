@@ -25,3 +25,20 @@ public u32 TwiceIncrement(u32 value) {
 public u32 Divide(u32 a, u32 b) {
     return a / b;
 }
+
+public u32 Countdown(u32 value) {
+    if (value == 0) {
+        return 0;
+    }
+
+    return Countdown(value - 1);
+}
+
+public void Empty() {
+    return;
+}
+
+public i32 AfterEmpty() {
+    Empty();
+    return 42;
+}

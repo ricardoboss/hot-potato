@@ -1,0 +1,111 @@
+use std::{
+	env, fs,
+	path::{Path, PathBuf},
+	process::{Command, Output},
+	time::{SystemTime, UNIX_EPOCH},
+};
+
+struct FixtureDirectory(PathBuf);
+
+impl FixtureDirectory {
+	fn new() -> Self {
+		let stamp = SystemTime::now()
+			.duration_since(UNIX_EPOCH)
+			.unwrap()
+			.as_nanos();
+		let path =
+			env::temp_dir().join(format!("hotpotato-vm-tests-{}-{stamp}", std::process::id()));
+		fs::create_dir(&path).unwrap();
+
+		Self(path)
+	}
+}
+
+impl Drop for FixtureDirectory {
+	fn drop(&mut self) {
+		let _ = fs::remove_dir_all(&self.0);
+	}
+}
+
+fn compile(repository: &Path, source: &Path, destination: &Path) {
+	let output = Command::new("dotnet")
+		.args(["run", "--project"])
+		.arg(repository.join("src/HotPotato.Cli"))
+		.args(["-c", "Release", "--", "compile"])
+		.arg(source)
+		.arg("--output")
+		.arg(destination)
+		.current_dir(repository)
+		.output()
+		.expect("Could not run Hot Potato compiler");
+	assert!(
+		output.status.success(),
+		"{}",
+		String::from_utf8_lossy(&output.stderr)
+	);
+}
+
+fn run(image: &Path, arguments: &[&str]) -> Output {
+	Command::new(env!("CARGO_BIN_EXE_hotpotato-vm"))
+		.arg(image)
+		.args(arguments)
+		.output()
+		.expect("Could not run Hot Potato VM")
+}
+
+fn expect(image: &Path, arguments: &[&str], expected: &str) {
+	let output = run(image, arguments);
+	assert!(
+		output.status.success(),
+		"{}",
+		String::from_utf8_lossy(&output.stderr)
+	);
+	assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), expected);
+}
+
+fn expect_fault(image: &Path, arguments: &[&str], expected: &str) {
+	let output = run(image, arguments);
+	assert_eq!(output.status.code(), Some(1));
+	let error = String::from_utf8_lossy(&output.stderr);
+	assert!(error.contains(expected), "Expected {expected}, got {error}");
+}
+
+#[test]
+fn compiler_to_vm() {
+	let runtime = Path::new(env!("CARGO_MANIFEST_DIR"));
+	let repository = runtime.parent().unwrap();
+	let directory = FixtureDirectory::new();
+	let fibonacci = directory.0.join("Fibonacci.hpbc");
+	compile(
+		repository,
+		&repository.join("examples/basics/Fibonacci.hp"),
+		&fibonacci,
+	);
+
+	for (argument, expected) in [
+		("0", "0"),
+		("1", "1"),
+		("10", "55"),
+		("20", "6765"),
+		("50", "12586269025"),
+		("93", "12200160415121876738"),
+	] {
+		expect(&fibonacci, &["Fibonacci", argument], expected);
+	}
+	expect_fault(&fibonacci, &["Fibonacci", "94"], "integer overflow");
+
+	let scalars = directory.0.join("Scalars.hpbc");
+	compile(repository, &runtime.join("tests/Scalars.hp"), &scalars);
+	expect(&scalars, &["Add", "2", "3"], "5");
+	expect(&scalars, &["Difference", "3", "5"], "-2");
+	expect(&scalars, &["Widen", "-128"], "-128");
+	expect(&scalars, &["Narrow", "255"], "255");
+	expect(&scalars, &["TwiceIncrement", "40"], "42");
+	expect(&scalars, &["Countdown", "10"], "0");
+	expect_fault(&scalars, &["Countdown", "65"], "call depth limit exceeded");
+	expect(&scalars, &["Empty"], "");
+	expect(&scalars, &["AfterEmpty"], "42");
+	expect_fault(&scalars, &["Add", "255", "1"], "integer overflow");
+	expect_fault(&scalars, &["Narrow", "256"], "checked conversion failed");
+	expect_fault(&scalars, &["Divide", "10", "0"], "division by zero");
+}

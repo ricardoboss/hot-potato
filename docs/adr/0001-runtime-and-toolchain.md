@@ -16,7 +16,7 @@ Existing native builds require repeated firmware compilation and flashing. A nat
 - Compile application logic to compact stack-based bytecode with indexed local-variable slots. The runtime interprets it; normal application changes should not require reflashing the resident firmware.
 - Keep expensive hardware and system operations native, including graphics/display and networking.
 - Prioritize measured edit-to-running-code latency, particularly incremental build and transfer time. Prefer extra host-side compiler/tooling work over unnecessary runtime overhead, while respecting bounded resources and energy efficiency.
-- Implement the resident runtime in minimal C++ for native ESP-IDF and library interoperability.
+- Implement the resident runtime in Rust, with a portable no_std core using alloc and native ESP-IDF bindings isolated in the device adapter. The decision was revised on 2026-12-27 after evaluating the C++ implementation and porting it to Rust. Rust provides memory-safe native execution and checked arithmetic without a garbage collector; the Xtensa target requires Espressif's Rust toolchain fork. Retain the C ABI for native C/C++ library interoperability.
 - Implement the host-side compiler and developer tooling in C# on .NET 11, using the latest stable C# language features.
 - Developer diagnostics should identify precise source locations and present the relevant highlighted code, a clear explanation, and related locations or actionable guidance where appropriate. Preserve source-to-bytecode mapping so device faults can be diagnosed against the original application source; the mapping format and storage location remain open.
 
