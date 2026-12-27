@@ -21,9 +21,10 @@ public static partial class AstBuilder
         "localDeclaration" => Local(node),
         "statement" => Statement(node),
         "block" => Make(node, "block", children: Rules(node).Select(Lower)),
-        "forInitializer" or "expression" => Lower(Rules(node).Single()),
+        "forInitializer" or "simpleStatement" or "expression" => Lower(Rules(node).Single()),
         "genericArgument" => Rules(node).SingleOrDefault() is { } argument ? Lower(argument) : Make(node, "literal", FirstToken(node)),
-        "assignmentExpression" => Assignment(node),
+        "assignmentStatement" => Assignment(node),
+        "incrementStatement" => Make(node, "increment", FirstToken(node), Rules(node).Select(Lower)),
         "conditionalExpression" => Conditional(node),
         "logicalOrExpression" or "logicalAndExpression" or "bitwiseOrExpression" or "bitwiseXorExpression" or "bitwiseAndExpression" or
         "equalityExpression" or "comparisonExpression" or "shiftExpression" or "additiveExpression" or "multiplicativeExpression" => Binary(node),

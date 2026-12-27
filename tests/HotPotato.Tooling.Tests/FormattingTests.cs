@@ -54,6 +54,14 @@ public sealed class FormattingTests
     }
 
     [Test]
+    public void FormatsStandaloneIncrements()
+    {
+        const string input = "void F(){++ i;i --;for(i=0;i<10;i ++) {}}";
+        const string expected = "void F() { ++i; i--; for (i = 0; i < 10; i++) {} }";
+        Assert.That(SourceFormatter.Format(new HotPotatoParserService().Parse(input)), Is.EqualTo(expected));
+    }
+
+    [Test]
     public void RefusesInvalidSyntax() =>
         Assert.That(SourceFormatter.Format(new HotPotatoParserService().Parse("i32 F(){ return 1 }")), Is.Null);
 

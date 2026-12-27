@@ -47,22 +47,25 @@ statement
     : block
     | 'if' '(' expression ')' statement ('else' statement)?
     | 'while' '(' expression ')' statement
-    | 'for' '(' forInitializer? ';' expression? ';' expression? ')' statement
+    | 'for' '(' forInitializer? ';' expression? ';' simpleStatement? ')' statement
     | 'foreach' '(' ('var' | typeRef) Identifier 'in' expression ')' statement
     | 'return' expression? ';'
     | ('break' | 'continue') ';'
     | 'keep' '(' expression ')' block
     | 'keep' expression ';'
     | localDeclaration ';'
-    | expression ';'
+    | simpleStatement ';'
     ;
-forInitializer : localDeclaration | expression ;
+forInitializer : localDeclaration | simpleStatement ;
+simpleStatement : assignmentStatement | incrementStatement | expression ;
+assignmentStatement : postfixExpression assignmentOperator expression ;
+incrementStatement : ('++' | '--') postfixExpression | postfixExpression ('++' | '--') ;
 localDeclaration : 'const'? ('var' | typeRef) Identifier ('=' expression)? ;
-expression : lambdaExpression | assignmentExpression ;
+expression : lambdaExpression | conditionalExpression ;
 lambdaExpression : '(' lambdaParameters? ')' '=>' expression ;
 lambdaParameters : lambdaParameter (',' lambdaParameter)* ','? ;
 lambdaParameter : accessMode? (typeRef)? (Identifier | '_') ;
-assignmentExpression : conditionalExpression (assignmentOperator expression)? ;
+
 assignmentOperator
     : '=' | '+=' | '-=' | '*=' | '/=' | '%=' | '&=' | '|=' | '^='
     | {TokenStream.LT(1).StopIndex + 1 == TokenStream.LT(2).StartIndex}? ('<' '<=' | '>' '>=')
@@ -81,7 +84,7 @@ shiftOperator : {TokenStream.LT(1).StopIndex + 1 == TokenStream.LT(2).StartIndex
 additiveExpression : multiplicativeExpression (('+' | '-') multiplicativeExpression)* ;
 multiplicativeExpression : unaryExpression (('*' | '/' | '%') unaryExpression)* ;
 unaryExpression
-    : ('!' | '~' | '-' | '+' | '++' | '--' | 'try' | 'move') unaryExpression
+    : ('!' | '~' | '-' | '+' | 'try' | 'move') unaryExpression
     | 'borrow' 'mutable'? unaryExpression
     | 'mutable' unaryExpression
     | '(' castType ')' unaryExpression
@@ -93,7 +96,7 @@ postfixPart
     : '.' Identifier
     | genericArguments? '(' argumentList? ')'
     | '[' expression ']'
-    | '++' | '--'
+
     ;
 argumentList : argument (',' argument)* ','? ;
 argument : (Identifier ':')? expression ;

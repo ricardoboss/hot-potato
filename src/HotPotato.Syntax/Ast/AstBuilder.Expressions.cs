@@ -5,7 +5,7 @@ public static partial class AstBuilder
     private static AstNode Assignment(SyntaxNode node)
     {
         var rules = Rules(node).ToArray();
-        return rules.Length == 1 ? Lower(rules[0]) : Make(node, "assignment", Text(rules[1]), [Lower(rules[0]), Lower(rules[2])]);
+        return Make(node, "assignment", Text(rules[1]), [Lower(rules[0]), Lower(rules[2])]);
     }
 
     private static AstNode Conditional(SyntaxNode node)
@@ -48,7 +48,7 @@ public static partial class AstBuilder
             {
                 "." => Make(node, "memberAccess", TokenText(part, "Identifier"), children),
                 "[" => Make(node, "indexAccess", children: children),
-                "++" or "--" => Make(node, "postfix", prefix, children),
+
                 _ => Make(node, "call", children: children)
             };
         }

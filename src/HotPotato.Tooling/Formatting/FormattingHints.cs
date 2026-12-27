@@ -36,18 +36,27 @@ internal sealed class FormattingHints
         }
 
         if (node.Kind is "typeSuffix" or "postfixPart")
-            foreach (var token in tokens.Where(token => token.Text is "[" or "?" or "++" or "--"))
+            foreach (var token in tokens.Where(token => token.Text is "[" or "?"))
                 tightBefore.Add(token.Span.Start);
 
         if (node.Kind is "shiftOperator" or "assignmentOperator" && tokens.Length == 2)
             tightBefore.Add(tokens[1].Span.Start);
+
+        if (node.Kind == "incrementStatement")
+        {
+            var token = tokens.Single();
+            if (node.Children[0].Token is not null)
+                tightAfter.Add(token.Span.Start);
+            else
+                tightBefore.Add(token.Span.Start);
+        }
 
         if (node.Kind == "callableSuffix")
             foreach (var token in tokens.Where(token => token.Text == "("))
                 tightBefore.Add(token.Span.Start);
 
         if (node.Kind == "unaryExpression")
-            foreach (var token in tokens.Where(token => token.Text is "!" or "~" or "+" or "-" or "++" or "--" or ")"))
+            foreach (var token in tokens.Where(token => token.Text is "!" or "~" or "+" or "-" or ")"))
                 tightAfter.Add(token.Span.Start);
 
         foreach (var child in node.Children)
