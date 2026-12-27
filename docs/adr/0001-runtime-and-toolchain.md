@@ -18,6 +18,11 @@ Existing native builds require repeated firmware compilation and flashing. A nat
 - Favor fast feedback, bounded resource use and energy efficiency over maximal generality.
 - Implement the resident runtime in minimal C++ for native ESP-IDF and library interoperability.
 - Implement the host-side compiler and developer tooling in C#/.NET.
+- Developer diagnostics should identify precise source locations and present the relevant highlighted code, a clear explanation, and related locations or actionable guidance where appropriate. Preserve source-to-bytecode mapping so device faults can be diagnosed against the original application source; the mapping format and storage location remain open.
+
+## Host tooling reference
+
+[STEP](https://github.com/ricardoboss/STEP) is a useful reference for surrounding developer infrastructure, rather than a language or execution-model dependency. Its structured diagnostics, CLI code widgets and syntax highlighting, parsed-tree inspection, and examples with expected successful output and expected diagnostics provide concrete patterns to consider. Native AOT compatibility for fast CLI startup and Spectre.Console for terminal rendering are candidates to confirm during toolchain design. No dependency or reuse decision is implied.
 
 ## Consequences
 
