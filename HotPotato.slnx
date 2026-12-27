@@ -8,5 +8,6 @@
   <Folder Name="/tests/">
     <Project Path="tests/HotPotato.Syntax.Tests/HotPotato.Syntax.Tests.csproj" />
     <Project Path="tests/HotPotato.Tooling.Tests/HotPotato.Tooling.Tests.csproj" />
+    <Project Path="tests/HotPotato.Cli.Tests/HotPotato.Cli.Tests.csproj" />
   </Folder>
 </Solution>

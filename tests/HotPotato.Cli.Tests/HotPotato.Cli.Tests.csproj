@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <CliOutput>$(MSBuildProjectDirectory)/../../src/HotPotato.Cli/bin/$(Configuration)/$(TargetFramework)</CliOutput>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/HotPotato.Cli/HotPotato.Cli.csproj" ReferenceOutputAssembly="false" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="NUnit" />
+    <PackageReference Include="NUnit3TestAdapter" />
+    <None Include="../../examples/Fibonacci.hp" Link="Examples/Fibonacci.hp" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Target Name="CopyCliArtifacts" AfterTargets="Build">
+    <ItemGroup>
+      <CliArtifact Include="$(CliOutput)/**/*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(CliArtifact)" DestinationFiles="@(CliArtifact->'$(OutDir)Cli/%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
+</Project>
