@@ -12,5 +12,5 @@ public i32 Double(i32 value) {
 [Pure, NoAlloc]
 public i32 ApplyBoth() {
     var first = Apply(6<i32>, Double);
-    return Apply(first, n => n + 3);
+    return Apply(first, (n) => n + 3);
 }
