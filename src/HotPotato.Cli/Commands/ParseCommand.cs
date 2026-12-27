@@ -9,22 +9,15 @@ internal static class ParseCommand
     public static Command Create()
     {
         var file = new Argument<string>("file") { Description = "Source file" };
-        var format = new Option<string>("--format")
-        {
-            Description = "Output format: tree, mermaid, or mermaid-url",
-            DefaultValueFactory = _ => "tree"
-        };
+        var format = InspectionFormat.CreateOption();
         var command = new Command("parse", "Inspect the grammar-level syntax tree");
         command.Arguments.Add(file);
         command.Options.Add(format);
         command.SetAction(result =>
         {
             var selected = result.GetValue(format);
-            if (selected is not ("tree" or "mermaid" or "mermaid-url"))
-            {
-                Console.Error.WriteLine($"Unknown output format: {selected}");
+            if (!InspectionFormat.IsValid(selected))
                 return 1;
-            }
 
             return InspectionCommand.Run(result.GetValue(file)!, source =>
             {

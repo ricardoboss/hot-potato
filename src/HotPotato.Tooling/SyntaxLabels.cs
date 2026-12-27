@@ -1,4 +1,5 @@
 using HotPotato.Syntax;
+using HotPotato.Syntax.Ast;
 
 namespace HotPotato.Tooling;
 
@@ -12,5 +13,9 @@ public static class SyntaxLabels
 
     public static string Describe(SyntaxNode node) => node.Token is { } token
         ? $"{node.Kind}: {DisplayText(token.Text)}"
+        : node.Kind;
+
+    public static string Describe(AstNode node) => node.Value is { } value
+        ? $"{node.Kind}: {DisplayText(value)}"
         : node.Kind;
 }

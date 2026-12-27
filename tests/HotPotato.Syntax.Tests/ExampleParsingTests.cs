@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using HotPotato.Syntax.Ast;
 
 namespace HotPotato.Syntax.Tests;
 
@@ -15,5 +16,6 @@ public sealed class ExampleParsingTests
         Assert.That(result.Diagnostics, Is.Empty, string.Join(Environment.NewLine, result.Diagnostics));
         Assert.That(result.Root.Kind, Is.EqualTo("compilationUnit"));
         Assert.That(result.Root.Children, Is.Not.Empty);
+        Assert.That(AstBuilder.Build(result), Is.Not.Null);
     }
 }

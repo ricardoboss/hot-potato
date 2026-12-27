@@ -10,6 +10,7 @@ internal static class CliApplication
         var root = new RootCommand("Hot Potato development tools");
         root.Subcommands.Add(TokenCommand.Create());
         root.Subcommands.Add(ParseCommand.Create());
+        root.Subcommands.Add(AstCommand.Create());
         root.Subcommands.Add(HighlightCommand.Create());
         return root;
     }

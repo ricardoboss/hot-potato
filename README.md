@@ -25,7 +25,7 @@ dotnet test
 The first build downloads the pinned ANTLR generator into the grammar project's ignored intermediate directory and generates C# source. Later builds regenerate only when the grammar, generator, or generation configuration changes. NuGet versions, including the matching ANTLR generator and runtime, are centrally managed in `Directory.Packages.props`. All projects treat warnings as errors in Release builds.
 
 - `src/HotPotato.Grammar`: declarative ANTLR grammar and automatically generated code.
-- `src/HotPotato.Syntax`: source spans, tokens, diagnostics, parse service and grammar-level syntax tree independent of generated ANTLR types.
+- `src/HotPotato.Syntax`: source spans, tokens, diagnostics, parse service, grammar-level syntax tree and syntax-only AST independent of generated ANTLR types.
 - `src/HotPotato.Tooling`: reusable syntax inspection and Mermaid serialization.
 - `src/HotPotato.Cli`: command-line arguments and terminal rendering using System.CommandLine and Spectre.Console.
 - `tests/HotPotato.Syntax.Tests`: tests discovering every `.hp` example, plus diagnostic and malformed-syntax tests.
@@ -38,12 +38,14 @@ dotnet run --project src/HotPotato.Cli -- tokens examples/Fibonacci.hp
 dotnet run --project src/HotPotato.Cli -- parse examples/Fibonacci.hp
 dotnet run --project src/HotPotato.Cli -- parse examples/Fibonacci.hp --format mermaid
 dotnet run --project src/HotPotato.Cli -- parse examples/Fibonacci.hp --format mermaid-url
+dotnet run --project src/HotPotato.Cli -- ast examples/Fibonacci.hp
+dotnet run --project src/HotPotato.Cli -- ast examples/Fibonacci.hp --format mermaid-url
 dotnet run --project src/HotPotato.Cli -- highlight examples/FirstWord.hp
 ```
 
-The `parse` command currently displays the grammar-level syntax tree, not yet a lowered AST. Mermaid URLs are generated locally; opening a link can disclose source information to the external viewer. Lexical inspection and highlighting do not require a successful parse. Syntax diagnostics identify the file, line and column, include a source snippet, and use stderr. Native AOT publication has been verified on Windows x64; publish for the intended host platform.
+The `parse` command displays the grammar-level syntax tree; `ast` displays the abstract syntax tree without punctuation or expression-precedence scaffolding. It is syntax-only, not a bound or typed semantic model. Mermaid URLs are generated locally; opening a link can disclose source information to the external viewer. Lexical inspection and highlighting do not require a successful parse. Syntax diagnostics identify the file, line and column, include a source snippet, and use stderr. Native AOT publication has been verified on Windows x64; publish for the intended host platform.
 
-The grammar covers the existing examples, not the entire final language. Interpolated strings are temporarily opaque tokens; full interpolation, Unicode character validation, detailed operator/cast disambiguation, semantic AST lowering, formatting, type/ownership/effect checking and the runtime are later slices. Successful parsing is not successful compilation or execution.
+The grammar covers the existing examples, not the entire final language. Interpolated strings are temporarily opaque tokens; full interpolation, Unicode character validation, remaining operator and generic grammar details, semantic binding, formatting, type/ownership/effect checking and the runtime are later slices. Successful parsing is not successful compilation or execution.
 
 ## Architecture decisions
 

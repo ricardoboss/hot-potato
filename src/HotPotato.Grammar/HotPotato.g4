@@ -70,9 +70,10 @@ unaryExpression
     : ('!' | '~' | '-' | '+' | '++' | '--' | 'try' | 'move') unaryExpression
     | 'borrow' 'mutable'? unaryExpression
     | 'mutable' unaryExpression
-    | '(' typeRef ')' unaryExpression
+    | '(' castType ')' unaryExpression
     | postfixExpression
     ;
+castType : numericType | 'char' ;
 postfixExpression : primaryExpression postfixPart* ;
 postfixPart
     : '.' Identifier
