@@ -25,10 +25,10 @@ Use `cargo test --manifest-path runtime/Cargo.toml --release` for arithmetic, ma
 
 | Module | Responsibility |
 | --- | --- |
-| `src/bytecode.rs` | Read the binary format, validate declarations and instruction boundaries, and borrow code directly from the image. |
-| `src/instruction.rs` | Decode raw opcodes and operands into typed Rust instruction variants. |
+| `src/bytecode/program.rs`, `function.rs`, `reader.rs` | Read the binary format, validate declarations and instruction boundaries, and borrow code directly from the image. |
+| `src/instruction.rs` and `instruction/binary_operator.rs` | Decode raw opcodes and operands into typed Rust instruction variants. |
 | `src/scalar.rs` | Define scalar type IDs, canonical 64-bit values, checked conversions and arithmetic. |
-| `src/vm.rs` | Execute instructions with bounded operand, local and call-frame storage. |
+| `src/vm/machine.rs` (with frame, limits and error types in separate files) | Execute instructions with bounded operand, local and call-frame storage. |
 | `src/main.rs` | Host-specific file loading, function-name selection, argument parsing and result/error reporting. |
 
 An application image contains functions with their signatures, typed slots and instruction bytes. The loader makes function metadata available without copying the code. Each invocation starts with its arguments in local slots. The operand stack contains temporary 64-bit values; a `load.local` pushes a value and a `store.local` pops one into a slot. Arithmetic consumes operands and pushes its checked result. Type information is carried by instructions and slot declarations, not by a tag on every operand.
