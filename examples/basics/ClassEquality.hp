@@ -1,0 +1,22 @@
+public class Station {
+    public string Id { get; init; }
+    public string Name { get; init; }
+
+    [Pure]
+    public bool Equals(Station other) {
+        return Id == other.Id;
+    }
+}
+
+[Pure]
+public bool CompareStations() {
+    var first = new Station {
+        Id = "HBF",
+        Name = "Hauptbahnhof",
+    };
+    var second = new Station {
+        Id = "HBF",
+        Name = "Central Station",
+    };
+    return first == second && first !== second && first === first;
+}

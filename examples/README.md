@@ -13,6 +13,8 @@ Examples are organized by topic: basics, collections, generics, errors, text, an
 | [FizzBuzz](basics/FizzBuzz.hp) | [Rust By Example: functions](https://doc.rust-lang.org/rust-by-example/fn.html) | FizzBuzz(1) = "1", (3) = "Fizz", (5) = "Buzz", (15) = "FizzBuzz". |
 | [Square root](basics/SquareRoot.hp) | [Go Tour: loops and functions](https://go.dev/tour/flowcontrol/8) | SquareRoot(0) = 0; SquareRoot(4) is 2; SquareRoot(2) approximates 1.41421356. Named iteration count can be overridden. |
 
+| [Class equality](basics/ClassEquality.hp) | Hot Potato class equality design | CompareStations returns true: distinct objects compare equal by station ID, but identity comparison still distinguishes them. |
+
 ## Collections
 
 | Example | Tutorial inspiration | Expected behavior |
