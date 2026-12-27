@@ -15,7 +15,7 @@ Existing native builds require repeated firmware compilation and flashing. A nat
 - Develop a custom statically typed application language and host-side compilation/tooling.
 - Compile application logic to compact stack-based bytecode with indexed local-variable slots. The runtime interprets it; normal application changes should not require reflashing the resident firmware.
 - Keep expensive hardware and system operations native, including graphics/display and networking.
-- Favor fast feedback, bounded resource use and energy efficiency over maximal generality.
+- Prioritize measured edit-to-running-code latency, particularly incremental build and transfer time. Prefer extra host-side compiler/tooling work over unnecessary runtime overhead, while respecting bounded resources and energy efficiency.
 - Implement the resident runtime in minimal C++ for native ESP-IDF and library interoperability.
 - Implement the host-side compiler and developer tooling in C# on .NET 11, using the latest stable C# language features.
 - Developer diagnostics should identify precise source locations and present the relevant highlighted code, a clear explanation, and related locations or actionable guidance where appropriate. Preserve source-to-bytecode mapping so device faults can be diagnosed against the original application source; the mapping format and storage location remain open.
@@ -40,4 +40,4 @@ A stack VM has compact instructions and simpler compiler lowering than a registe
 
 ## Open
 
-Instruction encoding, value representation, call frames, executable packaging, serial protocol, scheduling limits, and exact build system. No custom bootloader, RTOS, or OS kernel has been selected.
+The [compiler and deployment ADR](0007-compiler-and-deployment.md) defines the typed IR, incremental compilation, static linking, USB deployment and Debug/Release behavior. The [application lifecycle ADR](0002-application-lifecycle.md) defines dispatch and scheduling. Instruction encoding, value representation, call frames, protocol framing, resource budgets and exact build system remain open. No custom bootloader, RTOS, or OS kernel has been selected.

@@ -7,7 +7,7 @@ A live-programmable embedded runtime, compiler, and development workflow for a m
 - Fast edit → compile → transfer → run feedback. A sub-ten-second development loop is an initial aspiration, not a measured result.
 - Custom language and tooling; compact bytecode rather than rebuilding the complete firmware for ordinary application edits.
 - Keep hardware operations native and minimize RAM use, execution overhead, and battery drain.
-- Update the active application without rebooting the resident runtime. Retain compatible state.
+- Update the active application without rebooting the resident runtime. Debug hot reload retains unchanged component instances; Release uses cold application replacement.
 
 ## Hardware
 
@@ -68,10 +68,10 @@ The tracks have separate decisions and validation criteria; cross-cutting guaran
 
 - Language syntax, type system details, bytecode format and instruction encoding.
 - Runtime SDK configuration and boot infrastructure.
-- Host tooling and USB transport/protocol, debugger and diagnostics, including how updates are staged and rejected safely.
+- USB protocol framing, debugger and diagnostics implementation, including staged update validation and interruption recovery.
 - Memory budgets, stack/heap layout, verification, actual power measurements, and state compatibility representation.
-- UI representation and e-paper redraw rules; the app produces a view from state, but no widget or diffing scheme is settled.
-- Persistent storage: possible flash or optional microSD for application images, assets, saved state or logs. SD is not required by the initial experiment; exact use and interface remain open.
+- UI representation and e-paper redraw rules; declarative component composition and identity are decided, but rendering details remain open.
+- Application flash layout and commit mechanics; optional microSD use for assets, saved state or logs. Debug defaults to RAM with optional flash persistence; Release defaults to flash.
 - Native library ABI and versioning, and the precise development/production deployment target.
 - How state survives deep sleep or power loss (distinct from hot reload with the runtime awake).
 

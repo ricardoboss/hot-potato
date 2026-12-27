@@ -1,0 +1,38 @@
+# ADR 0007 — Incremental compiler and application deployment
+
+- **Status:** Accepted (provisional)
+- **Date:** 2026-12-27
+
+## Context
+
+The primary engineering metric is latency from a source edit to running changed code on the device, especially build and transfer time. Prefer complexity on the development host when it reduces that latency without unnecessary device overhead. Target a sub-ten-second feedback loop initially; measure rather than assume it. Firmware and native drivers should not change for normal Hot Potato application edits.
+
+## Decision
+
+### Compile and link on the host
+
+- Keep the syntax AST independent of the semantic model. Bind declarations and check types, initialization, ownership, borrow lifetimes and transitive effects before emitting executable bytecode.
+- Lower into a separate typed intermediate representation (IR) with typed local slots and control-flow blocks. Ownership transfers and cleanup are explicit, including on early exits. Do not require SSA in V1; it can be introduced as an optimization pass later. Preserve source locations through lowering and expose IR through the CLI.
+- Independently cache compilation artifacts for Hot Potato modules and libraries. Recompile only affected code; track transitive semantic/interface/effect and generic-specialization dependencies so invalidation remains correct. Statically link one application bytecode image on the PC, independent of the resident firmware and its native bindings. Perform specialization and unused-code elimination as appropriate; no runtime dynamic linker for Hot Potato libraries in V1.
+- Compile offline against a versioned target capability manifest containing native signatures, ABI and memory profile. Compare the connected device's actual capabilities, compatibility and available resources before transfer.
+- Emit compact stack-based bytecode with indexed local-variable slots. Use the same portable C++ VM core on the host and ESP32, with test native bindings on the host and an ESP-IDF target adapter on the device.
+
+### Deploy and run
+
+- Debug builds support differential uploads. Stable identities for functions, types and constants allow transfer of changed sections. Validate a patch and its base image before activation at an event boundary; fall back to a complete image when the host and device do not agree on the base version. An invalid patch or failed compilation must leave the previous application running.
+- Release builds use a compact fully linked image without hot-reload version machinery. Replace and restart the application without reflashing the resident runtime.
+- Debug applications run from volatile RAM by default; allow developers to explicitly choose flash persistence for Debug as well. Release defaults to persistent flash and starts automatically on boot. Persistence is independent of hot-reload eligibility. A persistent upload must leave a valid bootable application image.
+- Use USB serial as the first transport, with a binary framed protocol independent of the transport. Defer Wi-Fi deployment; the same logical protocol should be reusable.
+- The main CLI manages the connection, compilation, uploads and diagnostics. A persistent development/watch command recompiles and uploads successful Debug changes automatically on save, keeps the connection open and reports source-linked runtime diagnostics. Compilation failures must not stop the running application.
+
+### Verification boundary
+
+V1 assumes a trusted compiler and development host over USB. Check image/patch format, compatibility, section bounds, instruction operands, stack and native imports at load time before activation. Do not duplicate source-level ownership and effect analysis on the device. Required execution-time checks (including checked arithmetic, access bounds and runtime resource budgets) remain in the VM. Full semantic verification of arbitrary third-party bytecode is deferred; V1 is not an untrusted-code sandbox.
+
+### Validation
+
+Use the portable host VM for automated compiler-to-execution tests and native binding test doubles, and the actual ESP32 for deployment, timing and memory measurements. Inspect compilation stages and source-linked execution failures through the CLI. Benchmark cold build, incremental build, transfer, activation, total save-to-output latency and device overhead separately. Validate interrupted or rejected updates and verify normal application changes leave the native firmware intact.
+
+## Open
+
+IR instruction contracts, compilation artifact/cache format and invalidation implementation, linking and bytecode encodings, VM call frames and value layout, section layout/identity and relocation strategy, actual protocol framing and interruption recovery, flash allocation/commit mechanics, native ABI and manifest schemas, exact resource accounting and benchmark workloads. The first implementation milestone can use a small language subset; the full V1 language contract and component lifecycle still require implementation and tests.

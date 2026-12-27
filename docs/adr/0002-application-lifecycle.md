@@ -1,20 +1,44 @@
-# ADR 0002 — Single event-driven application and hot reload
+# ADR 0002 — Single event-driven application and component lifecycle
 
 - **Status:** Accepted (provisional)
 - **Date:** 2026-12-26
+- **Updated:** 2026-12-27
 
 ## Decision
 
-- One active application lives on the chip in v1, and multiple concurrent applications are not currently planned for v2.
-- Applications declare event hooks. The runtime manages scheduling and dispatch, native resources, and sleep.
-- Application code describes behavior as a function of state and events, and derives its UI from state. The runtime owns the persisted-in-memory app state.
-- Reload replaces the application behavior at a safe boundary without rebooting the runtime. Compatible state is retained; incompatible state is discarded and the new application starts with initial state.
-- No explicit state migrations in v1.
+One active application lives on the chip in V1. The resident runtime owns event dispatch, the application component tree, native resources and sleep. Application code does not own an infinite main loop.
+
+### Component composition and state
+
+- Exactly one static or global function marked `[EntryPoint, NonBlocking]` returns one root component description. The runtime initializes and owns the resulting tree.
+- Use explicit stateful and stateless component attributes on existing classes, without requiring inheritance or new declaration syntax. Mutable application state is owned independently by each stateful instance; there is no mutable global application state. Stateless components cannot have persistent state; the compiler may inline their behavior when safe.
+- Composition is declarative and dynamic during both ordinary execution and Debug hot reload. A component's child-description method is `[Pure, NonBlocking]`: it may read state and configuration and construct descriptions, but cannot mutate state, perform I/O or schedule jobs. It need not be allocation-free.
+- The runtime reconciles descriptions at initialization, on reload, and after explicit rebuild requests. Requests coalesce until the current event handler finishes; ordinary state mutations do not implicitly schedule a rebuild.
+- Match child instances by type and position within their parent unless an explicit stable key is provided. Keys allow identity to survive reordering. Preserve instances only when identity, configuration and relevant code remain unchanged.
+- Replace a component whose behavior or configuration changed; discard its previous state, unregister connections, invalidate outstanding jobs, perform deterministic cleanup and initialize its replacement. Unchanged children may retain independent state even when their parent is replaced, provided identity/configuration/code still match. No state migration hooks in V1.
+- Parents supply immutable configuration and wire children's typed events to handlers declaratively. Events use the ranked queue; no global event bus or direct access to another component's private mutable state. Connections are automatically removed when an instance disappears.
+- Initialization may fail through a typed result and is nonblocking. A failed child is cleaned up and absent from the active tree, with an optional typed error handler in its parent; absent a handler, report the error in runtime diagnostics and let unaffected components continue. Root initialization failure stops the application while the resident runtime stays available. Slow initialization work belongs in native jobs.
+
+### Dispatch and native jobs
+
+- All application event handlers run sequentially and must satisfy `[NonBlocking]`. Dispatch never preempts a running handler. Native drivers may operate independently but must not execute Hot Potato handlers concurrently.
+- Events and native jobs have a numeric `rank`: lower values run first, equal ranks retain FIFO order (registration order for handlers scheduled together). Native job rank provides the default rank for its completion handlers; each handler may override it. Rank orders work eligible to run, not work already running.
+- V1 has exactly one worker for blocking native functions. Nonblocking handlers can schedule these jobs rather than call blocking functions directly. Only native functions run on the worker; copied or moved input values cross the boundary, with no retained borrow into application state.
+- Persistent event subscriptions and one-shot job completion notifications use the same application dispatcher. A job can have multiple completion handlers. Read-only and mutable borrows of its result are sequential; later handlers observe earlier mutations. At most one handler can consume the payload with `move`; it becomes eligible only after all borrowed handlers finish, regardless of its rank. The runtime owns the result until transfer or final cleanup.
+- Queues are bounded. Scheduling is nonblocking and can return a typed error. Admit a job only when capacity is available for its registered completion handlers; an accepted job must not lose completion notifications because the queue fills later. No silent loss of notifications.
+- Apply a configurable execution budget to callbacks. Exceeding it or encountering an unrecoverable VM fault stops the application, reports diagnostics and releases its resources without taking down the resident runtime.
+
+### Debug reload
+
+- Hot reload is Debug-only; Release images omit live code-version tracking and require stop/replace/start with fresh application state. Both modes can be deployed without replacing native firmware.
+- Activate a validated Debug patch at an event boundary. Never dispatch an old job to a handler from a newer code version; use the finest reliable granularity of code/dependency identity. Unrelated compatible edits may preserve work only when its originating code, handlers, dependencies and component instance remain unchanged.
+- Cancel obsolete queued jobs and pending callbacks; request cancellation of in-flight native jobs when possible, otherwise discard and clean up their eventual results without invoking obsolete or newer handlers. Replacing a component invalidates its old work even when its state layout is compatible.
+- Keep the scheduling, lifecycle and code-version guarantees independent of bytecode patch transfer granularity. See [compiler and deployment ADR](0007-compiler-and-deployment.md).
 
 ## Consequences
 
-Inspired by Flutter's separation of state and UI, and event-driven UI models. Application code does not own an infinite main loop. A failed or incompatible native dependency check must not activate a new application. Schema identity/compatibility and safe replacement need a concrete implementation; arbitrary state objects cannot be blindly reinterpreted.
+The model is inspired by Flutter's declarative composition and instance identity, not a Flutter compatibility requirement. A single dispatcher avoids concurrent mutation of application state. Fine-grained reload and static component boundaries preserve unrelated state, while conservative replacement avoids reinterpreting arbitrary memory or invoking stale work. Compilation and native capabilities must be validated before activation.
 
 ## Open
 
-Exact event types, state layout and schema compatibility algorithm; state retention across deep sleep or power loss; async native calls in flight during a reload; rendering API and partial redraws. No requirement for Flutter compatibility, a widget tree, or a full diffing algorithm has been decided.
+Exact lifecycle attribute spellings (other than the entry-point/effect contracts), component descriptor and event subscription APIs, configuration equality representation, code identity/dependency granularity, buffer sizes and budget metric, external native event admission/coalescing, fault-time cleanup mechanics, deep sleep or persistent state, rendering and partial redraws. These are implementation design questions, not licenses to weaken the agreed guarantees.
