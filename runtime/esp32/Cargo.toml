@@ -1,5 +1,5 @@
 [package]
-name = "hotpotato-esp32-smoke"
+name = "hotpotato-esp32"
 version = "0.1.0"
 edition = "2024"
 

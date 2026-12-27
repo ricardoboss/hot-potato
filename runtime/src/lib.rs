@@ -4,6 +4,7 @@
 extern crate alloc;
 
 mod bytecode;
+pub mod deployment;
 mod instruction;
 mod scalar;
 mod vm;

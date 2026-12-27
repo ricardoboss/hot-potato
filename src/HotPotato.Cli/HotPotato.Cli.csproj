@@ -9,5 +9,6 @@
     <ProjectReference Include="../HotPotato.Bytecode/HotPotato.Bytecode.csproj" />
     <PackageReference Include="Spectre.Console" />
     <PackageReference Include="System.CommandLine" />
+    <PackageReference Include="System.IO.Ports" />
   </ItemGroup>
 </Project>

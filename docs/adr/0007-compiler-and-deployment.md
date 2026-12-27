@@ -35,4 +35,8 @@ Use the portable host VM for automated compiler-to-execution tests and native bi
 
 ## Open
 
-IR instruction contracts, compilation artifact/cache format and invalidation implementation, linking and bytecode encodings, VM call frames and value layout, section layout/identity and relocation strategy, actual protocol framing and interruption recovery, flash allocation/commit mechanics, native ABI and manifest schemas, exact resource accounting and benchmark workloads. The first implementation milestone can use a small language subset; the full V1 language contract and component lifecycle still require implementation and tests.
+IR instruction contracts, compilation artifact/cache format and invalidation implementation, linking and bytecode encodings, VM call frames and value layout, section layout/identity and relocation strategy, differential protocol framing and interruption recovery, flash allocation/commit mechanics, native ABI and manifest schemas, exact resource accounting and benchmark workloads. The first implementation milestone can use a small language subset; the full V1 language contract and component lifecycle still require implementation and tests.
+
+## Implementation evidence
+
+2026-12-27: Complete RAM-image upload and named scalar invocation are implemented with a [checksummed binary protocol](../deployment-protocol.md). The physical ESP32 accepted two different images without reflashing, and retained the previous image after invalid or incomplete transfers. Differential updates, component replacement and persistent deployment remain separate work.

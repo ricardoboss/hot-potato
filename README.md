@@ -53,7 +53,7 @@ dotnet run --project src/HotPotato.Cli -- format examples/basics/Fibonacci.hp --
 
 The `parse` command displays the grammar-level syntax tree; `ast` displays the abstract syntax tree without punctuation or expression-precedence scaffolding. It is syntax-only, not a bound or typed semantic model. Mermaid URLs are generated locally; opening a link can disclose source information to the external viewer. Lexical inspection and highlighting do not require a successful parse. Syntax diagnostics use stderr and include a syntax-highlighted source snippet with marked ranges and the source path. The formatter preserves tokens, comments, and existing line breaks while normalizing horizontal whitespace and four-space indentation. It previews by default; `--check` reports whether a file needs changes, and `--write` explicitly updates it. Invalid syntax is never rewritten. Native AOT publication has been verified on Windows x64; publish for the intended host platform.
 
-The basic V1 grammar baseline is accepted (2026-12-27). All 16 examples parse and lower to the syntax-only AST; 215 Release tests pass, and the Windows x64 Native AOT CLI processes all examples. Further syntax additions are driven by concrete compiler and runtime requirements, not speculative language expansion. The compiler can lower the Fibonacci example to typed local-slot IR, reject supported semantic failure cases and evaluate its global constant to 55. The `ir` command inspects this intermediate representation. Unsupported language features produce explicit diagnostics; comprehensive ownership/effect analysis, component runtime, manifests, native bindings and ESP32 deployment remain implementation work. Successful parsing is not successful compilation or execution.
+The basic V1 grammar baseline is accepted (2026-12-27). All 16 examples parse and lower to the syntax-only AST; 215 Release tests pass, and the Windows x64 Native AOT CLI processes all examples. Further syntax additions are driven by concrete compiler and runtime requirements, not speculative language expansion. The compiler can lower the Fibonacci example to typed local-slot IR, reject supported semantic failure cases and evaluate its global constant to 55. The `ir` command inspects this intermediate representation. Unsupported language features produce explicit diagnostics; comprehensive ownership/effect analysis, component runtime, manifests and native bindings remain implementation work. Successful parsing is not successful compilation or execution.
 
 ### Compiling and running bytecode
 
@@ -72,7 +72,7 @@ runtime/target/release/hotpotato-vm.exe runtime/target/Fibonacci.hpbc Fibonacci 
 
 On Unix, omit the `.exe` extension. The result is `55`. Use `cargo test --manifest-path runtime/Cargo.toml --release` for VM unit tests and compiler-to-VM checks, including invalid images, checked overflow, conversions, and function calls.
 
-See the [runtime walkthrough](runtime) and the [bytecode format](docs/bytecode.md). The same library builds for the ESP32 using an ESP-IDF smoke-test firmware. Serial application deployment, native bindings, and the component lifecycle are separate implementation tasks.
+See the [runtime walkthrough](runtime) and the [bytecode format](docs/bytecode.md). The same library runs on the ESP32 using ESP-IDF resident firmware. Once installed, the `upload` and `invoke` commands deploy and execute bytecode over USB without reflashing. Native bindings, the component lifecycle and differential hot reload remain implementation tasks.
 
 ## Architecture decisions
 

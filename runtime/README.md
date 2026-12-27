@@ -37,26 +37,37 @@ The program counter identifies the next byte offset in the current function. Bra
 
 Errors report a function index and instruction offset. Resource limits, invalid value ranges, division by zero and checked overflow produce errors rather than silently continuing. The compiler's separate source map can later correlate such offsets to application source.
 
-See the [bytecode specification](../docs/bytecode.md). This library executes the scalar subset of the language; the native services, component lifecycle, upload protocol and hot reload are separate work.
+See the [bytecode specification](../docs/bytecode.md). This library executes the scalar subset of the language; the native services, component lifecycle and hot reload are separate work.
 
-## ESP32 smoke firmware
+## ESP32 resident firmware
 
-`esp32-smoke` is a separate binary crate for cross-toolchain verification. It embeds compiler-produced Fibonacci bytecode to check the shared core can be linked with ESP-IDF; this is not the resident deployment mechanism.
+The `esp32` binary crate links the same VM with ESP-IDF and exposes a USB serial deployment service. It starts with no application in RAM; ordinary uploads never write firmware flash.
 
-Install the [ESP Rust toolchain](https://docs.espressif.com/projects/rust/book/getting-started/toolchain.html) using `espup install --targets esp32 --std` and install the linker wrapper with `cargo install ldproxy --locked`. The smoke crate selects the installed `esp` toolchain, targets `xtensa-esp32-espidf`, and pins the ESP-IDF release in Cargo configuration. The ESP-IDF Rust binding is pinned to the upstream fix for the [libc compatibility issue](https://github.com/esp-rs/esp-idf/issues/673) until a published release contains it. The build obtains the ESP-IDF C toolchain and SDK through its official bindings.
+Install the [ESP Rust toolchain](https://docs.espressif.com/projects/rust/book/getting-started/toolchain.html) using `espup install --targets esp32 --std` and install the linker wrapper with `cargo install ldproxy --locked`. Load the environment exported by espup. The crate selects the installed `esp` toolchain, targets `xtensa-esp32-espidf`, and pins the ESP-IDF release in Cargo configuration. The ESP-IDF Rust binding is pinned to the upstream fix for the [libc compatibility issue](https://github.com/esp-rs/esp-idf/issues/673) until a published release contains it.
 
-On Windows, ESP-IDF imposes a short build-output path. Create an ignored `runtime/esp32-smoke/.cargo/local.toml` with a short dedicated absolute path on a drive of your choice. For example:
+On Windows, ESP-IDF imposes a short build-output path. Create an ignored `runtime/esp32/.cargo/local.toml` with a dedicated short absolute path, for example:
 
 ```toml
 [build]
 target-dir = "C:/hp-esp"
 ```
 
-The project configuration loads this optional local file, so Cargo and IDEs use the same path. Restart the IDE after toolchain installation if its environment has not picked up the ESP toolchain, or open the host `runtime/Cargo.toml` separately for ordinary VM development.
-
-Generate the fixture using the host compile command above, then build (no flashing is performed):
+Restart your IDE after installing the ESP toolchain, or open `runtime/Cargo.toml` separately for ordinary VM development. Build the resident firmware:
 
 ```sh
-cd runtime/esp32-smoke
-cargo build --release
+cd runtime/esp32
+cargo build --locked --release
 ```
+
+The firmware is `target/xtensa-esp32-espidf/release/hotpotato-esp32` (or relative to your configured target directory). Flash it once using ESP-IDF-compatible flashing tools and the generated bootloader, partition table and app image. **Flashing replaces the existing firmware.** Consult the generated `flasher_args.json` for the board's offsets and flash configuration.
+
+After the runtime is installed, return to the repository root and use:
+
+```sh
+dotnet run --project src/HotPotato.Cli -c Release -- upload examples/basics/Fibonacci.hp --port COM3
+dotnet run --project src/HotPotato.Cli -c Release -- invoke Fibonacci 10 --port COM3
+```
+
+Replace `COM3` with your own serial port. The runtime replies with `55`. Compile and upload another source file to replace the application without reflashing; disconnecting the serial client does not discard the image, but resetting the ESP32 does. The current endpoint is a scalar function invocation service, not the complete event-driven component runtime.
+
+See the [USB deployment protocol](../docs/deployment-protocol.md) for wire details and failure behavior.

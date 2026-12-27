@@ -43,3 +43,36 @@ fn instruction_budget() {
 		"instruction limit exceeded"
 	);
 }
+
+#[test]
+fn deployed_image_replacement_is_atomic() {
+	use hotpotato_vm::deployment::{Deployment, INVOKE, UPLOAD};
+
+	let mut deployment = Deployment::default();
+	assert!(deployment.handle(INVOKE, b"F".to_vec()).is_err());
+	assert!(deployment.handle(UPLOAD, IMAGE.to_vec()).is_ok());
+	assert_eq!(deployment.handle(INVOKE, b"F".to_vec()).unwrap(), "42");
+	assert!(deployment.handle(UPLOAD, b"invalid".to_vec()).is_err());
+	assert_eq!(deployment.handle(INVOKE, b"F".to_vec()).unwrap(), "42");
+
+	let mut second = IMAGE;
+	second[22] = 9;
+	assert!(deployment.handle(UPLOAD, second.to_vec()).is_ok());
+	assert_eq!(deployment.handle(INVOKE, b"F".to_vec()).unwrap(), "9");
+}
+
+#[test]
+fn checksummed_frames() {
+	use hotpotato_vm::deployment::{FrameHeader, MAX_PAYLOAD, UPLOAD};
+
+	let header = FrameHeader::new(UPLOAD, b"123456789");
+	let bytes = header.encode();
+	assert_eq!(&bytes[9..], &0xcbf43926u32.to_le_bytes());
+	let decoded = FrameHeader::decode(&bytes).unwrap();
+	assert!(decoded.verify(b"123456789"));
+	assert!(!decoded.verify(b"123456788"));
+	assert!(!decoded.verify(b"12345678"));
+	let mut oversized = bytes;
+	oversized[5..9].copy_from_slice(&((MAX_PAYLOAD + 1) as u32).to_le_bytes());
+	assert!(FrameHeader::decode(&oversized).is_none());
+}

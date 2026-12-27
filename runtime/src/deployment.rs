@@ -1,0 +1,85 @@
+use alloc::{format, string::String, vec::Vec};
+
+use crate::{ExecutionLimits, Program, ScalarType, execute};
+
+mod frame_header;
+
+pub use frame_header::FrameHeader;
+
+pub const MAX_PAYLOAD: usize = 32 * 1024;
+pub const UPLOAD: u8 = 1;
+pub const INVOKE: u8 = 2;
+pub const PING: u8 = 3;
+pub const SUCCESS: u8 = 128;
+pub const ERROR: u8 = 255;
+
+#[derive(Default)]
+pub struct Deployment {
+	image: Vec<u8>,
+}
+
+impl Deployment {
+	pub fn handle(&mut self, command: u8, payload: Vec<u8>) -> Result<String, String> {
+		match command {
+			UPLOAD => {
+				Program::load(&payload)?;
+				self.image = payload;
+
+				Ok(format!("Uploaded {} bytes", self.image.len()))
+			},
+			INVOKE => self.invoke(&payload),
+			PING if payload.is_empty() => Ok(format!("Hot Potato; max image {MAX_PAYLOAD} bytes")),
+			_ => Err("invalid command".into()),
+		}
+	}
+
+	fn invoke(&self, payload: &[u8]) -> Result<String, String> {
+		if self.image.is_empty() {
+			return Err("no application uploaded".into());
+		}
+
+		let request = core::str::from_utf8(payload).map_err(|_| "invalid invocation")?;
+		let mut fields = request.split('\0');
+		let name = fields.next().ok_or("missing function")?;
+		let program = Program::load(&self.image)?;
+		let (index, function) = program
+			.functions()
+			.iter()
+			.enumerate()
+			.find(|(_, function)| function.name() == name)
+			.ok_or("function not found")?;
+		let mut arguments = Vec::new();
+		arguments
+			.try_reserve_exact(function.parameter_count())
+			.map_err(|_| "out of memory")?;
+
+		for (index, field) in fields.enumerate() {
+			let ty = function
+				.slot_type(index)
+				.filter(|_| index < function.parameter_count())
+				.ok_or("invalid argument count")?;
+			let value = if ty.is_signed() {
+				field.parse::<i64>().map(|value| value as u64)
+			} else {
+				field.parse::<u64>()
+			};
+			arguments.push(value.map_err(|_| "invalid argument")?);
+		}
+
+		let result =
+			execute(&program, index, &arguments, ExecutionLimits::default()).map_err(|error| {
+				let name = program.functions()[error.function_index].name();
+
+				format!("{name} +{}: {}", error.offset, error.message)
+			})?;
+
+		Ok(match result {
+			None => String::new(),
+			Some(bits) => match function.return_type() {
+				ScalarType::Bool => format!("{}", bits != 0),
+				ty if ty.is_signed() => format!("{}", bits as i64),
+				_ => format!("{bits}"),
+			},
+		})
+	}
+}
