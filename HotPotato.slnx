@@ -2,8 +2,11 @@
   <Folder Name="/src/">
     <Project Path="src/HotPotato.Grammar/HotPotato.Grammar.csproj" />
     <Project Path="src/HotPotato.Syntax/HotPotato.Syntax.csproj" />
+    <Project Path="src/HotPotato.Tooling/HotPotato.Tooling.csproj" />
+    <Project Path="src/HotPotato.Cli/HotPotato.Cli.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/HotPotato.Syntax.Tests/HotPotato.Syntax.Tests.csproj" />
+    <Project Path="tests/HotPotato.Tooling.Tests/HotPotato.Tooling.Tests.csproj" />
   </Folder>
 </Solution>

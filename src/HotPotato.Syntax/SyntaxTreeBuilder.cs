@@ -5,20 +5,13 @@ namespace HotPotato.Syntax;
 
 internal sealed class SyntaxTreeBuilder(SourceText source, Parser parser)
 {
-    public SyntaxToken Token(IToken token)
-    {
-        var span = token.StartIndex < 0
-            ? source.SpanAt(token.Line, token.Column + 1, 0)
-            : source.Span(token.StartIndex, Math.Max(0, token.StopIndex - token.StartIndex + 1));
-        var kind = token.Type == TokenConstants.EOF ? "EOF" : parser.Vocabulary.GetDisplayName(token.Type);
-        return new SyntaxToken(kind, token.Text ?? "", span, token.Channel != TokenConstants.DefaultChannel);
-    }
+    private readonly SyntaxTokenFactory tokens = new(source, parser.Vocabulary);
 
     public SyntaxNode Build(IParseTree tree)
     {
         if (tree is ITerminalNode terminal)
         {
-            var token = Token(terminal.Symbol);
+            var token = tokens.Create(terminal.Symbol);
             return new SyntaxNode(token.Kind, token.Span, [], token, tree is IErrorNode);
         }
 

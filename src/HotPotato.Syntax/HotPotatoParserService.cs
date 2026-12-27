@@ -5,23 +5,36 @@ namespace HotPotato.Syntax;
 
 public sealed class HotPotatoParserService
 {
+    public TokenizationResult Tokenize(string text, string? path = null)
+    {
+        var source = new SourceText(text, path);
+        var diagnostics = new List<SyntaxDiagnostic>();
+        var (_, tokens) = Lex(source, diagnostics);
+        return new TokenizationResult(source, tokens, diagnostics.ToArray());
+    }
+
     public ParseResult Parse(string text, string? path = null)
     {
         var source = new SourceText(text, path);
         var diagnostics = new List<SyntaxDiagnostic>();
-        var listener = new SyntaxErrorListener(source, diagnostics);
-        var lexer = new HotPotatoLexer(new AntlrInputStream(text));
-        lexer.RemoveErrorListeners();
-        lexer.AddErrorListener(listener);
-        var tokenStream = new CommonTokenStream(lexer);
-        tokenStream.Fill();
+        var (tokenStream, tokens) = Lex(source, diagnostics);
 
         var parser = new HotPotatoParser(tokenStream);
         parser.RemoveErrorListeners();
-        parser.AddErrorListener(listener);
+        parser.AddErrorListener(new SyntaxErrorListener(source, diagnostics));
         var root = parser.compilationUnit();
         var builder = new SyntaxTreeBuilder(source, parser);
-        var tokens = tokenStream.GetTokens().Select(builder.Token).ToArray();
         return new ParseResult(source, builder.Build(root), tokens, diagnostics.ToArray());
+    }
+
+    private static (CommonTokenStream Stream, SyntaxToken[] Tokens) Lex(SourceText source, List<SyntaxDiagnostic> diagnostics)
+    {
+        var lexer = new HotPotatoLexer(new AntlrInputStream(source.Text));
+        lexer.RemoveErrorListeners();
+        lexer.AddErrorListener(new SyntaxErrorListener(source, diagnostics));
+        var stream = new CommonTokenStream(lexer);
+        stream.Fill();
+        var factory = new SyntaxTokenFactory(source, lexer.Vocabulary);
+        return (stream, stream.GetTokens().Select(factory.Create).ToArray());
     }
 }

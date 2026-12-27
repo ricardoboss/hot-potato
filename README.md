@@ -22,13 +22,28 @@ dotnet build
 dotnet test
 ```
 
-The first build downloads the pinned ANTLR generator into the grammar project's ignored intermediate directory and generates C# source. Later builds regenerate only when the grammar, generator, or generation configuration changes. Generator and runtime versions are controlled together in `Directory.Build.props`.
+The first build downloads the pinned ANTLR generator into the grammar project's ignored intermediate directory and generates C# source. Later builds regenerate only when the grammar, generator, or generation configuration changes. NuGet versions, including the matching ANTLR generator and runtime, are centrally managed in `Directory.Packages.props`. All projects treat warnings as errors in Release builds.
 
 - `src/HotPotato.Grammar`: declarative ANTLR grammar and automatically generated code.
 - `src/HotPotato.Syntax`: source spans, tokens, diagnostics, parse service and grammar-level syntax tree independent of generated ANTLR types.
+- `src/HotPotato.Tooling`: reusable syntax inspection and Mermaid serialization.
+- `src/HotPotato.Cli`: command-line arguments and terminal rendering using System.CommandLine and Spectre.Console.
 - `tests/HotPotato.Syntax.Tests`: tests discovering every `.hp` example, plus diagnostic and malformed-syntax tests.
+- `tests/HotPotato.Tooling.Tests`: Mermaid generation and URL round-trip tests.
 
-The grammar covers the existing examples, not the entire final language. Interpolated strings are temporarily opaque tokens; full interpolation, Unicode character validation, detailed operator/cast disambiguation, semantic AST lowering, type/ownership/effect checking, CLI inspection and the runtime are later slices. Successful parsing is not successful compilation or execution.
+### Inspecting source
+
+```sh
+dotnet run --project src/HotPotato.Cli -- tokens examples/Fibonacci.hp
+dotnet run --project src/HotPotato.Cli -- parse examples/Fibonacci.hp
+dotnet run --project src/HotPotato.Cli -- parse examples/Fibonacci.hp --format mermaid
+dotnet run --project src/HotPotato.Cli -- parse examples/Fibonacci.hp --format mermaid-url
+dotnet run --project src/HotPotato.Cli -- highlight examples/FirstWord.hp
+```
+
+The `parse` command currently displays the grammar-level syntax tree, not yet a lowered AST. Mermaid URLs are generated locally; opening a link can disclose source information to the external viewer. Lexical inspection and highlighting do not require a successful parse. Syntax diagnostics identify the file, line and column, include a source snippet, and use stderr. Native AOT publication has been verified on Windows x64; publish for the intended host platform.
+
+The grammar covers the existing examples, not the entire final language. Interpolated strings are temporarily opaque tokens; full interpolation, Unicode character validation, detailed operator/cast disambiguation, semantic AST lowering, formatting, type/ownership/effect checking and the runtime are later slices. Successful parsing is not successful compilation or execution.
 
 ## Architecture decisions
 

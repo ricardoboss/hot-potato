@@ -6,7 +6,7 @@
     <AntlrOutput>$(AntlrDirectory)/generated</AntlrOutput>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Antlr4.Runtime.Standard" Version="$(AntlrVersion)" />
+    <PackageReference Include="Antlr4.Runtime.Standard" />
     <AntlrGrammar Include="HotPotato.g4" />
   </ItemGroup>
   <Target Name="DownloadAntlr" Condition="!Exists('$(AntlrJar)')">
@@ -17,7 +17,7 @@
                   DestinationFileName="antlr-$(AntlrVersion)-complete.jar" />
   </Target>
   <Target Name="GenerateAntlr" DependsOnTargets="DownloadAntlr"
-          Inputs="@(AntlrGrammar);$(AntlrJar);$(MSBuildProjectFullPath);$(MSBuildThisFileDirectory)../../Directory.Build.props"
+          Inputs="@(AntlrGrammar);$(AntlrJar);$(MSBuildProjectFullPath);$(MSBuildThisFileDirectory)../../Directory.Build.props;$(MSBuildThisFileDirectory)../../Directory.Packages.props"
           Outputs="$(AntlrOutput)/HotPotatoLexer.cs;$(AntlrOutput)/HotPotatoParser.cs;$(AntlrOutput)/HotPotatoBaseVisitor.cs;$(AntlrOutput)/HotPotatoVisitor.cs">
     <MakeDir Directories="$(AntlrOutput)" />
     <Message Text="Generating Hot Potato lexer and parser" Importance="high" />

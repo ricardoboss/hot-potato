@@ -1,0 +1,16 @@
+using System.CommandLine;
+using HotPotato.Cli.Commands;
+
+namespace HotPotato.Cli;
+
+internal static class CliApplication
+{
+    public static RootCommand Create()
+    {
+        var root = new RootCommand("Hot Potato development tools");
+        root.Subcommands.Add(TokenCommand.Create());
+        root.Subcommands.Add(ParseCommand.Create());
+        root.Subcommands.Add(HighlightCommand.Create());
+        return root;
+    }
+}
