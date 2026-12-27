@@ -31,3 +31,7 @@ This is a paper review of the provisional language semantics, not an implementat
 ## Executable syntax validation
 
 The .NET 11 ANTLR parser and syntax-only AST builder now accept all example programs. Additional positive syntax fixtures cover scoped ownership, enums and aliases, nested and consuming matches, constructors and accessors, named parameters, trailing commas, typed literals, character literals, identity comparisons and stateless lambdas. Negative fixtures cover malformed syntax and deferred features such as multi-statement match arms and parenthesis-free lambdas. These tests are deliberately not proofs of ownership, initialization, effect guarantees or correct execution; those need semantic analysis and runtime tests.
+
+## Basic V1 grammar baseline (2026-12-27)
+
+Accepted for the next project phase: the ANTLR grammar and syntax-only AST, 16 source examples, exact negative diagnostic fixtures, terminal inspection, Mermaid diagrams, and token-preserving formatting. All 215 Release tests pass; the Windows x64 Native AOT CLI lowers all 16 examples. This closes the initial grammar review, not the semantic compiler. Reopen syntax only for concrete missing requirements or defects. Deferred language features remain deferred. Runtime and lifecycle decisions (including event scheduling and callback concurrency) have not been made in this review and resume separately.
