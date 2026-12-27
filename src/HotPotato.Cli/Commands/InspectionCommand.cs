@@ -1,3 +1,5 @@
+using HotPotato.Compiler;
+using HotPotato.Compiler.Ir;
 using HotPotato.Syntax;
 using Spectre.Console;
 
@@ -21,6 +23,18 @@ internal static class InspectionCommand
 			return 1;
 		var result = new HotPotatoParserService().Tokenize(text, file);
 		inspect(result);
+
+		return Report(result.Source, result.Diagnostics);
+	}
+
+	public static int RunCompilation(string file, Action<IrProgram> inspect)
+	{
+		if (ReadSource(file) is not { } text)
+			return 1;
+
+		var result = new CompilerService().Compile(text, file);
+		if (result.Program is { } program)
+			inspect(program);
 
 		return Report(result.Source, result.Diagnostics);
 	}

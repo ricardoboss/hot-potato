@@ -38,7 +38,7 @@ internal sealed class Declarations(List<SyntaxDiagnostic> diagnostics)
 			return;
 		}
 
-		if (!TryType(node.Children.FirstOrDefault(n => n.Kind == AstKind.Type), out var returnType))
+		if (!TryType(node.Children.FirstOrDefault(n => n.Kind == AstKind.Type), node, out var returnType))
 			return;
 
 		var parameters = new List<ParameterSymbol>();
@@ -53,10 +53,12 @@ internal sealed class Declarations(List<SyntaxDiagnostic> diagnostics)
 				return;
 			}
 
-			if (!TryType(parameter.Children[0], out var type) || type == PrimitiveType.Void)
+			if (!TryType(parameter.Children[0], parameter, out var type))
+				return;
+
+			if (type == PrimitiveType.Void)
 			{
-				if (type == PrimitiveType.Void)
-					Report(parameter, "HP2002", "A parameter cannot have type void.");
+				Report(parameter, "HP2002", "A parameter cannot have type void.");
 
 				return;
 			}
@@ -101,7 +103,7 @@ internal sealed class Declarations(List<SyntaxDiagnostic> diagnostics)
 	private void CollectGlobal(AstNode node)
 	{
 		var typeNode = node.Children.FirstOrDefault(n => n.Kind == AstKind.Type);
-		if (!TryType(typeNode, out var type))
+		if (!TryType(typeNode, node, out var type))
 			return;
 
 		if (type == PrimitiveType.Void)
@@ -128,7 +130,7 @@ internal sealed class Declarations(List<SyntaxDiagnostic> diagnostics)
 		Globals.Add(node.Value!, new GlobalSymbol(node.Value!, type, node, node.Children[^1]));
 	}
 
-	private bool TryType(AstNode? node, out PrimitiveType type)
+	private bool TryType(AstNode? node, AstNode fallback, out PrimitiveType type)
 	{
 		if (node is { Kind: AstKind.Type, Children.Count: 0, } && PrimitiveTypes.TryParse(node.Value, out type))
 			return true;
@@ -136,7 +138,7 @@ internal sealed class Declarations(List<SyntaxDiagnostic> diagnostics)
 		if (node is not null)
 			Unsupported(node, $"Type '{node.Value ?? node.Kind.DisplayName()}'");
 		else
-			diagnostics.Add(new SyntaxDiagnostic("HP2001", "This type is not implemented by the initial compiler.", default));
+			diagnostics.Add(new SyntaxDiagnostic("HP2001", "This type is not implemented by the initial compiler.", fallback.Span));
 
 		return false;
 	}

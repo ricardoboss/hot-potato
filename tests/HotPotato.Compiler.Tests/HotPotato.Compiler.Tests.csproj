@@ -9,4 +9,5 @@
     <PackageReference Include="NUnit" />
     <PackageReference Include="NUnit3TestAdapter" />
   </ItemGroup>
+  <Import Project="../ExampleFixtures.targets" />
 </Project>

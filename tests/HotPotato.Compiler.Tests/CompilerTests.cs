@@ -1,0 +1,52 @@
+using HotPotato.Compiler.Ir;
+using HotPotato.Compiler.Types;
+using NUnit.Framework;
+
+namespace HotPotato.Compiler.Tests;
+
+public sealed class CompilerTests
+{
+	[Test]
+	public void LowersActualFibonacciExampleAndComputesItsGlobalConstant()
+	{
+		var path = Path.Combine(TestContext.CurrentContext.TestDirectory, "Examples", "basics", "Fibonacci.hp");
+		var result = new CompilerService().Compile(File.ReadAllText(path), path);
+		Assert.That(result.Diagnostics, Is.Empty, string.Join(Environment.NewLine, result.Diagnostics));
+		Assert.That(result.Succeeded, Is.True);
+
+		var program = result.Program!;
+		var function = program.Functions.Single();
+		Assert.That(function.Name, Is.EqualTo("Fibonacci"));
+		Assert.That(function.ReturnType, Is.EqualTo(PrimitiveType.U64));
+		Assert.That(function.Parameters.Single().Type, Is.EqualTo(PrimitiveType.U32));
+		Assert.That(function.Blocks.Count, Is.GreaterThanOrEqualTo(5));
+		Assert.That(function.Blocks.Any(block => block.Terminator is IrTerminator.Branch), Is.True);
+		Assert.That(function.Blocks.Any(block => block.Terminator is IrTerminator.Jump jump && jump.Target < block.Id), Is.True);
+		Assert.That(program.Globals.Single(), Is.EqualTo(new IrGlobal("TenthFibonacci", PrimitiveType.U64, 55)));
+	}
+
+	[Test]
+	public void ResolvesFunctionAndConstantDeclarationsBeforeTheirBodies()
+	{
+		var result = new CompilerService().Compile("const u64 Answer = Get(); u64 Get() { return Base + 2; } const u64 Base = 40;");
+		Assert.That(result.Diagnostics, Is.Empty, string.Join(Environment.NewLine, result.Diagnostics));
+		Assert.That(result.Program!.Globals.Single(global => global.Name == "Answer").Bits, Is.EqualTo(42UL));
+	}
+
+	[TestCase("i32 F() { return unknown; }", "HP2004")]
+	[TestCase("u8 F() { return <u32>1; }", "HP2002")]
+	[TestCase("u8 F() { return <u8>255 + <u8>1; }", "HP2010")]
+	[TestCase("i32 F(i32 x) { return x / 0; }", "HP2010")]
+	[TestCase("i32 F() { var x = 1; return 2; }", "HP2007")]
+	[TestCase("i32 F() { if (true) { return 1; } }", "HP2006")]
+	[TestCase("i32 F() { F(); return 1; }", "HP2008")]
+	[TestCase("i32 F() { const i32 x = 1; x = 2; return x; }", "HP2009")]
+	[TestCase("const i32 A = B; const i32 B = A;", "HP2011")]
+	public void RejectsInvalidProgramBeforeEmission(string source, string code)
+	{
+		var result = new CompilerService().Compile(source);
+		Assert.That(result.Succeeded, Is.False);
+		Assert.That(result.Program, Is.Null);
+		Assert.That(result.Diagnostics.Select(d => d.Code), Does.Contain(code), string.Join(Environment.NewLine, result.Diagnostics));
+	}
+}

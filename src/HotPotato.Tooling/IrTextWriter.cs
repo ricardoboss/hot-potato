@@ -1,0 +1,68 @@
+using System.Globalization;
+using System.Text;
+using HotPotato.Compiler.Ir;
+using HotPotato.Compiler.Types;
+
+namespace HotPotato.Tooling;
+
+public static class IrTextWriter
+{
+	public static string Write(IrProgram program)
+	{
+		var text = new StringBuilder();
+
+		foreach (var global in program.Globals)
+			_ = text.AppendLine($"const {global.Name}: {global.Type.DisplayName()} = {Bits(global.Type, global.Bits)}");
+
+		foreach (var function in program.Functions)
+		{
+			if (text.Length != 0)
+				_ = text.AppendLine();
+
+			var parameters = string.Join(", ", function.Parameters.Select(Declaration));
+			_ = text.AppendLine($"function {function.Name}({parameters}) -> {function.ReturnType.DisplayName()}");
+
+			foreach (var block in function.Blocks)
+			{
+				_ = text.AppendLine($"  bb{block.Id}:");
+
+				foreach (var instruction in block.Instructions)
+					_ = text.AppendLine($"    {Describe(instruction)}");
+
+				_ = text.AppendLine($"    {Describe(block.Terminator)}");
+			}
+		}
+
+		return text.ToString();
+	}
+
+	private static string Declaration(IrSlot slot) => $"{Slot(slot)}: {slot.Type.DisplayName()}";
+
+	private static string Slot(IrSlot slot) => slot.Name is { } name ? $"%{slot.Index}({name})" : $"%{slot.Index}";
+
+	private static string Bits(PrimitiveType type, ulong bits) => type switch
+	{
+		PrimitiveType.Bool => bits == 0 ? "false" : "true",
+		_ when type.IsSigned() => unchecked((long)bits).ToString(CultureInfo.InvariantCulture),
+		_ => bits.ToString(CultureInfo.InvariantCulture),
+	};
+
+	private static string Describe(IrInstruction instruction) => instruction switch
+	{
+		IrInstruction.Constant constant => $"{Declaration(constant.Target)} = const {Bits(constant.Target.Type, constant.Bits)}",
+		IrInstruction.LoadGlobal global => $"{Declaration(global.Target)} = load-global {global.Name}",
+		IrInstruction.Copy copy => $"{Declaration(copy.Target)} = copy {Slot(copy.Source)}",
+		IrInstruction.Convert convert => $"{Declaration(convert.Target)} = convert {Slot(convert.Source)}",
+		IrInstruction.Binary binary => $"{Declaration(binary.Target)} = {binary.Operator.ToString().ToLowerInvariant()} {Slot(binary.Left)}, {Slot(binary.Right)}",
+		IrInstruction.Call call => $"{(call.Target is { } target ? Declaration(target) + " = " : "")}call {call.Function}({string.Join(", ", call.Arguments.Select(Slot))})",
+		_ => throw new InvalidOperationException("Unknown IR instruction."),
+	};
+
+	private static string Describe(IrTerminator terminator) => terminator switch
+	{
+		IrTerminator.Jump jump => $"jump bb{jump.Target}",
+		IrTerminator.Branch branch => $"branch {Slot(branch.Condition)} -> bb{branch.TrueTarget}, bb{branch.FalseTarget}",
+		IrTerminator.Return ret => ret.Value is { } value ? $"return {Slot(value)}" : "return",
+		_ => throw new InvalidOperationException("Unknown IR terminator."),
+	};
+}

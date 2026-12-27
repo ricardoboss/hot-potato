@@ -1,0 +1,120 @@
+using System.Diagnostics.CodeAnalysis;
+using HotPotato.Compiler.Ir;
+using HotPotato.Compiler.Types;
+using HotPotato.Syntax;
+using HotPotato.Syntax.Ast;
+
+namespace HotPotato.Compiler.Semantics;
+
+internal sealed partial class FunctionLowerer(FunctionSymbol function, Declarations declarations, List<SyntaxDiagnostic> diagnostics)
+{
+	private readonly List<IrSlot> slots = [];
+	private readonly List<BlockBuilder> blocks = [];
+	private readonly Stack<Dictionary<string, LocalBinding>> scopes = [];
+	private BlockBuilder? current;
+
+	public IrFunction? Lower()
+	{
+		try
+		{
+			EnterScope();
+			var parameters = function.Parameters.Select(parameter =>
+			{
+				var slot = NewSlot(parameter.Type, parameter.Name);
+				Declare(new(slot, parameter.Declaration, false, parameter: true), parameter.Declaration);
+
+				return slot;
+			}).ToArray();
+			current = NewBlock();
+			LowerStatement(function.Body);
+			if (current is not null)
+			{
+				if (function.ReturnType != PrimitiveType.Void)
+					Fail(function.Body, "HP2006", "Not every path returns a value.");
+
+				Terminate(new IrTerminator.Return(null, function.Body.Span));
+			}
+
+			LeaveScope();
+
+			return new(function.Name, function.ReturnType, parameters, [.. slots,], [.. blocks.Select(block => block.Build()),], function.Declaration.Span);
+		}
+		catch (LoweringException)
+		{
+			return null;
+		}
+	}
+
+	private IrSlot NewSlot(PrimitiveType type, string? name = null)
+	{
+		var slot = new IrSlot(slots.Count, type, name);
+		slots.Add(slot);
+
+		return slot;
+	}
+
+	private BlockBuilder NewBlock()
+	{
+		var block = new BlockBuilder(blocks.Count);
+		blocks.Add(block);
+
+		return block;
+	}
+
+	private void Emit(IrInstruction instruction) =>
+		(current ?? throw new InvalidOperationException("No active block.")).Instructions.Add(instruction);
+
+	private void Terminate(IrTerminator terminator)
+	{
+		(current ?? throw new InvalidOperationException("No active block.")).Terminator = terminator;
+		current = null;
+	}
+
+	private void EnterScope() => scopes.Push(new(StringComparer.Ordinal));
+
+	private void LeaveScope()
+	{
+		foreach (var binding in scopes.Pop().Values)
+			if (!binding.Parameter && !binding.Read)
+				diagnostics.Add(new("HP2007", $"Local variable '{binding.Slot.Name}' is unused.", binding.Declaration.Span));
+	}
+
+	private LocalBinding? Find(string? name)
+	{
+		if (name is null)
+			return null;
+
+		foreach (var scope in scopes)
+			if (scope.TryGetValue(name, out var binding))
+				return binding;
+
+		return null;
+	}
+
+	private void Declare(LocalBinding binding, AstNode node)
+	{
+		if (Find(binding.Slot.Name) is not null)
+			Fail(node, "HP2003", $"Duplicate or shadowing local '{binding.Slot.Name}'.");
+
+		scopes.Peek().Add(binding.Slot.Name!, binding);
+	}
+
+	private PrimitiveType TypeOf(AstNode node)
+	{
+		if (!PrimitiveTypes.TryParse(node.Value, out var type) || node.Children.Count != 0)
+			Unsupported(node, $"Type '{node.Value ?? node.Kind.DisplayName()}'");
+
+		return type;
+	}
+
+	[DoesNotReturn]
+	private void Unsupported(AstNode node, string feature) =>
+		Fail(node, "HP2001", $"{feature} is not implemented by the initial compiler.");
+
+	[DoesNotReturn]
+	private void Fail(AstNode node, string code, string message)
+	{
+		diagnostics.Add(new(code, message, node.Span));
+		throw new LoweringException();
+	}
+}

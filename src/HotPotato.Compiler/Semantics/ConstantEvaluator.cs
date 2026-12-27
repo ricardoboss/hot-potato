@@ -1,0 +1,140 @@
+using HotPotato.Compiler.Ir;
+using HotPotato.Compiler.Types;
+using HotPotato.Syntax;
+
+namespace HotPotato.Compiler.Semantics;
+
+/// <summary>Evaluate pure compile-time initializers in typed IR on the development host.</summary>
+internal sealed class ConstantEvaluator(IReadOnlyList<IrFunction> functions, IReadOnlyDictionary<string, IrFunction> initializers)
+{
+	private const int InstructionBudget = 100_000;
+	private const int CallDepthLimit = 128;
+	private readonly Dictionary<string, IrFunction> callable = functions.ToDictionary(f => f.Name, StringComparer.Ordinal);
+	private readonly Dictionary<string, IrGlobal> values = new(StringComparer.Ordinal);
+	private readonly HashSet<string> evaluating = new(StringComparer.Ordinal);
+	private int remaining;
+
+	public IReadOnlyList<IrGlobal> Evaluate(List<SyntaxDiagnostic> diagnostics)
+	{
+		foreach (var (name, initializer) in initializers)
+		{
+			remaining = InstructionBudget;
+			try
+			{
+				_ = GetGlobal(name, initializer.Span, 0);
+			}
+			catch (ConstantEvaluationException exception)
+			{
+				diagnostics.Add(new("HP2011", exception.Message, exception.Span));
+			}
+		}
+
+		return [.. values.Values,];
+	}
+
+	private IrGlobal GetGlobal(string name, SourceSpan span, int depth)
+	{
+		if (values.TryGetValue(name, out var value))
+			return value;
+
+		if (!evaluating.Add(name))
+			throw new ConstantEvaluationException($"Constant '{name}' has a cyclic initializer.", span);
+
+		try
+		{
+			var initializer = initializers[name];
+			var bits = Execute(initializer, [], depth + 1);
+			var global = new IrGlobal(name, initializer.ReturnType, bits ?? throw new InvalidOperationException("Constant has no result."));
+			values.Add(name, global);
+
+			return global;
+		}
+		finally
+		{
+			_ = evaluating.Remove(name);
+		}
+	}
+
+	private ulong? Execute(IrFunction function, IReadOnlyList<ulong> arguments, int depth)
+	{
+		if (depth > CallDepthLimit)
+			throw new ConstantEvaluationException("Compile-time call depth limit exceeded.", function.Span);
+
+		var frame = new ulong[function.Slots.Count];
+		for (var i = 0; i < arguments.Count; i++)
+			frame[function.Parameters[i].Index] = arguments[i];
+
+		var blockId = 0;
+
+		while (true)
+		{
+			var block = function.Blocks[blockId];
+
+			foreach (var instruction in block.Instructions)
+			{
+				Spend(instruction.Span);
+				ExecuteInstruction(instruction, frame, depth);
+			}
+
+			Spend(block.Terminator.Span);
+
+			switch (block.Terminator)
+			{
+				case IrTerminator.Jump jump:
+					blockId = jump.Target;
+					break;
+				case IrTerminator.Branch branch:
+					blockId = frame[branch.Condition.Index] != 0 ? branch.TrueTarget : branch.FalseTarget;
+					break;
+				case IrTerminator.Return ret:
+					return ret.Value is { } slot ? frame[slot.Index] : null;
+				default:
+					throw new InvalidOperationException("Unknown IR terminator.");
+			}
+		}
+	}
+
+	private void ExecuteInstruction(IrInstruction instruction, ulong[] frame, int depth)
+	{
+		try
+		{
+			switch (instruction)
+			{
+				case IrInstruction.Constant constant:
+					frame[constant.Target.Index] = constant.Bits;
+					break;
+				case IrInstruction.LoadGlobal global:
+					frame[global.Target.Index] = GetGlobal(global.Name, global.Span, depth).Bits;
+					break;
+				case IrInstruction.Copy copy:
+					frame[copy.Target.Index] = frame[copy.Source.Index];
+					break;
+				case IrInstruction.Convert conversion:
+					frame[conversion.Target.Index] = IntegerValue.Encode(conversion.Target.Type, IntegerValue.Decode(conversion.Source.Type, frame[conversion.Source.Index]));
+					break;
+				case IrInstruction.Binary binary:
+					var left = IntegerValue.Decode(binary.Left.Type, frame[binary.Left.Index]);
+					var right = IntegerValue.Decode(binary.Right.Type, frame[binary.Right.Index]);
+					frame[binary.Target.Index] = IntegerValue.Encode(binary.Target.Type, IntegerValue.Calculate(binary.Operator, left, right));
+					break;
+				case IrInstruction.Call call:
+					var result = Execute(callable[call.Function], [.. call.Arguments.Select(argument => frame[argument.Index]),], depth + 1);
+					if (call.Target is { } target)
+						frame[target.Index] = result ?? throw new InvalidOperationException("Call has no result.");
+					break;
+				default:
+					throw new InvalidOperationException("Unknown IR instruction.");
+			}
+		}
+		catch (ArithmeticException exception)
+		{
+			throw new ConstantEvaluationException($"Compile-time evaluation failed: {exception.Message}", instruction.Span);
+		}
+	}
+
+	private void Spend(SourceSpan span)
+	{
+		if (--remaining < 0)
+			throw new ConstantEvaluationException("Compile-time instruction budget exceeded.", span);
+	}
+}
