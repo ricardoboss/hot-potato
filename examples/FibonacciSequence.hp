@@ -14,7 +14,7 @@ public u64[10] FirstTen() {
     var sequence = new FibonacciSequence();
     u64[10] values;
 
-    for (u32 i = 0; i < 10; i += 1) {
+    for (u32 i = 0; i < 10; i++) {
         values[i] = sequence.Next();
     }
 

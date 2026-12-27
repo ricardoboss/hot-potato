@@ -3,7 +3,7 @@ public List<u64> FirstTwenty() {
     values.Add(0<u64>);
     values.Add(1<u64>);
 
-    for (u32 i = 2; i < 20; i += 1) {
+    for (u32 i = 2; i < 20; i++) {
         var next = values[i - 1] + values[i - 2];
         values.Add(next);
     }
