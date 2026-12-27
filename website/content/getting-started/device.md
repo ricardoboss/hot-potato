@@ -17,10 +17,11 @@ Installing the resident runtime replaces the existing device firmware. Back up a
 
 ## Install the runtime
 
-The Windows bundle includes the prebuilt classic ESP32 image and its flashing backend. Run hotpotato flash without options to discover connected USB serial candidates. Run the utility with your serial port only if the device does not already have the resident runtime:
+The Windows bundle includes the prebuilt classic ESP32 image and its flashing backend. Use hotpotato device list to discover connected USB serial candidates. Use device setup with your serial port when installing or updating the resident runtime:
 
 ```powershell
-hotpotato flash --port COM3
+hotpotato device list
+hotpotato device setup --port COM3
 ```
 
 You do not need to build firmware or install the ESP Rust development toolchain. The utility prompts before replacing existing firmware.

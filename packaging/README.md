@@ -28,13 +28,13 @@ Expected result: 55.
 List connected USB serial device candidates without resetting or flashing any board:
 
 ```powershell
-hotpotato flash
+hotpotato device list
 ```
 
 To install the resident runtime once, explicitly select the port and confirm the firmware replacement. If the device already runs the matching runtime, skip this command.
 
 ```powershell
-hotpotato flash --port COM3
+hotpotato device setup --port COM3
 hotpotato upload Fibonacci.hp --port COM3 --trace-protocol
 hotpotato invoke Fibonacci 10 --port COM3 --trace-protocol
 hotpotato watch Fibonacci.hp --port COM3 --invoke Fibonacci --arg 10 --trace-protocol

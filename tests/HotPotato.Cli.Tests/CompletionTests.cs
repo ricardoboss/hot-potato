@@ -4,7 +4,10 @@ namespace HotPotato.Cli.Tests;
 
 public sealed class CompletionTests
 {
-	[TestCase("fl", "flash")]
+	[TestCase("dev", "device")]
+	[TestCase("device se", "setup")]
+	[TestCase("device li", "list")]
+	[TestCase("device setup --po", "--port")]
 	[TestCase("upload --tr", "--trace-protocol")]
 	[TestCase("watch --tr", "--trace-protocol")]
 	[TestCase("invoke --tr", "--trace-protocol")]

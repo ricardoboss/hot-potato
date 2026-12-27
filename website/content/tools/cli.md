@@ -15,7 +15,8 @@ The `hotpotato` executable is the main development tool. Run `hotpotato --help` 
 | `format FILE` | Preview normalized formatting. |
 | `compile FILE` | Write executable HPBC bytecode. |
 | `run FILE FUNCTION [ARGS...]` | Compile source or run existing bytecode on the local VM. |
-| `flash [--port PORT]` | List USB serial board candidates or install the resident runtime. |
+| `device list` | List USB serial board candidates without opening them. |
+| `device setup --port PORT` | Install the resident runtime on the selected board. |
 | `upload FILE --port PORT` | Compile source or upload an existing HPBC image into device RAM. |
 | `invoke NAME [ARGS...] --port PORT` | Invoke a named function in the active device application. |
 | `watch FILE --port PORT [--invoke NAME] [--arg VALUE]` | Compile and upload on save; optionally invoke a function. |
