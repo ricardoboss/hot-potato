@@ -2,15 +2,15 @@ namespace HotPotato.Compiler.Types;
 
 public enum PrimitiveType
 {
-	Void,
-	Bool,
-	I8,
-	I16,
-	I32,
-	I64,
+	Void = 0,
+	Bool = 1,
+	I8 = 2,
+	I16 = 3,
+	I32 = 4,
+	I64 = 5,
 
-	U8,
-	U16,
-	U32,
-	U64,
+	U8 = 6,
+	U16 = 7,
+	U32 = 8,
+	U64 = 9,
 }

@@ -1,0 +1,144 @@
+using HotPotato.Compiler.Ir;
+using HotPotato.Compiler.Types;
+
+namespace HotPotato.Bytecode;
+
+internal sealed class FunctionEmitter(
+	BinaryWriter writer,
+	IReadOnlyDictionary<string, int> functions,
+	IReadOnlyDictionary<string, IrGlobal> globals,
+	int functionIndex,
+	List<BytecodeSourceLocation> sourceMap)
+{
+	private readonly Dictionary<int, uint> blockOffsets = [];
+	private readonly List<(long Position, int Block)> jumps = [];
+
+	public void Emit(IrFunction function)
+	{
+		foreach (var block in function.Blocks)
+		{
+			blockOffsets.Add(block.Id, checked((uint)writer.BaseStream.Position));
+
+			foreach (var instruction in block.Instructions)
+			{
+				sourceMap.Add(new(functionIndex, checked((int)writer.BaseStream.Position), instruction.Span));
+				EmitInstruction(instruction);
+			}
+
+			sourceMap.Add(new(functionIndex, checked((int)writer.BaseStream.Position), block.Terminator.Span));
+			EmitTerminator(block.Terminator);
+		}
+
+		var end = writer.BaseStream.Position;
+
+		foreach (var jump in jumps)
+		{
+			writer.BaseStream.Position = jump.Position;
+			writer.Write(blockOffsets[jump.Block]);
+		}
+
+		writer.BaseStream.Position = end;
+	}
+
+	private void EmitInstruction(IrInstruction instruction)
+	{
+		switch (instruction)
+		{
+			case IrInstruction.Constant constant:
+				Push(constant.Target.Type, constant.Bits);
+				Store(constant.Target);
+				break;
+			case IrInstruction.LoadGlobal global:
+				var constantGlobal = globals[global.Name];
+				Push(constantGlobal.Type, constantGlobal.Bits);
+				Store(global.Target);
+				break;
+			case IrInstruction.Copy copy:
+				Load(copy.Source);
+				Store(copy.Target);
+				break;
+			case IrInstruction.Convert convert:
+				Load(convert.Source);
+				Write(Opcode.Convert);
+				writer.Write((byte)convert.Source.Type);
+				writer.Write((byte)convert.Target.Type);
+				Store(convert.Target);
+				break;
+			case IrInstruction.Binary binary:
+				Load(binary.Left);
+				Load(binary.Right);
+				Write(Opcode.Binary);
+				writer.Write((byte)binary.Operator);
+				writer.Write((byte)binary.Left.Type);
+				Store(binary.Target);
+				break;
+			case IrInstruction.Call call:
+				foreach (var argument in call.Arguments)
+					Load(argument);
+
+				Write(Opcode.Call);
+				writer.Write(checked((ushort)functions[call.Function]));
+				if (call.Target is { } target)
+					Store(target);
+				break;
+			default:
+				throw new InvalidOperationException("Unsupported IR instruction.");
+		}
+	}
+
+	private void EmitTerminator(IrTerminator terminator)
+	{
+		switch (terminator)
+		{
+			case IrTerminator.Jump jump:
+				Jump(Opcode.Jump, jump.Target);
+				break;
+			case IrTerminator.Branch branch:
+				Load(branch.Condition);
+				Jump(Opcode.BranchFalse, branch.FalseTarget);
+				Jump(Opcode.Jump, branch.TrueTarget);
+				break;
+			case IrTerminator.Return ret:
+				if (ret.Value is not { } value)
+				{
+					Write(Opcode.ReturnVoid);
+
+					return;
+				}
+
+				Load(value);
+				Write(Opcode.Return);
+				break;
+			default:
+				throw new InvalidOperationException("Unsupported IR terminator.");
+		}
+	}
+
+	private void Push(PrimitiveType type, ulong bits)
+	{
+		Write(Opcode.PushConstant);
+		writer.Write((byte)type);
+		writer.Write(bits);
+	}
+
+	private void Load(IrSlot slot)
+	{
+		Write(Opcode.LoadLocal);
+		writer.Write(checked((ushort)slot.Index));
+	}
+
+	private void Store(IrSlot slot)
+	{
+		Write(Opcode.StoreLocal);
+		writer.Write(checked((ushort)slot.Index));
+	}
+
+	private void Jump(Opcode opcode, int block)
+	{
+		Write(opcode);
+		jumps.Add((writer.BaseStream.Position, block));
+		writer.Write(0u);
+	}
+
+	private void Write(Opcode opcode) => writer.Write((byte)opcode);
+}

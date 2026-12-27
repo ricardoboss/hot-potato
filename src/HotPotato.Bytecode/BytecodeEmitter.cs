@@ -1,0 +1,42 @@
+using System.Text;
+using HotPotato.Compiler.Ir;
+
+namespace HotPotato.Bytecode;
+
+public static class BytecodeEmitter
+{
+	public static BytecodeImage Emit(IrProgram program)
+	{
+		using var image = new MemoryStream();
+		using var output = new BinaryWriter(image, Encoding.UTF8, leaveOpen: true);
+		var functions = program.Functions.Select((function, index) => (function.Name, index)).ToDictionary(pair => pair.Name, pair => pair.index, StringComparer.Ordinal);
+		var globals = program.Globals.ToDictionary(global => global.Name, StringComparer.Ordinal);
+		List<BytecodeSourceLocation> sourceMap = [];
+
+		output.Write(BytecodeFormat.Magic);
+		output.Write(BytecodeFormat.Version);
+		output.Write(checked((ushort)program.Functions.Count));
+
+		for (var index = 0; index < program.Functions.Count; index++)
+		{
+			var function = program.Functions[index];
+			var name = Encoding.UTF8.GetBytes(function.Name);
+			output.Write(checked((ushort)name.Length));
+			output.Write(name);
+			output.Write((byte)function.ReturnType);
+			output.Write(checked((ushort)function.Parameters.Count));
+			output.Write(checked((ushort)function.Slots.Count));
+
+			foreach (var slot in function.Slots)
+				output.Write((byte)slot.Type);
+
+			using var code = new MemoryStream();
+			using var writer = new BinaryWriter(code, Encoding.UTF8, leaveOpen: true);
+			new FunctionEmitter(writer, functions, globals, index, sourceMap).Emit(function);
+			output.Write(checked((uint)code.Length));
+			output.Write(code.GetBuffer().AsSpan(0, checked((int)code.Length)));
+		}
+
+		return new(image.ToArray(), sourceMap);
+	}
+}

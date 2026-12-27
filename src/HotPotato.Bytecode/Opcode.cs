@@ -1,0 +1,15 @@
+namespace HotPotato.Bytecode;
+
+public enum Opcode : byte
+{
+	PushConstant = 1,
+	LoadLocal = 2,
+	StoreLocal = 3,
+	Convert = 4,
+	Binary = 5,
+	Call = 6,
+	Jump = 7,
+	BranchFalse = 8,
+	Return = 9,
+	ReturnVoid = 10,
+}

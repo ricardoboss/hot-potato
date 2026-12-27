@@ -1,0 +1,27 @@
+public u8 Add(u8 a, u8 b) {
+    return a + b;
+}
+
+public i32 Difference(i32 a, i32 b) {
+    return a - b;
+}
+
+public i64 Widen(i8 value) {
+    return value;
+}
+
+public u8 Narrow(u32 value) {
+    return (u8)value;
+}
+
+public u32 Increment(u32 value) {
+    return value + 1;
+}
+
+public u32 TwiceIncrement(u32 value) {
+    return Increment(Increment(value));
+}
+
+public u32 Divide(u32 a, u32 b) {
+    return a / b;
+}

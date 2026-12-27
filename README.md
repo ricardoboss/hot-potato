@@ -13,7 +13,7 @@ A live-programmable embedded runtime, compiler, and development workflow for a m
 
 Initial target: LILYGO T5 V2.4 Q299-A with DEPG0213BN black/white e-paper panel (250 × 122 landscape), ESP32-D0WD-V3 revision 3.1, and microSD slot. Resource and power budgets must be measured on the target hardware.
 
-## Building the syntax toolchain
+## Building the toolchain
 
 Install the .NET 11 SDK and a Java runtime accessible as `java`. From the repository root:
 
@@ -26,12 +26,14 @@ The first build downloads the pinned ANTLR generator into the grammar project's 
 
 - `src/HotPotato.Grammar`: declarative ANTLR grammar and automatically generated code.
 - `src/HotPotato.Syntax`: source spans, tokens, diagnostics, parse service, grammar-level syntax tree and syntax-only AST independent of generated ANTLR types.
-- `src/HotPotato.Compiler`: initial primitive-type semantic analysis, typed control-flow IR, and compile-time constant evaluation.
-- `src/HotPotato.Tooling`: reusable syntax and IR inspection and Mermaid serialization.
+- `src/HotPotato.Compiler`: primitive-type semantic analysis, typed control-flow IR, and compile-time constant evaluation.
+- src/HotPotato.Bytecode: typed IR emission, statically linked bytecode, and host source maps.
+- src/HotPotato.Tooling: reusable syntax and IR inspection and Mermaid serialization.
 - `src/HotPotato.Cli`: command-line arguments and terminal rendering using System.CommandLine and Spectre.Console.
 - `tests/HotPotato.Syntax.Tests`: tests discovering every `.hp` example and negative fixtures in `Failures/`; each invalid source requires a `.hp.diagnostics.json` sidecar with exact diagnostic code, message, line, column and span length.
 - `tests/HotPotato.Compiler.Tests`: typed IR, numeric conversions, compile-time constants and semantic failure cases.
-- `tests/HotPotato.Tooling.Tests`: Mermaid generation, URL round-trip and example formatter tests.
+- 	ests/HotPotato.Bytecode.Tests: bytecode encoding, determinism and instruction targets.
+- 	ests/HotPotato.Tooling.Tests: Mermaid generation, URL round-trip and example formatter tests.
 - `tests/HotPotato.Cli.Tests`: integration tests invoking the actual CLI and validating output, errors, and explicit file formatting.
 
 ### Inspecting source
@@ -49,9 +51,31 @@ dotnet run --project src/HotPotato.Cli -- format examples/basics/Fibonacci.hp
 dotnet run --project src/HotPotato.Cli -- format examples/basics/Fibonacci.hp --check
 ```
 
-The `parse` command displays the grammar-level syntax tree; `ast` displays the abstract syntax tree without punctuation or expression-precedence scaffolding. It is syntax-only, not a bound or typed semantic model. Mermaid URLs are generated locally; opening a link can disclose source information to the external viewer. Lexical inspection and highlighting do not require a successful parse. Syntax diagnostics identify the file, line and column, include a source snippet, and use stderr. The initial formatter preserves tokens, comments, and existing line breaks while normalizing horizontal whitespace and four-space indentation. It previews by default; `--check` reports whether a file needs changes, and `--write` explicitly updates it. Invalid syntax is never rewritten. Native AOT publication has been verified on Windows x64; publish for the intended host platform.
+The `parse` command displays the grammar-level syntax tree; `ast` displays the abstract syntax tree without punctuation or expression-precedence scaffolding. It is syntax-only, not a bound or typed semantic model. Mermaid URLs are generated locally; opening a link can disclose source information to the external viewer. Lexical inspection and highlighting do not require a successful parse. Syntax diagnostics use stderr and include a syntax-highlighted source snippet with marked ranges and the source path. The formatter preserves tokens, comments, and existing line breaks while normalizing horizontal whitespace and four-space indentation. It previews by default; `--check` reports whether a file needs changes, and `--write` explicitly updates it. Invalid syntax is never rewritten. Native AOT publication has been verified on Windows x64; publish for the intended host platform.
 
-The basic V1 grammar baseline is accepted (2026-12-27). All 16 examples parse and lower to the syntax-only AST; 215 Release tests pass, and the Windows x64 Native AOT CLI processes all examples. Further syntax additions are driven by concrete compiler and runtime requirements, not speculative language expansion. The initial compiler can lower the Fibonacci example to typed local-slot IR, reject supported semantic failure cases and evaluate its global constant to 55. The `ir` command inspects this intermediate representation. Unsupported language features produce explicit diagnostics; comprehensive ownership/effect analysis, bytecode, runtime, manifests, native bindings and deployment remain implementation work. Successful parsing is not successful compilation or execution.
+The basic V1 grammar baseline is accepted (2026-12-27). All 16 examples parse and lower to the syntax-only AST; 215 Release tests pass, and the Windows x64 Native AOT CLI processes all examples. Further syntax additions are driven by concrete compiler and runtime requirements, not speculative language expansion. The compiler can lower the Fibonacci example to typed local-slot IR, reject supported semantic failure cases and evaluate its global constant to 55. The `ir` command inspects this intermediate representation. Unsupported language features produce explicit diagnostics; comprehensive ownership/effect analysis, component runtime, manifests, native bindings and ESP32 deployment remain implementation work. Successful parsing is not successful compilation or execution.
+
+### Compiling and running bytecode
+
+Build the portable C++20 VM using CMake and a native C++ compiler, then compile and run an example:
+
+```sh
+cmake -S runtime -B runtime/bin/host
+cmake --build runtime/bin/host --config Release
+dotnet run --project src/HotPotato.Cli -c Release -- compile examples/basics/Fibonacci.hp --output runtime/bin/host/Fibonacci.hpbc
+```
+
+On Windows with the Visual Studio generator:
+
+```powershell
+runtime/bin/host/Release/hotpotato-vm.exe runtime/bin/host/Fibonacci.hpbc Fibonacci 10
+```
+
+With a single-configuration Unix generator, the executable is `runtime/bin/host/hotpotato-vm`.
+
+The result is `55`. Use `ctest --test-dir runtime/bin/host -C Release --output-on-failure` for VM unit tests and compiler-to-VM checks, including invalid images, checked overflow, conversions, and function calls. See the [bytecode format](docs/bytecode.md).
+
+The native VM executes the scalar subset of Hot Potato. It is not yet integrated with ESP32 firmware, native libraries or the component lifecycle; those remain separate runtime and deployment work.
 
 ## Architecture decisions
 

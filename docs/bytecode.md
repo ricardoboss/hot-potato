@@ -1,0 +1,45 @@
+# Bytecode format
+
+Bytecode uses little-endian fixed-width integers. The compiler emits a self-contained statically linked image; the portable VM loads and validates the image before executing it. This format is an active implementation contract, not a promise of future binary compatibility.
+
+## Image
+
+| Field | Encoding |
+| --- | --- |
+| Magic | Four ASCII bytes: HPBC |
+| Format version | u16 (1) |
+| Function count | u16 |
+
+Each function appears in index order:
+
+| Field | Encoding |
+| --- | --- |
+| Name | u16 byte count, then UTF-8 bytes |
+| Return type | u8 type ID |
+| Parameter count | u16 |
+| Local slot count | u16, including parameters first |
+| Slot types | One u8 type ID per slot |
+| Instruction bytes | u32 byte count, then instruction bytes |
+
+Type IDs: void=0, bool=1, i8=2, i16=3, i32=4, i64=5, u8=6, u16=7, u32=8, u64=9. Scalar stack and local values are canonical 64-bit patterns: signed values are sign-extended, unsigned values zero-extended, and bool is 0 or 1.
+
+## Instructions
+
+| Opcode | Mnemonic | Operands | Stack behavior |
+| --- | --- | --- | --- |
+| 1 | push.constant | type u8, bits u64 | Push constant |
+| 2 | load.local | slot u16 | Push slot |
+| 3 | store.local | slot u16 | Pop into slot |
+| 4 | convert | source type u8, target type u8 | Pop, check, push converted value |
+| 5 | binary | operator u8, operand type u8 | Pop right, pop left, push result |
+| 6 | call | function index u16 | Pop arguments, push result unless void |
+| 7 | jump | byte offset u32 | Jump within current function |
+| 8 | branch.false | byte offset u32 | Pop bool; jump if false |
+| 9 | return | none | Return a value |
+| 10 | return.void | none | Return without value |
+
+Binary operator IDs: add=0, subtract=1, multiply=2, divide=3, remainder=4, equal=5, not equal=6, less=7, less or equal=8, greater=9, greater or equal=10. Comparisons produce bool. Arithmetic and narrowing conversions fault on overflow; division and remainder fault on zero divisors. Branch offsets are absolute relative to the beginning of the function's instruction bytes and must identify instruction boundaries.
+
+The loader rejects malformed image boundaries, invalid type IDs, unknown instructions, out-of-range references and non-instruction branch targets. It is not a full ownership or control-flow verifier; the compiler is trusted. The runtime checks stack/storage limits, argument and return values, arithmetic, conversions, and instruction budget. Source locations are retained by the emitter in a separate host-side map; the executable image does not carry source text or effect metadata.
+
+The PC runner reports faults with function name and instruction byte offset. The core is independent of host I/O and suitable for integration with a target adapter; ESP32 deployment, application lifecycle, and allocation budgets still require implementation and measurement.
