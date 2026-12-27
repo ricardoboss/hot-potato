@@ -51,14 +51,14 @@ fn deployed_image_replacement_is_atomic() {
 	let mut deployment = Deployment::default();
 	assert!(deployment.handle(INVOKE, b"F".to_vec()).is_err());
 	assert!(deployment.handle(UPLOAD, IMAGE.to_vec()).is_ok());
-	assert_eq!(deployment.handle(INVOKE, b"F".to_vec()).unwrap(), "42");
+	assert_eq!(deployment.handle(INVOKE, b"F".to_vec()).unwrap(), b"42");
 	assert!(deployment.handle(UPLOAD, b"invalid".to_vec()).is_err());
-	assert_eq!(deployment.handle(INVOKE, b"F".to_vec()).unwrap(), "42");
+	assert_eq!(deployment.handle(INVOKE, b"F".to_vec()).unwrap(), b"42");
 
 	let mut second = IMAGE;
 	second[22] = 9;
 	assert!(deployment.handle(UPLOAD, second.to_vec()).is_ok());
-	assert_eq!(deployment.handle(INVOKE, b"F".to_vec()).unwrap(), "9");
+	assert_eq!(deployment.handle(INVOKE, b"F".to_vec()).unwrap(), b"9");
 }
 
 #[test]
@@ -83,6 +83,15 @@ fn runtime_advertises_product_and_bytecode_versions() {
 
 	let response = Deployment::default().handle(PING, Vec::new()).unwrap();
 
-	assert!(response.contains(&format!("runtime {}", hotpotato_vm::product_version())));
-	assert!(response.contains(&format!("bytecode {}", hotpotato_vm::BYTECODE_VERSION)));
+	let version = hotpotato_vm::product_version().as_bytes();
+	let len = u16::from_le_bytes(response[..2].try_into().unwrap()) as usize;
+	assert_eq!(len, version.len());
+	assert_eq!(&response[2..2 + len], version);
+	assert_eq!(response[2 + len], 1);
+	assert_eq!(
+		&response[3 + len..5 + len],
+		&hotpotato_vm::BYTECODE_VERSION.to_le_bytes()
+	);
+	assert_eq!(response[5 + len], 1);
+	assert_eq!(&response[6 + len..], &(32 * 1024u32).to_le_bytes());
 }

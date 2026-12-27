@@ -12,6 +12,8 @@ public sealed class CompletionTests
 	[TestCase("device li", "list")]
 	[TestCase("device setup --po", "--port")]
 	[TestCase("upload --tr", "--trace-protocol")]
+	[TestCase("upload --fu", "--full")]
+	[TestCase("watch --fu", "--full")]
 	[TestCase("watch --tr", "--trace-protocol")]
 	[TestCase("invoke --tr", "--trace-protocol")]
 	[TestCase("run --", "--help")]

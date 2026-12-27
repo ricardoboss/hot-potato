@@ -17,9 +17,9 @@ The `hotpotato` executable is the main development tool. Run `hotpotato help` or
 | `run FILE FUNCTION [ARGS...]` | Compile source or run existing bytecode on the local VM. |
 | `device list` | List USB serial board candidates without opening them. |
 | `device setup [--port PORT]` | Install the resident runtime on the selected board. |
-| `upload FILE [--port PORT]` | Compile source or upload an existing HPBC image into device RAM. |
+| `upload FILE [--port PORT] [--full]` | Compile source or upload an existing HPBC image into device RAM. |
 | `invoke NAME [ARGS...] [--port PORT]` | Invoke a named function in the active device application. |
-| `watch FILE [--port PORT] [--invoke NAME] [--arg VALUE]` | Compile and upload on save; optionally invoke a function. |
+| `watch FILE [--port PORT] [--full] [--invoke NAME] [--arg VALUE]` | Compile and upload on save; optionally invoke a function. |
 
 ## Syntax inspection
 
@@ -64,7 +64,7 @@ hotpotato invoke Fibonacci 10 --trace-protocol
 hotpotato watch Fibonacci.hp --invoke Fibonacci --arg 10 --trace-protocol
 ```
 
-Trace output on stderr shows direction, message type, decoded data and response time (for example, `→ Upload: 260 bytes (bytecode v1)`). The first upload negotiates runtime capabilities; subsequent uploads on the same connection reuse them. Every image must be compatible.
+Trace output on stderr shows direction, message type, decoded data and response time (for example, `→ Upload: 260 bytes (bytecode v1)` or `→ Patch: 83 bytes → 260 bytes`). The first upload negotiates runtime capabilities; subsequent uploads on the same connection reuse them. Every image must be compatible.
 
 ## Watch and upload on save
 
@@ -72,7 +72,7 @@ Trace output on stderr shows direction, message type, decoded data and response 
 hotpotato watch Fibonacci.hp --invoke Fibonacci --arg 10
 ```
 
-The command compiles on each save and uploads successful builds. A failed build retains the previous application. Repeat --arg for multiple function arguments. Invoke or upload from another terminal while watch runs; runtime commands share the per-device connection. Stop watch with Ctrl+C. Device setup requires exclusive access.
+The command compiles on each save. Uploads send the smallest available transfer on a shared connection; unchanged bytecode sends nothing. Use --full to force a complete transfer. A failed build retains the previous application. Repeat --arg for multiple function arguments. Invoke or upload from another terminal while watch runs; runtime commands share the per-device connection. Stop watch with Ctrl+C. Device setup requires exclusive access.
 
 ## Diagnostics
 

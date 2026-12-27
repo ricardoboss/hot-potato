@@ -21,4 +21,4 @@ A physical ESP32 run demonstrated 240 ms for compilation and upload of a 260-byt
 
 ## Next steps
 
-Planned: offline target manifests, incremental compilation, differential Debug uploads, flash persistence and component reload. Before event scheduling, introduce full-duplex framed messages with correlated responses and unsolicited device notifications. Wi-Fi can reuse the logical protocol. The full wire contract is in `docs/deployment-protocol.md`.
+Debug transfers use a binary patch when it is smaller than the full image. The device reconstructs and validates the complete replacement before activation. Planned: offline target manifests, incremental compilation, flash persistence and component reload. Before event scheduling, introduce full-duplex framed messages with correlated responses and unsolicited device notifications. Wi-Fi can reuse the logical protocol. The full wire contract is in `docs/deployment-protocol.md`.

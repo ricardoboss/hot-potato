@@ -40,7 +40,7 @@ hotpotato invoke Fibonacci 10 --trace-protocol
 hotpotato watch Fibonacci.hp --invoke Fibonacci --arg 10 --trace-protocol
 ```
 
-One recognized USB serial candidate is selected automatically; if several qualify, choose one or pass --port COM3 explicitly. On save, watch uploads successful builds. Invoke or upload from another terminal without stopping watch. Device setup needs exclusive access. Press Ctrl+C to stop watch.
+One recognized USB serial candidate is selected automatically; if several qualify, choose one or pass --port COM3 explicitly. On save, watch uploads successful builds using the smallest available transfer. Use --full to force a complete transfer. Invoke or upload from another terminal without stopping watch. Device setup needs exclusive access. Press Ctrl+C to stop watch.
 
 ## Build a distribution (contributors)
 

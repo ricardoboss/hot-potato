@@ -73,11 +73,16 @@ finally { Pop-Location }
 
 # Retain required license notices, but no guides or example source in the payload.
 $notices = Join-Path $payload 'THIRD-PARTY-NOTICES.txt'
-$metadata = cargo metadata --manifest-path (Join-Path $root 'runtime/flasher/Cargo.toml') --format-version 1 --filter-platform x86_64-pc-windows-msvc --locked | ConvertFrom-Json
-if ($LASTEXITCODE -ne 0) { throw 'Could not determine flasher dependencies.' }
-$resolved = @($metadata.resolve.nodes.id)
-foreach ($package in $metadata.packages) {
-	if (!$package.source -or $resolved -notcontains $package.id) { continue }
+$packages = @{}
+foreach ($manifest in 'runtime/flasher/Cargo.toml', 'runtime/Cargo.toml') {
+	$metadata = cargo metadata --manifest-path (Join-Path $root $manifest) --format-version 1 --filter-platform x86_64-pc-windows-msvc --locked | ConvertFrom-Json
+	if ($LASTEXITCODE -ne 0) { throw "Could not determine dependencies of $manifest." }
+	$resolved = @($metadata.resolve.nodes.id)
+	foreach ($package in $metadata.packages) {
+		if ($package.source -and $resolved -contains $package.id) { $packages[$package.id] = $package }
+	}
+}
+foreach ($package in ($packages.Values | Sort-Object name, version)) {
 	$packageDirectory = Split-Path -Parent $package.manifest_path
 	$licenses = @(Get-ChildItem -LiteralPath $packageDirectory -File | Where-Object Name -Match '^(LICENSE|COPYING|NOTICE)([._-]|$)')
 	foreach ($license in $licenses) {

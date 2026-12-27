@@ -1,33 +1,36 @@
 using System.Buffers.Binary;
-using System.Globalization;
+using System.Text;
 
 namespace HotPotato.Tooling;
 
-public sealed record RuntimeCapabilities(string ProductVersion, IReadOnlyList<ushort> BytecodeVersions, int MaxImageBytes)
+public sealed record RuntimeCapabilities(string ProductVersion, IReadOnlyList<ushort> BytecodeVersions, int MaxImageBytes, byte PatchVersion)
 {
-	public static RuntimeCapabilities Parse(string response)
+	public static RuntimeCapabilities Decode(byte[] payload)
 	{
-		var fields = response.Split("; ", StringSplitOptions.None);
-		if (fields.Length != 4 || fields[0] != "Hot Potato" || !fields[1].StartsWith("runtime ", StringComparison.Ordinal) ||
-			!fields[2].StartsWith("bytecode ", StringComparison.Ordinal) || !fields[3].StartsWith("max image ", StringComparison.Ordinal) ||
-			!fields[3].EndsWith(" bytes", StringComparison.Ordinal))
-			throw new IOException("The runtime does not advertise bytecode compatibility. Install the matching resident runtime before uploading.");
-
-		var version = fields[1]["runtime ".Length..];
-		var accepted = fields[2]["bytecode ".Length..].Split(',');
-		List<ushort> versions = [];
-		foreach (var item in accepted)
+		try
 		{
-			if (!ushort.TryParse(item, NumberStyles.None, CultureInfo.InvariantCulture, out var number) || number == 0)
-				throw new IOException("The runtime returned an invalid bytecode version.");
+			var encoding = new UTF8Encoding(false, true);
+			using var reader = new BinaryReader(new MemoryStream(payload), encoding);
+			var versionLength = reader.ReadUInt16();
+			var version = encoding.GetString(reader.ReadBytes(versionLength));
+			var count = reader.ReadByte();
 
-			versions.Add(number);
+			List<ushort> versions = [];
+			for (var i = 0; i < count; i++)
+				versions.Add(reader.ReadUInt16());
+
+			var patch = reader.ReadByte();
+			var max = reader.ReadUInt32();
+			if (version.Length == 0 || count == 0 || versions.Contains((ushort)0) || patch == 0 || max == 0 ||
+				max > int.MaxValue || reader.BaseStream.Position != reader.BaseStream.Length)
+				throw new IOException("The runtime returned invalid capabilities.");
+
+			return new(version, versions, (int)max, patch);
 		}
-
-		if (version.Length == 0 || !int.TryParse(fields[3]["max image ".Length..^" bytes".Length], NumberStyles.None, CultureInfo.InvariantCulture, out var max) || max <= 0)
-			throw new IOException("The runtime returned invalid capabilities.");
-
-		return new(version, versions, max);
+		catch (Exception exception) when (exception is EndOfStreamException or DecoderFallbackException)
+		{
+			throw new IOException("The runtime returned invalid capabilities. Install the matching resident runtime before uploading.", exception);
+		}
 	}
 
 	public void ValidateImage(ReadOnlySpan<byte> image)

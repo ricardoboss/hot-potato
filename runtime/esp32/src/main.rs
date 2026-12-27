@@ -28,42 +28,41 @@ fn main() {
 		bytes[..4].copy_from_slice(&magic);
 
 		if serial.read_exact(&mut bytes[4..]).is_err() {
-			respond(&mut serial, ERROR, "incomplete header");
+			respond(&mut serial, ERROR, b"incomplete header");
 			continue;
 		}
 
 		let Some(header) = FrameHeader::decode(&bytes) else {
-			respond(&mut serial, ERROR, "invalid frame header");
+			respond(&mut serial, ERROR, b"invalid frame header");
 			continue;
 		};
 		let mut payload = Vec::new();
 
 		if payload.try_reserve_exact(header.length).is_err() {
-			respond(&mut serial, ERROR, "out of memory");
+			respond(&mut serial, ERROR, b"out of memory");
 			continue;
 		}
 
 		payload.resize(header.length, 0);
 
 		if serial.read_exact(&mut payload).is_err() {
-			respond(&mut serial, ERROR, "incomplete payload");
+			respond(&mut serial, ERROR, b"incomplete payload");
 			continue;
 		}
 
 		if !header.verify(&payload) {
-			respond(&mut serial, ERROR, "invalid checksum");
+			respond(&mut serial, ERROR, b"invalid checksum");
 			continue;
 		}
 
 		match deployment.handle(header.command, payload) {
 			Ok(message) => respond(&mut serial, SUCCESS, &message),
-			Err(message) => respond(&mut serial, ERROR, &message),
+			Err(error) => respond(&mut serial, error.status(), error.message().as_bytes()),
 		}
 	}
 }
 
-fn respond(serial: &mut Uart, command: u8, message: &str) {
-	let payload = message.as_bytes();
+fn respond(serial: &mut Uart, command: u8, payload: &[u8]) {
 	let header = FrameHeader::new(command, payload).encode();
 
 	if serial.write_all(&header).is_ok() {

@@ -2,7 +2,12 @@ use alloc::{format, string::String, vec::Vec};
 
 use crate::{ExecutionLimits, Program, ScalarType, execute};
 
+mod capabilities;
+mod deployment_error;
 mod frame_header;
+mod patch;
+
+pub use deployment_error::DeploymentError;
 
 pub use frame_header::FrameHeader;
 
@@ -10,29 +15,40 @@ pub const MAX_PAYLOAD: usize = 32 * 1024;
 pub const UPLOAD: u8 = 1;
 pub const INVOKE: u8 = 2;
 pub const PING: u8 = 3;
+pub const PATCH: u8 = 4;
 pub const SUCCESS: u8 = 128;
+pub const BASE_MISMATCH: u8 = 129;
 pub const ERROR: u8 = 255;
 
 #[derive(Default)]
 pub struct Deployment {
 	image: Vec<u8>,
+	image_hash: [u8; 32],
 }
 
 impl Deployment {
-	pub fn handle(&mut self, command: u8, payload: Vec<u8>) -> Result<String, String> {
+	pub fn handle(&mut self, command: u8, payload: Vec<u8>) -> Result<Vec<u8>, DeploymentError> {
 		match command {
 			UPLOAD => {
 				Program::load(&payload)?;
+				self.image_hash = patch::fingerprint(&payload);
 				self.image = payload;
 
-				Ok(format!("Uploaded {} bytes", self.image.len()))
+				Ok(format!("Uploaded {} bytes", self.image.len()).into_bytes())
 			},
-			INVOKE => self.invoke(&payload),
-			PING if payload.is_empty() => Ok(format!(
-				"Hot Potato; runtime {}; bytecode {}; max image {MAX_PAYLOAD} bytes",
-				crate::product_version(),
-				crate::BYTECODE_VERSION
-			)),
+			PATCH => {
+				let (image, hash) = patch::reconstruct(&self.image, &self.image_hash, &payload)?;
+				Program::load(&image)?;
+				self.image = image;
+				self.image_hash = hash;
+
+				Ok(format!("Uploaded {}-byte patch", payload.len()).into_bytes())
+			},
+			INVOKE => self
+				.invoke(&payload)
+				.map(String::into_bytes)
+				.map_err(Into::into),
+			PING if payload.is_empty() => capabilities::encode().map_err(Into::into),
 			_ => Err("invalid command".into()),
 		}
 	}

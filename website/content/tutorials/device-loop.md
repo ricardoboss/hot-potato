@@ -46,5 +46,5 @@ Introduce a syntax error into `Answer.hp` and try to upload it. The compiler rep
 A measured Windows x64 Native AOT run compiled and uploaded the 260-byte Fibonacci image in 240 ms and invoked it in 53 ms. Device, host and program size will affect your measurements.
 
 :::note
-Differential uploads and component-level state preservation are planned. Watch mode currently replaces the complete application image after a successful compilation.
+Watch transfers a binary patch when it is smaller than the full image and validates a complete replacement before activation. Component-level state preservation is planned.
 :::

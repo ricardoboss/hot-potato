@@ -15,7 +15,7 @@ Development host                  ESP32
                                    └──────────────────────────┘
 ```
 
-The same dependency-free, memory-safe Rust VM core runs on the PC and the ESP32. The device adapter provides UART transport through ESP-IDF. The VM validates structural bytecode, checks integer operations and enforces instruction, stack and call-depth budgets.
+The same memory-safe Rust VM core runs on the PC and the ESP32. The device adapter provides UART transport through ESP-IDF. The VM validates structural bytecode, checks integer operations and enforces instruction, stack and call-depth budgets.
 
 ## Stack machine
 
@@ -35,7 +35,7 @@ Events carry typed data. Hot Potato handlers execute serially and must be nonblo
 
 ## Planned deployment and hot reload
 
-- Debug defaults to volatile RAM and supports planned differential uploads and fine-grained code versioning.
+- Debug defaults to volatile RAM. Binary delta uploads are supported; fine-grained code versioning and component-aware hot reload are planned.
 - Release defaults to flash, without hot-reload version machinery.
 - Developers may opt into flash for Debug.
 - Native libraries and firmware remain installed between application updates.

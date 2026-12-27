@@ -12,6 +12,7 @@ internal sealed class SerialDeployment : IDisposable
 	private static readonly byte[] Magic = "HPD1"u8.ToArray();
 	private readonly SerialPort port;
 	private RuntimeCapabilities? capabilities;
+	private byte[]? previousImage;
 
 	public SerialDeployment(string name)
 	{
@@ -25,15 +26,54 @@ internal sealed class SerialDeployment : IDisposable
 		port.Open();
 	}
 
-	public string Upload(byte[] image, Action<string, string, string, long?>? trace = null)
+	public string Upload(byte[] image, bool full = false, Action<string, string, string, long?>? trace = null)
 	{
-		capabilities ??= RuntimeCapabilities.Parse(Request(3, [], trace));
+		capabilities ??= RuntimeCapabilities.Decode(RequestBytes(3, [], trace));
 		capabilities.ValidateImage(image);
 
-		return Request(1, image, trace);
+		try
+		{
+			if (!full && previousImage is { } previous)
+			{
+				if (previous.AsSpan().SequenceEqual(image))
+					return "Unchanged";
+
+				if (capabilities.PatchVersion == ImageDelta.Version)
+				{
+					var patch = ImageDelta.Create(previous, image);
+					if (patch.Length < image.Length)
+					{
+						try
+						{
+							var result = Request(4, patch, trace);
+							previousImage = image;
+
+							return result;
+						}
+						catch (PatchBaseMismatchException)
+						{
+							previousImage = null;
+						}
+					}
+				}
+			}
+
+			var confirmation = Request(1, image, trace);
+			previousImage = image;
+
+			return confirmation;
+		}
+		catch
+		{
+			previousImage = null;
+			throw;
+		}
 	}
 
-	public string Request(byte command, byte[] payload, Action<string, string, string, long?>? trace = null)
+	public string Request(byte command, byte[] payload, Action<string, string, string, long?>? trace = null) =>
+		Encoding.UTF8.GetString(RequestBytes(command, payload, trace));
+
+	private byte[] RequestBytes(byte command, byte[] payload, Action<string, string, string, long?>? trace)
 	{
 		if (payload.Length > MaxPayload)
 		{
@@ -75,15 +115,15 @@ internal sealed class SerialDeployment : IDisposable
 			throw new IOException("Invalid response checksum.");
 		}
 
-		var message = Encoding.UTF8.GetString(response);
 		if (trace is not null)
-			ProtocolTrace.Response(command, header[4], message, stopwatch.ElapsedMilliseconds, trace);
+			ProtocolTrace.Response(command, header[4], response, stopwatch.ElapsedMilliseconds, trace);
 
 
 		return header[4] switch
 		{
-			128 => message,
-			255 => throw new IOException(message),
+			128 => response,
+			129 => throw new PatchBaseMismatchException(Encoding.UTF8.GetString(response)),
+			255 => throw new IOException(Encoding.UTF8.GetString(response)),
 			_ => throw new IOException("Invalid response status."),
 		};
 	}

@@ -8,43 +8,46 @@ internal static class ProtocolTrace
 {
 	public static void Request(byte command, byte[] payload, Action<string, string, string, long?>? emit = null)
 	{
-		var name = command switch { 1 => "Upload", 2 => "Invoke", 3 => "Ping", _ => $"Unknown ({command})", };
+		var name = command switch { 1 => "Upload", 2 => "Invoke", 3 => "Ping", 4 => "Patch", _ => $"Unknown ({command})", };
 		var details = command switch
 		{
 			1 when payload.Length >= 6 => $"{payload.Length} bytes (bytecode v{BinaryPrimitives.ReadUInt16LittleEndian(payload.AsSpan(4))})",
 			1 => $"{payload.Length} bytes",
 			2 => Invocation(payload),
+			4 when payload.Length >= ImageDelta.HeaderSize => $"{payload.Length} bytes → {BinaryPrimitives.ReadUInt16LittleEndian(payload.AsSpan(65))} bytes",
 			_ => "",
 		};
 
 		(emit ?? CliFeedback.Trace)("→", Message(name, details), "aqua", null);
 	}
 
-	public static void Response(byte command, byte status, string message, long elapsed, Action<string, string, string, long?>? emit = null)
+	public static void Response(byte command, byte status, byte[] payload, long elapsed, Action<string, string, string, long?>? emit = null)
 	{
-		var name = status switch { 128 => "Success", 255 => "Error", _ => $"Unknown ({status})", };
+		var name = status switch { 128 => "Success", 129 => "Base mismatch", 255 => "Error", _ => $"Unknown ({status})", };
 		var details = (command, status) switch
 		{
-			(1, 128) => "",
-			(3, 128) => Capabilities(message),
-			_ => message,
+			(1 or 4, 128) => "",
+			(3, 128) => Capabilities(payload),
+			_ => Encoding.UTF8.GetString(payload),
 		};
 
 		(emit ?? CliFeedback.Trace)("←", Message(name, details), status == 128 ? "green" : "red", elapsed);
 	}
 
-	private static string Capabilities(string message)
+	private static string Capabilities(byte[] payload)
 	{
 		try
 		{
-			var capabilities = RuntimeCapabilities.Parse(message);
+			var capabilities = RuntimeCapabilities.Decode(payload);
 			var versions = string.Join(", ", capabilities.BytecodeVersions.Select(version => $"v{version}"));
 
-			return $"Runtime {capabilities.ProductVersion}; bytecode {versions}; max image {capabilities.MaxImageBytes} bytes";
+			var patch = $"; patch v{capabilities.PatchVersion}";
+
+			return $"Runtime {capabilities.ProductVersion}; bytecode {versions}{patch}; max image {capabilities.MaxImageBytes} bytes";
 		}
 		catch (IOException)
 		{
-			return message;
+			return "Invalid runtime capabilities";
 		}
 	}
 

@@ -17,19 +17,21 @@ internal static class WatchCommand
 		var port = DeviceDiscovery.PortOption();
 		var function = new Option<string?>("--invoke") { Description = "Function to invoke after a successful upload", };
 		var arguments = new Option<string[]>("--arg") { Description = "Arguments for the function (repeat for multiple values)", Arity = ArgumentArity.ZeroOrMore, };
+		var full = new Option<bool>("--full") { Description = "Send the complete image on each successful build", };
 		var trace = new Option<bool>("--trace-protocol") { Description = "Print decoded protocol requests and responses", };
 		var command = new Command("watch", "Compile and safely replace a device application on save");
 		command.Arguments.Add(file);
 		command.Options.Add(port);
 		command.Options.Add(trace);
+		command.Options.Add(full);
 		command.Options.Add(function);
 		command.Options.Add(arguments);
-		command.SetAction((result, cancellationToken) => Watch(result.GetValue(file)!, result.GetValue(port), result.GetValue(function), result.GetValue(arguments) ?? [], result.GetValue(trace), cancellationToken));
+		command.SetAction((result, cancellationToken) => Watch(result.GetValue(file)!, result.GetValue(port), result.GetValue(function), result.GetValue(arguments) ?? [], result.GetValue(trace), result.GetValue(full), cancellationToken));
 
 		return command;
 	}
 
-	private static async Task<int> Watch(string file, string? requestedPort, string? function, string[] arguments, bool trace, CancellationToken cancellationToken)
+	private static async Task<int> Watch(string file, string? requestedPort, string? function, string[] arguments, bool trace, bool full, CancellationToken cancellationToken)
 	{
 		if (!File.Exists(file) || !Path.GetExtension(file).Equals(".hp", StringComparison.OrdinalIgnoreCase))
 		{
@@ -70,7 +72,7 @@ internal static class WatchCommand
 					{
 						var bytes = BytecodeEmitter.Emit(program).Bytes;
 						deployment ??= new(port, trace);
-						CliFeedback.Success($"{deployment.Upload(bytes)} ({stopwatch.ElapsedMilliseconds} ms compile + upload)");
+						CliFeedback.Success($"{deployment.Upload(bytes, full)} ({stopwatch.ElapsedMilliseconds} ms compile + upload)");
 						if (function is not null)
 						{
 							var result = deployment.Invoke(Encoding.UTF8.GetBytes(string.Join('\0', [function, ..arguments])));

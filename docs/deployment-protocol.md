@@ -19,11 +19,38 @@ Immediately after the header, send exactly the declared number of bytes. CRC-32 
 | --- | --- | --- |
 | 1 — Upload | Complete HPBC image | UTF-8 upload confirmation |
 | 2 — Invoke | UTF-8 function name, then zero or more NUL-delimited decimal scalar arguments | UTF-8 result (empty for void) |
-| 3 — Ping | Empty | UTF-8 capability summary: product build version, comma-separated supported bytecode formats, and maximum image size |
+| 3 — Ping | Empty | Binary capability record (see below) |
+| 4 — Patch | Binary delta (see below) | UTF-8 patch confirmation |
 
-Responses use the same framing; 128 means success and 255 means error, with a UTF-8 message. Runtime faults report the function and bytecode offset. No unsolicited application messages are defined.
+Responses use the same framing; 128 means success, 129 means patch base mismatch, and 255 means error, with a binary Ping response or a UTF-8 message for other commands. Runtime faults report the function and bytecode offset. No unsolicited application messages are defined.
 
-The uploader queries Ping before the first upload on a serial connection and caches the advertised capabilities until the connection closes. For example, a response of `Hot Potato; runtime 0.1.0-alpha.2; bytecode 1; max image 32768 bytes` advertises support for HPBC format 1. Compatibility uses the bytecode format in the image header and the explicitly advertised accepted versions, not the product build version. Missing or unrecognized capability responses are rejected.
+The uploader queries Ping before the first upload on a serial connection and caches the advertised capabilities until the connection closes. The capability record is binary, and incomplete or unrecognized records are rejected. Compatibility uses the bytecode format in the image header and the explicitly advertised accepted versions, not the product build version. Missing or unrecognized capability responses are rejected.
+
+## Ping capabilities
+
+| Field | Encoding |
+| --- | --- |
+| Product version length | u16 |
+| Product version | UTF-8 bytes |
+| Supported bytecode version count | u8 |
+| Supported bytecode versions | u16 per version |
+| Patch format version | u8 |
+| Maximum image bytes | u32 |
+
+## Differential patch format
+
+All integers are little-endian. Patch v1 payload:
+
+| Field | Encoding |
+| --- | --- |
+| Patch version | u8 (1) |
+| Base image fingerprint | SHA-256, 32 bytes |
+| Result image fingerprint | SHA-256, 32 bytes |
+| Result image length | u16 |
+| Copy operation | u8 (0), source offset u16, length u16 |
+| Insert operation | u8 (1), length u16, literal bytes |
+
+Copy ranges refer to the unchanged active image. Operations produce the replacement sequentially; the declared result length must not exceed the maximum image size. Verify base fingerprint, all ranges, result fingerprint, and HPBC structure before replacing the active buffer. A base mismatch returns status 129; the host sends the complete image. Reject other invalid patches without activation.
 
 ## Activation and lifecycle
 

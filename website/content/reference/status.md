@@ -22,7 +22,8 @@ Hot Potato is an experimental toolchain. The syntax baseline is broader than the
 | Multi-file projects, dependency resolution, target manifests | Planned |
 | Event scheduling, native jobs and component lifecycle | Planned |
 | Automatic compile and complete RAM-image upload on save | Implemented and tested on hardware |
-| Debug incremental builds, differential reload, flash persistence, Wi-Fi | Planned |
+| Differential binary uploads in RAM | Implemented |
+| Debug incremental builds, component reload, flash persistence, Wi-Fi | Planned |
 
 Check whether a program compiles with `hotpotato compile`.
 

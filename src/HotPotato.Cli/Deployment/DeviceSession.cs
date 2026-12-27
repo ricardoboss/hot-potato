@@ -36,7 +36,7 @@ internal sealed class DeviceSession : IDisposable
 		}
 	}
 
-	public string Upload(byte[] image) => Execute(1, image);
+	public string Upload(byte[] image, bool full = false) => Execute(full ? (byte)3 : (byte)1, image);
 
 	public string Invoke(byte[] arguments) => Execute(2, arguments);
 
@@ -126,7 +126,7 @@ internal sealed class DeviceSession : IDisposable
 		{
 			return operation switch
 			{
-				1 => serial!.Upload(payload, emit),
+				1 or 3 => serial!.Upload(payload, operation == 3, emit),
 				2 => serial!.Request(2, payload, emit),
 				_ => throw new IOException("Unknown session operation."),
 			};
