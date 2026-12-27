@@ -55,6 +55,25 @@ public sealed class GrammarBoundaryTests
         Assert.That(result.Diagnostics.Single().Code, Is.EqualTo("HP1003"));
     }
 
+    [TestCase("a<b>(c)")]
+    [TestCase("a < b > (c)")]
+    public void GenericCallInterpretationDoesNotDependOnWhitespace(string expression)
+    {
+        var result = new HotPotatoParserService().Parse($"i32 F() {{ return {expression}; }}");
+        Assert.That(result.Succeeded, Is.True, string.Join(Environment.NewLine, result.Diagnostics));
+        Assert.That(Descendants(AstBuilder.Build(result)!).Any(node => node.Kind == "call"), Is.True);
+    }
+
+    [Test]
+    public void ParenthesesForceComparisonInterpretation()
+    {
+        var result = new HotPotatoParserService().Parse("bool F() { return (a < b) > (c); }");
+        Assert.That(result.Succeeded, Is.True, string.Join(Environment.NewLine, result.Diagnostics));
+        var comparison = Descendants(AstBuilder.Build(result)!).Single(node => node.Kind == "return").Children.Single();
+        Assert.That(comparison.Value, Is.EqualTo(">"));
+        Assert.That(comparison.Children[0].Value, Is.EqualTo("<"));
+    }
+
     private static IEnumerable<AstNode> Descendants(AstNode node) =>
         new[] { node }.Concat(node.Children.SelectMany(Descendants));
 }
