@@ -77,7 +77,7 @@ internal sealed class SerialDeployment : IDisposable
 
 		var message = Encoding.UTF8.GetString(response);
 		if (trace is not null)
-			ProtocolTrace.Response(header[4], message, stopwatch.ElapsedMilliseconds, trace);
+			ProtocolTrace.Response(command, header[4], message, stopwatch.ElapsedMilliseconds, trace);
 
 
 		return header[4] switch

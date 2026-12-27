@@ -64,7 +64,7 @@ hotpotato invoke Fibonacci 10 --trace-protocol
 hotpotato watch Fibonacci.hp --invoke Fibonacci --arg 10 --trace-protocol
 ```
 
-Trace output on stderr shows direction, message type, decoded data and response time. The first upload negotiates runtime capabilities; subsequent uploads on the same connection reuse them. Every image must be compatible.
+Trace output on stderr shows direction, message type, decoded data and response time (for example, `→ Upload: 260 bytes (bytecode v1)`). The first upload negotiates runtime capabilities; subsequent uploads on the same connection reuse them. Every image must be compatible.
 
 ## Watch and upload on save
 
