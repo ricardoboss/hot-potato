@@ -1,0 +1,18 @@
+/* Warm accent colors, using Starlight's accessible theme primitives. */
+:root {
+	--sl-color-accent-low: #372b17;
+	--sl-color-accent: #d3932b;
+	--sl-color-accent-high: #f9d793;
+	--sl-content-width: 46rem;
+}
+
+:root[data-theme='light'] {
+	--sl-color-accent-low: #fff0cf;
+	--sl-color-accent: #87530c;
+	--sl-color-accent-high: #472b0b;
+}
+
+.hero img {
+	max-width: 15rem;
+	margin-inline: auto;
+}

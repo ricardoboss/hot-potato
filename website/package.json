@@ -1,0 +1,16 @@
+{
+	"name": "hot-potato-docs",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"dev": "astro dev",
+		"build": "astro build",
+		"preview": "astro preview",
+		"check:examples": "node scripts/check-examples.mjs"
+	},
+	"dependencies": {
+		"@astrojs/starlight": "0.43.4",
+		"@astrojs/markdown-remark": "7.3.0",
+		"astro": "7.5.3"
+	}
+}

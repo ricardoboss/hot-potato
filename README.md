@@ -13,6 +13,10 @@ A live-programmable embedded runtime, compiler, and development workflow for a m
 
 Initial target: LILYGO T5 V2.4 Q299-A with DEPG0213BN black/white e-paper panel (250 × 122 landscape), ESP32-D0WD-V3 revision 3.1, and microSD slot. Resource and power budgets must be measured on the target hardware.
 
+## Developer documentation
+
+The [documentation website](website) contains installation guides, runnable tutorials, a language tour, style guidance, CLI reference and runtime architecture. Run `npm ci` then `npm run dev` from the website directory to preview it locally.
+
 ## Building the toolchain
 
 Install the .NET 11 SDK and a Java runtime accessible as `java`. From the repository root:

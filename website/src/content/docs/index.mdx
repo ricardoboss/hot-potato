@@ -1,0 +1,63 @@
+---
+title: Hot Potato
+description: A language and resident runtime designed for fast iteration on microcontrollers.
+template: splash
+hero:
+  title: Small programs. Fast feedback.
+  tagline: Write typed embedded code, compile on your PC, and replace the application on your microcontroller without reflashing the resident runtime.
+  image:
+    file: ../../assets/potato.svg
+  actions:
+    - text: Get started
+      link: /getting-started/install/
+      icon: right-arrow
+    - text: Take the language tour
+      link: /language/tour/
+      variant: minimal
+---
+
+import { Card, CardGrid } from '@astrojs/starlight/components';
+
+## Start building
+
+<CardGrid>
+  <Card title="Getting started" icon="rocket">
+    Install the tools, [write your first program](/getting-started/first-program/), and [set up the ESP32](/getting-started/device/).
+  </Card>
+  <Card title="Learn by doing" icon="open-book">
+    Follow the [Fibonacci](/tutorials/fibonacci/), [numeric ranges](/tutorials/scalars/), and [USB upload](/tutorials/device-loop/) tutorials.
+  </Card>
+  <Card title="Learn the language" icon="document">
+    Take the [language tour](/language/tour/), understand [ownership](/language/ownership/), and read [Effective Hot Potato](/language/style/).
+  </Card>
+  <Card title="Explore the tools" icon="setting">
+    Inspect syntax and intermediate representations, format, compile, and upload with the [command-line tools](/tools/cli/).
+  </Card>
+  <Card title="Under the hood" icon="information">
+    Explore the [compiler](/architecture/compiler/), [runtime](/architecture/runtime/), and [deployment protocol](/architecture/deployment/).
+  </Card>
+  <Card title="What's supported?" icon="approve-check">
+    See the [feature status](/reference/status/) for implemented features and the larger language design.
+  </Card>
+</CardGrid>
+
+## From source to silicon
+
+```csharp title="Answer.hp"
+[Pure, NoAlloc]
+public u32 Answer() {
+    return 40 + 2;
+}
+```
+
+```sh
+hotpotato upload Answer.hp --port COM3
+hotpotato invoke Answer --port COM3
+# 42
+```
+
+The same portable Rust VM runs bytecode on your PC and on an ESP32. A full RAM-image replacement over USB has been verified on physical hardware.
+
+:::note[Experimental project]
+Hot Potato has a working scalar compiler and VM. A broader language grammar, component model, and differential hot reload are designed but not fully implemented. The documentation identifies which examples run today.
+:::

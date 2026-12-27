@@ -1,0 +1,44 @@
+---
+title: Numbers and control flow
+description: Integer widths, literals, checked conversions and expression rules.
+---
+
+## Scalar types
+
+| Type | Meaning |
+| --- | --- |
+| `bool` | Boolean |
+| `i8`, `i16`, `i32`, `i64` | Signed integers with fixed widths |
+| `u8`, `u16`, `u32`, `u64` | Unsigned integers with fixed widths |
+| `void` | No returned value |
+
+These are executable. Floating-point types `f32` and `f64`, `char` and `string` are in the grammar but not yet executable.
+
+## Literals and conversions
+
+An explicit numeric type precedes the literal: `<u32>42`. When the intended type is clear from context, an ordinary number is enough.
+
+```csharp
+u8 small = 255;
+var wider = <u64>500;
+```
+
+Lossless implicit conversions are allowed. A potentially lossy conversion uses an explicit checked cast, such as `(u8)wider`. It faults if the value cannot fit.
+
+## Arithmetic and comparisons
+
+The scalar compiler supports arithmetic, comparisons, conditions, locals, calls and loops. Integer overflow and division by zero fault. The grammar also recognizes compound bitwise operators and shifts; consult [status](/reference/status/) rather than assuming every parsed operator has a runtime implementation.
+
+Nested generic closing brackets can be adjacent; a shift operator must have adjacent characters. Whitespace does not resolve a generic-call ambiguity; parenthesize a comparison if necessary.
+
+## Mutations and blocks
+
+```csharp
+for (u32 i = 0; i < 10; i++) {
+    // Loop body.
+}
+```
+
+Use assignments and increments as statements or loop updates. Do not use `x++` or `x = y` as the value of an argument, a condition or another expression.
+
+The compiler rejects unused locals. Use a meaningful result or deliberately discard it where the language allows; non-void results should not be silently lost.
