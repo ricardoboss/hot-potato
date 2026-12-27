@@ -59,12 +59,15 @@ impl ScalarType {
 
 	pub(crate) fn convert(self, target: Self, bits: u64) -> Result<u64, &'static str> {
 		let error = "checked conversion failed";
+
 		if !self.valid_bits(bits) {
 			return Err(error);
 		}
+
 		if self == target {
 			return Ok(bits);
 		}
+
 		if !self.is_integer() || !target.is_integer() {
 			return Err(error);
 		}
@@ -87,6 +90,7 @@ impl ScalarType {
 		if !self.valid_bits(left) || !self.valid_bits(right) {
 			return Err("invalid binary operands");
 		}
+
 		if self == Self::Bool
 			&& !matches!(operator, BinaryOperator::Equal | BinaryOperator::NotEqual)
 		{
@@ -98,6 +102,7 @@ impl ScalarType {
 		} else {
 			left.cmp(&right)
 		};
+
 		let comparison = match operator {
 			BinaryOperator::Equal => Some(order.is_eq()),
 			BinaryOperator::NotEqual => Some(order.is_ne()),
@@ -107,15 +112,18 @@ impl ScalarType {
 			BinaryOperator::GreaterOrEqual => Some(order.is_ge()),
 			_ => None,
 		};
+
 		if let Some(value) = comparison {
 			return Ok(u64::from(value));
 		}
+
 		if right == 0 && matches!(operator, BinaryOperator::Divide | BinaryOperator::Remainder) {
 			return Err("division by zero");
 		}
 
 		let result = if self.is_signed() {
 			let (a, b) = (left as i64, right as i64);
+
 			match operator {
 				BinaryOperator::Add => a.checked_add(b),
 				BinaryOperator::Subtract => a.checked_sub(b),

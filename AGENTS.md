@@ -11,3 +11,7 @@ Use the repository's .editorconfig. Keep one top-level type per file, use extens
 ## Diagnostics and implementation wording
 
 Describe unsupported features as not implemented yet. Do not encode development phases, milestones, or temporary version labels in code, comments, or diagnostics; actual format and compatibility versions are separate technical contracts.
+
+## Rust code style
+
+Use runtime/rustfmt.toml and idiomatic Rust syntax: hard tabs with width four, LF, final newline, trailing commas in multiline lists and match arms, and separate attributes. Group adjacent fields and related statements without blank lines. Separate control-flow blocks and return statements or final result expressions from neighboring statements, except at scope boundaries; keep else branches attached and prefer early returns and match expressions where appropriate. Rustfmt does not enforce statement-level blank lines; preserve these manually. Keep visibility as narrow as practical and run cargo fmt and Clippy on the host crate.

@@ -38,6 +38,7 @@ fn compile(repository: &Path, source: &Path, destination: &Path) {
 		.current_dir(repository)
 		.output()
 		.expect("Could not run Hot Potato compiler");
+
 	assert!(
 		output.status.success(),
 		"{}",
@@ -92,6 +93,7 @@ fn compiler_to_vm() {
 	] {
 		expect(&fibonacci, &["Fibonacci", argument], expected);
 	}
+
 	expect_fault(&fibonacci, &["Fibonacci", "94"], "integer overflow");
 
 	let scalars = directory.0.join("Scalars.hpbc");

@@ -42,6 +42,7 @@ impl<'a> Function<'a> {
 		if self.code.is_empty() {
 			return Err("empty function");
 		}
+
 		let mut boundaries = Vec::new();
 		boundaries
 			.try_reserve_exact(self.code.len())
@@ -49,41 +50,52 @@ impl<'a> Function<'a> {
 		boundaries.resize(self.code.len(), false);
 		let mut jumps = Vec::new();
 		let mut offset = 0;
+
 		while offset < self.code.len() {
 			boundaries[offset] = true;
 			let (instruction, next) = Instruction::decode(self.code, offset)?;
 			offset = next;
+
 			match instruction {
 				Instruction::PushConstant(ty, bits) if !ty.valid_bits(bits) => {
 					return Err("invalid constant");
-				}
+				},
+
 				Instruction::LoadLocal(slot) | Instruction::StoreLocal(slot)
 					if slot >= self.slots.len() =>
 				{
 					return Err("invalid local index");
-				}
+				},
+
 				Instruction::Convert(from, to)
 					if from == ScalarType::Void || to == ScalarType::Void =>
 				{
 					return Err("invalid conversion type");
-				}
+				},
+
 				Instruction::Binary(_, ScalarType::Void) => return Err("invalid binary type"),
+
 				Instruction::Call(index) if index >= function_count => {
 					return Err("invalid function index");
-				}
+				},
+
 				Instruction::Jump(target) | Instruction::BranchFalse(target) => {
 					jumps.try_reserve(1).map_err(|_| "out of memory")?;
 					jumps.push(target);
-				}
+				},
+
 				Instruction::Return if self.return_type == ScalarType::Void => {
 					return Err("invalid return");
-				}
+				},
+
 				Instruction::ReturnVoid if self.return_type != ScalarType::Void => {
 					return Err("invalid return");
-				}
-				_ => {}
+				},
+
+				_ => {},
 			}
 		}
+
 		for target in jumps {
 			if boundaries.get(target) != Some(&true) {
 				return Err("invalid branch target");
@@ -102,10 +114,13 @@ pub struct Program<'a> {
 impl<'a> Program<'a> {
 	pub fn load(image: &'a [u8]) -> Result<Self, &'static str> {
 		let mut reader = Reader::at(image, 0);
+
 		if reader.take(4)? != b"HPBC" || reader.u16()? != 1 {
 			return Err("invalid bytecode signature or version");
 		}
+
 		let count = usize::from(reader.u16()?);
+
 		if count > (image.len() - reader.offset()) / 12 {
 			return Err("invalid function table");
 		}
@@ -114,6 +129,7 @@ impl<'a> Program<'a> {
 		functions
 			.try_reserve_exact(count)
 			.map_err(|_| "out of memory")?;
+
 		for _ in 0..count {
 			let name_length = usize::from(reader.u16()?);
 			let name = core::str::from_utf8(reader.take(name_length)?)
@@ -124,6 +140,7 @@ impl<'a> Program<'a> {
 			let slots = reader.take(slot_count)?;
 			let code_length = reader.u32()? as usize;
 			let code = reader.take(code_length)?;
+
 			if name.is_empty()
 				|| parameter_count > slot_count
 				|| slots.iter().any(
@@ -131,6 +148,7 @@ impl<'a> Program<'a> {
 				) {
 				return Err("invalid function table");
 			}
+
 			functions.push(Function {
 				name,
 				return_type,
@@ -139,9 +157,11 @@ impl<'a> Program<'a> {
 				code,
 			});
 		}
+
 		if reader.offset() != image.len() {
 			return Err("trailing bytecode data");
 		}
+
 		for function in &functions {
 			function.validate(count)?;
 		}

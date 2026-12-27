@@ -20,6 +20,7 @@ fn rejects_malformed_bytecode() {
 	for end in 0..IMAGE.len() {
 		assert!(Program::load(&IMAGE[..end]).is_err());
 	}
+
 	let mut corrupt = IMAGE;
 	corrupt[20] = 255;
 	assert!(Program::load(&corrupt).is_err());
@@ -31,10 +32,12 @@ fn rejects_malformed_bytecode() {
 #[test]
 fn instruction_budget() {
 	let program = Program::load(&IMAGE).unwrap();
+
 	let limits = ExecutionLimits {
 		instructions: 1,
 		..ExecutionLimits::default()
 	};
+
 	assert_eq!(
 		execute(&program, 0, &[], limits).unwrap_err().message,
 		"instruction limit exceeded"

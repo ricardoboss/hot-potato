@@ -53,6 +53,7 @@ pub(crate) enum Instruction {
 impl Instruction {
 	pub(crate) fn decode(code: &[u8], offset: usize) -> Result<(Self, usize), &'static str> {
 		let mut reader = Reader::at(code, offset);
+
 		let instruction = match reader.u8()? {
 			1 => Self::PushConstant(reader.scalar()?, reader.u64()?),
 			2 => Self::LoadLocal(usize::from(reader.u16()?)),

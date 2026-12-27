@@ -57,21 +57,26 @@ pub fn execute(
 		locals: Vec::new(),
 		frames: Vec::new(),
 	};
+
 	let start_error = |message| ExecutionError {
 		function_index,
 		offset: 0,
 		message,
 	};
+
 	let function = program
 		.functions()
 		.get(function_index)
 		.ok_or_else(|| start_error("invalid function index"))?;
+
 	if arguments.len() != function.parameter_count() {
 		return Err(start_error("invalid argument count"));
 	}
+
 	if arguments.len() > limits.stack_values {
 		return Err(start_error("operand stack limit exceeded"));
 	}
+
 	machine
 		.stack
 		.try_reserve_exact(arguments.len())
@@ -87,6 +92,7 @@ impl Machine<'_, '_> {
 		if self.frames.len() >= self.limits.call_depth {
 			return Err("call depth limit exceeded");
 		}
+
 		let function = self
 			.program
 			.functions()
@@ -103,6 +109,7 @@ impl Machine<'_, '_> {
 			.checked_add(function.slot_count())
 			.filter(|&end| end <= self.limits.local_values)
 			.ok_or("local storage limit exceeded")?;
+
 		for (i, &value) in self.stack[stack_base..].iter().enumerate() {
 			if !function.slot_type(i).is_some_and(|ty| ty.valid_bits(value)) {
 				return Err("argument value is outside its type");
@@ -117,6 +124,7 @@ impl Machine<'_, '_> {
 		self.locals[local_base..local_base + function.parameter_count()]
 			.copy_from_slice(&self.stack[stack_base..]);
 		self.stack.truncate(stack_base);
+
 		self.frames.push(Frame {
 			function: index,
 			pc: 0,
@@ -131,6 +139,7 @@ impl Machine<'_, '_> {
 		if self.stack.len() >= self.limits.stack_values {
 			return Err("operand stack limit exceeded");
 		}
+
 		self.stack.try_reserve(1).map_err(|_| "out of memory")?;
 		self.stack.push(value);
 
@@ -141,6 +150,7 @@ impl Machine<'_, '_> {
 		if self.stack.len() <= base {
 			return Err("operand stack underflow");
 		}
+
 		self.stack.pop().ok_or("operand stack underflow")
 	}
 
@@ -151,14 +161,18 @@ impl Machine<'_, '_> {
 				offset: frame.pc,
 				message,
 			};
+
 			if self.limits.instructions == 0 {
 				return Err(fault("instruction limit exceeded"));
 			}
+
 			self.limits.instructions -= 1;
 			let code = self.program.functions()[frame.function].code();
+
 			if frame.pc == code.len() {
 				return Err(fault("execution fell through the function"));
 			}
+
 			let (instruction, next) = Instruction::decode(code, frame.pc).map_err(fault)?;
 			self.frames.last_mut().expect("active frame").pc = next;
 			self.step(frame, instruction).map_err(fault)?;
@@ -169,35 +183,43 @@ impl Machine<'_, '_> {
 
 	fn step(&mut self, frame: Frame, instruction: Instruction) -> Result<(), &'static str> {
 		let function = &self.program.functions()[frame.function];
+
 		match instruction {
 			Instruction::PushConstant(_, bits) => self.push(bits)?,
 			Instruction::LoadLocal(index) => self.push(self.locals[frame.local_base + index])?,
+
 			Instruction::StoreLocal(index) => {
 				let value = self.pop(frame.stack_base)?;
+
 				if !function
 					.slot_type(index)
 					.is_some_and(|ty| ty.valid_bits(value))
 				{
 					return Err("invalid local store");
 				}
+
 				self.locals[frame.local_base + index] = value;
-			}
+			},
+
 			Instruction::Convert(from, to) => {
 				let value = self.pop(frame.stack_base)?;
 				self.push(from.convert(to, value)?)?;
-			}
+			},
+
 			Instruction::Binary(operator, ty) => {
 				let right = self.pop(frame.stack_base)?;
 				let left = self.pop(frame.stack_base)?;
 				self.push(ty.eval(operator, left, right)?)?;
-			}
+			},
+
 			Instruction::Call(index) => self.enter(index, frame.stack_base)?,
 			Instruction::Jump(target) => self.frames.last_mut().expect("active frame").pc = target,
 			Instruction::BranchFalse(target) => match self.pop(frame.stack_base)? {
 				0 => self.frames.last_mut().expect("active frame").pc = target,
-				1 => {}
+				1 => {},
 				_ => return Err("invalid branch condition"),
 			},
+
 			Instruction::Return | Instruction::ReturnVoid => {
 				if function.return_type() == ScalarType::Void {
 					if self.stack.len() != frame.stack_base {
@@ -210,9 +232,10 @@ impl Machine<'_, '_> {
 				{
 					return Err("invalid return value");
 				}
+
 				self.locals.truncate(frame.local_base);
 				self.frames.pop();
-			}
+			},
 		}
 
 		Ok(())
