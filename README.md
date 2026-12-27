@@ -41,11 +41,13 @@ dotnet run --project src/HotPotato.Cli -- parse examples/Fibonacci.hp --format m
 dotnet run --project src/HotPotato.Cli -- ast examples/Fibonacci.hp
 dotnet run --project src/HotPotato.Cli -- ast examples/Fibonacci.hp --format mermaid-url
 dotnet run --project src/HotPotato.Cli -- highlight examples/FirstWord.hp
+dotnet run --project src/HotPotato.Cli -- format examples/Fibonacci.hp
+dotnet run --project src/HotPotato.Cli -- format examples/Fibonacci.hp --check
 ```
 
-The `parse` command displays the grammar-level syntax tree; `ast` displays the abstract syntax tree without punctuation or expression-precedence scaffolding. It is syntax-only, not a bound or typed semantic model. Mermaid URLs are generated locally; opening a link can disclose source information to the external viewer. Lexical inspection and highlighting do not require a successful parse. Syntax diagnostics identify the file, line and column, include a source snippet, and use stderr. Native AOT publication has been verified on Windows x64; publish for the intended host platform.
+The `parse` command displays the grammar-level syntax tree; `ast` displays the abstract syntax tree without punctuation or expression-precedence scaffolding. It is syntax-only, not a bound or typed semantic model. Mermaid URLs are generated locally; opening a link can disclose source information to the external viewer. Lexical inspection and highlighting do not require a successful parse. Syntax diagnostics identify the file, line and column, include a source snippet, and use stderr. The initial formatter preserves tokens, comments, and existing line breaks while normalizing horizontal whitespace and four-space indentation. It previews by default; `--check` reports whether a file needs changes, and `--write` explicitly updates it. Invalid syntax is never rewritten. Native AOT publication has been verified on Windows x64; publish for the intended host platform.
 
-The grammar covers the existing examples, not the entire final language. Interpolated strings are temporarily opaque tokens; full interpolation, Unicode character validation, remaining operator and generic grammar details, semantic binding, formatting, type/ownership/effect checking and the runtime are later slices. Successful parsing is not successful compilation or execution.
+The grammar covers the existing examples, not the entire final language. Interpolated strings are temporarily opaque tokens; full interpolation, Unicode character validation, remaining operator and generic grammar details, semantic binding, complete formatting rules, type/ownership/effect checking and the runtime are later slices. Successful parsing is not successful compilation or execution.
 
 ## Architecture decisions
 

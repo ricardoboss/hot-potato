@@ -12,6 +12,7 @@ internal static class CliApplication
         root.Subcommands.Add(ParseCommand.Create());
         root.Subcommands.Add(AstCommand.Create());
         root.Subcommands.Add(HighlightCommand.Create());
+        root.Subcommands.Add(FormatCommand.Create());
         return root;
     }
 }
