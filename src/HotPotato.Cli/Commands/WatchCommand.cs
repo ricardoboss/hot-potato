@@ -12,20 +12,24 @@ internal static class WatchCommand
 	public static Command Create()
 	{
 		var file = new Argument<string>("file") { Description = "Source file to watch", };
+		file.CompletionSources.Add(CompletionSources.Paths);
 		var port = new Option<string>("--port") { Description = "Device serial port", Required = true, };
+		port.CompletionSources.Add(CompletionSources.Ports);
 		var function = new Option<string?>("--invoke") { Description = "Function to invoke after a successful upload", };
 		var arguments = new Option<string[]>("--arg") { Description = "Arguments for the function (repeat for multiple values)", Arity = ArgumentArity.ZeroOrMore, };
+		var trace = new Option<bool>("--trace-protocol") { Description = "Print decoded protocol requests and responses", };
 		var command = new Command("watch", "Compile and safely replace a device application on save");
 		command.Arguments.Add(file);
 		command.Options.Add(port);
+		command.Options.Add(trace);
 		command.Options.Add(function);
 		command.Options.Add(arguments);
-		command.SetAction((result, cancellationToken) => Watch(result.GetValue(file)!, result.GetValue(port)!, result.GetValue(function), result.GetValue(arguments) ?? [], cancellationToken));
+		command.SetAction((result, cancellationToken) => Watch(result.GetValue(file)!, result.GetValue(port)!, result.GetValue(function), result.GetValue(arguments) ?? [], result.GetValue(trace), cancellationToken));
 
 		return command;
 	}
 
-	private static async Task<int> Watch(string file, string port, string? function, string[] arguments, CancellationToken cancellationToken)
+	private static async Task<int> Watch(string file, string port, string? function, string[] arguments, bool trace, CancellationToken cancellationToken)
 	{
 		if (!File.Exists(file) || !Path.GetExtension(file).Equals(".hp", StringComparison.OrdinalIgnoreCase))
 		{
@@ -53,8 +57,8 @@ internal static class WatchCommand
 					var status = InspectionCommand.RunCompilation(file, source, program =>
 					{
 						var bytes = BytecodeEmitter.Emit(program).Bytes;
-						deployment ??= new(port);
-						Console.WriteLine($"{deployment.Request(1, bytes)} ({stopwatch.ElapsedMilliseconds} ms compile + upload)");
+						deployment ??= new(port, trace);
+						Console.WriteLine($"{deployment.Upload(bytes)} ({stopwatch.ElapsedMilliseconds} ms compile + upload)");
 						if (function is not null)
 						{
 							var result = deployment.Request(2, Encoding.UTF8.GetBytes(string.Join('\0', [function, ..arguments])));

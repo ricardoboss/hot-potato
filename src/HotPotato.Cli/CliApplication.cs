@@ -13,6 +13,8 @@ internal static class CliApplication
 		root.Subcommands.Add(AstCommand.Create());
 		root.Subcommands.Add(IrCommand.Create());
 		root.Subcommands.Add(CompileCommand.Create());
+		root.Subcommands.Add(RunCommand.Create());
+		root.Subcommands.Add(FlashCommand.Create());
 		root.Subcommands.Add(UploadCommand.Create());
 		root.Subcommands.Add(WatchCommand.Create());
 		root.Subcommands.Add(InvokeCommand.Create());

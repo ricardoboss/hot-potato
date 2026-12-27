@@ -1,6 +1,8 @@
 using System.Buffers.Binary;
+using System.Diagnostics;
 using System.IO.Ports;
 using System.Text;
+using HotPotato.Tooling;
 
 namespace HotPotato.Cli.Deployment;
 
@@ -9,9 +11,11 @@ internal sealed class SerialDeployment : IDisposable
 	private const int MaxPayload = 32 * 1024;
 	private static readonly byte[] Magic = "HPD1"u8.ToArray();
 	private readonly SerialPort port;
+	private readonly bool trace;
 
-	public SerialDeployment(string name)
+	public SerialDeployment(string name, bool trace = false)
 	{
+		this.trace = trace;
 		port = new(name, 115200)
 		{
 			ReadTimeout = 5000,
@@ -20,6 +24,14 @@ internal sealed class SerialDeployment : IDisposable
 			RtsEnable = false,
 		};
 		port.Open();
+	}
+
+	public string Upload(byte[] image)
+	{
+		var capabilities = RuntimeCapabilities.Parse(Request(3, []));
+		capabilities.ValidateImage(image);
+
+		return Request(1, image);
 	}
 
 	public string Request(byte command, byte[] payload)
@@ -33,7 +45,12 @@ internal sealed class SerialDeployment : IDisposable
 		Magic.CopyTo(header, 0);
 		header[4] = command;
 		BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(5), (uint)payload.Length);
-		BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(9), Checksum(payload));
+		var checksum = Checksum(payload);
+		BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(9), checksum);
+		if (trace)
+			ProtocolTrace.Request(command, payload, checksum);
+
+		var stopwatch = Stopwatch.StartNew();
 		port.Write(header, 0, header.Length);
 		port.Write(payload, 0, payload.Length);
 
@@ -60,6 +77,9 @@ internal sealed class SerialDeployment : IDisposable
 		}
 
 		var message = Encoding.UTF8.GetString(response);
+		if (trace)
+			ProtocolTrace.Response(header[4], response.Length, BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(9)), message, stopwatch.ElapsedMilliseconds);
+
 
 		return header[4] switch
 		{

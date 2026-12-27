@@ -27,10 +27,10 @@ public i64 Widen(i8 value) {
 
 ```sh
 hotpotato compile Ranges.hp
-hotpotato-vm Ranges.hpbc Add 2 3
-hotpotato-vm Ranges.hpbc Difference 3 5
-hotpotato-vm Ranges.hpbc Narrow 255
-hotpotato-vm Ranges.hpbc Widen -128
+hotpotato run Ranges.hpbc Add 2 3
+hotpotato run Ranges.hpbc Difference 3 5
+hotpotato run Ranges.hpbc Narrow 255
+hotpotato run Ranges.hpbc Widen -128
 ```
 
 Expected results: 5, -2, 255 and -128.
@@ -40,8 +40,8 @@ A widening conversion from `i8` to `i64` is lossless and needs no cast. Narrowin
 ## Trigger a fault
 
 ```sh
-hotpotato-vm Ranges.hpbc Add 255 1
-hotpotato-vm Ranges.hpbc Narrow 256
+hotpotato run Ranges.hpbc Add 255 1
+hotpotato run Ranges.hpbc Narrow 256
 ```
 
 The first fails with integer overflow and the second with a checked conversion error. Both give a nonzero exit code. This is a VM fault, not a typed recoverable `Result`; the source-level Result model is part of the language design, not yet executable.

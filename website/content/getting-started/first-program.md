@@ -26,7 +26,7 @@ In the directory with your file:
 
 ```sh
 hotpotato compile Hello.hp
-hotpotato-vm Hello.hpbc Answer
+hotpotato run Hello.hpbc Answer
 ```
 
 Expected output: `42`. The compiler writes `Hello.hpbc` by default. The native VM runs that image, not the source.

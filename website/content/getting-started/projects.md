@@ -27,7 +27,7 @@ public u32 Double(u32 value) {
 ```sh
 hotpotato format src/Scale.hp --check
 hotpotato compile src/Scale.hp --output build/Scale.hpbc
-hotpotato-vm build/Scale.hpbc Double 21
+hotpotato run build/Scale.hpbc Double 21
 ```
 
 The expected result is 42. Add generated images and the build directory to your project's ignore rules. Keep test inputs and expected results separate from the source.

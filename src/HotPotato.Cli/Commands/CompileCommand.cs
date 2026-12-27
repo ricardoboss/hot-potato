@@ -8,7 +8,9 @@ internal static class CompileCommand
 	public static Command Create()
 	{
 		var file = new Argument<string>("file") { Description = "Source file", };
+		file.CompletionSources.Add(CompletionSources.Paths);
 		var output = new Option<string?>("--output") { Description = "Bytecode output path (defaults to the source name with .hpbc extension)", };
+		output.CompletionSources.Add(CompletionSources.Paths);
 		var command = new Command("compile", "Compile source to executable bytecode");
 		command.Arguments.Add(file);
 		command.Options.Add(output);

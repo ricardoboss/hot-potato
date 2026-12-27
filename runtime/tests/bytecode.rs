@@ -76,3 +76,13 @@ fn checksummed_frames() {
 	oversized[5..9].copy_from_slice(&((MAX_PAYLOAD + 1) as u32).to_le_bytes());
 	assert!(FrameHeader::decode(&oversized).is_none());
 }
+
+#[test]
+fn runtime_advertises_product_and_bytecode_versions() {
+	use hotpotato_vm::deployment::{Deployment, PING};
+
+	let response = Deployment::default().handle(PING, Vec::new()).unwrap();
+
+	assert!(response.contains(&format!("runtime {}", hotpotato_vm::product_version())));
+	assert!(response.contains(&format!("bytecode {}", hotpotato_vm::BYTECODE_VERSION)));
+}

@@ -1,7 +1,8 @@
 [CmdletBinding()]
 param(
 	[string] $InstallRoot = (Join-Path $env:LOCALAPPDATA 'HotPotato'),
-	[switch] $NoPath
+	[switch] $NoPath,
+	[switch] $NoCompletion
 )
 
 Set-StrictMode -Version Latest
@@ -69,4 +70,16 @@ if (!$NoPath) {
 }
 Write-Host "Hot Potato $($manifest.buildVersion) installed at $current"
 Write-Host "CLI: $bin\hotpotato.exe"
-Write-Host "Examples: $current\examples"
+if (!$NoPath -and !$NoCompletion) {
+	$completion = Join-Path $bin 'hotpotato-completion.ps1'
+	$quoted = $completion.Replace("'", "''")
+	$line = "if (Test-Path -LiteralPath '$quoted') { . '$quoted' }"
+	$profilePath = $PROFILE.CurrentUserAllHosts
+	$null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $profilePath)
+	$existing = if (Test-Path -LiteralPath $profilePath) { Get-Content -LiteralPath $profilePath -Raw } else { '' }
+	if (!$existing -or !$existing.Contains($line)) {
+		Add-Content -LiteralPath $profilePath -Value ([Environment]::NewLine + $line)
+	}
+	. $completion
+	Write-Host "PowerShell completion registered in $profilePath"
+}

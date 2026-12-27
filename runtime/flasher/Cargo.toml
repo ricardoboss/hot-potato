@@ -1,0 +1,13 @@
+[package]
+name = "hotpotato-flasher"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+anyhow = "1.0"
+esp-idf-part = "0.6"
+espflash = { version = "=4.7.0", default-features = false, features = ["serialport"] }
+log = "0.4"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+serialport = { version = "4.7", default-features = false }

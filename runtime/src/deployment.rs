@@ -28,7 +28,11 @@ impl Deployment {
 				Ok(format!("Uploaded {} bytes", self.image.len()))
 			},
 			INVOKE => self.invoke(&payload),
-			PING if payload.is_empty() => Ok(format!("Hot Potato; max image {MAX_PAYLOAD} bytes")),
+			PING if payload.is_empty() => Ok(format!(
+				"Hot Potato; runtime {}; bytecode {}; max image {MAX_PAYLOAD} bytes",
+				crate::product_version(),
+				crate::BYTECODE_VERSION
+			)),
 			_ => Err("invalid command".into()),
 		}
 	}

@@ -19,6 +19,12 @@ fn run() -> Result<(), String> {
 	let file = arguments
 		.next()
 		.ok_or("Usage: hotpotato-vm <image.hpbc> <function> [arguments...]")?;
+	if file == "--version" {
+		println!("{}", hotpotato_vm::product_version());
+
+		return Ok(());
+	}
+
 	let name = arguments.next().ok_or("Function name is required")?;
 	let bytes = fs::read(file).map_err(|error| error.to_string())?;
 	let image = Program::load(&bytes)?;

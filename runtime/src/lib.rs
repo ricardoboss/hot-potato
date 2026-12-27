@@ -10,5 +10,13 @@ mod scalar;
 mod vm;
 
 pub use bytecode::{Function, Program};
+
+pub const BYTECODE_VERSION: u16 = 1;
+
+pub fn product_version() -> &'static str {
+	option_env!("HOT_POTATO_BUILD_VERSION")
+		.unwrap_or(include_str!("../../VERSION"))
+		.trim()
+}
 pub use scalar::ScalarType;
 pub use vm::{ExecutionError, ExecutionLimits, execute};

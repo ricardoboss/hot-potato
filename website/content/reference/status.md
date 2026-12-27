@@ -17,7 +17,7 @@ Hot Potato is an experimental toolchain. The syntax baseline is broader than the
 | Float, character, string execution | Not implemented yet |
 | Classes, structs, arrays, lists, enums, optional and Result value semantics | Grammar/design fixtures |
 | Generics, lambdas, native libraries and effect/borrow checking | Grammar/design fixtures; implementation incomplete |
-| Windows x64 alpha installer, host tools and ESP32 runtime bundle | Built and tested locally |
+| Windows x64 alpha installer, unified CLI, local VM and ESP32 runtime bundle | Built and tested locally |
 | Automatic tool updates, target detection and richer SDK libraries | Planned |
 | Multi-file projects, dependency resolution, target manifests | Planned |
 | Event scheduling, native jobs and component lifecycle | Planned |

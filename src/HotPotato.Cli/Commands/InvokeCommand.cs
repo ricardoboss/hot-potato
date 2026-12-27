@@ -11,20 +11,23 @@ internal static class InvokeCommand
 		var function = new Argument<string>("function") { Description = "Function name", };
 		var arguments = new Argument<string[]>("arguments") { Description = "Scalar function arguments", Arity = ArgumentArity.ZeroOrMore, };
 		var port = new Option<string>("--port") { Description = "Device serial port", Required = true, };
+		port.CompletionSources.Add(CompletionSources.Ports);
+		var trace = new Option<bool>("--trace-protocol") { Description = "Print decoded protocol requests and responses", };
 		var command = new Command("invoke", "Invoke a function in the uploaded application");
 		command.Arguments.Add(function);
 		command.Arguments.Add(arguments);
 		command.Options.Add(port);
-		command.SetAction(result => Invoke(result.GetValue(function)!, result.GetValue(arguments) ?? [], result.GetValue(port)!));
+		command.Options.Add(trace);
+		command.SetAction(result => Invoke(result.GetValue(function)!, result.GetValue(arguments) ?? [], result.GetValue(port)!, result.GetValue(trace)));
 
 		return command;
 	}
 
-	private static int Invoke(string function, string[] arguments, string port)
+	private static int Invoke(string function, string[] arguments, string port, bool trace)
 	{
 		try
 		{
-			using var deployment = new SerialDeployment(port);
+			using var deployment = new SerialDeployment(port, trace);
 			var message = deployment.Request(2, Encoding.UTF8.GetBytes(string.Join('\0', [function, ..arguments])));
 
 			if (message.Length > 0)

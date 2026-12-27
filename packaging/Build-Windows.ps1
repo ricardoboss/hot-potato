@@ -1,8 +1,6 @@
 [CmdletBinding()]
 param(
-	[Parameter(Mandatory)]
-	[string] $FirmwareDir,
-	[string] $Version,
+
 	[string] $OutputDirectory
 )
 
@@ -13,15 +11,12 @@ $revision = (git -C $root rev-parse HEAD).Trim()
 if ($LASTEXITCODE -ne 0 -or $revision -notmatch '^[a-f0-9]{40}$') { throw 'Cannot determine the Git source revision.' }
 $dirty = git -C $root status --porcelain --untracked-files=normal -- . ':(exclude)HotPotato.slnx'
 if ($LASTEXITCODE -ne 0 -or $dirty) { throw 'Commit source and packaging changes before building a release.' }
-if (!$Version) { $Version = (Get-Content (Join-Path $root 'VERSION') -Raw).Trim() }
+$Version = (Get-Content (Join-Path $root 'VERSION') -Raw).Trim()
 if ($Version -notmatch '^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$') { throw 'Invalid package version.' }
 $buildVersion = "$Version+$($revision.Substring(0, 8))"
 if (!$OutputDirectory) { $OutputDirectory = Join-Path $root 'dist' }
 $output = [IO.Path]::GetFullPath($OutputDirectory)
-$firmware = (Resolve-Path -LiteralPath $FirmwareDir).Path
-foreach ($file in 'hotpotato-esp32','bootloader.bin','partition-table.bin') {
-	if (!(Test-Path -LiteralPath (Join-Path $firmware $file) -PathType Leaf)) { throw "Missing firmware artifact: $file" }
-}
+$env:HOT_POTATO_BUILD_VERSION = $buildVersion
 
 function Invoke-Checked([string] $Program, [string[]] $Arguments) {
 	& $Program @Arguments
@@ -32,9 +27,10 @@ $cache = Join-Path $output 'cache'
 $stage = Join-Path $output ('stage-' + [Guid]::NewGuid().ToString('N'))
 $payload = Join-Path $stage 'payload'
 $bin = Join-Path $payload 'bin'
+$libexec = Join-Path $payload 'libexec'
 $target = Join-Path $payload 'targets/esp32'
-$vendor = Join-Path $payload 'vendor/esptool'
-$null = New-Item -ItemType Directory -Force -Path $cache,$bin,$target,$vendor
+$converter = Join-Path $cache ('esptool-' + [Guid]::NewGuid().ToString('N'))
+$null = New-Item -ItemType Directory -Force -Path $cache,$bin,$libexec,$target,$converter
 $archive = Join-Path $cache 'esptool-v5.3.1-windows-amd64.zip'
 if (!(Test-Path -LiteralPath $archive)) {
 	Invoke-WebRequest 'https://github.com/espressif/esptool/releases/download/v5.3.1/esptool-v5.3.1-windows-amd64.zip' -OutFile $archive
@@ -45,10 +41,10 @@ if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne '2B4A73C45DB
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $zip = [IO.Compression.ZipFile]::OpenRead($archive)
 try {
-	foreach ($name in 'esptool.exe','LICENSE','README.md') {
+	foreach ($name in 'esptool.exe') {
 		$entry = $zip.GetEntry("esptool-windows-amd64/$name")
 		if (!$entry) { throw "Missing vendor file: $name" }
-		[IO.Compression.ZipFileExtensions]::ExtractToFile($entry, (Join-Path $vendor $name))
+		[IO.Compression.ZipFileExtensions]::ExtractToFile($entry, (Join-Path $converter $name))
 	}
 }
 finally { $zip.Dispose() }
@@ -57,16 +53,41 @@ Invoke-Checked dotnet @('publish', (Join-Path $root 'src/HotPotato.Cli'), '-c', 
 # Debug symbols stay in the build output; install only the runnable host tools.
 Get-ChildItem -LiteralPath $bin -File -Filter '*.pdb' | ForEach-Object { Remove-Item -LiteralPath $_.FullName }
 Invoke-Checked cargo @('build', '--manifest-path', (Join-Path $root 'runtime/Cargo.toml'), '--locked', '--release')
-Copy-Item -LiteralPath (Join-Path $root 'runtime/target/release/hotpotato-vm.exe') -Destination $bin
+Copy-Item -LiteralPath (Join-Path $root 'runtime/target/release/hotpotato-vm.exe') -Destination $libexec
+Invoke-Checked cargo @('build', '--manifest-path', (Join-Path $root 'runtime/flasher/Cargo.toml'), '--locked', '--release')
+Copy-Item -LiteralPath (Join-Path $root 'runtime/flasher/target/release/hotpotato-flasher.exe') -Destination $libexec
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'hotpotato-completion.ps1') -Destination $bin
+foreach ($tool in @((Join-Path $bin 'hotpotato.exe'), (Join-Path $libexec 'hotpotato-vm.exe'), (Join-Path $libexec 'hotpotato-flasher.exe'))) {
+	$reported = & $tool --version
+	if ($LASTEXITCODE -ne 0 -or $reported -ne $buildVersion) { throw "Product version mismatch: $tool" }
+}
+# Build the embedded runtime with the same version and source revision as the host.
+Push-Location (Join-Path $root 'runtime/esp32')
+try {
+	Invoke-Checked cargo @('build', '--locked', '--release')
+	$metadata = cargo metadata --format-version 1 --no-deps | ConvertFrom-Json
+	if ($LASTEXITCODE -ne 0) { throw 'Could not determine ESP32 artifact directory.' }
+	$firmware = Join-Path $metadata.target_directory 'xtensa-esp32-espidf/release'
+}
+finally { Pop-Location }
+
+# Retain required license notices, but no guides or example source in the payload.
+$notices = Join-Path $payload 'THIRD-PARTY-NOTICES.txt'
+$metadata = cargo metadata --manifest-path (Join-Path $root 'runtime/flasher/Cargo.toml') --format-version 1 --filter-platform x86_64-pc-windows-msvc --locked | ConvertFrom-Json
+if ($LASTEXITCODE -ne 0) { throw 'Could not determine flasher dependencies.' }
+$resolved = @($metadata.resolve.nodes.id)
+foreach ($package in $metadata.packages) {
+	if (!$package.source -or $resolved -notcontains $package.id) { continue }
+	$packageDirectory = Split-Path -Parent $package.manifest_path
+	$licenses = @(Get-ChildItem -LiteralPath $packageDirectory -File | Where-Object Name -Match '^(LICENSE|COPYING|NOTICE)([._-]|$)')
+	foreach ($license in $licenses) {
+		Add-Content -LiteralPath $notices -Value ("=== $($package.name) $($package.version) / $($license.Name) ===" + [Environment]::NewLine + (Get-Content -LiteralPath $license.FullName -Raw)) -Encoding utf8
+	}
+}
 Copy-Item -LiteralPath (Join-Path $firmware 'bootloader.bin') -Destination $target
 Copy-Item -LiteralPath (Join-Path $firmware 'partition-table.bin') -Destination $target
-Invoke-Checked (Join-Path $vendor 'esptool.exe') @('--chip', 'esp32', 'elf2image', '--flash-mode', 'dio', '--flash-size', '2MB', '--flash-freq', '40m', '--output', (Join-Path $target 'hotpotato-esp32.bin'), (Join-Path $firmware 'hotpotato-esp32'))
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Flash-Device.ps1') -Destination (Join-Path $bin 'hotpotato-flash.ps1')
-Copy-Item -LiteralPath (Join-Path $root 'examples') -Destination $payload -Recurse
-Copy-Item -LiteralPath (Join-Path $root 'docs/bytecode.md') -Destination $payload
-Copy-Item -LiteralPath (Join-Path $root 'docs/deployment-protocol.md') -Destination $payload
+Invoke-Checked (Join-Path $converter 'esptool.exe') @('--chip', 'esp32', 'elf2image', '--flash-mode', 'dio', '--flash-size', '2MB', '--flash-freq', '40m', '--output', (Join-Path $target 'hotpotato-esp32.bin'), (Join-Path $firmware 'hotpotato-esp32'))
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Install.ps1') -Destination $stage
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'README.md') -Destination $stage
 
 $files = @(Get-ChildItem -LiteralPath $payload -Recurse -File | Sort-Object FullName | ForEach-Object {
 	@{ path = [IO.Path]::GetRelativePath($payload, $_.FullName).Replace('\','/'); sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash }

@@ -10,6 +10,7 @@ internal static class AstCommand
 	public static Command Create()
 	{
 		var file = new Argument<string>("file") { Description = "Source file", };
+		file.CompletionSources.Add(CompletionSources.Paths);
 		var format = InspectionFormat.CreateOption();
 		var command = new Command("ast", "Inspect the abstract syntax tree");
 		command.Arguments.Add(file);

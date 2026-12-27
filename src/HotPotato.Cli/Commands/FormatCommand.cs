@@ -8,6 +8,7 @@ internal static class FormatCommand
 	public static Command Create()
 	{
 		var file = new Argument<string>("file") { Description = "Source file", };
+		file.CompletionSources.Add(CompletionSources.Paths);
 		var write = new Option<bool>("--write") { Description = "Write formatted source back to the file", };
 		var check = new Option<bool>("--check") { Description = "Fail unless source is already formatted", };
 		var command = new Command("format", "Normalize source whitespace and indentation");

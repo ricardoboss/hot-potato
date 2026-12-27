@@ -31,7 +31,7 @@ public const u64 TenthFibonacci = Fibonacci(10);
 
 ```sh
 hotpotato compile examples/basics/Fibonacci.hp --output runtime/target/Fibonacci.hpbc
-hotpotato-vm runtime/target/Fibonacci.hpbc Fibonacci 10
+hotpotato run runtime/target/Fibonacci.hpbc Fibonacci 10
 ```
 
 Expected: `55`. The two explicit `u64` local variables define the width of arithmetic. The inferred type of `next` is also `u64`.

@@ -14,6 +14,8 @@ The `hotpotato` executable is the main development tool. Run `hotpotato --help` 
 | `highlight FILE` | Print syntax-highlighted source. |
 | `format FILE` | Preview normalized formatting. |
 | `compile FILE` | Write executable HPBC bytecode. |
+| `run FILE FUNCTION [ARGS...]` | Compile source or run existing bytecode on the local VM. |
+| `flash [--port PORT]` | List USB serial board candidates or install the resident runtime. |
 | `upload FILE --port PORT` | Compile source or upload an existing HPBC image into device RAM. |
 | `invoke NAME [ARGS...] --port PORT` | Invoke a named function in the active device application. |
 | `watch FILE --port PORT [--invoke NAME] [--arg VALUE]` | Compile and upload on save; optionally invoke a function. |
@@ -37,10 +39,10 @@ Use `--check` to fail when a source file needs formatting, and `--write` to chan
 
 ```sh
 hotpotato compile examples/basics/Fibonacci.hp --output Fibonacci.hpbc
-hotpotato-vm Fibonacci.hpbc Fibonacci 10
+hotpotato run Fibonacci.hpbc Fibonacci 10
 ```
 
-The output defaults to the input's stem with the `.hpbc` extension. The host runner is a separate Rust executable.
+The output defaults to the input's stem with the `.hpbc` extension. The CLI invokes the portable Rust VM; no separate command is necessary.
 
 ## Device commands
 
@@ -50,6 +52,16 @@ hotpotato invoke Fibonacci 10 --port COM3
 ```
 
 Upload accepts a source file or a compiled `.hpbc` file. Invocation arguments are decimal integers; pass 0 or 1 for boolean inputs. Results are printed as signed/unsigned values or booleans. A void result prints nothing.
+
+## Protocol debugging
+
+```sh
+hotpotato upload Fibonacci.hp --port COM3 --trace-protocol
+hotpotato invoke Fibonacci 10 --port COM3 --trace-protocol
+hotpotato watch Fibonacci.hp --port COM3 --invoke Fibonacci --arg 10 --trace-protocol
+```
+
+Tracing displays decoded outgoing and incoming messages, timing, payload lengths, checksums and runtime responses on stderr. The upload first queries runtime capabilities and rejects any bytecode format the runtime does not advertise. The product version identifies the build, rather than determining bytecode compatibility.
 
 ## Watch and upload on save
 

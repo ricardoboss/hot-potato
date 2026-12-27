@@ -9,6 +9,7 @@ internal static class ParseCommand
 	public static Command Create()
 	{
 		var file = new Argument<string>("file") { Description = "Source file", };
+		file.CompletionSources.Add(CompletionSources.Paths);
 		var format = InspectionFormat.CreateOption();
 		var command = new Command("parse", "Inspect the grammar-level syntax tree");
 		command.Arguments.Add(file);

@@ -23,7 +23,7 @@ The primary engineering metric is latency from a source edit to running changed 
 - Release builds use a compact fully linked image without hot-reload version machinery. Replace and restart the application without reflashing the resident runtime.
 - Debug applications run from volatile RAM by default; allow developers to explicitly choose flash persistence for Debug as well. Release defaults to persistent flash and starts automatically on boot. Persistence is independent of hot-reload eligibility. A persistent upload must leave a valid bootable application image.
 - Use USB serial as the first transport, with a binary framed protocol independent of the transport. Defer Wi-Fi deployment; the same logical protocol should be reusable.
-- The main CLI manages the connection, compilation, uploads and diagnostics. A persistent development/watch command recompiles and uploads successful Debug changes automatically on save, keeps the connection open and reports source-linked runtime diagnostics. Compilation failures must not stop the running application.
+- The main CLI manages connection, compilation, upload, local execution, device discovery and firmware flashing through one entry point. It negotiates the image format against explicitly advertised runtime capabilities before upload; an unrecognized capability response is rejected. Product provenance is distinct from bytecode compatibility. An opt-in decoded protocol trace streams requests and responses to stderr. A persistent development/watch command recompiles and uploads successful Debug changes automatically on save, keeps the connection open and reports source-linked runtime diagnostics. Compilation failures must not stop the running application.
 
 ### Verification boundary
 

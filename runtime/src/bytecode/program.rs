@@ -13,7 +13,7 @@ impl<'a> Program<'a> {
 	pub fn load(image: &'a [u8]) -> Result<Self, &'static str> {
 		let mut reader = Reader::at(image, 0);
 
-		if reader.take(4)? != b"HPBC" || reader.u16()? != 1 {
+		if reader.take(4)? != b"HPBC" || reader.u16()? != crate::BYTECODE_VERSION {
 			return Err("invalid bytecode signature or version");
 		}
 

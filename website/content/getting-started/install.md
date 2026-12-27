@@ -17,7 +17,7 @@ You do not need .NET, Java, Rust, Cargo, ESP-IDF or a connected device to develo
 The Windows x64 alpha distribution is a ZIP bundle with an installer that provides:
 
 - The Hot Potato CLI and compiler.
-- The Hot Potato SDK, including examples and supported device runtime images. The standard library and richer target definitions are planned.
+- The Hot Potato SDK, including supported device runtime images. The standard library and richer target definitions are planned.
 - The local virtual machine, so you can run programs without hardware.
 - The tools and runtime images needed to prepare supported embedded devices.
 
@@ -27,7 +27,7 @@ Extract the downloaded bundle into a directory, open PowerShell there, and run:
 .\Install.ps1
 ```
 
-The installer makes the command-line tools available on your user PATH. Open a new terminal and check the installation:
+The installer makes the CLI available on your user PATH and registers PowerShell tab completion for commands, options, paths and connected ports. Open a new terminal and check the installation:
 
 ```sh
 hotpotato --version
