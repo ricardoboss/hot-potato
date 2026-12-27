@@ -4,7 +4,7 @@ public borrow string FirstWord(string text) {
     var bytes = text.AsBytes();
 
     for (u32 i = 0; i < bytes.Length; i++) {
-        if (bytes[i] == 32<u8>) {
+        if (bytes[i] == ' ') {
             return text.Slice(0, i);
         }
     }
