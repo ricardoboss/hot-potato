@@ -26,7 +26,7 @@ public static partial class AstBuilder
         "assignmentExpression" => Assignment(node),
         "conditionalExpression" => Conditional(node),
         "logicalOrExpression" or "logicalAndExpression" or "bitwiseOrExpression" or "bitwiseXorExpression" or "bitwiseAndExpression" or
-        "equalityExpression" or "comparisonExpression" or "additiveExpression" or "multiplicativeExpression" => Binary(node),
+        "equalityExpression" or "comparisonExpression" or "shiftExpression" or "additiveExpression" or "multiplicativeExpression" => Binary(node),
         "unaryExpression" => Unary(node),
         "postfixExpression" => Postfix(node),
         "primaryExpression" => Primary(node),

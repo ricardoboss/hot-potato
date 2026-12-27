@@ -19,7 +19,7 @@ public static partial class AstBuilder
         var left = Lower(node.Children[0]);
         for (var index = 1; index < node.Children.Count; index += 2)
         {
-            var op = node.Children[index].Token!.Text;
+            var op = Text(node.Children[index]);
             var right = Lower(node.Children[index + 1]);
             left = Make(node, "binary", op, [left, right]);
         }

@@ -70,7 +70,10 @@ bitwiseOrExpression : bitwiseXorExpression ('|' bitwiseXorExpression)* ;
 bitwiseXorExpression : bitwiseAndExpression ('^' bitwiseAndExpression)* ;
 bitwiseAndExpression : equalityExpression ('&' equalityExpression)* ;
 equalityExpression : comparisonExpression (('==' | '!=' | '===' | '!==') comparisonExpression)* ;
-comparisonExpression : additiveExpression (('<' | '>' | '<=' | '>=') additiveExpression)* ;
+comparisonExpression : shiftExpression (('<' | '>' | '<=' | '>=') shiftExpression)* ;
+shiftExpression : additiveExpression (shiftOperator additiveExpression)* ;
+// Keep angle brackets as separate lexer tokens for nested generics. A shift requires adjacency.
+shiftOperator : {TokenStream.LT(1).StopIndex + 1 == TokenStream.LT(2).StartIndex}? ('<' '<' | '>' '>') ;
 additiveExpression : multiplicativeExpression (('+' | '-') multiplicativeExpression)* ;
 multiplicativeExpression : unaryExpression (('*' | '/' | '%') unaryExpression)* ;
 unaryExpression
