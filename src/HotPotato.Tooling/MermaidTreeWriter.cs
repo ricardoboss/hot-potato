@@ -13,7 +13,7 @@ public static class MermaidTreeWriter
 
     private static string Write<T>(T root, Func<T, string> label, Func<T, IReadOnlyList<T>> children)
     {
-        var builder = new StringBuilder("flowchart TD\n");
+        var builder = new StringBuilder("flowchart LR\n");
         var nextId = 0;
         Append(root, null);
         return builder.ToString();
