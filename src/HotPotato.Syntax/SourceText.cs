@@ -12,18 +12,12 @@ public sealed class SourceText
 		for (var index = 0; index < text.Length; index++)
 			if (text[index] == '\n')
 				starts.Add(index + 1);
-		lineStarts = starts.ToArray();
+		lineStarts = [.. starts,];
 	}
 
-	public string Text
-	{
-		get;
-	}
+	public string Text { get; }
 
-	public string? Path
-	{
-		get;
-	}
+	public string? Path { get; }
 
 	public SourceSpan Span(int start, int length)
 	{

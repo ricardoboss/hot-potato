@@ -32,7 +32,7 @@ public sealed class CallableTypeTests
 		var function = AstBuilder.Build(result)!.Children.Single();
 		var parameter = function.Children.Single(node => node.Kind == "parameterList").Children.Single();
 		var callable = parameter.Children.Single(node => node.Kind == "callableType");
-		Assert.That(callable.Children.Single(node => node.Kind == "attributes").Children.Select(node => node.Value), Is.EqualTo(new[] { "Pure", "NoAlloc", }));
+		Assert.That(callable.Children.Single(node => node.Kind == "attributes").Children.Select(node => node.Value), Is.EqualTo(["Pure", "NoAlloc",]));
 		Assert.That(callable.Children.Single(node => node.Kind == "accessMode").Value, Is.EqualTo("borrow"));
 		Assert.That(callable.Children.Single(node => node.Kind == "type").Value, Is.EqualTo("Screen"));
 		var inputs = callable.Children.Single(node => node.Kind == "callableParameterList").Children;

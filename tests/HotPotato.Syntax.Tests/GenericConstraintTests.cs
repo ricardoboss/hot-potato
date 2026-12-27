@@ -13,9 +13,9 @@ public sealed class GenericConstraintTests
 		Assert.That(parsed.Diagnostics, Is.Empty, string.Join(Environment.NewLine, parsed.Diagnostics));
 		var declaration = AstBuilder.Build(parsed)!.Children.Single();
 		var clauses = declaration.Children.Where(node => node.Kind == "genericConstraintClause").ToArray();
-		Assert.That(clauses.Select(clause => clause.Value), Is.EqualTo(new[] { "T", "N", "U", }));
-		Assert.That(clauses[0].Children.Select(constraint => constraint.Value), Is.EqualTo(new[] { "struct", "defaultable", }));
-		Assert.That(clauses[1].Children.Select(constraint => constraint.Value), Is.EqualTo(new[] { "const", "u32", }));
+		Assert.That(clauses.Select(clause => clause.Value), Is.EqualTo(["T", "N", "U",]));
+		Assert.That(clauses[0].Children.Select(constraint => constraint.Value), Is.EqualTo(["struct", "defaultable",]));
+		Assert.That(clauses[1].Children.Select(constraint => constraint.Value), Is.EqualTo(["const", "u32",]));
 		Assert.That(clauses[2].Children.Single().Value, Is.EqualTo("class"));
 	}
 

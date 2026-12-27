@@ -24,7 +24,7 @@ public sealed class AssignmentTests
 		var assignment = body.Children.Single().Children.Single();
 		Assert.That(assignment.Kind, Is.EqualTo("assignment"));
 		Assert.That(assignment.Value, Is.EqualTo(op));
-		Assert.That(assignment.Children.Select(node => node.Value), Is.EqualTo(new[] { "value", "2", }));
+		Assert.That(assignment.Children.Select(node => node.Value), Is.EqualTo(["value", "2",]));
 	}
 
 	[TestCase("< <=")]

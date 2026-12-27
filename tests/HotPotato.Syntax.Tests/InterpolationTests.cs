@@ -12,12 +12,12 @@ public sealed class InterpolationTests
 		var result = new HotPotatoParserService().Parse(source);
 		Assert.That(result.Succeeded, Is.True, string.Join(Environment.NewLine, result.Diagnostics));
 		var interpolation = Descendants(AstBuilder.Build(result)!).Single(node => node.Kind == "interpolatedString");
-		Assert.That(interpolation.Children.Select(part => (part.Kind, part.Value)), Is.EqualTo(new[]
-		{
+		Assert.That(interpolation.Children.Select(part => (part.Kind, part.Value)), Is.EqualTo(
+		[
 			("interpolationText", "Hello "),
 			("interpolationVariable", "name"),
 			("interpolationText", "! {{ok}}"),
-		}));
+		]));
 		var variable = interpolation.Children[1];
 		Assert.That(source.Substring(variable.Span.Start, variable.Span.Length), Is.EqualTo("{name}"));
 	}

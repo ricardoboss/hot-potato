@@ -24,7 +24,7 @@ public sealed class ShiftTests
 		Assert.That(result.Value, Is.EqualTo(">"));
 		var shift = result.Children[0];
 		Assert.That(shift.Value, Is.EqualTo("<<"));
-		Assert.That(shift.Children.Select(node => node.Value), Is.EqualTo(new[] { "+", "+", }));
+		Assert.That(shift.Children.Select(node => node.Value), Is.EqualTo(["+", "+",]));
 	}
 
 	[TestCase("value > > 4")]
