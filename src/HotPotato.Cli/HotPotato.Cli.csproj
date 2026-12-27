@@ -11,4 +11,7 @@
     <PackageReference Include="System.CommandLine" />
     <PackageReference Include="System.IO.Ports" />
   </ItemGroup>
+	<ItemGroup>
+		<InternalsVisibleTo Include="HotPotato.Cli.Tests" />
+	</ItemGroup>
 </Project>

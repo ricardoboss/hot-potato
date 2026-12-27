@@ -7,8 +7,8 @@ internal static class FormatCommand
 {
 	public static Command Create()
 	{
-		var file = new Argument<string>("file") { Description = "Source file", };
-		file.CompletionSources.Add(CompletionSources.Paths);
+		var file = new Argument<string>("file") { HelpName = "file", Description = "Source file", };
+		file.CompletionSources.Add(CompletionSources.SourcePaths);
 		var write = new Option<bool>("--write") { Description = "Write formatted source back to the file", };
 		var check = new Option<bool>("--check") { Description = "Fail unless source is already formatted", };
 		var command = new Command("format", "Normalize source whitespace and indentation");
@@ -23,7 +23,7 @@ internal static class FormatCommand
 
 			if (shouldWrite && shouldCheck)
 			{
-				Console.Error.WriteLine("--write and --check are mutually exclusive.");
+				CliFeedback.Error("--write and --check are mutually exclusive.");
 
 				return 1;
 			}
@@ -36,7 +36,7 @@ internal static class FormatCommand
 
 				if (SourceFormatter.Format(source) is not { } formatted)
 				{
-					Console.Error.WriteLine("Formatting would change source tokens; no changes made.");
+					CliFeedback.Error("Formatting would change source tokens; no changes made.");
 					exitCode = 1;
 
 					return;
@@ -46,7 +46,7 @@ internal static class FormatCommand
 				{
 					if (formatted != source.Source.Text)
 					{
-						Console.Error.WriteLine($"Needs formatting: {path}");
+						CliFeedback.Error($"Needs formatting: {path}");
 						exitCode = 1;
 					}
 

@@ -15,13 +15,13 @@ internal static class ProtocolTrace
 			_ => "",
 		};
 
-		Console.Error.WriteLine($"→ HPD1 {name} ({command}) | payload {payload.Length} bytes | CRC32 {checksum:x8}{(details.Length > 0 ? $" | {details}" : "")}");
+		CliFeedback.Trace("→", $"HPD1 {name} ({command}) | payload {payload.Length} bytes | CRC32 {checksum:x8}{(details.Length > 0 ? $" | {details}" : "")}", "aqua");
 	}
 
 	public static void Response(byte status, int length, uint checksum, string message, long elapsed)
 	{
 		var name = status switch { 128 => "Success", 255 => "Error", _ => "Unknown", };
 
-		Console.Error.WriteLine($"← HPD1 {name} ({status}) | payload {length} bytes | CRC32 {checksum:x8} | {elapsed} ms | {message}");
+		CliFeedback.Trace("←", $"HPD1 {name} ({status}) | payload {length} bytes | CRC32 {checksum:x8} | {elapsed} ms | {message}", status == 128 ? "green" : "red");
 	}
 }

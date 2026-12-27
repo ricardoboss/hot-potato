@@ -12,4 +12,11 @@ if (args is ["__complete", var text])
 	return 0;
 }
 
-return root.Parse(args).Invoke();
+if (args is ["help", .. var topics])
+	args = [..topics, "--help"];
+
+var result = root.Parse(args);
+if (!Console.IsOutputRedirected && args.Any(argument => argument is "--help" or "-h" or "-?" or "/h" or "/?"))
+	return CliHelp.Show(result);
+
+return result.Invoke();

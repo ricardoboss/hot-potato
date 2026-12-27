@@ -7,8 +7,8 @@ internal static class RunCommand
 {
 	public static Command Create()
 	{
-		var file = new Argument<string>("file") { Description = "Source or compiled bytecode file", };
-		file.CompletionSources.Add(CompletionSources.Paths);
+		var file = new Argument<string>("file") { HelpName = "file", Description = "Source or compiled bytecode file", };
+		file.CompletionSources.Add(CompletionSources.ProgramPaths);
 		var function = new Argument<string>("function") { Description = "Function name", };
 		var arguments = new Argument<string[]>("arguments") { Description = "Scalar function arguments", Arity = ArgumentArity.ZeroOrMore, };
 		var command = new Command("run", "Run a Hot Potato function in the local VM");
@@ -44,7 +44,7 @@ internal static class RunCommand
 		}
 		catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException or OverflowException)
 		{
-			Console.Error.WriteLine(exception.Message);
+			CliFeedback.Error(exception.Message);
 
 			return 1;
 		}

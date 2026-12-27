@@ -14,7 +14,7 @@ internal static class InspectionFormat
 	{
 		if (format is "tree" or "mermaid" or "mermaid-url")
 			return true;
-		Console.Error.WriteLine($"Unknown output format: {format}");
+		CliFeedback.Error($"Unknown output format: {format}");
 
 		return false;
 	}

@@ -31,16 +31,16 @@ List connected USB serial device candidates without resetting or flashing any bo
 hotpotato device list
 ```
 
-To install the resident runtime once, explicitly select the port and confirm the firmware replacement. If the device already runs the matching runtime, skip this command.
+To install the resident runtime once, confirm the firmware replacement. If the device already runs the matching runtime, skip this command.
 
 ```powershell
-hotpotato device setup --port COM3
-hotpotato upload Fibonacci.hp --port COM3 --trace-protocol
-hotpotato invoke Fibonacci 10 --port COM3 --trace-protocol
-hotpotato watch Fibonacci.hp --port COM3 --invoke Fibonacci --arg 10 --trace-protocol
+hotpotato device setup
+hotpotato upload Fibonacci.hp --trace-protocol
+hotpotato invoke Fibonacci 10 --trace-protocol
+hotpotato watch Fibonacci.hp --invoke Fibonacci --arg 10 --trace-protocol
 ```
 
-Use the actual device port. On save, watch compiles and uploads successfully built bytecode; invalid source leaves the previous application active. Press Ctrl+C to stop.
+One recognized USB serial candidate is selected automatically; if several qualify, choose one or pass --port COM3 explicitly. On save, watch compiles and uploads successfully built bytecode; invalid source leaves the previous application active. Press Ctrl+C to stop.
 
 ## Build a distribution (contributors)
 

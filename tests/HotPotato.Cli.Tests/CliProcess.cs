@@ -6,11 +6,14 @@ namespace HotPotato.Cli.Tests;
 
 internal static class CliProcess
 {
-	internal static async Task<CommandResult> Run(params string[] args)
+	internal static Task<CommandResult> Run(params string[] args) => RunInDirectory(Environment.CurrentDirectory, args);
+
+	internal static async Task<CommandResult> RunInDirectory(string directory, params string[] args)
 	{
 		var path = Path.Combine(TestContext.CurrentContext.TestDirectory, "Cli", "hotpotato.dll");
 		var startInfo = new ProcessStartInfo("dotnet")
 		{
+			WorkingDirectory = directory,
 			RedirectStandardOutput = true,
 			RedirectStandardError = true,
 			StandardOutputEncoding = Encoding.UTF8,

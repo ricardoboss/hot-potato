@@ -7,10 +7,10 @@ internal static class CompileCommand
 {
 	public static Command Create()
 	{
-		var file = new Argument<string>("file") { Description = "Source file", };
-		file.CompletionSources.Add(CompletionSources.Paths);
+		var file = new Argument<string>("file") { HelpName = "file", Description = "Source file", };
+		file.CompletionSources.Add(CompletionSources.SourcePaths);
 		var output = new Option<string?>("--output") { Description = "Bytecode output path (defaults to the source name with .hpbc extension)", };
-		output.CompletionSources.Add(CompletionSources.Paths);
+		output.CompletionSources.Add(CompletionSources.BytecodePaths);
 		var command = new Command("compile", "Compile source to executable bytecode");
 		command.Arguments.Add(file);
 		command.Options.Add(output);
@@ -26,7 +26,7 @@ internal static class CompileCommand
 			var destination = output ?? Path.ChangeExtension(file, ".hpbc");
 			if (Path.GetFullPath(file).Equals(Path.GetFullPath(destination), OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
 			{
-				Console.Error.WriteLine("The bytecode output must not overwrite the source file.");
+				CliFeedback.Error("The bytecode output must not overwrite the source file.");
 
 				return 1;
 			}
@@ -35,12 +35,12 @@ internal static class CompileCommand
 			{
 				var image = BytecodeEmitter.Emit(program);
 				File.WriteAllBytes(destination, image.Bytes);
-				Console.WriteLine($"{destination} ({image.Bytes.Length} bytes)");
+				CliFeedback.Success($"{destination} ({image.Bytes.Length} bytes)");
 			});
 		}
 		catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or OverflowException)
 		{
-			Console.Error.WriteLine(exception.Message);
+			CliFeedback.Error(exception.Message);
 
 			return 1;
 		}

@@ -52,7 +52,7 @@ internal static class InspectionCommand
 		}
 		catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
 		{
-			Console.Error.WriteLine(exception.Message);
+			CliFeedback.Error(exception.Message);
 
 			return null;
 		}

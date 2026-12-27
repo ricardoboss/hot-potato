@@ -3,7 +3,7 @@ title: Command-line reference
 description: Inspect, format, compile, upload and invoke Hot Potato programs.
 ---
 
-The `hotpotato` executable is the main development tool. Run `hotpotato --help` or `hotpotato COMMAND --help` for actual options.
+The `hotpotato` executable is the main development tool. Run `hotpotato help` or `hotpotato help COMMAND` for actual options. PowerShell completes commands, applicable file types, options, and port names. Help, status messages, and wire traces use color in interactive terminals; redirected output remains plain text.
 
 | Command | What it does |
 | --- | --- |
@@ -16,10 +16,10 @@ The `hotpotato` executable is the main development tool. Run `hotpotato --help` 
 | `compile FILE` | Write executable HPBC bytecode. |
 | `run FILE FUNCTION [ARGS...]` | Compile source or run existing bytecode on the local VM. |
 | `device list` | List USB serial board candidates without opening them. |
-| `device setup --port PORT` | Install the resident runtime on the selected board. |
-| `upload FILE --port PORT` | Compile source or upload an existing HPBC image into device RAM. |
-| `invoke NAME [ARGS...] --port PORT` | Invoke a named function in the active device application. |
-| `watch FILE --port PORT [--invoke NAME] [--arg VALUE]` | Compile and upload on save; optionally invoke a function. |
+| `device setup [--port PORT]` | Install the resident runtime on the selected board. |
+| `upload FILE [--port PORT]` | Compile source or upload an existing HPBC image into device RAM. |
+| `invoke NAME [ARGS...] [--port PORT]` | Invoke a named function in the active device application. |
+| `watch FILE [--port PORT] [--invoke NAME] [--arg VALUE]` | Compile and upload on save; optionally invoke a function. |
 
 ## Syntax inspection
 
@@ -47,9 +47,11 @@ The output defaults to the input's stem with the `.hpbc` extension. The CLI invo
 
 ## Device commands
 
+All device commands use shared discovery: select the only recognized USB serial candidate automatically, prompt when several qualify, or pass --port PORT explicitly. Noninteractive commands with multiple candidates require an explicit port. Use device list to inspect all USB serial adapters.
+
 ```sh
-hotpotato upload examples/basics/Fibonacci.hp --port COM3
-hotpotato invoke Fibonacci 10 --port COM3
+hotpotato upload examples/basics/Fibonacci.hp
+hotpotato invoke Fibonacci 10
 ```
 
 Upload accepts a source file or a compiled `.hpbc` file. Invocation arguments are decimal integers; pass 0 or 1 for boolean inputs. Results are printed as signed/unsigned values or booleans. A void result prints nothing.
@@ -57,9 +59,9 @@ Upload accepts a source file or a compiled `.hpbc` file. Invocation arguments ar
 ## Protocol debugging
 
 ```sh
-hotpotato upload Fibonacci.hp --port COM3 --trace-protocol
-hotpotato invoke Fibonacci 10 --port COM3 --trace-protocol
-hotpotato watch Fibonacci.hp --port COM3 --invoke Fibonacci --arg 10 --trace-protocol
+hotpotato upload Fibonacci.hp --trace-protocol
+hotpotato invoke Fibonacci 10 --trace-protocol
+hotpotato watch Fibonacci.hp --invoke Fibonacci --arg 10 --trace-protocol
 ```
 
 Tracing displays decoded outgoing and incoming messages, timing, payload lengths, checksums and runtime responses on stderr. The upload first queries runtime capabilities and rejects any bytecode format the runtime does not advertise. The product version identifies the build, rather than determining bytecode compatibility.
@@ -67,7 +69,7 @@ Tracing displays decoded outgoing and incoming messages, timing, payload lengths
 ## Watch and upload on save
 
 ```sh
-hotpotato watch Fibonacci.hp --port COM3 --invoke Fibonacci --arg 10
+hotpotato watch Fibonacci.hp --invoke Fibonacci --arg 10
 ```
 
 The command compiles once, keeps the serial connection open, and recompiles after a source save. A successful build replaces the RAM image; a failed build reports diagnostics and retains the previous application. The optional invocation prints the result after each successful upload. Repeat --arg for multiple scalar arguments. Press Ctrl+C to stop and release the port.

@@ -3,13 +3,13 @@ title: Replace a program over USB
 description: Measure the edit-upload-invoke loop without reflashing the ESP32.
 ---
 
-Before starting, [install the device runtime](/getting-started/device/). Close serial monitors and use your actual serial port in the commands.
+Before starting, [install the device runtime](/getting-started/device/). Close serial monitors. The CLI selects the only recognized device automatically; use --port COM3 to override discovery.
 
 ## Upload and invoke
 
 ```sh
-hotpotato upload examples/basics/Fibonacci.hp --port COM3
-hotpotato invoke Fibonacci 10 --port COM3
+hotpotato upload examples/basics/Fibonacci.hp
+hotpotato invoke Fibonacci 10
 ```
 
 The result is 55. Now create a file `Answer.hp`:
@@ -21,20 +21,20 @@ public u32 Answer() {
 ```
 
 ```sh
-hotpotato upload Answer.hp --port COM3
-hotpotato invoke Answer --port COM3
+hotpotato upload Answer.hp
+hotpotato invoke Answer
 ```
 
 The result is 42. The previous application no longer exists on the device. No firmware files were transferred, and the resident VM has not been reflashed.
 
 ## Make a small change
 
-Change 42 to 43 and repeat the two commands. To separate compile from transfer, use `hotpotato compile Answer.hp` and then `hotpotato upload Answer.hpbc --port COM3`.
+Change 42 to 43 and repeat the two commands. To separate compile from transfer, use `hotpotato compile Answer.hp` and then `hotpotato upload Answer.hpbc`.
 
 ## Automatically upload on save
 
 ```sh
-hotpotato watch Answer.hp --port COM3 --invoke Answer
+hotpotato watch Answer.hp --invoke Answer
 ```
 
 Leave this command running while editing Answer.hp. Save a change from 42 to 43 and the board returns 43 automatically. No firmware is flashed. A syntax error reports the compiler diagnostic without uploading anything. Correct the source and save again to resume. Press Ctrl+C when finished.

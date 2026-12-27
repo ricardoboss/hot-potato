@@ -10,16 +10,15 @@ internal static class DeviceCommand
 	{
 		var command = new Command("device", "Discover and prepare embedded devices");
 		var list = new Command("list", "List connected USB serial board candidates without opening them");
-		list.SetAction(_ => Execute(() => List(BundledTool.Find("hotpotato-flasher", "runtime/flasher/target/release"))));
+		list.SetAction(_ => Execute(List));
 		command.Subcommands.Add(list);
 
-		var port = new Option<string>("--port") { Description = "Device serial port", Required = true, };
-		port.CompletionSources.Add(CompletionSources.Ports);
+		var port = DeviceDiscovery.PortOption();
 		var yes = new Option<bool>("--yes") { Description = "Confirm replacing the selected device firmware", };
 		var setup = new Command("setup", "Install the resident runtime on a device");
 		setup.Options.Add(port);
 		setup.Options.Add(yes);
-		setup.SetAction(result => Execute(() => Setup(result.GetValue(port)!, result.GetValue(yes))));
+		setup.SetAction(result => Execute(() => Setup(result.GetValue(port), result.GetValue(yes))));
 		command.Subcommands.Add(setup);
 
 		return command;
@@ -33,14 +32,15 @@ internal static class DeviceCommand
 		}
 		catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException or JsonException)
 		{
-			Console.Error.WriteLine(exception.Message);
+			CliFeedback.Error(exception.Message);
 
 			return 1;
 		}
 	}
 
-	private static int Setup(string port, bool yes)
+	private static int Setup(string? requestedPort, bool yes)
 	{
+		var port = DeviceDiscovery.SelectPort(requestedPort);
 		var tool = BundledTool.Find("hotpotato-flasher", "runtime/flasher/target/release");
 		var target = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "targets", "esp32"));
 		if (!Directory.Exists(target))
@@ -58,29 +58,16 @@ internal static class DeviceCommand
 		return process.ExitCode;
 	}
 
-	private static int List(string tool)
+	private static int List()
 	{
-		using var process = BundledTool.Start(tool, ["list"], captureOutput: true);
-		var output = process.StandardOutput.ReadToEnd();
-		process.WaitForExit();
-		if (process.ExitCode != 0)
-			return process.ExitCode;
-
-		using var data = JsonDocument.Parse(output);
-		var table = new Table().AddColumns("Port", "VID", "PID", "USB device", "ESP candidate");
-		foreach (var item in data.RootElement.EnumerateArray())
+		var table = new Table().AddColumns("[bold]Port[/]", "[bold]VID[/]", "[bold]PID[/]", "[bold]USB device[/]", "[bold]ESP candidate[/]");
+		foreach (var device in DeviceDiscovery.Discover())
 		{
-			var port = item.GetProperty("port").GetString() ?? "";
-			var vid = item.GetProperty("vid").GetUInt16();
-			var pid = item.GetProperty("pid").GetUInt16();
-			var product = item.GetProperty("product").GetString() ?? "";
-			var manufacturer = item.GetProperty("manufacturer").GetString() ?? "";
-			var candidate = item.GetProperty("candidate").GetBoolean();
-			table.AddRow(Markup.Escape(port), $"{vid:X4}", $"{pid:X4}", Markup.Escape($"{manufacturer} {product}".Trim()), candidate ? "yes" : "unknown");
+			table.AddRow($"[aqua]{Markup.Escape(device.Port)}[/]", $"{device.VendorId:X4}", $"{device.ProductId:X4}", Markup.Escape(device.Name), device.Recognized ? "[green]yes[/]" : "[grey]unknown[/]");
 		}
 
 		AnsiConsole.Write(table);
-		AnsiConsole.WriteLine("USB IDs identify serial adapters, not the connected chip. Device setup verifies the chip before writing.");
+		AnsiConsole.MarkupLine("[dim]USB IDs identify serial adapters, not the connected chip. Device setup verifies the chip before writing.[/]");
 
 		return 0;
 	}

@@ -117,8 +117,8 @@ After boot, the UART console announces `Hot Potato serial deployment ready`. Clo
 From the repository root:
 
 ```sh
-hotpotato upload examples/basics/Fibonacci.hp --port COM3
-hotpotato invoke Fibonacci 10 --port COM3
+hotpotato upload examples/basics/Fibonacci.hp
+hotpotato invoke Fibonacci 10
 ```
 
 Expected output:

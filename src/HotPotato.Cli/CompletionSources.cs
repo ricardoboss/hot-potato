@@ -5,10 +5,19 @@ namespace HotPotato.Cli;
 
 internal static class CompletionSources
 {
-	public static IEnumerable<string> Ports(CompletionContext context) => SerialPort.GetPortNames().Where(port => port.StartsWith(context.WordToComplete ?? "", StringComparison.OrdinalIgnoreCase)).Order();
+	public static IEnumerable<string> Ports(CompletionContext context) => context is not TextCompletionContext ? ["port"] : SerialPort.GetPortNames().Where(port => port.StartsWith(context.WordToComplete ?? "", StringComparison.OrdinalIgnoreCase)).Order();
 
-	public static IEnumerable<string> Paths(CompletionContext context)
+	public static IEnumerable<string> SourcePaths(CompletionContext context) => Paths(context, ".hp");
+
+	public static IEnumerable<string> BytecodePaths(CompletionContext context) => Paths(context, ".hpbc");
+
+	public static IEnumerable<string> ProgramPaths(CompletionContext context) => Paths(context, ".hp", ".hpbc");
+
+	private static IEnumerable<string> Paths(CompletionContext context, params string[] extensions)
 	{
+		if (context is not TextCompletionContext)
+			return ["file"];
+
 		var word = context.WordToComplete ?? "";
 		var prefix = word.Trim('"', '\'');
 		var separator = prefix.LastIndexOfAny([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar]);
@@ -17,7 +26,7 @@ internal static class CompletionSources
 		try
 		{
 			return Directory.EnumerateFileSystemEntries(directory.Length == 0 ? "." : directory)
-				.Where(path => Path.GetFileName(path).StartsWith(name, StringComparison.OrdinalIgnoreCase))
+				.Where(path => Path.GetFileName(path).StartsWith(name, StringComparison.OrdinalIgnoreCase) && (Directory.Exists(path) || extensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase)))
 				.Select(path => directory + Path.GetFileName(path) + (Directory.Exists(path) ? (separator < 0 ? Path.DirectorySeparatorChar : prefix[separator]) : ""))
 				.Order().ToArray();
 		}

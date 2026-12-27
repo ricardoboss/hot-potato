@@ -17,17 +17,17 @@ Installing the resident runtime replaces the existing device firmware. Back up a
 
 ## Install the runtime
 
-The Windows bundle includes the prebuilt classic ESP32 image and its flashing backend. Use hotpotato device list to discover connected USB serial candidates. Use device setup with your serial port when installing or updating the resident runtime:
+The Windows bundle includes the prebuilt classic ESP32 image and its flashing backend. Use hotpotato device list to discover connected USB serial candidates. Use device setup when installing or updating the resident runtime:
 
 ```powershell
 hotpotato device list
-hotpotato device setup --port COM3
+hotpotato device setup
 ```
 
 You do not need to build firmware or install the ESP Rust development toolchain. The utility prompts before replacing existing firmware.
 
 :::note
-Target detection and automatic device setup are planned. The manual [firmware build and installation instructions](/reference/build-from-source/#esp32-firmware) are available for contributors.
+One recognized USB serial candidate is selected automatically; multiple candidates prompt you to choose. Use --port COM3 to select a specific port, including an unrecognized adapter. The setup command verifies the chip before writing. The manual [firmware build and installation instructions](/reference/build-from-source/#esp32-firmware) are available for contributors.
 :::
 
 ## Upload an application
@@ -43,12 +43,12 @@ public u32 Answer() {
 With the resident runtime running and any other serial monitor closed:
 
 ```sh
-hotpotato upload Answer.hp --port COM3
-hotpotato invoke Answer --port COM3
+hotpotato upload Answer.hp
+hotpotato invoke Answer
 ```
 
-The result is 42. Replace COM3 with your device's serial port. Edit the source and upload again; the firmware does not need to change.
+The result is 42. Edit the source and upload again; the firmware does not need to change.
 
-The current USB implementation loads the application into RAM. Resetting the device clears that image. The planned toolchain also supports persistent flash deployment and automatic uploads on save.
+The current USB implementation loads the application into RAM. Resetting the device clears that image. The planned toolchain also supports persistent flash deployment; automatic uploads on save are available with watch.
 
 Continue with [replace a running application](/tutorials/device-loop/).

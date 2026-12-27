@@ -9,8 +9,8 @@ internal static class TokenCommand
 {
 	public static Command Create()
 	{
-		var file = new Argument<string>("file") { Description = "Source file", };
-		file.CompletionSources.Add(CompletionSources.Paths);
+		var file = new Argument<string>("file") { HelpName = "file", Description = "Source file", };
+		file.CompletionSources.Add(CompletionSources.SourcePaths);
 		var trivia = new Option<bool>("--trivia") { Description = "Include whitespace and comments", };
 		var command = new Command("tokens", "Inspect lexer tokens");
 		command.Arguments.Add(file);
