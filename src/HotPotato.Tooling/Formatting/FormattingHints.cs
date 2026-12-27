@@ -16,52 +16,61 @@ internal sealed class FormattingHints
 
 	private void Visit(SyntaxNode node)
 	{
+		if (node.RuleKind is null)
+			return;
+
 		var tokens = node.Children.Where(child => child.Token is not null).Select(child => child.Token!).ToArray();
 
-		if (node.RuleKind is SyntaxRuleKind.GenericArguments or SyntaxRuleKind.GenericParameters or SyntaxRuleKind.TypedNumericLiteral)
+		switch (node.RuleKind)
 		{
-			foreach (var token in tokens)
-			{
-				if (token.Text == "<")
-				{
-					if (node.RuleKind != SyntaxRuleKind.TypedNumericLiteral)
-						_ = tightBefore.Add(token.Span.Start);
-					_ = tightAfter.Add(token.Span.Start);
-				}
-				else if (token.Text == ">")
-				{
+			case SyntaxRuleKind.GenericArguments:
+			case SyntaxRuleKind.GenericParameters:
+			case SyntaxRuleKind.TypedNumericLiteral:
+				MarkAngles(tokens, node.RuleKind == SyntaxRuleKind.TypedNumericLiteral);
+				break;
+			case SyntaxRuleKind.TypeSuffix:
+			case SyntaxRuleKind.PostfixPart:
+				foreach (var token in tokens.Where(token => token.Text is "[" or "?"))
 					_ = tightBefore.Add(token.Span.Start);
-					if (node.RuleKind == SyntaxRuleKind.TypedNumericLiteral)
-						_ = tightAfter.Add(token.Span.Start);
-				}
-			}
+				break;
+			case SyntaxRuleKind.ShiftOperator or SyntaxRuleKind.AssignmentOperator when tokens.Length == 2:
+				_ = tightBefore.Add(tokens[1].Span.Start);
+				break;
+			case SyntaxRuleKind.IncrementStatement:
+				var adjacent = node.Children[0].Token is not null ? tightAfter : tightBefore;
+				_ = adjacent.Add(tokens.Single().Span.Start);
+				break;
+			case SyntaxRuleKind.CallableSuffix:
+				foreach (var token in tokens.Where(token => token.Text == "("))
+					_ = tightBefore.Add(token.Span.Start);
+				break;
+			case SyntaxRuleKind.UnaryExpression:
+				foreach (var token in tokens.Where(token => token.Text is "!" or "~" or "+" or "-" or ")"))
+					_ = tightAfter.Add(token.Span.Start);
+				break;
 		}
-
-		if (node.RuleKind is SyntaxRuleKind.TypeSuffix or SyntaxRuleKind.PostfixPart)
-			foreach (var token in tokens.Where(token => token.Text is "[" or "?"))
-				_ = tightBefore.Add(token.Span.Start);
-
-		if (node.RuleKind is SyntaxRuleKind.ShiftOperator or SyntaxRuleKind.AssignmentOperator && tokens.Length == 2)
-			_ = tightBefore.Add(tokens[1].Span.Start);
-
-		if (node.RuleKind == SyntaxRuleKind.IncrementStatement)
-		{
-			var token = tokens.Single();
-			if (node.Children[0].Token is not null)
-				_ = tightAfter.Add(token.Span.Start);
-			else
-				_ = tightBefore.Add(token.Span.Start);
-		}
-
-		if (node.RuleKind == SyntaxRuleKind.CallableSuffix)
-			foreach (var token in tokens.Where(token => token.Text == "("))
-				_ = tightBefore.Add(token.Span.Start);
-
-		if (node.RuleKind == SyntaxRuleKind.UnaryExpression)
-			foreach (var token in tokens.Where(token => token.Text is "!" or "~" or "+" or "-" or ")"))
-				_ = tightAfter.Add(token.Span.Start);
 
 		foreach (var child in node.Children)
 			Visit(child);
+	}
+
+	private void MarkAngles(IEnumerable<SyntaxToken> tokens, bool typedLiteral)
+	{
+		foreach (var token in tokens)
+		{
+			switch (token.Text)
+			{
+				case "<":
+					if (!typedLiteral)
+						_ = tightBefore.Add(token.Span.Start);
+					_ = tightAfter.Add(token.Span.Start);
+					break;
+				case ">":
+					_ = tightBefore.Add(token.Span.Start);
+					if (typedLiteral)
+						_ = tightAfter.Add(token.Span.Start);
+					break;
+			}
+		}
 	}
 }
