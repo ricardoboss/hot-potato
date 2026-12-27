@@ -1,3 +1,6 @@
+import Hardware.Gpio;
+import Hardware.Time;
+
 // Pure blink logic; no GPIO, clock, sleep or runtime dependency.
 [Pure, NoAlloc]
 public bool IsLedOn(u64 elapsedMs, { u64 periodMs = 1000 }) {
@@ -6,4 +9,11 @@ public bool IsLedOn(u64 elapsedMs, { u64 periodMs = 1000 }) {
     }
 
     return elapsedMs % periodMs < periodMs / 2;
+}
+
+// The caller owns an initialized pin and supplies the start time.
+public Result<void, GpioError> UpdateLed(mutable OutputPin led, u64 startedAtMs) {
+    var elapsedMs = MonotonicMilliseconds() - startedAtMs;
+    try led.Write(IsLedOn(elapsedMs));
+    return Ok;
 }

@@ -1,3 +1,5 @@
+import Hardware.Adc;
+
 public enum ScaleError {
     InvalidRange
 }
@@ -11,4 +13,21 @@ public Result<u8, ScaleError> ScaleSample(u16 sample, { u16 maximum = 4095 }) {
 
     var scaled = (u32)sample * 255 / maximum;
     return Ok((u8)scaled);
+}
+
+public enum AnalogSampleError {
+    ReadFailed(AdcError error),
+    ScalingFailed(ScaleError error)
+}
+
+// Translate distinct error types explicitly rather than lose their payloads.
+public Result<u8, AnalogSampleError> ReadIntensity(AnalogInput input) {
+    var sample = match input.Read() {
+        Ok(value) => value,
+        Error(error) => return Error(AnalogSampleError.ReadFailed(error))
+    };
+    return match ScaleSample(sample) {
+        Ok(value) => Ok(value),
+        Error(error) => Error(AnalogSampleError.ScalingFailed(error))
+    };
 }

@@ -1,3 +1,6 @@
+import Hardware.Gpio;
+import Hardware.Time;
+
 // Time comes from the caller. Assume monotonic timestamps.
 public struct ButtonDebouncer {
     bool stableLevel = false;
@@ -16,4 +19,10 @@ public struct ButtonDebouncer {
 
         return stableLevel;
     }
+}
+
+// The caller retains the pin and debounce state across calls.
+public Result<bool, GpioError> ReadButton(InputPin button, mutable ButtonDebouncer debouncer) {
+    var sampled = try button.Read();
+    return Ok(debouncer.Update(sampled, MonotonicMilliseconds()));
 }

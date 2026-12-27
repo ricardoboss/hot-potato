@@ -20,7 +20,7 @@ These are provisional source-language examples for paper validation, not executa
 
 ## Embedded tutorial adaptations
 
-These examples isolate the application logic and accept timing or sensor values as inputs. Real pin access, event registration, timers and device lifetimes remain runtime/native-library design work.
+These examples isolate application logic and illustrate native calls through ordinary namespace imports. The native wrappers receive already initialized hardware handles from their caller. Hardware namespace names, signatures, error types and manifest schema are provisional; event registration, scheduling and concrete resource opening/lifetimes remain runtime/native-library design work.
 
 | Example | Tutorial inspiration | Expected behavior |
 |---|---|---|
@@ -38,4 +38,17 @@ The examples are independent adaptations of familiar exercises, not copies of tu
 - Fibonacci exposes the checked overflow contract, the benefit of compile-time evaluation, and why explicit state is useful without closures.
 - A fixed array needs complete initialization; recursively defaultable numeric elements satisfy that rule. A list uses explicit construction and length/capacity semantics.
 - Generic constraint names, explicit borrow of otherwise copyable arrays, the callable type notation, optional injection/pattern names, the generic list API names (Add and indexing), exact string interpolation notation, string literal ownership/promotion, contextual enum construction, wildcard pattern spelling, and test harness naming are illustrative and still need specification.
-- The examples deliberately avoid native calls and hidden global mutable state. They can become positive fixtures for a future compiler, paired with negative fixtures for invalid casts, unused returns, moved owners, and illegal borrows.
+- The embedded wrappers illustrate native calls, while the other examples remain runtime-independent. None require hidden global mutable state. They can become positive fixtures for a future compiler, paired with negative fixtures for invalid casts, unused returns, moved owners, and illegal borrows.
+
+## Illustrative native binding contracts
+
+These declarations are assumptions for the examples, not implemented APIs or a settled manifest format.
+
+| Namespace | Illustrative signature | Behavior |
+|---|---|---|
+| `Hardware.Gpio` | `OutputPin.Write(bool) -> Result<void, GpioError>` | Mutable receiver; fallible write; success has no payload. |
+| `Hardware.Gpio` | `InputPin.Read() -> Result<bool, GpioError>` | Borrowed receiver; reports a sampled level or an error. |
+| `Hardware.Time` | `MonotonicMilliseconds() -> u64` | Reads the runtime clock; not pure. |
+| `Hardware.Adc` | `AnalogInput.Read() -> Result<u16, AdcError>` | Borrowed receiver; returns a sample or an error. |
+
+The manifest would declare the required GPIO, time and ADC native capabilities and compatible versions. The compiler checks their typed binding contracts, including effects and ownership; the runtime checks availability before activating the app. No source-level native keyword or package qualifier is needed.
