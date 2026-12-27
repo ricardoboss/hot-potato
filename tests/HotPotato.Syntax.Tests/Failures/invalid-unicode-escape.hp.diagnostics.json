@@ -1,0 +1,9 @@
+[
+  {
+    "Code": "HP1004",
+    "Message": "Unicode escape must designate a valid Unicode scalar.",
+    "Line": 1,
+    "Column": 20,
+    "Length": 6
+  }
+]
