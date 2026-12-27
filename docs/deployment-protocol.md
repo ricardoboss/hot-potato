@@ -23,7 +23,7 @@ Immediately after the header, send exactly the declared number of bytes. CRC-32 
 
 Responses use the same framing; 128 means success and 255 means error, with a UTF-8 message. Runtime faults report the function and bytecode offset. No unsolicited application messages are defined.
 
-The uploader queries Ping before upload. For example, a response of `Hot Potato; runtime 0.1.0-alpha.2; bytecode 1; max image 32768 bytes` advertises support for HPBC format 1. Compatibility uses the bytecode format in the image header and the explicitly advertised accepted versions, not the product build version. Missing or unrecognized capability responses are rejected.
+The uploader queries Ping before the first upload on a serial connection and caches the advertised capabilities until the connection closes. For example, a response of `Hot Potato; runtime 0.1.0-alpha.2; bytecode 1; max image 32768 bytes` advertises support for HPBC format 1. Compatibility uses the bytecode format in the image header and the explicitly advertised accepted versions, not the product build version. Missing or unrecognized capability responses are rejected.
 
 ## Activation and lifecycle
 

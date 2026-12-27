@@ -11,6 +11,7 @@ internal sealed class SerialDeployment : IDisposable
 	private const int MaxPayload = 32 * 1024;
 	private static readonly byte[] Magic = "HPD1"u8.ToArray();
 	private readonly SerialPort port;
+	private RuntimeCapabilities? capabilities;
 
 	public SerialDeployment(string name)
 	{
@@ -26,7 +27,7 @@ internal sealed class SerialDeployment : IDisposable
 
 	public string Upload(byte[] image, Action<string, string, string, long?>? trace = null)
 	{
-		var capabilities = RuntimeCapabilities.Parse(Request(3, [], trace));
+		capabilities ??= RuntimeCapabilities.Parse(Request(3, [], trace));
 		capabilities.ValidateImage(image);
 
 		return Request(1, image, trace);
