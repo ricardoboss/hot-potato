@@ -17,10 +17,16 @@ Installing the resident runtime replaces the existing device firmware. Back up a
 
 ## Install the runtime
 
-The planned device setup workflow selects the correct runtime image and installs it using the toolchain supplied with Hot Potato. You do not need to build the firmware or install the ESP Rust development toolchain.
+The Windows bundle includes the prebuilt classic ESP32 image and a device setup utility. Run the utility with your serial port only if the device does not already have the resident runtime:
+
+```powershell
+hotpotato-flash.ps1 -Port COM3
+```
+
+You do not need to build firmware or install the ESP Rust development toolchain. The utility prompts before replacing existing firmware.
 
 :::note
-Automated device setup is planned. The manual [firmware build and installation instructions](/reference/build-from-source/#esp32-firmware) are available for early hardware testing.
+Target detection and automatic device setup are planned. The manual [firmware build and installation instructions](/reference/build-from-source/#esp32-firmware) are available for contributors.
 :::
 
 ## Upload an application

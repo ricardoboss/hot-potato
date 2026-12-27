@@ -14,22 +14,33 @@ You do not need .NET, Java, Rust, Cargo, ESP-IDF or a connected device to develo
 
 ## Install the toolchain
 
-The planned distribution provides an installer or setup script that installs:
+The Windows x64 alpha distribution is a ZIP bundle with an installer that provides:
 
 - The Hot Potato CLI and compiler.
-- The Hot Potato SDK, including standard libraries and target definitions.
+- The Hot Potato SDK, including examples and supported device runtime images. The standard library and richer target definitions are planned.
 - The local virtual machine, so you can run programs without hardware.
 - The tools and runtime images needed to prepare supported embedded devices.
 
-The installer makes the command-line tools available on your PATH. Open a terminal and check the installation:
+Extract the downloaded bundle into a directory, open PowerShell there, and run:
+
+```powershell
+.\Install.ps1
+```
+
+The installer makes the command-line tools available on your user PATH. Open a new terminal and check the installation:
 
 ```sh
+hotpotato --version
 hotpotato --help
 ```
 
 :::note
-The packaged installer is planned, not available yet. To try the toolchain before its release, use the [browser playground](/playground/) or [build Hot Potato from source](/reference/build-from-source/).
+The alpha package is currently built from the repository; public downloads are not available yet. If you have not received a bundle, use the [browser playground](/playground/) or [build Hot Potato from source](/reference/build-from-source/).
 :::
+
+## Upgrade
+
+Extract a later bundle and run its installer. The installation selects the newer version while retaining previous versions and the same user PATH entry. A future update command will check GitHub for newer releases.
 
 ## Choose where to run
 
