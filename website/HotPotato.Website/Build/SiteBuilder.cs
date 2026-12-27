@@ -28,19 +28,22 @@ internal static class SiteBuilder
 		if (script.Length == 0)
 			throw new InvalidOperationException("Published Blazor bootstrap script not found.");
 
+		using var services = new ServiceCollection().AddLogging().BuildServiceProvider();
+		await using var html = new HtmlRenderer(services, services.GetRequiredService<ILoggerFactory>());
+
 		var content = Path.Combine(website, "content");
-		var articles = Directory.GetFiles(content, "*.md", SearchOption.AllDirectories)
-			.Select(file => ArticleReader.Read(content, file))
-			.ToDictionary(article => article.Slug, StringComparer.Ordinal);
+		var articles = new Dictionary<string, Article>(StringComparer.Ordinal);
+		foreach (var file in Directory.GetFiles(content, "*.md", SearchOption.AllDirectories))
+		{
+			var article = await ArticleReader.Read(content, file, html);
+			articles.Add(article.Slug, article);
+		}
 		var slugs = Navigation.Sections.SelectMany(section => section.Slugs).ToHashSet(StringComparer.Ordinal);
 		if (!slugs.SetEquals(articles.Keys))
 			throw new InvalidOperationException("Navigation must contain each article exactly once.");
 
 		if (check)
 			await SampleChecker.Check(repository, articles.Values);
-
-		using var services = new ServiceCollection().AddLogging().BuildServiceProvider();
-		await using var html = new HtmlRenderer(services, services.GetRequiredService<ILoggerFactory>());
 
 		foreach (var article in articles.Values.Cast<Article?>().Append(null))
 		{

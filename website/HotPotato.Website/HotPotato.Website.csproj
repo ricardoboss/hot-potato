@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <ItemGroup>
     <PackageReference Include="Markdig" />
+    <PackageReference Include="Blism.Blazor" />
     <ProjectReference Include="../../src/HotPotato.Tooling/HotPotato.Tooling.csproj" />
     <ProjectReference Include="../../src/HotPotato.Bytecode/HotPotato.Bytecode.csproj" />
   </ItemGroup>

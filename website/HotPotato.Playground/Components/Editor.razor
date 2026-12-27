@@ -2,22 +2,36 @@
 @implements IAsyncDisposable
 
 <section class="playground" aria-label="Hot Potato playground">
-	<header class="playground-header">
-		<strong>Hot Potato playground</strong>
-		<span class="playground-label">Runs in your browser</span>
-	</header>
-	<div class="playground-body">
-		<label class="editor-label">
-			Source <span class="filename">Program.hp</span>
-			<textarea spellcheck="false" autocapitalize="off" @bind="source" @bind:event="oninput" rows="@(Math.Clamp(source.Count(c => c == '\n') + 1, 6, 24))" aria-label="Hot Potato source"></textarea>
-		</label>
-		<div class="playground-controls">
-			<label>Function <input @bind="function" /></label>
-			<label>Arguments <input @bind="arguments" placeholder="e.g. 10" /></label>
-			<button class="button primary" @onclick="RunAsync" disabled="@running">@(running ? "Running…" : "Run")</button>
-			<button class="button" @onclick="Reset" disabled="@running">Reset</button>
-		</div>
-		<div class="console-label">Console</div>
-		<pre class="console @(failed ? "console-error" : "")" aria-live="polite">@output</pre>
+	<div class="source-editor @(!expanded ? "with-run" : "")">
+		<div class="monaco-host" @ref="editorHost" hidden="@(!monacoActive)"></div>
+		@if (!monacoActive)
+		{
+			<pre class="source-highlight" aria-hidden="true"><code>@((MarkupString)highlighted)@("\n")</code></pre>
+			<textarea spellcheck="false" autocapitalize="off" wrap="off" maxlength="32768" readonly="@running" @bind="SourceContent" @bind:after="ValidateAsync" @bind:event="oninput" rows="@(Math.Clamp(source.Count(c => c == '\n') + 1, 3, 24))" aria-label="Hot Potato source"></textarea>
+		}
+		@if (!expanded)
+		{
+			<button class="button primary run-snippet" @onclick="RunAsync" aria-expanded="false">Run</button>
+		}
 	</div>
+	@if (expanded || consoleVisible)
+	{
+		<div class="playground-body">
+			@if (expanded)
+			{
+				<div class="playground-controls">
+					<label>Function <input @bind="function" /></label>
+					<label>Arguments <input @bind="arguments" placeholder="e.g. 10" /></label>
+					<button class="button primary" @onclick="RunAsync" disabled="@running">@(running ? "Running…" : "Run")</button>
+					<button class="button" @onclick="Reset" disabled="@running">Reset</button>
+					@if (!ShowControlsByDefault)
+					{
+						<button class="button" @onclick="Collapse" disabled="@running" aria-label="Hide execution controls">Hide</button>
+					}
+				</div>
+			}
+			<div class="console-label">Console</div>
+			<pre class="console @(failed ? "console-error" : "")" aria-live="polite">@output</pre>
+		</div>
+	}
 </section>

@@ -5,6 +5,7 @@ export async function mount() {
 				source: target.dataset.source,
 				function: target.dataset.function,
 				arguments: target.dataset.arguments ?? '',
+				showControlsByDefault: target.dataset.expanded === 'true',
 			});
 		} catch (error) {
 			const notice = document.createElement('p');
@@ -13,3 +14,11 @@ export async function mount() {
 		}
 	}
 }
+
+document.addEventListener('scroll', event => {
+	const editor = event.target;
+	if (!(editor instanceof HTMLTextAreaElement) || !editor.closest('.source-editor')) return;
+	const overlay = editor.parentElement.querySelector('.source-highlight');
+	overlay.scrollTop = editor.scrollTop;
+	overlay.scrollLeft = editor.scrollLeft;
+}, true);

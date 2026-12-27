@@ -1,0 +1,13 @@
+@using Blism.Blazor
+@using HotPotato.Tooling
+@using HotPotato.Website.Content
+
+<SyntaxHighlighter TTokenType="SyntaxHighlightKind" Tokenizer="tokenizer" StyleMapper="mapper" Theme="theme" StyleRenderer="theme" Code="@Source" />
+
+@code {
+	[Parameter] public string Source { get; set; } = "";
+
+	private static readonly HotPotatoBlismTokenizer tokenizer = new();
+	private static readonly HotPotatoBlismStyleMapper mapper = new();
+	private static readonly HotPotatoBlismTheme theme = new();
+}

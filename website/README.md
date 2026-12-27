@@ -42,7 +42,7 @@ public u32 Double(u32 value) {
 ```
 ````
 
-Use `hotpotato` fences for non-executable language design snippets. Mark unsupported features clearly. Source highlighting uses the same lexer and token classification as the CLI. The playground is a Razor component, and the website's small native browser scripts handle only mounting, navigation, search, theme and clipboard interactions. The VM adapter is under `runtime/web`.
+Use `hotpotato` fences for non-executable language design snippets. Mark unsupported features clearly. Static snippets use Blism and desktop playgrounds use Monaco with a lightweight touch fallback. The lexer and token classification are shared with the CLI; editor colors and typography follow the same CSS palette. Monaco supplies line numbers, matching brackets, keyword completions from the grammar, and compiler diagnostic markers. The playground is a Razor component, and the website's small native browser scripts handle mounting, Monaco integration, navigation, search, theme and clipboard interactions. The VM adapter is under `runtime/web`.
 
 The canonical icon and its exact geometric specification are recorded in [BRAND.md](BRAND.md).
 

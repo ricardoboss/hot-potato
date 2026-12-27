@@ -1,3 +1,6 @@
+using HotPotato.Website.Components;
+using Microsoft.AspNetCore.Components;
+using RazorRenderer = Microsoft.AspNetCore.Components.Web.HtmlRenderer;
 using Markdig;
 using Markdig.Renderers;
 using Markdig.Renderers.Html;
@@ -10,7 +13,7 @@ internal static class ArticleReader
 {
 	private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder().UseAdvancedExtensions().Build();
 
-	public static Article Read(string root, string file)
+	public static async Task<Article> Read(string root, string file, RazorRenderer html)
 	{
 		var slug = Path.GetRelativePath(root, file).Replace('\\', '/')[..^3];
 		var raw = File.ReadAllText(file).Replace("\r\n", "\n");
@@ -26,7 +29,21 @@ internal static class ArticleReader
 		using var writer = new StringWriter();
 		var renderer = new HtmlRenderer(writer);
 		Pipeline.Setup(renderer);
-		var code = new CodeRenderer();
+		var snippets = new Dictionary<string, string>(StringComparer.Ordinal);
+		foreach (var block in document.Descendants<FencedCodeBlock>().Where(block => block.Info is "hotpotato" or "hotpotato-run"))
+		{
+			var source = block.Lines.ToString();
+			if (snippets.ContainsKey(source))
+				continue;
+
+			snippets[source] = await html.Dispatcher.InvokeAsync(async () =>
+			{
+				var component = await html.RenderComponentAsync<HighlightedCode>(ParameterView.FromDictionary(new Dictionary<string, object?> { [nameof(HighlightedCode.Source)] = source, }));
+				return component.ToHtmlString();
+			});
+		}
+
+		var code = new CodeRenderer(slug == "playground", snippets);
 		renderer.ObjectRenderers.Insert(0, code);
 		_ = renderer.Render(document);
 		writer.Flush();

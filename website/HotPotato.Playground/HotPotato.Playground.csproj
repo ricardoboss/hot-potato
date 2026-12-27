@@ -5,7 +5,9 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" />
+    <PackageReference Include="BlazorMonaco" />
     <ProjectReference Include="../../src/HotPotato.Compiler/HotPotato.Compiler.csproj" />
     <ProjectReference Include="../../src/HotPotato.Bytecode/HotPotato.Bytecode.csproj" />
+    <ProjectReference Include="../../src/HotPotato.Tooling/HotPotato.Tooling.csproj" />
   </ItemGroup>
 </Project>

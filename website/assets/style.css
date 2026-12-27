@@ -9,6 +9,9 @@
 	--accent-bg: light-dark(#fff1d2, #42341d);
 	--red: light-dark(#ac2424, #ff9494);
 	--code: light-dark(#f4f6f8, #23252b);
+	--token-keyword: light-dark(#6930a1, #d6a5ff);
+	--token-number: light-dark(#94531b, #f2bf75);
+	--token-string: light-dark(#1d7547, #9bd49e);
 	font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
 	font-size: 16px;
 }
@@ -54,10 +57,11 @@ pre, code, textarea { font-family: "Cascadia Code", "Consolas", monospace; }
 code { background: var(--code); padding: .1em .3em; border-radius: 3px; font-size: .88em; }
 pre { background: var(--code); padding: 1rem; border: 1px solid var(--line); border-radius: 6px; line-height: 1.5; overflow: auto; }
 pre code { background: none; padding: 0; }
-.token-keyword { color: light-dark(#6930a1, #d6a5ff); }
-.token-number { color: light-dark(#94531b, #f2bf75); }
-.token-string { color: light-dark(#1d7547, #9bd49e); }
-.token-comment, .token-punctuation { color: var(--muted); }
+.hotpotato-code pre, .playground-placeholder pre { font-size: .88rem; line-height: 1.55; tab-size: 4; }
+.token-keyword, .monaco-editor .token-keyword { color: var(--token-keyword) !important; }
+.token-number, .monaco-editor .token-number { color: var(--token-number) !important; }
+.token-string, .monaco-editor .token-string { color: var(--token-string) !important; }
+.token-comment, .token-punctuation, .monaco-editor .token-comment, .monaco-editor .token-punctuation { color: var(--muted) !important; }
 table { border-collapse: collapse; display: block; overflow: auto; }
 th, td { padding: .6rem .9rem; border: 1px solid var(--line); text-align: left; }
 th { background: var(--surface); }
@@ -103,3 +107,50 @@ dialog::backdrop { background: #0008; }
 .copy-code { position: absolute; top: .45rem; right: .45rem; font-size: .75rem; background: var(--surface); }
 .playground-placeholder > .playground { border: 0; margin: 0; }
 textarea { font-weight: 400; }
+
+.playground-placeholder, .playground { min-height: 0; }
+.source-editor { position: relative; }
+.source-editor textarea, .source-editor .source-highlight {
+	box-sizing: border-box;
+	font-family: "Cascadia Code", "Consolas", monospace;
+	font-size: .88rem;
+	font-weight: 400;
+	line-height: 1.55;
+	tab-size: 4;
+	letter-spacing: normal;
+	padding: .8rem;
+	margin: 0;
+	border: 1px solid transparent;
+	border-radius: 0;
+	white-space: pre;
+	overflow-wrap: normal;
+}
+.source-editor .source-highlight {
+	position: absolute;
+	inset: 0;
+	overflow: hidden;
+	pointer-events: none;
+}
+.source-editor .source-highlight code { font: inherit; padding: 0; background: none; }
+.source-editor textarea {
+	position: relative;
+	color: transparent;
+	caret-color: var(--text);
+	background: transparent;
+	overflow: auto;
+}
+.source-editor textarea::selection { color: transparent; background: color-mix(in srgb, var(--accent) 35%, transparent); }
+.source-editor.with-run textarea, .source-editor.with-run .source-highlight { padding-right: 4.5rem; }
+.run-snippet { position: absolute; top: .45rem; right: .45rem; }
+.playground-body { border-top: 1px solid var(--line); }
+.playground-placeholder { position: relative; }
+
+.standalone { max-width: 1080px; margin: auto; padding: 2rem 1.5rem; }
+.standalone h1 { font-size: 2.2rem; margin: 0 0 1.1rem; }
+.standalone .console { min-height: 100px; }
+.playground-link { font-size: .9rem; white-space: nowrap; }
+@media (max-width: 420px) { .topbar .brand { font-size: 0; gap: 0; } .topbar .playground-link { font-size: .8rem; padding: .4rem .55rem; } }
+
+.monaco-host { width: 100%; background: var(--code); }
+.monaco-host[hidden] { display: none; }
+.source-editor.with-run .monaco-host { padding-right: 4.5rem; }

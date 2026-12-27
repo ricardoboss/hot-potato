@@ -19,6 +19,7 @@
 			<button class="nav-toggle" aria-label="Toggle navigation" type="button">☰</button>
 		}
 		<button class="search-button" type="button">Search documentation <kbd>Ctrl K</kbd></button>
+		<a class="button primary playground-link" href="/playground/">Playground</a>
 		<label class="theme-switch">Theme
 			<select aria-label="Theme" id="theme"><option value="auto">Auto</option><option value="light">Light</option><option value="dark">Dark</option></select>
 		</label>
@@ -49,6 +50,13 @@
 				}
 			</div>
 			<p class="notice">Hot Potato has a working scalar compiler and VM. The broader language grammar, component model, and differential hot reload are not fully implemented. See <a href="/reference/status/">feature status</a>.</p>
+		</main>
+	}
+	else if (Page.Slug == "playground")
+	{
+		<main id="content" class="standalone">
+			<h1>Playground</h1>
+			@((MarkupString)Page.Html)
 		</main>
 	}
 	else
