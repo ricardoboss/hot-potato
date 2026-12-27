@@ -35,6 +35,8 @@ public sealed class HotPotatoParserService
         var stream = new CommonTokenStream(lexer);
         stream.Fill();
         var factory = new SyntaxTokenFactory(source, lexer.Vocabulary);
-        return (stream, stream.GetTokens().Select(factory.Create).ToArray());
+        var tokens = stream.GetTokens().Select(factory.Create).ToArray();
+        CharacterLiteralValidator.Validate(tokens, diagnostics);
+        return (stream, tokens);
     }
 }
