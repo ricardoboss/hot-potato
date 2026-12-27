@@ -28,3 +28,6 @@ This is a paper review of the provisional language semantics, not an implementat
 2. Resolve safety gaps in ownership containment, init ordering, cleanup effects and unused results.
 3. Settle the remaining source-level syntax and type rules as needed by these scenarios: casts, patterns, callable types, generic lengths, imports, and primitive text/boolean behavior.
 4. Review the resulting language contract before selecting runtime execution mechanisms. Actual compiler acceptance/rejection tests and resource measurements become implementation work after the design is approved.
+## Executable syntax validation
+
+The .NET 11 ANTLR parser and syntax-only AST builder now accept all example programs. Additional positive syntax fixtures cover scoped ownership, enums and aliases, nested and consuming matches, constructors and accessors, named parameters, trailing commas, typed literals, character literals, identity comparisons and stateless lambdas. Negative fixtures cover malformed syntax and deferred features such as multi-statement match arms and parenthesis-free lambdas. These tests are deliberately not proofs of ownership, initialization, effect guarantees or correct execution; those need semantic analysis and runtime tests.
