@@ -109,7 +109,7 @@ internal sealed partial class FunctionLowerer(FunctionSymbol function, Declarati
 
 	[DoesNotReturn]
 	private void Unsupported(AstNode node, string feature) =>
-		Fail(node, "HP2001", $"{feature} is not implemented by the initial compiler.");
+		Fail(node, "HP2001", $"{feature} is not implemented yet.");
 
 	[DoesNotReturn]
 	private void Fail(AstNode node, string code, string message)

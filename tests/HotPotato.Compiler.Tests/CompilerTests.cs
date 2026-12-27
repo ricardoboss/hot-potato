@@ -33,6 +33,14 @@ public sealed class CompilerTests
 		Assert.That(result.Program!.Globals.Single(global => global.Name == "Answer").Bits, Is.EqualTo(42UL));
 	}
 
+	[Test]
+	public void ReportsUnsupportedTypeWithoutDevelopmentPhase()
+	{
+		var result = new CompilerService().Compile("string F() { return \"hello\"; }");
+		Assert.That(result.Diagnostics.Single().Code, Is.EqualTo("HP2001"));
+		Assert.That(result.Diagnostics.Single().Message, Is.EqualTo("Type 'string' is not implemented yet."));
+	}
+
 	[TestCase("i32 F() { return unknown; }", "HP2004")]
 	[TestCase("u8 F() { return <u32>1; }", "HP2002")]
 	[TestCase("u8 F() { return <u8>255 + <u8>1; }", "HP2010")]

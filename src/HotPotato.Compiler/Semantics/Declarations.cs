@@ -138,13 +138,13 @@ internal sealed class Declarations(List<SyntaxDiagnostic> diagnostics)
 		if (node is not null)
 			Unsupported(node, $"Type '{node.Value ?? node.Kind.DisplayName()}'");
 		else
-			diagnostics.Add(new SyntaxDiagnostic("HP2001", "This type is not implemented by the initial compiler.", fallback.Span));
+			diagnostics.Add(new SyntaxDiagnostic("HP2001", "This type is not implemented yet.", fallback.Span));
 
 		return false;
 	}
 
 	private void Unsupported(AstNode node, string feature) =>
-		Report(node, "HP2001", $"{feature} is not implemented by the initial compiler.");
+		Report(node, "HP2001", $"{feature} is not implemented yet.");
 
 	private void Report(AstNode node, string code, string message) =>
 		diagnostics.Add(new SyntaxDiagnostic(code, message, node.Span));
