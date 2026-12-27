@@ -7,6 +7,6 @@ public struct Pair<TFirst, TSecond> {
 public Pair<i32, bool> MakePair() {
     return new Pair<i32, bool> {
         First = 42,
-        Second = true
+        Second = true,
     };
 }

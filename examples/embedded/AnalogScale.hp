@@ -1,7 +1,7 @@
 import Hardware.Adc;
 
 public enum ScaleError {
-    InvalidRange
+    InvalidRange,
 }
 
 // Convert a bounded sample into an 8-bit intensity without float arithmetic.
@@ -17,17 +17,17 @@ public Result<u8, ScaleError> ScaleSample(u16 sample, { u16 maximum = 4095 }) {
 
 public enum AnalogSampleError {
     ReadFailed(AdcError error),
-    ScalingFailed(ScaleError error)
+    ScalingFailed(ScaleError error),
 }
 
 // Translate distinct error types explicitly rather than lose their payloads.
 public Result<u8, AnalogSampleError> ReadIntensity(AnalogInput input) {
     var sample = match input.Read() {
         Ok(value) => value,
-        Error(error) => return Error(AnalogSampleError.ReadFailed(error))
+        Error(error) => return Error(AnalogSampleError.ReadFailed(error)),
     };
     return match ScaleSample(sample) {
         Ok(value) => Ok(value),
-        Error(error) => Error(AnalogSampleError.ScalingFailed(error))
+        Error(error) => Error(AnalogSampleError.ScalingFailed(error)),
     };
 }

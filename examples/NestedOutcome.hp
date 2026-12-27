@@ -1,5 +1,5 @@
 public enum LookupFailure {
-    Unavailable
+    Unavailable,
 }
 
 [Pure, NoAlloc]
@@ -22,6 +22,6 @@ public i32 DescribeLookup(bool connected, bool found) {
     return match result {
         Ok(Some(value)) => (i32)value,
         Ok(None) => 0,
-        Error(_) => -1
+        Error(_) => -1,
     };
 }

@@ -1,5 +1,5 @@
 public enum DivideError {
-    DivisionByZero
+    DivisionByZero,
 }
 
 [Pure, NoAlloc]
@@ -21,6 +21,6 @@ public Result<u32, DivideError> DivideTwice(u32 numerator, u32 first, u32 second
 public u32 OrZero(Result<u32, DivideError> result) {
     return match result {
         Ok(value) => value,
-        Error(_) => 0
+        Error(_) => 0,
     };
 }

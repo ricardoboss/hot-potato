@@ -9,7 +9,7 @@ public class Box<T: class> {
 [Pure]
 public Box<T> BoxObject<T: class>(move T value) {
     return new Box<T> {
-        Value = move value
+        Value = move value,
     };
 }
 

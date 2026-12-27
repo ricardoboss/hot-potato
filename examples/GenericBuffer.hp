@@ -15,7 +15,7 @@ public T? TryAt<T: copyable, N: const u32>(borrow T[N] data, u32 index) {
 [Pure, NoAlloc]
 public u8? ReadBuffer(u32 index) {
     var buffer = new Buffer<u8, 4> {
-        Data = [10, 20, 30, 40]
+        Data = [10, 20, 30, 40],
     };
 
     return TryAt<u8, 4>(buffer.Data, index);
