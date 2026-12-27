@@ -8,7 +8,7 @@ public sealed class IrTests
 	public async Task CompilesFibonacciAndPrintsTypedControlFlow()
 	{
 		var file = Path.Combine(TestContext.CurrentContext.TestDirectory, "Examples", "basics", "Fibonacci.hp");
-		var result = await CliProcess.Run("ir", file);
+		var result = await CliProcess.Run("dev", "ir", file);
 		Assert.That(result.ExitCode, Is.Zero, result.Error);
 		Assert.That(result.Output, Does.Contain("const TenthFibonacci: u64 = 55"));
 		Assert.That(result.Output, Does.Contain("function Fibonacci(%0(index): u32) -> u64"));
@@ -25,7 +25,7 @@ public sealed class IrTests
 		try
 		{
 			await File.WriteAllTextAsync(path, source);
-			var result = await CliProcess.Run("ir", path);
+			var result = await CliProcess.Run("dev", "ir", path);
 			Assert.That(result.ExitCode, Is.EqualTo(1));
 			Assert.That(result.Error, Does.Contain("╭─ HP2001"));
 			Assert.That(result.Error, Does.Contain(range));
@@ -56,7 +56,7 @@ public sealed class IrTests
 		{
 			var identifier = new string('a', 100);
 			await File.WriteAllTextAsync(path, $"i32 F() {{ return {identifier}; }}");
-			var result = await CliProcess.Run("ir", path);
+			var result = await CliProcess.Run("dev", "ir", path);
 			Assert.That(result.ExitCode, Is.EqualTo(1));
 			Assert.That(result.Error, Does.Contain("╰────"));
 			Assert.That(result.Error, Does.Contain("────╯"));

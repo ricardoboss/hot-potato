@@ -17,8 +17,8 @@ The transport is intended for a trusted development host. CRC detects accidental
 
 ## Measure the development loop
 
-A physical ESP32 run demonstrated 240 ms for compilation and upload of a 260-byte Fibonacci image and 53 ms for invocation, including native CLI startup. A second program replaced it without flashing. Invalid images, corrupted CRC and interrupted transfers were rejected. These are spot measurements, not guaranteed performance.
+A physical ESP32 run demonstrated 240 ms for compilation and upload of a 260-byte Fibonacci image and 53 ms for invocation, including native CLI startup. A second program replaced it without flashing. Invalid images, corrupted CRC and interrupted transfers were rejected.
 
 ## Next steps
 
-The design calls for offline target manifests, incremental host compilation, differential Debug uploads, watch-on-save, flash-backed application images and component reload boundaries. Wi-Fi can later reuse the framed protocol. The full wire contract is in `docs/deployment-protocol.md`.
+Planned: offline target manifests, incremental compilation, differential Debug uploads, flash persistence and component reload. Before event scheduling, introduce full-duplex framed messages with correlated responses and unsolicited device notifications. Wi-Fi can reuse the logical protocol. The full wire contract is in `docs/deployment-protocol.md`.

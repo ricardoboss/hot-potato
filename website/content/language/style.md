@@ -59,4 +59,4 @@ The following practices apply to the accepted ownership/effect model, which is n
 
 ## Naming
 
-Use clear PascalCase names for types and functions, camelCase for locals and parameters, and meaningful names for constants. Match the repository examples rather than encoding an implementation milestone into a name.
+Use PascalCase for types and functions, camelCase for locals and parameters, and meaningful names for constants.

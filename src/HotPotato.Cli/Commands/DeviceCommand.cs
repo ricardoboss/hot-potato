@@ -67,7 +67,6 @@ internal static class DeviceCommand
 		}
 
 		AnsiConsole.Write(table);
-		AnsiConsole.MarkupLine("[dim]USB IDs identify serial adapters, not the connected chip. Device setup verifies the chip before writing.[/]");
 
 		return 0;
 	}

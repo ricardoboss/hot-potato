@@ -30,7 +30,7 @@ Lossless implicit conversions are allowed. A potentially lossy conversion uses a
 
 ## Arithmetic and comparisons
 
-The scalar compiler supports arithmetic, comparisons, conditions, locals, calls and loops. Integer overflow and division by zero fault. The grammar also recognizes compound bitwise operators and shifts; consult [status](/reference/status/) rather than assuming every parsed operator has a runtime implementation.
+The scalar compiler supports arithmetic, comparisons, conditions, locals, calls and loops. Integer overflow and division by zero fault. The grammar also recognizes compound bitwise operators and shifts; see [feature status](/reference/status/).
 
 Nested generic closing brackets can be adjacent; a shift operator must have adjacent characters. Whitespace does not resolve a generic-call ambiguity; parenthesize a comparison if necessary.
 

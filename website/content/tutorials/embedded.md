@@ -35,8 +35,8 @@ For a 1-second period, the intended behavior is on at 0 ms, off at 500 ms and on
 ## Inspect the examples
 
 ```sh
-hotpotato parse examples/embedded/Blink.hp
-hotpotato ast examples/embedded/Debounce.hp --format mermaid
+hotpotato dev parse examples/embedded/Blink.hp
+hotpotato dev ast examples/embedded/Debounce.hp --format mermaid
 hotpotato format examples/embedded/AnalogScale.hp --check
 ```
 

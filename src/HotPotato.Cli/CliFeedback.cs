@@ -26,12 +26,13 @@ internal static class CliFeedback
 			AnsiConsole.MarkupLine($"[aqua]Watching[/] [bold]{Markup.Escape(file)}[/] on [aqua]{Markup.Escape(port)}[/]. [dim]Press Ctrl+C to stop.[/]");
 	}
 
-	public static void Trace(string direction, string message, string color)
+	public static void Trace(string direction, string message, string color, long? elapsed = null)
 	{
+		var timing = elapsed is { } milliseconds ? $" · {milliseconds} ms" : "";
 		if (Console.IsErrorRedirected)
-			Console.Error.WriteLine($"{direction} {message}");
+			Console.Error.WriteLine($"{direction} {message}{timing}");
 		else
-			ErrorConsole.MarkupLine($"[{color}]{direction}[/] {Markup.Escape(message)}");
+			ErrorConsole.MarkupLine($"[{color}]{direction}[/] {Markup.Escape(message)}[dim]{timing}[/]");
 	}
 
 	private static void WriteError(string message, string color)

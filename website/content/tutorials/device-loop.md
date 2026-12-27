@@ -25,7 +25,7 @@ hotpotato upload Answer.hp
 hotpotato invoke Answer
 ```
 
-The result is 42. The previous application no longer exists on the device. No firmware files were transferred, and the resident VM has not been reflashed.
+Expected result: 42.
 
 ## Make a small change
 
@@ -37,7 +37,7 @@ Change 42 to 43 and repeat the two commands. To separate compile from transfer, 
 hotpotato watch Answer.hp --invoke Answer
 ```
 
-Leave this command running while editing Answer.hp. Save a change from 42 to 43 and the board returns 43 automatically. No firmware is flashed. A syntax error reports the compiler diagnostic without uploading anything. Correct the source and save again to resume. Press Ctrl+C when finished.
+Leave this command running while editing Answer.hp. Save a change from 42 to 43 and the board returns 43 automatically. A syntax error reports the compiler diagnostic without uploading anything. Correct the source and save again to resume. Press Ctrl+C when finished.
 
 ## Watch what happens on failure
 

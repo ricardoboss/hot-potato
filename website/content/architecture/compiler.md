@@ -19,13 +19,13 @@ The C#/.NET 11 toolchain separates each compilation stage.
 
 ANTLR generates the lexer and parser from the grammar project. Syntax nodes retain generated rule and token identities, and the syntax-only AST drops grammar scaffolding while preserving meaningful structure and source spans.
 
-The CLI's `tokens`, `parse` and `ast` commands expose these stages independently. Parsing successfully does not establish type or ownership correctness.
+The CLI's `dev tokens`, `dev parse` and `dev ast` commands expose these stages independently. Parsing successfully does not establish type or ownership correctness.
 
 ## Semantics
 
 The compiler collects signatures and constants, resolves primitive types and binds supported function bodies. It lowers conditionals and loops to typed control-flow blocks and can precompute compile-time-known scalar constants. Ownership, effects and generics require more semantic passes.
 
-`hotpotato ir` shows typed local slots and control-flow instructions.
+`hotpotato dev ir` shows typed local slots and control-flow instructions.
 
 ## Bytecode
 

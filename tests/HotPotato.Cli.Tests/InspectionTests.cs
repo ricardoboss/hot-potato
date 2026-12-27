@@ -12,7 +12,7 @@ public sealed class InspectionTests
 	[TestCase("highlight", "public u64 Fibonacci")]
 	public async Task InspectsExample(string command, string expected)
 	{
-		var result = await CliProcess.Run(command, Example);
+		var result = await CliProcess.Run("dev", command, Example);
 		Assert.That(result.ExitCode, Is.Zero, result.Error);
 		Assert.That(result.Output, Does.Contain(expected));
 		Assert.That(result.Error, Is.Empty);
@@ -22,7 +22,7 @@ public sealed class InspectionTests
 	[TestCase("mermaid-url", "https://mermaid.live/edit#pako:")]
 	public async Task ExportsAst(string format, string prefix)
 	{
-		var result = await CliProcess.Run("ast", Example, "--format", format);
+		var result = await CliProcess.Run("dev", "ast", Example, "--format", format);
 		Assert.That(result.ExitCode, Is.Zero, result.Error);
 		Assert.That(result.Output, Does.StartWith(prefix));
 		Assert.That(result.Error, Is.Empty);
@@ -36,12 +36,12 @@ public sealed class InspectionTests
 		try
 		{
 			await File.WriteAllTextAsync(path, "i32 F() { return 1 }");
-			var parsed = await CliProcess.Run("parse", path);
+			var parsed = await CliProcess.Run("dev", "parse", path);
 			Assert.That(parsed.ExitCode, Is.EqualTo(1));
 			Assert.That(parsed.Error, Does.Contain("HP1002"));
 			Assert.That(parsed.Error, Does.Contain("missing ';'"));
 			Assert.That(parsed.Error, Does.Contain("▲"));
-			var tokens = await CliProcess.Run("tokens", path);
+			var tokens = await CliProcess.Run("dev", "tokens", path);
 			Assert.That(tokens.ExitCode, Is.Zero, tokens.Error);
 		}
 		finally

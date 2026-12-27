@@ -6,8 +6,6 @@ description: Contributor setup for the compiler, VM and ESP32 firmware.
 These instructions are for contributors building the Hot Potato toolchain itself. Application developers use the installed CLI and SDK instead.
 
 ## Host toolchain
-Hot Potato is a statically typed language and toolchain for programming microcontrollers with a fast edit–build–upload cycle. The host compiler produces a compact bytecode image that runs on a resident VM.
-
 ## Prerequisites
 
 - A checkout of the Hot Potato repository.
@@ -128,6 +126,6 @@ Uploaded 260 bytes
 55
 ```
 
-Use your own port (for example `/dev/ttyUSB0` on Linux). The image stays active between CLI invocations. Resetting the device clears the RAM image.
+Resetting the device clears the RAM image.
 
 Continue with [replace a running application](/tutorials/device-loop/).

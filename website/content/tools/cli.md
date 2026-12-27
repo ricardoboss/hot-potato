@@ -7,11 +7,11 @@ The `hotpotato` executable is the main development tool. Run `hotpotato help` or
 
 | Command | What it does |
 | --- | --- |
-| `tokens FILE` | Display lexical tokens and source locations. |
-| `parse FILE` | Display the full grammar-level syntax tree. |
-| `ast FILE` | Display abstract syntax without grammar scaffolding. |
-| `ir FILE` | Compile and display typed intermediate instructions. |
-| `highlight FILE` | Print syntax-highlighted source. |
+| `dev tokens FILE` | Display lexical tokens and source locations. |
+| `dev parse FILE` | Display the full grammar-level syntax tree. |
+| `dev ast FILE` | Display abstract syntax without grammar scaffolding. |
+| `dev ir FILE` | Compile and display typed intermediate instructions. |
+| `dev highlight FILE` | Print syntax-highlighted source. |
 | `format FILE` | Preview normalized formatting. |
 | `compile FILE` | Write executable HPBC bytecode. |
 | `run FILE FUNCTION [ARGS...]` | Compile source or run existing bytecode on the local VM. |
@@ -24,10 +24,10 @@ The `hotpotato` executable is the main development tool. Run `hotpotato help` or
 ## Syntax inspection
 
 ```sh
-hotpotato tokens examples/basics/Fibonacci.hp
-hotpotato parse examples/basics/Fibonacci.hp
-hotpotato ast examples/basics/Fibonacci.hp --format mermaid
-hotpotato ast examples/basics/Fibonacci.hp --format mermaid-url
+hotpotato dev tokens examples/basics/Fibonacci.hp
+hotpotato dev parse examples/basics/Fibonacci.hp
+hotpotato dev ast examples/basics/Fibonacci.hp --format mermaid
+hotpotato dev ast examples/basics/Fibonacci.hp --format mermaid-url
 ```
 
 The two tree commands support `tree`, `mermaid`, and `mermaid-url`. Diagrams default to left-to-right. The Mermaid Live URL is generated locally, but opening it sends its encoded source information to an external viewer.
@@ -43,7 +43,7 @@ hotpotato compile examples/basics/Fibonacci.hp --output Fibonacci.hpbc
 hotpotato run Fibonacci.hpbc Fibonacci 10
 ```
 
-The output defaults to the input's stem with the `.hpbc` extension. The CLI invokes the portable Rust VM; no separate command is necessary.
+The output defaults to the input's stem with the `.hpbc` extension.
 
 ## Device commands
 
@@ -64,7 +64,7 @@ hotpotato invoke Fibonacci 10 --trace-protocol
 hotpotato watch Fibonacci.hp --invoke Fibonacci --arg 10 --trace-protocol
 ```
 
-Tracing displays decoded outgoing and incoming messages, timing, payload lengths, checksums and runtime responses on stderr. The upload first queries runtime capabilities and rejects any bytecode format the runtime does not advertise. The product version identifies the build, rather than determining bytecode compatibility.
+Trace output on stderr shows direction, message type, decoded data and response time. Uploads require an advertised compatible bytecode format.
 
 ## Watch and upload on save
 

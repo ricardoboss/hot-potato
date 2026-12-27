@@ -4,7 +4,10 @@ namespace HotPotato.Cli.Tests;
 
 public sealed class CompletionTests
 {
-	[TestCase("dev", "device")]
+	[TestCase("de", "device")]
+	[TestCase("de", "dev")]
+	[TestCase("dev to", "tokens")]
+	[TestCase("dev ir --", "--help")]
 	[TestCase("device se", "setup")]
 	[TestCase("device li", "list")]
 	[TestCase("device setup --po", "--port")]
@@ -31,7 +34,9 @@ public sealed class CompletionTests
 			File.WriteAllText(Path.Combine(fixture.FullName, "Install.ps1"), "");
 			var help = await CliProcess.RunInDirectory(fixture.FullName, "help");
 			Assert.That(help.ExitCode, Is.Zero, help.Error);
-			Assert.That(help.Output, Does.Contain("tokens <file>").And.Not.Contain("Install.ps1").And.Not.Contain("Source.hp"));
+			Assert.That(help.Output, Does.Contain("dev").And.Not.Contain("tokens <file>").And.Not.Contain("Install.ps1").And.Not.Contain("Source.hp"));
+			var devHelp = await CliProcess.RunInDirectory(fixture.FullName, "help", "dev");
+			Assert.That(devHelp.Output, Does.Contain("tokens <file>").And.Not.Contain("Install.ps1").And.Not.Contain("Source.hp"));
 
 			var deviceHelp = await CliProcess.RunInDirectory(fixture.FullName, "help", "device", "setup");
 			Assert.That(deviceHelp.Output, Does.Contain("--port <port>"));

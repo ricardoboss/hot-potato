@@ -48,7 +48,7 @@ internal sealed class SerialDeployment : IDisposable
 		var checksum = Checksum(payload);
 		BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(9), checksum);
 		if (trace)
-			ProtocolTrace.Request(command, payload, checksum);
+			ProtocolTrace.Request(command, payload);
 
 		var stopwatch = Stopwatch.StartNew();
 		port.Write(header, 0, header.Length);
@@ -78,7 +78,7 @@ internal sealed class SerialDeployment : IDisposable
 
 		var message = Encoding.UTF8.GetString(response);
 		if (trace)
-			ProtocolTrace.Response(header[4], response.Length, BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(9)), message, stopwatch.ElapsedMilliseconds);
+			ProtocolTrace.Response(header[4], message, stopwatch.ElapsedMilliseconds);
 
 
 		return header[4] switch

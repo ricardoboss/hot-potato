@@ -3,7 +3,7 @@ title: Organize a project
 description: Start with a source file and structure experiments for growth.
 ---
 
-Today the compiler accepts a single `.hp` source file and emits a single executable `.hpbc` image. A project manifest, dependency resolver and project-level CLI commands are not implemented yet. Do not invent a manifest or assume multiple files are linked automatically.
+Compile one `.hp` source file at a time. Multi-file projects, manifests and dependency resolution are planned.
 
 ## A minimal project
 

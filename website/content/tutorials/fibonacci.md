@@ -39,10 +39,10 @@ Expected: `55`. The two explicit `u64` local variables define the width of arith
 ## Inspect the IR
 
 ```sh
-hotpotato ir examples/basics/Fibonacci.hp
+hotpotato dev ir examples/basics/Fibonacci.hp
 ```
 
-The `if` becomes a conditional branch, the loop becomes control-flow blocks with a back edge, and the constant is computed to 55 on the host. This output is typed IR, not executable bytecode.
+The `if` becomes a conditional branch, the loop becomes control-flow blocks with a back edge, and the constant is computed to 55 on the host.
 
 ## Try a boundary
 

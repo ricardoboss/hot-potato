@@ -1,6 +1,6 @@
 # Language design validation
 
-This is a paper review of the provisional language semantics, not an implementation or executed compiler test suite. Syntax used in scenarios is illustrative. The ADRs remain authoritative for accepted decisions. Runtime architecture and toolchain implementation are separate tracks.
+Design review cases for the language semantics. Syntax is illustrative; accepted decisions are in the [ADRs](adr/).
 
 ## Review cases
 

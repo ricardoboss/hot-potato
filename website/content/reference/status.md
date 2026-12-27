@@ -24,6 +24,6 @@ Hot Potato is an experimental toolchain. The syntax baseline is broader than the
 | Automatic compile and complete RAM-image upload on save | Implemented and tested on hardware |
 | Debug incremental builds, differential reload, flash persistence, Wi-Fi | Planned |
 
-The source examples are automatically discovered by parser tests. A successful parse does not imply successful compilation. To check a specific program, use `hotpotato ir` or `hotpotato compile`. Unsupported features report diagnostics rather than pretending to run.
+Check whether a program compiles with `hotpotato compile`.
 
 If you encounter a bug, record a small source file, the exact command and its output. Include the host platform and target chip when relevant.

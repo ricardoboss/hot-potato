@@ -31,7 +31,7 @@ public Box<T> BoxObject<T>(move T value)
 }
 ```
 
-Simple numbers and recursively copyable values do not need ownership transfers. Copyability is compiler-inferred, not an interface that performs hidden allocation.
+Simple numbers and recursively copyable values do not need ownership transfers. The compiler infers copyability.
 
 ## Borrow to access
 

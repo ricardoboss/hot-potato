@@ -43,21 +43,21 @@ The first build downloads the pinned ANTLR generator into the grammar project's 
 ### Inspecting source
 
 ```sh
-dotnet run --project src/HotPotato.Cli -- tokens examples/basics/Fibonacci.hp
-dotnet run --project src/HotPotato.Cli -- parse examples/basics/Fibonacci.hp
-dotnet run --project src/HotPotato.Cli -- parse examples/basics/Fibonacci.hp --format mermaid
-dotnet run --project src/HotPotato.Cli -- parse examples/basics/Fibonacci.hp --format mermaid-url
-dotnet run --project src/HotPotato.Cli -- ast examples/basics/Fibonacci.hp
-dotnet run --project src/HotPotato.Cli -- ir examples/basics/Fibonacci.hp
-dotnet run --project src/HotPotato.Cli -- ast examples/basics/Fibonacci.hp --format mermaid-url
-dotnet run --project src/HotPotato.Cli -- highlight examples/text/FirstWord.hp
+dotnet run --project src/HotPotato.Cli -- dev tokens examples/basics/Fibonacci.hp
+dotnet run --project src/HotPotato.Cli -- dev parse examples/basics/Fibonacci.hp
+dotnet run --project src/HotPotato.Cli -- dev parse examples/basics/Fibonacci.hp --format mermaid
+dotnet run --project src/HotPotato.Cli -- dev parse examples/basics/Fibonacci.hp --format mermaid-url
+dotnet run --project src/HotPotato.Cli -- dev ast examples/basics/Fibonacci.hp
+dotnet run --project src/HotPotato.Cli -- dev ir examples/basics/Fibonacci.hp
+dotnet run --project src/HotPotato.Cli -- dev ast examples/basics/Fibonacci.hp --format mermaid-url
+dotnet run --project src/HotPotato.Cli -- dev highlight examples/text/FirstWord.hp
 dotnet run --project src/HotPotato.Cli -- format examples/basics/Fibonacci.hp
 dotnet run --project src/HotPotato.Cli -- format examples/basics/Fibonacci.hp --check
 ```
 
-The `parse` command displays the grammar-level syntax tree; `ast` displays the abstract syntax tree without punctuation or expression-precedence scaffolding. It is syntax-only, not a bound or typed semantic model. Mermaid URLs are generated locally; opening a link can disclose source information to the external viewer. Lexical inspection and highlighting do not require a successful parse. Syntax diagnostics use stderr and include a syntax-highlighted source snippet with marked ranges and the source path. The formatter preserves tokens, comments, and existing line breaks while normalizing horizontal whitespace and four-space indentation. It previews by default; `--check` reports whether a file needs changes, and `--write` explicitly updates it. Invalid syntax is never rewritten. Native AOT publication has been verified on Windows x64; publish for the intended host platform.
+The `dev parse` command displays the grammar-level syntax tree; `dev ast` displays the abstract syntax tree without punctuation or expression-precedence scaffolding. It is syntax-only, not a bound or typed semantic model. Mermaid URLs are generated locally; opening a link can disclose source information to the external viewer. Lexical inspection and highlighting do not require a successful parse. Syntax diagnostics use stderr and include a syntax-highlighted source snippet with marked ranges and the source path. The formatter preserves tokens, comments, and existing line breaks while normalizing horizontal whitespace and four-space indentation. It previews by default; `--check` reports whether a file needs changes, and `--write` explicitly updates it. Invalid syntax is never rewritten. Native AOT publication has been verified on Windows x64; publish for the intended host platform.
 
-The basic V1 grammar baseline is accepted (2026-12-27). All 16 examples parse and lower to the syntax-only AST; 215 Release tests pass, and the Windows x64 Native AOT CLI processes all examples. Further syntax additions are driven by concrete compiler and runtime requirements, not speculative language expansion. The compiler can lower the Fibonacci example to typed local-slot IR, reject supported semantic failure cases and evaluate its global constant to 55. The `ir` command inspects this intermediate representation. Unsupported language features produce explicit diagnostics; comprehensive ownership/effect analysis, component runtime, manifests and native bindings remain implementation work. Successful parsing is not successful compilation or execution.
+The compiler lowers scalar functions to typed local-slot IR and evaluates compile-time-known constants. Use `dev ir` to inspect the IR. Ownership/effect analysis, component lifecycle, manifests and native bindings are planned. See the [feature status](website/content/reference/status.md).
 
 ### Compiling and running bytecode
 
@@ -80,7 +80,7 @@ See the [runtime walkthrough](runtime) and the [bytecode format](docs/bytecode.m
 
 ## Installable Windows bundle
 
-See [packaging](packaging/README.md) to build the versioned alpha ZIP containing the native CLI, portable VM, examples, resident ESP32 firmware and installer. Application developers do not need the implementation languages' build toolchains.
+See [packaging](packaging/README.md) to build the versioned alpha ZIP containing the native CLI, portable VM, resident ESP32 firmware and installer.
 
 ## Architecture decisions
 

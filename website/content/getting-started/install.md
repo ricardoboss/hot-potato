@@ -3,8 +3,6 @@ title: Install Hot Potato
 description: Install the CLI, SDK and local runtime to start writing Hot Potato programs.
 ---
 
-Hot Potato runs on your computer as well as on embedded devices. You only need the Hot Potato toolchain to start writing and running programs.
-
 ## Prerequisites
 
 - A computer and a text editor of your choice.
@@ -17,9 +15,8 @@ You do not need .NET, Java, Rust, Cargo, ESP-IDF or a connected device to develo
 The Windows x64 alpha distribution is a ZIP bundle with an installer that provides:
 
 - The Hot Potato CLI and compiler.
-- The Hot Potato SDK, including supported device runtime images. The standard library and richer target definitions are planned.
-- The local virtual machine, so you can run programs without hardware.
-- The tools and runtime images needed to prepare supported embedded devices.
+- The Hot Potato SDK, including device runtime images and setup tools.
+- The local virtual machine.
 
 Extract the downloaded bundle into a directory, open PowerShell there, and run:
 
@@ -44,4 +41,4 @@ Extract a later bundle and run its installer. The installation selects the newer
 
 ## Choose where to run
 
-Start on your computer with [your first program](/getting-started/first-program/). When you are ready for hardware, [prepare an embedded device](/getting-started/device/). The language and VM core are the same in both environments.
+Start on your computer with [your first program](/getting-started/first-program/). When you are ready for hardware, [prepare an embedded device](/getting-started/device/).

@@ -27,8 +27,8 @@ The uploader queries Ping before upload. For example, a response of `Hot Potato;
 
 ## Activation and lifecycle
 
-An upload is received in a separate bounded buffer and structurally validated using `Program::load`. Only on success does it replace the active application. Invalid bytecode, checksum mismatch or incomplete transfer preserve the previous image. Invocations run one at a time using VM execution limits. A fault ends that invocation, not the resident process. The application remains in RAM until it is replaced or the device resets. This is not differential hot reload, persistent flash deployment, or a full component scheduler.
+An upload is received in a separate bounded buffer and structurally validated using `Program::load`. Only on success does it replace the active application. Invalid bytecode, checksum mismatch or incomplete transfer preserve the previous image. Invocations run one at a time using VM execution limits. A fault ends that invocation, not the resident process. The application remains in RAM until it is replaced or the device resets.
 
 ## Verified on hardware
 
-A complete Fibonacci image (260 bytes) was uploaded and invoked on an ESP32-D0WD-V3. A different scalar program (466 bytes) replaced it without flashing. Invalid HPBC, incorrect CRC, and a truncated payload were rejected; successful invocation after each rejection confirmed the previous image remained active. An overflow fault was recoverable at the invocation boundary. A Windows x64 Native AOT CLI run measured 240 ms for compilation plus upload and 53 ms for invocation, including CLI startup; these are spot measurements, not performance guarantees.
+A complete Fibonacci image (260 bytes) was uploaded and invoked on an ESP32-D0WD-V3. A different scalar program (466 bytes) replaced it without flashing. Invalid HPBC, incorrect CRC, and a truncated payload were rejected; successful invocation after each rejection confirmed the previous image remained active. An overflow fault was recoverable at the invocation boundary. A Windows x64 Native AOT CLI run measured 240 ms for compilation plus upload and 53 ms for invocation, including CLI startup.

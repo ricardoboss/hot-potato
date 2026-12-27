@@ -3,8 +3,6 @@ title: Prepare an embedded device
 description: Install the resident runtime once, then upload Hot Potato applications over USB.
 ---
 
-An embedded device is optional. You can learn and test Hot Potato on your computer or in the browser first.
-
 The device runtime is separate from application bytecode. Install the runtime once for your target board, then use the same CLI to compile and upload applications without reflashing the firmware on each change.
 
 ## Connect a supported device
@@ -24,10 +22,10 @@ hotpotato device list
 hotpotato device setup
 ```
 
-You do not need to build firmware or install the ESP Rust development toolchain. The utility prompts before replacing existing firmware.
+Setup prompts before replacing firmware.
 
 :::note
-One recognized USB serial candidate is selected automatically; multiple candidates prompt you to choose. Use --port COM3 to select a specific port, including an unrecognized adapter. The setup command verifies the chip before writing. The manual [firmware build and installation instructions](/reference/build-from-source/#esp32-firmware) are available for contributors.
+One recognized USB serial candidate is selected automatically; multiple candidates prompt you to choose. Use --port COM3 to select a specific port, including an unrecognized adapter. [Firmware build and installation instructions](/reference/build-from-source/#esp32-firmware) (contributors).
 :::
 
 ## Upload an application

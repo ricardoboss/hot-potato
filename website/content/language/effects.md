@@ -3,7 +3,7 @@ title: Function effects
 description: Understand Pure, ReadOnly, NoAlloc and NonBlocking contracts.
 ---
 
-The language uses independent effect guarantees to express what functions may do. Combine them in one attribute list, rather than inventing a modifier for every behavior.
+Combine independent effect guarantees in one attribute list.
 
 | Attribute | Intended contract |
 | --- | --- |

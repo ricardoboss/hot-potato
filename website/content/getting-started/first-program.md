@@ -3,8 +3,6 @@ title: Write your first program
 description: Compile a tiny function, run it on the PC, and inspect its output.
 ---
 
-You don't need a connected board to learn the language. A Hot Potato program can expose named functions; the runner supplies their arguments and prints the returned value.
-
 ## Create a source file
 
 Create a directory for your experiments and a file named `Hello.hp`.
@@ -29,20 +27,20 @@ hotpotato compile Hello.hp
 hotpotato run Hello.hpbc Answer
 ```
 
-Expected output: `42`. The compiler writes `Hello.hpbc` by default. The native VM runs that image, not the source.
+Expected output: `42`. The compiler writes `Hello.hpbc` by default.
 
 ## Change and repeat
 
-Change `40 + 2` to `40 + 3`, compile again and invoke the same function. The result should now be 43. There is no firmware or IDE build involved in compiling this source.
+Change `40 + 2` to `40 + 3`, compile again and invoke the same function. The result should now be 43.
 
 ## Inspect the program
 
 ```sh
-hotpotato tokens Hello.hp
-hotpotato ast Hello.hp
-hotpotato ir Hello.hp
+hotpotato dev tokens Hello.hp
+hotpotato dev ast Hello.hp
+hotpotato dev ir Hello.hp
 ```
 
-The first shows tokens, the second the abstract syntax tree, and the third typed intermediate instructions. See the [tool reference](/tools/cli/) for the full list.
+See the [tool reference](/tools/cli/).
 
 Next, [install the device runtime](/getting-started/device/) or continue with the [Fibonacci tutorial](/tutorials/fibonacci/).
