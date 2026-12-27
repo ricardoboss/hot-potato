@@ -1,14 +1,14 @@
 [Pure, NoAlloc]
 public f64 SquareRoot(u32 value, { u32 iterations = 32 }) {
     if (value == 0) {
-        return 0.0<f64>;
+        return <f64>0.0;
     }
 
     f64 input = value;
     f64 estimate = input;
 
     for (u32 i = 0; i < iterations; i++) {
-        estimate = (estimate + input / estimate) / 2.0<f64>;
+        estimate = (estimate + input / estimate) / <f64>2.0;
     }
 
     return estimate;

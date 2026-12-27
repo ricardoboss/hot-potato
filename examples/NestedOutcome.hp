@@ -12,7 +12,7 @@ public Result<u32?, LookupFailure> Lookup(bool connected, bool found) {
         return Ok(null);
     }
 
-    return Ok(Some(12<u32>));
+    return Ok(Some(<u32>12));
 }
 
 [Pure, NoAlloc]
