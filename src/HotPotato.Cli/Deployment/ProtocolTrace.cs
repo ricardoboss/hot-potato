@@ -5,7 +5,7 @@ namespace HotPotato.Cli.Deployment;
 
 internal static class ProtocolTrace
 {
-	public static void Request(byte command, byte[] payload)
+	public static void Request(byte command, byte[] payload, Action<string, string, string, long?>? emit = null)
 	{
 		var name = command switch { 1 => "Upload", 2 => "Invoke", 3 => "Ping", _ => $"Unknown ({command})", };
 		var details = command switch
@@ -15,14 +15,14 @@ internal static class ProtocolTrace
 			_ => "",
 		};
 
-		CliFeedback.Trace("→", Message(name, details), "aqua");
+		(emit ?? CliFeedback.Trace)("→", Message(name, details), "aqua", null);
 	}
 
-	public static void Response(byte status, string message, long elapsed)
+	public static void Response(byte status, string message, long elapsed, Action<string, string, string, long?>? emit = null)
 	{
 		var name = status switch { 128 => "Success", 255 => "Error", _ => "Unknown", };
 
-		CliFeedback.Trace("←", Message(name, message), status == 128 ? "green" : "red", elapsed);
+		(emit ?? CliFeedback.Trace)("←", Message(name, message), status == 128 ? "green" : "red", elapsed);
 	}
 
 	private static string Message(string name, string details) => details.Length == 0 ? name : $"{name}: {details}";

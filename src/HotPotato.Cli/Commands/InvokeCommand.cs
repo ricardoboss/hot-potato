@@ -27,8 +27,8 @@ internal static class InvokeCommand
 	{
 		try
 		{
-			using var deployment = new SerialDeployment(DeviceDiscovery.SelectPort(requestedPort), trace);
-			var message = deployment.Request(2, Encoding.UTF8.GetBytes(string.Join('\0', [function, ..arguments])));
+			using var deployment = new DeviceSession(DeviceDiscovery.SelectPort(requestedPort), trace);
+			var message = deployment.Invoke(Encoding.UTF8.GetBytes(string.Join('\0', [function, ..arguments])));
 
 			if (message.Length > 0)
 			{

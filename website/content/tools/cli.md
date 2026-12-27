@@ -72,7 +72,7 @@ Trace output on stderr shows direction, message type, decoded data and response 
 hotpotato watch Fibonacci.hp --invoke Fibonacci --arg 10
 ```
 
-The command compiles once, keeps the serial connection open, and recompiles after a source save. A successful build replaces the RAM image; a failed build reports diagnostics and retains the previous application. The optional invocation prints the result after each successful upload. Repeat --arg for multiple scalar arguments. Press Ctrl+C to stop and release the port.
+The command compiles on each save and uploads successful builds. A failed build retains the previous application. Repeat --arg for multiple function arguments. Invoke or upload from another terminal while watch runs; runtime commands share the per-device connection. Stop watch with Ctrl+C. Device setup requires exclusive access.
 
 ## Diagnostics
 

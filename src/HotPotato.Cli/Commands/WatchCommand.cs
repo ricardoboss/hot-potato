@@ -57,7 +57,7 @@ internal static class WatchCommand
 			return 1;
 		}
 
-		SerialDeployment? deployment = null;
+		DeviceSession? deployment = null;
 		CliFeedback.Watching(file, port);
 		try
 		{
@@ -73,7 +73,7 @@ internal static class WatchCommand
 						CliFeedback.Success($"{deployment.Upload(bytes)} ({stopwatch.ElapsedMilliseconds} ms compile + upload)");
 						if (function is not null)
 						{
-							var result = deployment.Request(2, Encoding.UTF8.GetBytes(string.Join('\0', [function, ..arguments])));
+							var result = deployment.Invoke(Encoding.UTF8.GetBytes(string.Join('\0', [function, ..arguments])));
 							if (result.Length > 0)
 								Console.WriteLine(result);
 						}

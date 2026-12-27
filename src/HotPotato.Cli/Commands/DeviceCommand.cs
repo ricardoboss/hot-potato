@@ -1,5 +1,6 @@
 using System.CommandLine;
 using System.Text.Json;
+using HotPotato.Cli.Deployment;
 using Spectre.Console;
 
 namespace HotPotato.Cli.Commands;
@@ -41,6 +42,7 @@ internal static class DeviceCommand
 	private static int Setup(string? requestedPort, bool yes)
 	{
 		var port = DeviceDiscovery.SelectPort(requestedPort);
+		using var exclusive = DeviceSession.ReserveExclusive(port);
 		var tool = BundledTool.Find("hotpotato-flasher", "runtime/flasher/target/release");
 		var target = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "targets", "esp32"));
 		if (!Directory.Exists(target))

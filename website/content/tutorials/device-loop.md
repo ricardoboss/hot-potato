@@ -37,7 +37,7 @@ Change 42 to 43 and repeat the two commands. To separate compile from transfer, 
 hotpotato watch Answer.hp --invoke Answer
 ```
 
-Leave this command running while editing Answer.hp. Save a change from 42 to 43 and the board returns 43 automatically. A syntax error reports the compiler diagnostic without uploading anything. Correct the source and save again to resume. Press Ctrl+C when finished.
+Save a change from 42 to 43; the board returns 43. A syntax error leaves the previous application active. In another terminal, run `hotpotato invoke Answer` to call the active application without stopping watch. Press Ctrl+C to stop.
 
 ## Watch what happens on failure
 

@@ -45,7 +45,7 @@ internal static class UploadCommand
 
 	private static void Send(string port, byte[] image, bool trace)
 	{
-		using var deployment = new SerialDeployment(port, trace);
+		using var deployment = new DeviceSession(port, trace);
 		CliFeedback.Success(deployment.Upload(image));
 	}
 }

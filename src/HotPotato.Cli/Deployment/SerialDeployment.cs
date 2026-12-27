@@ -11,11 +11,9 @@ internal sealed class SerialDeployment : IDisposable
 	private const int MaxPayload = 32 * 1024;
 	private static readonly byte[] Magic = "HPD1"u8.ToArray();
 	private readonly SerialPort port;
-	private readonly bool trace;
 
-	public SerialDeployment(string name, bool trace = false)
+	public SerialDeployment(string name)
 	{
-		this.trace = trace;
 		port = new(name, 115200)
 		{
 			ReadTimeout = 5000,
@@ -26,15 +24,15 @@ internal sealed class SerialDeployment : IDisposable
 		port.Open();
 	}
 
-	public string Upload(byte[] image)
+	public string Upload(byte[] image, Action<string, string, string, long?>? trace = null)
 	{
-		var capabilities = RuntimeCapabilities.Parse(Request(3, []));
+		var capabilities = RuntimeCapabilities.Parse(Request(3, [], trace));
 		capabilities.ValidateImage(image);
 
-		return Request(1, image);
+		return Request(1, image, trace);
 	}
 
-	public string Request(byte command, byte[] payload)
+	public string Request(byte command, byte[] payload, Action<string, string, string, long?>? trace = null)
 	{
 		if (payload.Length > MaxPayload)
 		{
@@ -47,8 +45,8 @@ internal sealed class SerialDeployment : IDisposable
 		BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(5), (uint)payload.Length);
 		var checksum = Checksum(payload);
 		BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(9), checksum);
-		if (trace)
-			ProtocolTrace.Request(command, payload);
+		if (trace is not null)
+			ProtocolTrace.Request(command, payload, trace);
 
 		var stopwatch = Stopwatch.StartNew();
 		port.Write(header, 0, header.Length);
@@ -77,8 +75,8 @@ internal sealed class SerialDeployment : IDisposable
 		}
 
 		var message = Encoding.UTF8.GetString(response);
-		if (trace)
-			ProtocolTrace.Response(header[4], message, stopwatch.ElapsedMilliseconds);
+		if (trace is not null)
+			ProtocolTrace.Response(header[4], message, stopwatch.ElapsedMilliseconds, trace);
 
 
 		return header[4] switch
