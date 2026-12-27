@@ -20,6 +20,8 @@ internal sealed class SerialDeployment : IDisposable
 	private byte[]? previousImage;
 	private uint nextId;
 	private uint pendingId;
+	private byte pendingCommand;
+	private bool established;
 	private TaskCompletionSource<DeploymentFrame>? pending;
 	private bool failed;
 	private bool disposed;
@@ -124,6 +126,7 @@ internal sealed class SerialDeployment : IDisposable
 				id = ++nextId;
 
 			pendingId = id;
+			pendingCommand = command;
 			pending = completion;
 		}
 
@@ -206,7 +209,7 @@ internal sealed class SerialDeployment : IDisposable
 				var frame = new DeploymentFrame(header[4], BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(13)), payload);
 				if (frame.CorrelationId == 0)
 				{
-					if (frame.Kind == 134)
+					if (frame.Kind == 134 && ShouldInvalidateOnStart())
 						Fail(new IOException("Runtime restarted."));
 
 					notify(frame);
@@ -217,6 +220,8 @@ internal sealed class SerialDeployment : IDisposable
 				{
 					if (pending is null || pendingId != frame.CorrelationId || !pending.TrySetResult(frame))
 						throw new IOException("Unexpected response correlation ID.");
+
+					established = true;
 				}
 			}
 		}
@@ -225,6 +230,15 @@ internal sealed class SerialDeployment : IDisposable
 			Fail(exception);
 		}
 	}
+
+	private bool ShouldInvalidateOnStart()
+	{
+		lock (state)
+			return ShouldInvalidateOnStart(established, pending is null ? null : pendingCommand);
+	}
+
+	internal static bool ShouldInvalidateOnStart(bool established, byte? pendingCommand) =>
+		established || pendingCommand is not (null or 3);
 
 	private void Fail(Exception exception)
 	{

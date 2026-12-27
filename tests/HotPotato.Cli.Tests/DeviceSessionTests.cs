@@ -85,4 +85,13 @@ public sealed class DeviceSessionTests
 			await Task.WhenAll(taskA, taskB);
 		}
 	}
+
+	[TestCase(false, null, false)]
+	[TestCase(false, 3, false)]
+	[TestCase(false, 1, true)]
+	[TestCase(false, 2, true)]
+	[TestCase(true, null, true)]
+	[TestCase(true, 3, true)]
+	public void RuntimeStartInvalidatesEstablishedOrMutatingRequests(bool established, byte? pendingCommand, bool expected) =>
+		Assert.That(SerialDeployment.ShouldInvalidateOnStart(established, pendingCommand), Is.EqualTo(expected));
 }
