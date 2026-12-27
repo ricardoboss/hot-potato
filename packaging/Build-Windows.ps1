@@ -9,8 +9,13 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
+$revision = (git -C $root rev-parse HEAD).Trim()
+if ($LASTEXITCODE -ne 0 -or $revision -notmatch '^[a-f0-9]{40}$') { throw 'Cannot determine the Git source revision.' }
+$dirty = git -C $root status --porcelain --untracked-files=normal -- . ':(exclude)HotPotato.slnx'
+if ($LASTEXITCODE -ne 0 -or $dirty) { throw 'Commit source and packaging changes before building a release.' }
 if (!$Version) { $Version = (Get-Content (Join-Path $root 'VERSION') -Raw).Trim() }
 if ($Version -notmatch '^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$') { throw 'Invalid package version.' }
+$buildVersion = "$Version+$($revision.Substring(0, 8))"
 if (!$OutputDirectory) { $OutputDirectory = Join-Path $root 'dist' }
 $output = [IO.Path]::GetFullPath($OutputDirectory)
 $firmware = (Resolve-Path -LiteralPath $FirmwareDir).Path
@@ -48,7 +53,7 @@ try {
 }
 finally { $zip.Dispose() }
 
-Invoke-Checked dotnet @('publish', (Join-Path $root 'src/HotPotato.Cli'), '-c', 'Release', '-r', 'win-x64', '-p:PublishAot=true', "-p:Version=$Version", '-p:IncludeSourceRevisionInInformationalVersion=false', '-o', $bin)
+Invoke-Checked dotnet @('publish', (Join-Path $root 'src/HotPotato.Cli'), '-c', 'Release', '-r', 'win-x64', '-p:PublishAot=true', "-p:Version=$Version", "-p:InformationalVersion=$buildVersion", "-p:SourceRevisionId=$revision", '-p:IncludeSourceRevisionInInformationalVersion=false', '-o', $bin)
 # Debug symbols stay in the build output; install only the runnable host tools.
 Get-ChildItem -LiteralPath $bin -File -Filter '*.pdb' | ForEach-Object { Remove-Item -LiteralPath $_.FullName }
 Invoke-Checked cargo @('build', '--manifest-path', (Join-Path $root 'runtime/Cargo.toml'), '--locked', '--release')
@@ -66,8 +71,8 @@ Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'README.md') -Destination $stage
 $files = @(Get-ChildItem -LiteralPath $payload -Recurse -File | Sort-Object FullName | ForEach-Object {
 	@{ path = [IO.Path]::GetRelativePath($payload, $_.FullName).Replace('\','/'); sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash }
 })
-@{ version = $Version; platform = 'win-x64'; files = $files } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $stage 'release.json') -Encoding utf8
-$destination = Join-Path $output "hotpotato-$Version-win-x64.zip"
+@{ version = $Version; buildVersion = $buildVersion; sourceRevision = $revision; platform = 'win-x64'; files = $files } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $stage 'release.json') -Encoding utf8
+$destination = Join-Path $output "hotpotato-$buildVersion-win-x64.zip"
 if (Test-Path -LiteralPath $destination) { throw "Package already exists: $destination" }
 Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $destination -CompressionLevel Optimal
 $hash = (Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash

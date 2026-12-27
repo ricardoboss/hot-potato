@@ -45,4 +45,4 @@ Build the ESP32 release firmware using the toolchain documented in runtime/READM
 .\packaging\Build-Windows.ps1 -FirmwareDir <ESP32-release-artifact-directory>
 ```
 
-The current version is read from VERSION, and the bundle zip and SHA-256 file are in dist/. The pinned Espressif standalone flashing utility is downloaded from its [official release](https://github.com/espressif/esptool/releases/tag/v5.3.1); the vendor license and README are included. Its corresponding source is available from the release link.
+The current release version is read from VERSION. The build requires committed source, appends the short Git revision to the bundle name and CLI Product Version, and includes the full revision in release.json. The bundle ZIP and SHA-256 file are in dist/. The pinned Espressif standalone flashing utility is downloaded from its [official release](https://github.com/espressif/esptool/releases/tag/v5.3.1); the vendor license and README are included. Its corresponding source is available from the release link.

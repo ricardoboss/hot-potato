@@ -9,7 +9,7 @@ The first installable alpha is a Windows x64 ZIP bundle with a PowerShell instal
 
 Install per user without administrator access. Validate payload checksums and install into a version-specific directory, leaving earlier versions intact. A stable current junction and user PATH entry let future installers select a newer release without changes to the developer's projects.
 
-The owner also requested a future hotpotato update command that checks GitHub releases and offers to install a newer version. Defer that command until the release channel, integrity verification and update workflow are designed. The first bundle supports explicit upgrades with the installer.
+Include the short Git commit hash in the build version, archive filename, CLI informational/Product Version and installation directory. Record the full SHA in the release manifest and reject packaging from modified source. The owner also requested a future hotpotato update command that checks GitHub releases and offers to install a newer version. Defer that command until the release channel, integrity verification and update workflow are designed. The first bundle supports explicit upgrades with the installer.
 
 ## Verification
 
