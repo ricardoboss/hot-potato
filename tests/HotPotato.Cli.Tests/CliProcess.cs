@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text;
 using NUnit.Framework;
 
 namespace HotPotato.Cli.Tests;
@@ -12,6 +13,8 @@ internal static class CliProcess
 		{
 			RedirectStandardOutput = true,
 			RedirectStandardError = true,
+			StandardOutputEncoding = Encoding.UTF8,
+			StandardErrorEncoding = Encoding.UTF8,
 			UseShellExecute = false,
 			CreateNoWindow = true,
 		};

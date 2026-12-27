@@ -40,7 +40,7 @@ public sealed class InspectionTests
 			Assert.That(parsed.ExitCode, Is.EqualTo(1));
 			Assert.That(parsed.Error, Does.Contain("HP1002"));
 			Assert.That(parsed.Error, Does.Contain("missing ';'"));
-			Assert.That(parsed.Error, Does.Contain("^"));
+			Assert.That(parsed.Error, Does.Contain("▲"));
 			var tokens = await CliProcess.Run("tokens", path);
 			Assert.That(tokens.ExitCode, Is.Zero, tokens.Error);
 		}
