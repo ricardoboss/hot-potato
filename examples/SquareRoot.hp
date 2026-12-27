@@ -1,5 +1,4 @@
-[Pure]
-[NoAlloc]
+[Pure, NoAlloc]
 public f64 SquareRoot(u32 value, { u32 iterations = 32 }) {
     if (value == 0) {
         return 0.0<f64>;

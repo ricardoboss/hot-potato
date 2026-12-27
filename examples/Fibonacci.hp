@@ -1,5 +1,4 @@
-[Pure]
-[NoAlloc]
+[Pure, NoAlloc]
 public u64 Fibonacci(u32 index) {
     if (index == 0) {
         return 0;

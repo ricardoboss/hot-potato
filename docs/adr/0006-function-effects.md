@@ -26,7 +26,7 @@ An embedded language needs useful guarantees for correctness, resource usage and
 
 Use an inference-first effect model with independent, composable guarantees. The compiler gathers information about state effects, ownership/lifetimes, resource cost, execution behavior, native capabilities and failure outcomes. These groups are not exclusive function categories. Multiple guarantees can coexist; implications are permitted; contradictory requirements must be rejected.
 
-Support C#-inspired function attributes instead of adding reserved words for every guarantee. The following explicit assertions are selected:
+Support C#-inspired function attributes instead of adding reserved words for every guarantee. Combine attributes in a single bracketed comma-separated list (e.g. `[Pure, NoAlloc]`). The following explicit assertions are selected:
 
 | Attribute | Required guarantee |
 |---|---|
