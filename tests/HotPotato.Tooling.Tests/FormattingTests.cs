@@ -26,6 +26,14 @@ public sealed class FormattingTests
     }
 
     [Test]
+    public void FormatsNestedCallableTypes()
+    {
+        const string input = "void Apply(void Function (i32 Function (Screen)) callback){}";
+        const string expected = "void Apply(void Function(i32 Function(Screen)) callback) {}";
+        Assert.That(SourceFormatter.Format(new HotPotatoParserService().Parse(input)), Is.EqualTo(expected));
+    }
+
+    [Test]
     public void RefusesInvalidSyntax() =>
         Assert.That(SourceFormatter.Format(new HotPotatoParserService().Parse("i32 F(){ return 1 }")), Is.Null);
 

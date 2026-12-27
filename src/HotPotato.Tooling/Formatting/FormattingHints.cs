@@ -39,6 +39,10 @@ internal sealed class FormattingHints
             foreach (var token in tokens.Where(token => token.Text is "[" or "?" or "++" or "--"))
                 tightBefore.Add(token.Span.Start);
 
+        if (node.Kind == "callableSuffix")
+            foreach (var token in tokens.Where(token => token.Text == "("))
+                tightBefore.Add(token.Span.Start);
+
         if (node.Kind == "unaryExpression")
             foreach (var token in tokens.Where(token => token.Text is "!" or "~" or "+" or "-" or "++" or "--" or ")"))
                 tightAfter.Add(token.Span.Start);
