@@ -5,5 +5,5 @@ namespace HotPotato.Compiler;
 
 public sealed record CompilationResult(SourceText Source, IrProgram? Program, IReadOnlyList<SyntaxDiagnostic> Diagnostics)
 {
-    public bool Succeeded => Program is not null && Diagnostics.Count == 0;
+	public bool Succeeded => Program is not null && Diagnostics.Count == 0;
 }

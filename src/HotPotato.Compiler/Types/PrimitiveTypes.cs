@@ -1,0 +1,67 @@
+using System.Numerics;
+
+namespace HotPotato.Compiler.Types;
+
+public static class PrimitiveTypes
+{
+	public static bool TryParse(string? name, out PrimitiveType type)
+	{
+		type = name switch
+		{
+			"void" => PrimitiveType.Void,
+			"bool" => PrimitiveType.Bool,
+			"i8" => PrimitiveType.I8,
+			"i16" => PrimitiveType.I16,
+			"i32" => PrimitiveType.I32,
+			"i64" => PrimitiveType.I64,
+			"u8" => PrimitiveType.U8,
+			"u16" => PrimitiveType.U16,
+			"u32" => PrimitiveType.U32,
+			"u64" => PrimitiveType.U64,
+			_ => (PrimitiveType)(-1),
+		};
+
+		return (int)type >= 0;
+	}
+
+	extension(PrimitiveType type)
+	{
+		public bool IsInteger() => type is >= PrimitiveType.I8 and <= PrimitiveType.U64;
+
+		public bool IsSigned() => type is >= PrimitiveType.I8 and <= PrimitiveType.I64;
+
+		public int BitWidth() => type switch
+		{
+			PrimitiveType.I8 or PrimitiveType.U8 => 8,
+			PrimitiveType.I16 or PrimitiveType.U16 => 16,
+			PrimitiveType.I32 or PrimitiveType.U32 => 32,
+			PrimitiveType.I64 or PrimitiveType.U64 => 64,
+			_ => throw new ArgumentOutOfRangeException(nameof(type)),
+		};
+
+		public bool Fits(BigInteger value)
+		{
+			if (!type.IsInteger())
+				return false;
+			var bits = type.BitWidth();
+
+			return type.IsSigned()
+				? value >= -(BigInteger.One << (bits - 1)) && value < (BigInteger.One << (bits - 1))
+				: value >= 0 && value < (BigInteger.One << bits);
+		}
+
+		public bool CanConvertImplicitlyTo(PrimitiveType to)
+		{
+			if (type == to)
+				return true;
+			if (!type.IsInteger() || !to.IsInteger())
+				return false;
+
+			return type.IsSigned() == to.IsSigned()
+				? type.BitWidth() < to.BitWidth()
+				: !type.IsSigned() && to.IsSigned() && type.BitWidth() < to.BitWidth();
+		}
+
+		public string DisplayName() => type.ToString().ToLowerInvariant();
+	}
+}

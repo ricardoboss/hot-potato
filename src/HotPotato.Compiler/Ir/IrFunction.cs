@@ -1,0 +1,12 @@
+using HotPotato.Compiler.Types;
+using HotPotato.Syntax;
+
+namespace HotPotato.Compiler.Ir;
+
+public sealed record IrFunction(
+	string Name,
+	PrimitiveType ReturnType,
+	IReadOnlyList<IrSlot> Parameters,
+	IReadOnlyList<IrSlot> Slots,
+	IReadOnlyList<IrBlock> Blocks,
+	SourceSpan Span);

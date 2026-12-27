@@ -5,14 +5,15 @@ namespace HotPotato.Cli;
 
 internal static class CliApplication
 {
-    public static RootCommand Create()
-    {
-        var root = new RootCommand("Hot Potato development tools");
-        root.Subcommands.Add(TokenCommand.Create());
-        root.Subcommands.Add(ParseCommand.Create());
-        root.Subcommands.Add(AstCommand.Create());
-        root.Subcommands.Add(HighlightCommand.Create());
-        root.Subcommands.Add(FormatCommand.Create());
-        return root;
-    }
+	public static RootCommand Create()
+	{
+		var root = new RootCommand("Hot Potato development tools");
+		root.Subcommands.Add(TokenCommand.Create());
+		root.Subcommands.Add(ParseCommand.Create());
+		root.Subcommands.Add(AstCommand.Create());
+		root.Subcommands.Add(HighlightCommand.Create());
+		root.Subcommands.Add(FormatCommand.Create());
+
+		return root;
+	}
 }
