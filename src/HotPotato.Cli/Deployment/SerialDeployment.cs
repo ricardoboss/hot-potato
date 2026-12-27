@@ -38,7 +38,7 @@ internal sealed class SerialDeployment : IDisposable
 				if (previous.AsSpan().SequenceEqual(image))
 					return "Unchanged";
 
-				if (capabilities.PatchVersion == ImageDelta.Version)
+				if (capabilities.PatchVersions.Contains(ImageDelta.Version))
 				{
 					var patch = ImageDelta.Create(previous, image);
 					if (patch.Length < image.Length)

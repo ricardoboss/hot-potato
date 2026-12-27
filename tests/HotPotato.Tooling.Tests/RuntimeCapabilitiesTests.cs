@@ -20,7 +20,7 @@ public sealed class RuntimeCapabilitiesTests
 		var capabilities = RuntimeCapabilities.Decode(Payload("0.3.0", [1, 2], 1, 16));
 
 		Assert.That(capabilities.ProductVersion, Is.EqualTo("0.3.0"));
-		Assert.That(capabilities.PatchVersion, Is.EqualTo(1));
+		Assert.That(capabilities.PatchVersions, Is.EqualTo(new byte[] { 1, }));
 		Assert.That(capabilities.MaxImageBytes, Is.EqualTo(16));
 		Assert.DoesNotThrow(() => capabilities.ValidateImage([72, 80, 66, 67, 1, 0, 0, 0]));
 		Assert.DoesNotThrow(() => capabilities.ValidateImage([72, 80, 66, 67, 2, 0, 0, 0]));
@@ -41,18 +41,39 @@ public sealed class RuntimeCapabilitiesTests
 		Assert.That(() => RuntimeCapabilities.Decode(Payload("test", [1], 0, 32768)), Throws.TypeOf<IOException>());
 	}
 
-	private static byte[] Payload(string product, ushort[] versions, byte patch, uint max)
+	[Test]
+	public void IgnoresUnknownFieldsAndAllowsMissingOptionalFeatures()
+	{
+		var old = RuntimeCapabilities.Decode(Payload("older", [1], null, 32768));
+		Assert.That(old.PatchVersions, Is.Empty);
+
+		var newer = RuntimeCapabilities.Decode([..Payload("newer", [1, 2], 1, 32768), 42, 3, 0, 7, 8, 9]);
+		Assert.That(newer.BytecodeVersions, Is.EqualTo(new ushort[] { 1, 2, }));
+		Assert.That(newer.PatchVersions, Is.EqualTo(new byte[] { 1, }));
+	}
+
+	private static byte[] Payload(string product, ushort[] versions, byte? patch, uint max)
 	{
 		var name = Encoding.UTF8.GetBytes(product);
 		using var stream = new MemoryStream();
 		using var writer = new BinaryWriter(stream);
+		writer.Write((byte)1);
 		writer.Write((ushort)name.Length);
 		writer.Write(name);
-		writer.Write((byte)versions.Length);
+		writer.Write((byte)2);
+		writer.Write((ushort)(versions.Length * 2));
 		foreach (var version in versions)
 			writer.Write(version);
 
-		writer.Write(patch);
+		if (patch is { } patchVersion)
+		{
+			writer.Write((byte)3);
+			writer.Write((ushort)1);
+			writer.Write(patchVersion);
+		}
+
+		writer.Write((byte)4);
+		writer.Write((ushort)4);
 		writer.Write(max);
 
 		return stream.ToArray();

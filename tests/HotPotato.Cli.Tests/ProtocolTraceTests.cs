@@ -16,7 +16,7 @@ public sealed class ProtocolTraceTests
 		{
 			Console.SetError(output);
 			ProtocolTrace.Request(3, []);
-			ProtocolTrace.Response(3, 128, [4, 0, 116, 101, 115, 116, 2, 1, 0, 2, 0, 1, 0, 128, 0, 0, ], 11);
+			ProtocolTrace.Response(3, 128, [1, 4, 0, 116, 101, 115, 116, 2, 4, 0, 1, 0, 2, 0, 3, 1, 0, 1, 4, 4, 0, 0, 128, 0, 0, ], 11);
 			ProtocolTrace.Request(1, [72, 80, 66, 67, 1, 0, ]);
 			ProtocolTrace.Response(1, 128, "Uploaded 6 bytes"u8.ToArray(), 28);
 			ProtocolTrace.Request(2, Encoding.UTF8.GetBytes("Fibonacci\0" + "10"));

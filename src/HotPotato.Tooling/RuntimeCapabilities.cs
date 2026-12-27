@@ -3,7 +3,7 @@ using System.Text;
 
 namespace HotPotato.Tooling;
 
-public sealed record RuntimeCapabilities(string ProductVersion, IReadOnlyList<ushort> BytecodeVersions, int MaxImageBytes, byte PatchVersion)
+public sealed record RuntimeCapabilities(string ProductVersion, IReadOnlyList<ushort> BytecodeVersions, int MaxImageBytes, IReadOnlyList<byte> PatchVersions)
 {
 	public static RuntimeCapabilities Decode(byte[] payload)
 	{
@@ -11,27 +11,58 @@ public sealed record RuntimeCapabilities(string ProductVersion, IReadOnlyList<us
 		{
 			var encoding = new UTF8Encoding(false, true);
 			using var reader = new BinaryReader(new MemoryStream(payload), encoding);
-			var versionLength = reader.ReadUInt16();
-			var version = encoding.GetString(reader.ReadBytes(versionLength));
-			var count = reader.ReadByte();
-
+			string? product = null;
 			List<ushort> versions = [];
-			for (var i = 0; i < count; i++)
-				versions.Add(reader.ReadUInt16());
+			byte[] patches = [];
+			var maximum = 0u;
+			HashSet<byte> seen = [];
 
-			var patch = reader.ReadByte();
-			var max = reader.ReadUInt32();
-			if (version.Length == 0 || count == 0 || versions.Contains((ushort)0) || patch == 0 || max == 0 ||
-				max > int.MaxValue || reader.BaseStream.Position != reader.BaseStream.Length)
-				throw new IOException("The runtime returned invalid capabilities.");
+			while (reader.BaseStream.Position < reader.BaseStream.Length)
+			{
+				var id = reader.ReadByte();
+				var length = reader.ReadUInt16();
+				var value = reader.ReadBytes(length);
+				if (value.Length != length || (id is >= 1 and <= 4 && !seen.Add(id)))
+					throw InvalidCapabilities();
 
-			return new(version, versions, (int)max, patch);
+				switch (id)
+				{
+					case 1:
+						product = encoding.GetString(value);
+						break;
+					case 2:
+						if (length == 0 || length % sizeof(ushort) != 0)
+							throw InvalidCapabilities();
+
+						for (var offset = 0; offset < length; offset += sizeof(ushort))
+							versions.Add(BinaryPrimitives.ReadUInt16LittleEndian(value.AsSpan(offset)));
+
+						break;
+					case 3:
+						patches = value;
+						break;
+					case 4:
+						if (length != sizeof(uint))
+							throw InvalidCapabilities();
+
+						maximum = BinaryPrimitives.ReadUInt32LittleEndian(value);
+						break;
+				}
+			}
+
+			if (string.IsNullOrWhiteSpace(product) || versions.Count == 0 || versions.Contains((ushort)0) ||
+				patches.Contains((byte)0) || maximum == 0 || maximum > int.MaxValue)
+				throw InvalidCapabilities();
+
+			return new(product, versions, (int)maximum, patches);
 		}
 		catch (Exception exception) when (exception is EndOfStreamException or DecoderFallbackException)
 		{
-			throw new IOException("The runtime returned invalid capabilities. Install the matching resident runtime before uploading.", exception);
+			throw new IOException("The runtime returned invalid capabilities.", exception);
 		}
 	}
+
+	private static IOException InvalidCapabilities() => new("The runtime returned invalid capabilities.");
 
 	public void ValidateImage(ReadOnlySpan<byte> image)
 	{

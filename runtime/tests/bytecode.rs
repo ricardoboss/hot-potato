@@ -84,14 +84,17 @@ fn runtime_advertises_product_and_bytecode_versions() {
 	let response = Deployment::default().handle(PING, Vec::new()).unwrap();
 
 	let version = hotpotato_vm::product_version().as_bytes();
-	let len = u16::from_le_bytes(response[..2].try_into().unwrap()) as usize;
+	let len = u16::from_le_bytes(response[1..3].try_into().unwrap()) as usize;
+	assert_eq!(response[0], 1);
 	assert_eq!(len, version.len());
-	assert_eq!(&response[2..2 + len], version);
-	assert_eq!(response[2 + len], 1);
+	assert_eq!(&response[3..3 + len], version);
+	let remaining = &response[3 + len..];
+	assert_eq!(&remaining[..3], &[2, 2, 0]);
 	assert_eq!(
-		&response[3 + len..5 + len],
+		&remaining[3..5],
 		&hotpotato_vm::BYTECODE_VERSION.to_le_bytes()
 	);
-	assert_eq!(response[5 + len], 1);
-	assert_eq!(&response[6 + len..], &(32 * 1024u32).to_le_bytes());
+	assert_eq!(&remaining[5..9], &[3, 1, 0, 1]);
+	assert_eq!(&remaining[9..12], &[4, 4, 0]);
+	assert_eq!(&remaining[12..], &(32 * 1024u32).to_le_bytes());
 }

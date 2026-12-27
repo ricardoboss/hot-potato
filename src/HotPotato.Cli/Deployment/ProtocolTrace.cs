@@ -41,7 +41,7 @@ internal static class ProtocolTrace
 			var capabilities = RuntimeCapabilities.Decode(payload);
 			var versions = string.Join(", ", capabilities.BytecodeVersions.Select(version => $"v{version}"));
 
-			var patch = $"; patch v{capabilities.PatchVersion}";
+			var patch = capabilities.PatchVersions.Count > 0 ? $"; patch {string.Join(", ", capabilities.PatchVersions.Select(version => $"v{version}"))}" : "";
 
 			return $"Runtime {capabilities.ProductVersion}; bytecode {versions}{patch}; max image {capabilities.MaxImageBytes} bytes";
 		}

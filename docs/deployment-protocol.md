@@ -30,12 +30,16 @@ The uploader queries Ping before the first upload on a serial connection and cac
 
 | Field | Encoding |
 | --- | --- |
-| Product version length | u16 |
-| Product version | UTF-8 bytes |
-| Supported bytecode version count | u8 |
-| Supported bytecode versions | u16 per version |
-| Patch format version | u8 |
-| Maximum image bytes | u32 |
+Each field is encoded as tag u8, value length u16, then value bytes. Unknown tags are skipped, and duplicate known tags are rejected.
+
+| Tag | Field | Value encoding | Required |
+| --- | --- | --- | --- |
+| 1 | Product version | UTF-8 | Yes |
+| 2 | Supported bytecode versions | List of u16 | Yes |
+| 3 | Supported patch versions | List of u8 | No |
+| 4 | Maximum image bytes | u32 | Yes |
+
+Missing optional fields indicate unsupported features. The format is extensible without accepting obsolete unstructured capability strings.
 
 ## Differential patch format
 
