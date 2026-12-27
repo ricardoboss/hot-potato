@@ -22,6 +22,7 @@ pub const APPLICATION_CHANGED: u8 = 130;
 pub const RUNTIME_FAULT: u8 = 131;
 pub const APPLICATION_CRASHED: u8 = 132;
 pub const APPLICATION_OUTPUT: u8 = 133;
+pub const RUNTIME_STARTED: u8 = 134;
 pub const ERROR: u8 = 255;
 
 #[derive(Default)]

@@ -71,10 +71,13 @@ public sealed class DeviceSessionTests
 			await Task.WhenAll(readyA.Task, readyB.Task).WaitAsync(stop.Token);
 			hub.Publish("ApplicationChanged: deadbeef", a);
 			hub.Publish("RuntimeFault: test");
+			hub.Publish(ProtocolTrace.Notification(new(134, 0, [])));
 
 			Assert.That(await messagesA.Reader.ReadAsync(stop.Token), Is.EqualTo("RuntimeFault: test"));
 			Assert.That(await messagesB.Reader.ReadAsync(stop.Token), Is.EqualTo("ApplicationChanged: deadbeef"));
 			Assert.That(await messagesB.Reader.ReadAsync(stop.Token), Is.EqualTo("RuntimeFault: test"));
+			Assert.That(await messagesA.Reader.ReadAsync(stop.Token), Is.EqualTo("RuntimeStarted"));
+			Assert.That(await messagesB.Reader.ReadAsync(stop.Token), Is.EqualTo("RuntimeStarted"));
 		}
 		finally
 		{

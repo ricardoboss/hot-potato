@@ -43,6 +43,7 @@ internal static class ProtocolTrace
 		131 => $"RuntimeFault: {Encoding.UTF8.GetString(frame.Payload)}",
 		132 => $"ApplicationCrashed: {Encoding.UTF8.GetString(frame.Payload)}",
 		133 => $"ApplicationOutput: {Encoding.UTF8.GetString(frame.Payload)}",
+		134 => "RuntimeStarted",
 		_ => $"Unknown notification ({frame.Kind})",
 	};
 

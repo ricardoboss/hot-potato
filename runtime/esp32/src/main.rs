@@ -1,7 +1,8 @@
 use std::io::{Read, Write};
 
 use hotpotato_vm::deployment::{
-	APPLICATION_CHANGED, Deployment, ERROR, FrameHeader, PATCH, RUNTIME_FAULT, SUCCESS, UPLOAD,
+	APPLICATION_CHANGED, Deployment, ERROR, FrameHeader, PATCH, RUNTIME_FAULT, RUNTIME_STARTED,
+	SUCCESS, UPLOAD,
 };
 
 mod uart;
@@ -13,7 +14,7 @@ fn main() {
 
 	let mut serial = Uart::open().expect("UART initialization failed");
 	let mut deployment = Deployment::default();
-	println!("Hot Potato serial deployment ready");
+	respond(&mut serial, RUNTIME_STARTED, 0, &[]);
 
 	loop {
 		let mut magic = [0; 4];

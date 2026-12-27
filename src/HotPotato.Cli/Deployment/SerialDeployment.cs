@@ -206,6 +206,9 @@ internal sealed class SerialDeployment : IDisposable
 				var frame = new DeploymentFrame(header[4], BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(13)), payload);
 				if (frame.CorrelationId == 0)
 				{
+					if (frame.Kind == 134)
+						Fail(new IOException("Runtime restarted."));
+
 					notify(frame);
 					continue;
 				}

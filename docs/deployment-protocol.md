@@ -33,11 +33,12 @@ Immediately after the header, send exactly the declared number of bytes. CRC-32 
 | 131 | RuntimeFault | 0 | UTF-8 fault details | Active watchers |
 | 132 | ApplicationCrashed | 0 | UTF-8 fault details (reserved for application lifecycle) | Active watchers |
 | 133 | ApplicationOutput | 0 | UTF-8 output (reserved for autonomous application activity) | Active watchers |
+| 134 | RuntimeStarted | 0 | Empty | Active watchers |
 | 255 | Error | Request ID | UTF-8 error | Requester |
 
 The shared host session assigns nonzero correlation IDs and routes outcomes to the originating CLI command. ApplicationChanged is both the successful deployment response and the state-change notification. Emit it only after atomic activation; failed deployments do not broadcast. The host checks the returned fingerprint against its candidate image before caching it. The device does not address individual CLI processes.
 
-Notifications are live and are not replayed after reconnecting. A request timeout invalidates the physical session; reconnect before the next request without replaying the timed-out operation. The host then renegotiates capabilities and has no cached base image. Runtime faults not associated with a request use correlation ID zero; invocation faults remain correlated error responses.
+The runtime emits RuntimeStarted once after UART initialization. Receiving it invalidates the host serial session, including capabilities and cached image; an in-flight request fails rather than being replayed. A new connection renegotiates before the next upload. Notifications are live and are not replayed after reconnecting. A request timeout invalidates the physical session; reconnect before the next request without replaying the timed-out operation. The host then renegotiates capabilities and has no cached base image. Runtime faults not associated with a request use correlation ID zero; invocation faults remain correlated error responses.
 
 The uploader queries Ping before the first upload on a serial connection and caches the advertised capabilities until the connection closes. The capability record is binary, and incomplete or unrecognized records are rejected. Compatibility uses the bytecode format in the image header and the explicitly advertised accepted versions, not the product build version. Missing or unrecognized capability responses are rejected.
 
