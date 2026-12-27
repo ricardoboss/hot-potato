@@ -13,7 +13,7 @@ public sealed class ShiftTests
 	public void ParsesShiftAndTypedOperands(string expression, string op)
 	{
 		var result = ParseReturn(expression);
-		Assert.That(result.Kind, Is.EqualTo("binary"));
+		Assert.That(result.Kind, Is.EqualTo(AstKind.Binary));
 		Assert.That(result.Value, Is.EqualTo(op));
 	}
 
@@ -46,6 +46,6 @@ public sealed class ShiftTests
 		var result = new HotPotatoParserService().Parse($"u8 F() {{ return {expression}; }}");
 		Assert.That(result.Diagnostics, Is.Empty, string.Join(Environment.NewLine, result.Diagnostics));
 
-		return AstBuilder.Build(result)!.Children.Single().Children.Single(node => node.Kind == "block").Children.Single().Children.Single();
+		return AstBuilder.Build(result)!.Children.Single().Children.Single(node => node.Kind == AstKind.Block).Children.Single().Children.Single();
 	}
 }

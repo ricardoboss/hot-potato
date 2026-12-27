@@ -6,14 +6,14 @@ public static partial class AstBuilder
 	{
 		var rules = Rules(node).ToArray();
 
-		return Make(node, "assignment", Text(rules[1]), [Lower(rules[0]), Lower(rules[2]),]);
+		return Make(node, AstKind.Assignment, Text(rules[1]), [Lower(rules[0]), Lower(rules[2]),]);
 	}
 
 	private static AstNode Conditional(SyntaxNode node)
 	{
 		var rules = Rules(node).ToArray();
 
-		return rules.Length == 1 ? Lower(rules[0]) : Make(node, "conditional", children: rules.Select(Lower));
+		return rules.Length == 1 ? Lower(rules[0]) : Make(node, AstKind.Conditional, children: rules.Select(Lower));
 	}
 
 	private static AstNode Binary(SyntaxNode node)
@@ -24,7 +24,7 @@ public static partial class AstBuilder
 		{
 			var op = Text(node.Children[index]);
 			var right = Lower(node.Children[index + 1]);
-			left = new AstNode("binary", Cover(node.Children[0].Span, node.Children[index + 1].Span), op, [left, right,]);
+			left = new AstNode(AstKind.Binary, Cover(node.Children[0].Span, node.Children[index + 1].Span), op, [left, right,]);
 		}
 
 		return left;
@@ -36,9 +36,9 @@ public static partial class AstBuilder
 		if (rules.Length == 1 && rules[0].Kind == "postfixExpression")
 			return Lower(rules[0]);
 		if (rules.Length == 2 && rules[0].Kind == "castType")
-			return Make(node, "cast", Text(rules[0]), [Lower(rules[1]),]);
+			return Make(node, AstKind.Cast, Text(rules[0]), [Lower(rules[1]),]);
 
-		return Make(node, "unary", string.Join(" ", Tokens(node).Select(token => token.Token!.Text)), rules.Select(Lower));
+		return Make(node, AstKind.Unary, string.Join(" ", Tokens(node).Select(token => token.Token!.Text)), rules.Select(Lower));
 	}
 
 	private static AstNode Postfix(SyntaxNode node)
@@ -52,10 +52,10 @@ public static partial class AstBuilder
 			var children = new[] { result, }.Concat(Rules(part).Select(Lower));
 			result = prefix switch
 			{
-				"." => Make(part, "memberAccess", TokenText(part, "Identifier"), children),
-				"[" => Make(part, "indexAccess", children: children),
+				"." => Make(part, AstKind.MemberAccess, TokenText(part, "Identifier"), children),
+				"[" => Make(part, AstKind.IndexAccess, children: children),
 
-				_ => Make(part, "call", children: children),
+				_ => Make(part, AstKind.Call, children: children),
 			};
 			result = result with
 			{
@@ -76,12 +76,12 @@ public static partial class AstBuilder
 		return first.Token!.Text switch
 		{
 			"(" => Lower(rules.Single()),
-			"[" => Make(node, "array", children: rules.Select(Lower)),
-			"new" => Make(node, "new", children: rules.Select(Lower)),
-			"_" => Make(node, "discard"),
-			_ when first.Kind == "InterpolatedString" => Make(node, "interpolatedString", children: InterpolationParser.Parse(first.Token, []).Select(part => new AstNode(part.Kind, part.Span, part.Value, []))),
-			_ when first.Kind == "Identifier" => Make(node, "identifier", first.Token.Text),
-			_ => Make(node, "literal", first.Token.Text),
+			"[" => Make(node, AstKind.Array, children: rules.Select(Lower)),
+			"new" => Make(node, AstKind.New, children: rules.Select(Lower)),
+			"_" => Make(node, AstKind.Discard),
+			_ when first.Kind == "InterpolatedString" => Make(node, AstKind.InterpolatedString, children: InterpolationParser.Parse(first.Token, []).Select(part => new AstNode(WrapperKind(part.Kind), part.Span, part.Value, []))),
+			_ when first.Kind == "Identifier" => Make(node, AstKind.Identifier, first.Token.Text),
+			_ => Make(node, AstKind.Literal, first.Token.Text),
 		};
 	}
 }

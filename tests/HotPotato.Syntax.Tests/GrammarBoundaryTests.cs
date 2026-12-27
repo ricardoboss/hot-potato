@@ -13,9 +13,9 @@ public sealed class GrammarBoundaryTests
 	{
 		var result = new HotPotatoParserService().Parse($"bool F(u8 x) {{ return x {op} <u8>10; }}");
 		Assert.That(result.Succeeded, Is.True, string.Join(Environment.NewLine, result.Diagnostics));
-		var comparison = Descendants(AstBuilder.Build(result)!).Single(node => node.Kind == "binary");
+		var comparison = Descendants(AstBuilder.Build(result)!).Single(node => node.Kind == AstKind.Binary);
 		Assert.That(comparison.Value, Is.EqualTo(op));
-		Assert.That(comparison.Children[1].Kind, Is.EqualTo("literal"));
+		Assert.That(comparison.Children[1].Kind, Is.EqualTo(AstKind.Literal));
 		Assert.That(comparison.Children[1].Children.Single().Value, Is.EqualTo("u8"));
 	}
 
@@ -25,7 +25,7 @@ public sealed class GrammarBoundaryTests
 		var result = new HotPotatoParserService().Parse("Result<Result<u8, E>, E> F() { return Ok(Ok(<u8>1)); }");
 		Assert.That(result.Succeeded, Is.True, string.Join(Environment.NewLine, result.Diagnostics));
 		var ast = AstBuilder.Build(result)!;
-		Assert.That(Descendants(ast).Count(node => node.Kind == "genericArguments"), Is.EqualTo(2));
+		Assert.That(Descendants(ast).Count(node => node.Kind == AstKind.GenericArguments), Is.EqualTo(2));
 	}
 
 	[Test]
@@ -33,8 +33,8 @@ public sealed class GrammarBoundaryTests
 	{
 		var result = new HotPotatoParserService().Parse("u8 F() { return G<u8, 4>(<u8>1); }");
 		Assert.That(result.Succeeded, Is.True, string.Join(Environment.NewLine, result.Diagnostics));
-		var call = Descendants(AstBuilder.Build(result)!).Single(node => node.Kind == "call");
-		Assert.That(call.Children.Single(node => node.Kind == "genericArguments").Children.Select(node => node.Value), Is.EqualTo(["u8", "4",]));
+		var call = Descendants(AstBuilder.Build(result)!).Single(node => node.Kind == AstKind.Call);
+		Assert.That(call.Children.Single(node => node.Kind == AstKind.GenericArguments).Children.Select(node => node.Value), Is.EqualTo(["u8", "4",]));
 	}
 
 	[TestCase("' '")]
@@ -61,7 +61,7 @@ public sealed class GrammarBoundaryTests
 	{
 		var result = new HotPotatoParserService().Parse($"i32 F() {{ return {expression}; }}");
 		Assert.That(result.Succeeded, Is.True, string.Join(Environment.NewLine, result.Diagnostics));
-		Assert.That(Descendants(AstBuilder.Build(result)!).Any(node => node.Kind == "call"), Is.True);
+		Assert.That(Descendants(AstBuilder.Build(result)!).Any(node => node.Kind == AstKind.Call), Is.True);
 	}
 
 	[Test]
@@ -69,7 +69,7 @@ public sealed class GrammarBoundaryTests
 	{
 		var result = new HotPotatoParserService().Parse("bool F() { return (a < b) > (c); }");
 		Assert.That(result.Succeeded, Is.True, string.Join(Environment.NewLine, result.Diagnostics));
-		var comparison = Descendants(AstBuilder.Build(result)!).Single(node => node.Kind == "return").Children.Single();
+		var comparison = Descendants(AstBuilder.Build(result)!).Single(node => node.Kind == AstKind.Return).Children.Single();
 		Assert.That(comparison.Value, Is.EqualTo(">"));
 		Assert.That(comparison.Children[0].Value, Is.EqualTo("<"));
 	}

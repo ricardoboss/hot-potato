@@ -12,7 +12,7 @@ public sealed class GenericConstraintTests
 		var parsed = new HotPotatoParserService().Parse(source);
 		Assert.That(parsed.Diagnostics, Is.Empty, string.Join(Environment.NewLine, parsed.Diagnostics));
 		var declaration = AstBuilder.Build(parsed)!.Children.Single();
-		var clauses = declaration.Children.Where(node => node.Kind == "genericConstraintClause").ToArray();
+		var clauses = declaration.Children.Where(node => node.Kind == AstKind.GenericConstraintClause).ToArray();
 		Assert.That(clauses.Select(clause => clause.Value), Is.EqualTo(["T", "N", "U",]));
 		Assert.That(clauses[0].Children.Select(constraint => constraint.Value), Is.EqualTo(["struct", "defaultable",]));
 		Assert.That(clauses[1].Children.Select(constraint => constraint.Value), Is.EqualTo(["const", "u32",]));
@@ -24,7 +24,7 @@ public sealed class GenericConstraintTests
 	{
 		var result = new HotPotatoParserService().Parse("T F<T>(T value) where T: copyable, defaultable { return value; }");
 		Assert.That(result.Succeeded, Is.True);
-		Assert.That(AstBuilder.Build(result)!.Children.Single().Children.Single(node => node.Kind == "genericConstraintClause").Value, Is.EqualTo("T"));
+		Assert.That(AstBuilder.Build(result)!.Children.Single().Children.Single(node => node.Kind == AstKind.GenericConstraintClause).Value, Is.EqualTo("T"));
 	}
 
 	[TestCase("struct F<T: copyable> { }")]

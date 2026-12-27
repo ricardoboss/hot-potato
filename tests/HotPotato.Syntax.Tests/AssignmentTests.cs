@@ -20,9 +20,9 @@ public sealed class AssignmentTests
 	{
 		var result = new HotPotatoParserService().Parse($"void F() {{ value {op} <u8>2; }}");
 		Assert.That(result.Diagnostics, Is.Empty, string.Join(Environment.NewLine, result.Diagnostics));
-		var body = AstBuilder.Build(result)!.Children.Single().Children.Single(node => node.Kind == "block");
+		var body = AstBuilder.Build(result)!.Children.Single().Children.Single(node => node.Kind == AstKind.Block);
 		var assignment = body.Children.Single().Children.Single();
-		Assert.That(assignment.Kind, Is.EqualTo("assignment"));
+		Assert.That(assignment.Kind, Is.EqualTo(AstKind.Assignment));
 		Assert.That(assignment.Value, Is.EqualTo(op));
 		Assert.That(assignment.Children.Select(node => node.Value), Is.EqualTo(["value", "2",]));
 	}

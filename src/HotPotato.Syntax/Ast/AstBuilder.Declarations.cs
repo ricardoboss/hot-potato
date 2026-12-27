@@ -8,7 +8,7 @@ public static partial class AstBuilder
 		var declaration = Lower(rules[^1]);
 		var modifiers = rules[..^1].Select(Lower).ToList();
 		if (Has(node, "static"))
-			modifiers.Add(Make(node, "modifier", "static"));
+			modifiers.Add(Make(node, AstKind.Modifier, "static"));
 
 		return declaration with
 		{
@@ -21,14 +21,20 @@ public static partial class AstBuilder
 	{
 		var kind = node.Kind switch
 		{
-			"typeDeclaration" => FirstToken(node)!,
-			"functionDeclaration" => "function",
-			"constructorDeclaration" => "constructor",
-			"constantDeclaration" => "constant",
-			"propertyDeclaration" => "property",
-			"fieldDeclaration" => "field",
-			"enumCase" => "case",
-			"accessor" => "accessor",
+			"typeDeclaration" => FirstToken(node) switch
+			{
+				"class" => AstKind.Class,
+				"struct" => AstKind.Struct,
+				"enum" => AstKind.Enum,
+				_ => throw new InvalidOperationException(node.Kind),
+			},
+			"functionDeclaration" => AstKind.Function,
+			"constructorDeclaration" => AstKind.Constructor,
+			"constantDeclaration" => AstKind.Constant,
+			"propertyDeclaration" => AstKind.Property,
+			"fieldDeclaration" => AstKind.Field,
+			"enumCase" => AstKind.Case,
+			"accessor" => AstKind.Accessor,
 			_ => throw new InvalidOperationException(node.Kind),
 		};
 		var name = node.Kind == "accessor"
@@ -43,19 +49,19 @@ public static partial class AstBuilder
 		var name = TokenText(node, "Identifier") ?? (Has(node, "_") ? "_" : null);
 		var children = Rules(node).Select(Lower).ToList();
 		if (Has(node, "const"))
-			children.Insert(0, Make(node, "modifier", "const"));
+			children.Insert(0, Make(node, AstKind.Modifier, "const"));
 
-		return Make(node, node.Kind, name, children);
+		return Make(node, WrapperKind(node.Kind), name, children);
 	}
 
 	private static AstNode Type(SyntaxNode node)
 	{
 		var rules = Rules(node).ToArray();
 		var baseRule = rules.FirstOrDefault(rule => rule.Kind is "numericType" or "qualifiedName");
-		var type = Make(node, "type", baseRule is null ? FirstToken(node) : Text(baseRule),
+		var type = Make(node, AstKind.Type, baseRule is null ? FirstToken(node) : Text(baseRule),
 			rules.Where(rule => rule.Kind == "genericArguments").Select(Lower));
 		foreach (var suffix in rules.Where(rule => rule.Kind == "typeSuffix"))
-			type = Make(node, Has(suffix, "?") ? "nullableType" : "arrayType", children: new[] { type, }.Concat(Rules(suffix).Select(Lower)));
+			type = Make(node, Has(suffix, "?") ? AstKind.NullableType : AstKind.ArrayType, children: new[] { type, }.Concat(Rules(suffix).Select(Lower)));
 
 		return type;
 	}
@@ -71,11 +77,11 @@ public static partial class AstBuilder
 			if (suffix.Kind == "callableSuffix")
 			{
 				var children = new[] { type, }.Concat(Rules(suffix).Select(Lower));
-				type = Make(node, "callableType", children: modifiers.Concat(children));
+				type = Make(node, AstKind.CallableType, children: modifiers.Concat(children));
 				modifiers = [];
 			}
 			else
-				type = Make(node, Has(suffix, "?") ? "nullableType" : "arrayType", children: new[] { type, }.Concat(Rules(suffix).Select(Lower)));
+				type = Make(node, Has(suffix, "?") ? AstKind.NullableType : AstKind.ArrayType, children: new[] { type, }.Concat(Rules(suffix).Select(Lower)));
 		}
 
 		return type;

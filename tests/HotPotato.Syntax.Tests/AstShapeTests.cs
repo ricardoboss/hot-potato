@@ -13,8 +13,8 @@ public sealed class AstShapeTests
 	{
 		var root = Body($"void F() {{ {statement} }}");
 		var loop = root.Children.Single();
-		Assert.That(loop.Kind, Is.EqualTo("for"));
-		Assert.That(loop.Children.Select(node => node.Kind), Is.EqualTo(["forInitializer", "forCondition", "forUpdate", "block",]));
+		Assert.That(loop.Kind, Is.EqualTo(AstKind.For));
+		Assert.That(loop.Children.Select(node => node.Kind), Is.EqualTo([AstKind.ForInitializer, AstKind.ForCondition, AstKind.ForUpdate, AstKind.Block,]));
 		Assert.That(loop.Children.Take(3).Select(node => node.Children.Count != 0), Is.EqualTo([initializer, condition, update,]));
 	}
 
@@ -23,7 +23,7 @@ public sealed class AstShapeTests
 	public void ForeachRetainsItsElementType(string type)
 	{
 		var loop = Body($"void F() {{ foreach ({type} value in values) {{ }} }}").Children.Single();
-		Assert.That(loop.Children[0].Kind, Is.EqualTo("type"));
+		Assert.That(loop.Children[0].Kind, Is.EqualTo(AstKind.Type));
 		Assert.That(loop.Children[0].Value, Is.EqualTo(type));
 	}
 
@@ -54,6 +54,6 @@ public sealed class AstShapeTests
 		var result = new HotPotatoParserService().Parse(source);
 		Assert.That(result.Diagnostics, Is.Empty, string.Join(Environment.NewLine, result.Diagnostics));
 
-		return AstBuilder.Build(result)!.Children.Single().Children.Single(node => node.Kind == "block");
+		return AstBuilder.Build(result)!.Children.Single().Children.Single(node => node.Kind == AstKind.Block);
 	}
 }

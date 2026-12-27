@@ -16,6 +16,6 @@ public static class SyntaxLabels
 		: node.Kind;
 
 	public static string Describe(AstNode node) => node.Value is { } value
-		? $"{node.Kind}: {DisplayText(value)}"
-		: node.Kind;
+		? $"{node.Kind.DisplayName()}: {DisplayText(value)}"
+		: node.Kind.DisplayName();
 }

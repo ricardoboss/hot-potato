@@ -16,14 +16,14 @@ internal sealed class Declarations(List<SyntaxDiagnostic> diagnostics)
 		{
 			switch (node.Kind)
 			{
-				case "function":
+				case AstKind.Function:
 					CollectFunction(node);
 					break;
-				case "constant":
+				case AstKind.Constant:
 					CollectGlobal(node);
 					break;
 				default:
-					Unsupported(node, $"Top-level declaration '{node.Kind}'");
+					Unsupported(node, $"Top-level declaration '{node.Kind.DisplayName()}'");
 					break;
 			}
 		}
@@ -31,22 +31,22 @@ internal sealed class Declarations(List<SyntaxDiagnostic> diagnostics)
 
 	private void CollectFunction(AstNode node)
 	{
-		if (node.Children.Any(n => n.Kind is "genericParameters" or "genericConstraintClause" or "accessMode"))
+		if (node.Children.Any(n => n.Kind is AstKind.GenericParameters or AstKind.GenericConstraintClause or AstKind.AccessMode))
 		{
 			Unsupported(node, "Generic functions and ownership-qualified returns");
 
 			return;
 		}
 
-		if (!TryType(node.Children.FirstOrDefault(n => n.Kind == "type"), out var returnType))
+		if (!TryType(node.Children.FirstOrDefault(n => n.Kind == AstKind.Type), out var returnType))
 			return;
 
 		var parameters = new List<ParameterSymbol>();
-		var parameterList = node.Children.FirstOrDefault(n => n.Kind == "parameterList");
+		var parameterList = node.Children.FirstOrDefault(n => n.Kind == AstKind.ParameterList);
 
 		foreach (var parameter in parameterList?.Children ?? [])
 		{
-			if (parameter.Kind != "parameter" || parameter.Children.Count != 1)
+			if (parameter.Kind != AstKind.Parameter || parameter.Children.Count != 1)
 			{
 				Unsupported(parameter, "Named, optional or ownership-qualified parameters");
 
@@ -87,7 +87,7 @@ internal sealed class Declarations(List<SyntaxDiagnostic> diagnostics)
 			return;
 		}
 
-		foreach (var attribute in node.Children.Where(n => n.Kind == "attributes").SelectMany(n => n.Children))
+		foreach (var attribute in node.Children.Where(n => n.Kind == AstKind.Attributes).SelectMany(n => n.Children))
 			if (attribute.Value is not ("Pure" or "NoAlloc" or "NonBlocking" or "ReadOnly"))
 			{
 				Unsupported(attribute, $"Attribute '{attribute.Value}'");
@@ -95,12 +95,12 @@ internal sealed class Declarations(List<SyntaxDiagnostic> diagnostics)
 				return;
 			}
 
-		Functions.Add(name, new FunctionSymbol(name, returnType, parameters, node, node.Children.Single(n => n.Kind == "block")));
+		Functions.Add(name, new FunctionSymbol(name, returnType, parameters, node, node.Children.Single(n => n.Kind == AstKind.Block)));
 	}
 
 	private void CollectGlobal(AstNode node)
 	{
-		var typeNode = node.Children.FirstOrDefault(n => n.Kind == "type");
+		var typeNode = node.Children.FirstOrDefault(n => n.Kind == AstKind.Type);
 		if (!TryType(typeNode, out var type))
 			return;
 
@@ -111,7 +111,7 @@ internal sealed class Declarations(List<SyntaxDiagnostic> diagnostics)
 			return;
 		}
 
-		if (node.Children.Any(n => n.Kind == "attributes"))
+		if (node.Children.Any(n => n.Kind == AstKind.Attributes))
 		{
 			Unsupported(node, "Attributes on constants");
 
@@ -130,11 +130,11 @@ internal sealed class Declarations(List<SyntaxDiagnostic> diagnostics)
 
 	private bool TryType(AstNode? node, out PrimitiveType type)
 	{
-		if (node is { Kind: "type", Children.Count: 0, } && PrimitiveTypes.TryParse(node.Value, out type))
+		if (node is { Kind: AstKind.Type, Children.Count: 0, } && PrimitiveTypes.TryParse(node.Value, out type))
 			return true;
 		type = default;
 		if (node is not null)
-			Unsupported(node, $"Type '{node.Value ?? node.Kind}'");
+			Unsupported(node, $"Type '{node.Value ?? node.Kind.DisplayName()}'");
 		else
 			diagnostics.Add(new SyntaxDiagnostic("HP2001", "This type is not implemented by the initial compiler.", default));
 

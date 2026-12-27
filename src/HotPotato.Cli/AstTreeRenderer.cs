@@ -22,6 +22,6 @@ internal static class AstTreeRenderer
 	}
 
 	private static string Label(AstNode node) => node.Value is { } value
-		? $"{Markup.Escape(node.Kind)}: [grey]{Markup.Escape(SyntaxLabels.DisplayText(value))}[/]"
-		: Markup.Escape(node.Kind);
+		? $"{Markup.Escape(node.Kind.DisplayName())}: [grey]{Markup.Escape(SyntaxLabels.DisplayText(value))}[/]"
+		: Markup.Escape(node.Kind.DisplayName());
 }

@@ -30,16 +30,16 @@ public sealed class CallableTypeTests
 		var result = new HotPotatoParserService().Parse(source);
 		Assert.That(result.Diagnostics, Is.Empty);
 		var function = AstBuilder.Build(result)!.Children.Single();
-		var parameter = function.Children.Single(node => node.Kind == "parameterList").Children.Single();
-		var callable = parameter.Children.Single(node => node.Kind == "callableType");
-		Assert.That(callable.Children.Single(node => node.Kind == "attributes").Children.Select(node => node.Value), Is.EqualTo(["Pure", "NoAlloc",]));
-		Assert.That(callable.Children.Single(node => node.Kind == "accessMode").Value, Is.EqualTo("borrow"));
-		Assert.That(callable.Children.Single(node => node.Kind == "type").Value, Is.EqualTo("Screen"));
-		var inputs = callable.Children.Single(node => node.Kind == "callableParameterList").Children;
-		Assert.That(inputs[0].Children.Single(node => node.Kind == "accessMode").Value, Is.EqualTo("move"));
-		var nested = inputs[1].Children.Single(node => node.Kind == "callableType");
-		Assert.That(nested.Children.Single(node => node.Kind == "type").Value, Is.EqualTo("void"));
-		Assert.That(nested.Children.Single(node => node.Kind == "callableParameterList").Children.Single().Children.Single(node => node.Kind == "accessMode").Value, Is.EqualTo("mutable"));
+		var parameter = function.Children.Single(node => node.Kind == AstKind.ParameterList).Children.Single();
+		var callable = parameter.Children.Single(node => node.Kind == AstKind.CallableType);
+		Assert.That(callable.Children.Single(node => node.Kind == AstKind.Attributes).Children.Select(node => node.Value), Is.EqualTo(["Pure", "NoAlloc",]));
+		Assert.That(callable.Children.Single(node => node.Kind == AstKind.AccessMode).Value, Is.EqualTo("borrow"));
+		Assert.That(callable.Children.Single(node => node.Kind == AstKind.Type).Value, Is.EqualTo("Screen"));
+		var inputs = callable.Children.Single(node => node.Kind == AstKind.CallableParameterList).Children;
+		Assert.That(inputs[0].Children.Single(node => node.Kind == AstKind.AccessMode).Value, Is.EqualTo("move"));
+		var nested = inputs[1].Children.Single(node => node.Kind == AstKind.CallableType);
+		Assert.That(nested.Children.Single(node => node.Kind == AstKind.Type).Value, Is.EqualTo("void"));
+		Assert.That(nested.Children.Single(node => node.Kind == AstKind.CallableParameterList).Children.Single().Children.Single(node => node.Kind == AstKind.AccessMode).Value, Is.EqualTo("mutable"));
 	}
 
 	[TestCase("void Dispatch(func(i32) -> i32 callback) { }")]
