@@ -60,10 +60,12 @@ internal static class WatchCommand
 		}
 
 		DeviceSession? deployment = null;
+		var disconnected = false;
+		using var watchStop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
 		CliFeedback.Watching(file, port);
 		try
 		{
-			await foreach (var source in SourceWatcher.Watch(file, TimeSpan.FromMilliseconds(100), cancellationToken))
+			await foreach (var source in SourceWatcher.Watch(file, TimeSpan.FromMilliseconds(100), watchStop.Token))
 			{
 				try
 				{
@@ -71,7 +73,11 @@ internal static class WatchCommand
 					var status = InspectionCommand.RunCompilation(file, source, program =>
 					{
 						var bytes = BytecodeEmitter.Emit(program).Bytes;
-						deployment ??= new(port, trace, watch: true);
+						deployment ??= new(port, trace, watch: true, onDisconnect: () =>
+						{
+							disconnected = true;
+							watchStop.Cancel();
+						});
 						CliFeedback.Success($"{deployment.Upload(bytes, full)} ({stopwatch.ElapsedMilliseconds} ms compile + upload)");
 						if (function is not null)
 						{
@@ -91,7 +97,7 @@ internal static class WatchCommand
 				}
 			}
 		}
-		catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+		catch (OperationCanceledException) when (watchStop.IsCancellationRequested)
 		{
 			// A normal stop releases the serial connection.
 		}
@@ -100,6 +106,6 @@ internal static class WatchCommand
 			deployment?.Dispose();
 		}
 
-		return 0;
+		return disconnected ? 1 : 0;
 	}
 }

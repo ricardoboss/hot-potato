@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Collections.Concurrent;
 using System.IO.Pipes;
 using System.Text;
@@ -9,7 +10,7 @@ internal sealed class DeviceNotifications : IDisposable
 {
 	private readonly string name;
 	private readonly CancellationTokenSource stop = new();
-	private readonly ConcurrentDictionary<Guid, Channel<string>> subscribers = new();
+	private readonly ConcurrentDictionary<Guid, Channel<DeviceNotice>> subscribers = new();
 	private readonly Task listener;
 
 	public DeviceNotifications(string name)
@@ -22,8 +23,29 @@ internal sealed class DeviceNotifications : IDisposable
 	{
 		foreach (var (id, queue) in subscribers)
 		{
-			if (id != except && !queue.Writer.TryWrite(message.ReplaceLineEndings(" ")))
+			if (id != except && !queue.Writer.TryWrite(new(message)))
 				queue.Writer.TryComplete();
+		}
+	}
+
+	public async Task PublishDisconnect(string message)
+	{
+		var pending = new List<Task>();
+		foreach (var queue in subscribers.Values)
+		{
+			var sent = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+			if (queue.Writer.TryWrite(new(message, true, sent)))
+				pending.Add(sent.Task);
+			else
+				queue.Writer.TryComplete();
+		}
+
+		try
+		{
+			await Task.WhenAll(pending).WaitAsync(TimeSpan.FromSeconds(1));
+		}
+		catch (TimeoutException)
+		{
 		}
 	}
 
@@ -63,7 +85,7 @@ internal sealed class DeviceNotifications : IDisposable
 		await using (pipe)
 		{
 			var id = Guid.Empty;
-			var queue = Channel.CreateBounded<string>(32);
+			var queue = Channel.CreateBounded<DeviceNotice>(32);
 			using var disconnected = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
 			try
 			{
@@ -82,11 +104,16 @@ internal sealed class DeviceNotifications : IDisposable
 				var monitor = MonitorDisconnect(pipe, disconnected);
 				try
 				{
-					await using var writer = new StreamWriter(pipe, new UTF8Encoding(false), leaveOpen: true);
 					await foreach (var message in queue.Reader.ReadAllAsync(disconnected.Token))
 					{
-						await writer.WriteLineAsync(message.AsMemory(), disconnected.Token);
-						await writer.FlushAsync(disconnected.Token);
+						var payload = Encoding.UTF8.GetBytes(message.Message);
+						var header = new byte[5];
+						header[0] = message.Disconnected ? (byte)1 : (byte)0;
+						BinaryPrimitives.WriteInt32LittleEndian(header.AsSpan(1), payload.Length);
+						await pipe.WriteAsync(header, disconnected.Token);
+						await pipe.WriteAsync(payload, disconnected.Token);
+						await pipe.FlushAsync(disconnected.Token);
+						_ = message.Sent?.TrySetResult();
 					}
 				}
 				finally
@@ -101,7 +128,7 @@ internal sealed class DeviceNotifications : IDisposable
 			finally
 			{
 				if (id != Guid.Empty)
-					_ = subscribers.TryRemove(new KeyValuePair<Guid, Channel<string>>(id, queue));
+					_ = subscribers.TryRemove(new KeyValuePair<Guid, Channel<DeviceNotice>>(id, queue));
 			}
 		}
 	}
@@ -121,7 +148,7 @@ internal sealed class DeviceNotifications : IDisposable
 		}
 	}
 
-	public static async Task Subscribe(string name, Guid id, Action<string> receive, CancellationToken stop, Action? ready = null)
+	public static async Task Subscribe(string name, Guid id, Action<DeviceNotice> receive, CancellationToken stop, Action? ready = null)
 	{
 		while (!stop.IsCancellationRequested)
 		{
@@ -132,9 +159,18 @@ internal sealed class DeviceNotifications : IDisposable
 				await client.WriteAsync(id.ToByteArray(), stop);
 				await client.ReadExactlyAsync(new byte[1], stop);
 				ready?.Invoke();
-				using var reader = new StreamReader(client, Encoding.UTF8, leaveOpen: true);
-				while (await reader.ReadLineAsync(stop) is { } message)
-					receive(message);
+				while (!stop.IsCancellationRequested)
+				{
+					var header = new byte[5];
+					await client.ReadExactlyAsync(header, stop);
+					var length = BinaryPrimitives.ReadInt32LittleEndian(header.AsSpan(1));
+					if (length is < 0 or > 65536)
+						throw new IOException("Invalid notification size.");
+
+					var payload = new byte[length];
+					await client.ReadExactlyAsync(payload, stop);
+					receive(new(Encoding.UTF8.GetString(payload), header[0] != 0));
+				}
 			}
 			catch (Exception exception) when (exception is IOException or TimeoutException or OperationCanceledException)
 			{

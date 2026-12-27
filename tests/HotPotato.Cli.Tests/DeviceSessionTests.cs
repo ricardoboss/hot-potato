@@ -60,8 +60,8 @@ public sealed class DeviceSessionTests
 		using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(5));
 		var a = Guid.NewGuid();
 		var b = Guid.NewGuid();
-		var messagesA = System.Threading.Channels.Channel.CreateUnbounded<string>();
-		var messagesB = System.Threading.Channels.Channel.CreateUnbounded<string>();
+		var messagesA = System.Threading.Channels.Channel.CreateUnbounded<DeviceNotice>();
+		var messagesB = System.Threading.Channels.Channel.CreateUnbounded<DeviceNotice>();
 		var readyA = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 		var readyB = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 		var taskA = DeviceNotifications.Subscribe(name, a, value => messagesA.Writer.TryWrite(value), stop.Token, () => readyA.TrySetResult());
@@ -72,12 +72,15 @@ public sealed class DeviceSessionTests
 			hub.Publish("ApplicationChanged: deadbeef", a);
 			hub.Publish("RuntimeFault: test");
 			hub.Publish(ProtocolTrace.Notification(new(134, 0, [])));
+			await hub.PublishDisconnect("DeviceDisconnected: test");
 
-			Assert.That(await messagesA.Reader.ReadAsync(stop.Token), Is.EqualTo("RuntimeFault: test"));
-			Assert.That(await messagesB.Reader.ReadAsync(stop.Token), Is.EqualTo("ApplicationChanged: deadbeef"));
-			Assert.That(await messagesB.Reader.ReadAsync(stop.Token), Is.EqualTo("RuntimeFault: test"));
-			Assert.That(await messagesA.Reader.ReadAsync(stop.Token), Is.EqualTo("RuntimeStarted"));
-			Assert.That(await messagesB.Reader.ReadAsync(stop.Token), Is.EqualTo("RuntimeStarted"));
+			Assert.That(await messagesA.Reader.ReadAsync(stop.Token), Is.EqualTo(new DeviceNotice("RuntimeFault: test")));
+			Assert.That(await messagesB.Reader.ReadAsync(stop.Token), Is.EqualTo(new DeviceNotice("ApplicationChanged: deadbeef")));
+			Assert.That(await messagesB.Reader.ReadAsync(stop.Token), Is.EqualTo(new DeviceNotice("RuntimeFault: test")));
+			Assert.That(await messagesA.Reader.ReadAsync(stop.Token), Is.EqualTo(new DeviceNotice("RuntimeStarted")));
+			Assert.That(await messagesB.Reader.ReadAsync(stop.Token), Is.EqualTo(new DeviceNotice("RuntimeStarted")));
+			Assert.That(await messagesA.Reader.ReadAsync(stop.Token), Is.EqualTo(new DeviceNotice("DeviceDisconnected: test", true)));
+			Assert.That(await messagesB.Reader.ReadAsync(stop.Token), Is.EqualTo(new DeviceNotice("DeviceDisconnected: test", true)));
 		}
 		finally
 		{

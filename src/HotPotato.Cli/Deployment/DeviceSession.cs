@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO.Pipes;
+using System.IO.Ports;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Channels;
@@ -18,17 +19,24 @@ internal sealed class DeviceSession : IDisposable
 	private SerialDeployment? serial;
 	private Task? listener;
 	private Task? worker;
+	private Task? portMonitor;
+	private volatile bool disconnected;
 	private DeviceNotifications? notifications;
 	private readonly Task? subscription;
 
-	public DeviceSession(string port, bool trace, bool watch = false)
+	public DeviceSession(string port, bool trace, bool watch = false, Action? onDisconnect = null)
 	{
 		this.port = port;
 		this.trace = trace;
 		pipeName = PipeName(port);
 		_ = TryOwn();
 		if (watch)
-			subscription = DeviceNotifications.Subscribe(pipeName + ".events", origin, message => CliFeedback.Trace("←", message, "yellow"), stop.Token);
+			subscription = DeviceNotifications.Subscribe(pipeName + ".events", origin, notice =>
+			{
+				CliFeedback.Trace("←", notice.Message, "yellow");
+				if (notice.Disconnected)
+					onDisconnect?.Invoke();
+			}, stop.Token);
 	}
 
 	public static NamedPipeServerStream ReserveExclusive(string port)
@@ -93,6 +101,7 @@ internal sealed class DeviceSession : IDisposable
 			server = reservation;
 			worker = Task.Run(ProcessQueue);
 			listener = Task.Run(Listen);
+			portMonitor = MonitorPort();
 
 			return true;
 		}
@@ -150,6 +159,9 @@ internal sealed class DeviceSession : IDisposable
 
 	private Task<string> ExecuteOwned(Guid sender, byte operation, byte[] payload, Action<string, string, string, long?>? emit)
 	{
+		if (disconnected)
+			throw new IOException($"Device {port} disconnected.");
+
 		var completion = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
 		if (!queue.Writer.TryWrite(new(sender, operation, payload, emit, completion)))
 			throw new IOException("Device connection is closed.");
@@ -163,6 +175,9 @@ internal sealed class DeviceSession : IDisposable
 		{
 			try
 			{
+				if (disconnected)
+					throw new IOException($"Device {port} disconnected.");
+
 				if (!serial!.Healthy)
 				{
 					serial.Dispose();
@@ -181,6 +196,28 @@ internal sealed class DeviceSession : IDisposable
 			{
 				_ = request.Completion.TrySetException(exception);
 			}
+		}
+	}
+
+	private async Task MonitorPort()
+	{
+		using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+		try
+		{
+			while (await timer.WaitForNextTickAsync(stop.Token))
+			{
+				if (SerialPort.GetPortNames().Contains(port, OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal))
+					continue;
+
+				disconnected = true;
+				if (notifications is not null)
+					await notifications.PublishDisconnect($"DeviceDisconnected: {port}");
+
+				return;
+			}
+		}
+		catch (OperationCanceledException) when (stop.IsCancellationRequested)
+		{
 		}
 	}
 
@@ -204,6 +241,7 @@ internal sealed class DeviceSession : IDisposable
 		{
 			listener?.GetAwaiter().GetResult();
 			subscription?.GetAwaiter().GetResult();
+			portMonitor?.GetAwaiter().GetResult();
 			queue.Writer.TryComplete();
 			worker?.GetAwaiter().GetResult();
 		}

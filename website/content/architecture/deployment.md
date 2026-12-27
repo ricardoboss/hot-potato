@@ -12,7 +12,7 @@ The CLI and runtime exchange binary frames over USB UART at 115200 baud. Each fr
 | Ping | No payload |
 | Patch | Binary delta |
 
-The shared host session queues requests and assigns correlation IDs. Responses go only to the requesting command. A successful upload or patch emits one ApplicationChanged message carrying the active image fingerprint; other active watchers receive the notification. Runtime faults unrelated to a request are broadcast live. RuntimeStarted announces a reboot and invalidates an established host session; the next upload negotiates again and sends the full image. Incomplete or bad-checksum frames do not activate. The image is volatile, and a reset clears it.
+The shared host session queues requests and assigns correlation IDs. Responses go only to the requesting command. A successful upload or patch emits one ApplicationChanged message carrying the active image fingerprint; other active watchers receive the notification. Runtime faults unrelated to a request are broadcast live. RuntimeStarted announces a reboot and invalidates an established host session; the next upload negotiates again and sends the full image. If USB is removed, the host reports DeviceDisconnected and active watch commands exit. Incomplete or bad-checksum frames do not activate. The image is volatile, and a reset clears it.
 
 The transport is intended for a trusted development host. CRC detects accidental errors, not malicious traffic, and the loader does not prove arbitrary untrusted bytecode safe.
 
