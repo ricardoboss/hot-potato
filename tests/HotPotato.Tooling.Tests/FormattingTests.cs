@@ -41,6 +41,18 @@ public sealed class FormattingTests
         Assert.That(SourceFormatter.Format(new HotPotatoParserService().Parse(input)), Is.EqualTo(expected));
     }
 
+    [TestCase("&=")]
+    [TestCase("|=")]
+    [TestCase("^=")]
+    [TestCase("<<=")]
+    [TestCase(">>=")]
+    public void KeepsCompoundAssignmentAdjacent(string op)
+    {
+        var input = $"void F(){{value{op}<u8>2;}}";
+        var expected = $"void F() {{ value {op} <u8>2; }}";
+        Assert.That(SourceFormatter.Format(new HotPotatoParserService().Parse(input)), Is.EqualTo(expected));
+    }
+
     [Test]
     public void RefusesInvalidSyntax() =>
         Assert.That(SourceFormatter.Format(new HotPotatoParserService().Parse("i32 F(){ return 1 }")), Is.Null);

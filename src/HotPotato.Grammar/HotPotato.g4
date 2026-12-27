@@ -62,7 +62,11 @@ expression : lambdaExpression | assignmentExpression ;
 lambdaExpression : '(' lambdaParameters? ')' '=>' expression ;
 lambdaParameters : lambdaParameter (',' lambdaParameter)* ','? ;
 lambdaParameter : accessMode? (typeRef)? (Identifier | '_') ;
-assignmentExpression : conditionalExpression (('=' | '+=' | '-=' | '*=' | '/=' | '%=') expression)? ;
+assignmentExpression : conditionalExpression (assignmentOperator expression)? ;
+assignmentOperator
+    : '=' | '+=' | '-=' | '*=' | '/=' | '%=' | '&=' | '|=' | '^='
+    | {TokenStream.LT(1).StopIndex + 1 == TokenStream.LT(2).StartIndex}? ('<' '<=' | '>' '>=')
+    ;
 conditionalExpression : logicalOrExpression ('?' expression ':' expression)? ;
 logicalOrExpression : logicalAndExpression ('||' logicalAndExpression)* ;
 logicalAndExpression : bitwiseOrExpression ('&&' bitwiseOrExpression)* ;

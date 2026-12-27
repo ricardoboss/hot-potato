@@ -5,7 +5,7 @@ public static partial class AstBuilder
     private static AstNode Assignment(SyntaxNode node)
     {
         var rules = Rules(node).ToArray();
-        return rules.Length == 1 ? Lower(rules[0]) : Make(node, "assignment", FirstToken(node), rules.Select(Lower));
+        return rules.Length == 1 ? Lower(rules[0]) : Make(node, "assignment", Text(rules[1]), [Lower(rules[0]), Lower(rules[2])]);
     }
 
     private static AstNode Conditional(SyntaxNode node)
