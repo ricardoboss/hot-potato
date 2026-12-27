@@ -4,7 +4,7 @@ namespace HotPotato.Cli.Tests;
 
 public sealed class InspectionTests
 {
-    private static string Example => Path.Combine(TestContext.CurrentContext.TestDirectory, "Examples", "Fibonacci.hp");
+    private static string Example => Path.Combine(TestContext.CurrentContext.TestDirectory, "Examples", "basics", "Fibonacci.hp");
 
     [TestCase("tokens", "Identifier")]
     [TestCase("parse", "compilationUnit")]

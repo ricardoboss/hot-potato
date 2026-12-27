@@ -1,6 +1,7 @@
 using HotPotato.Syntax;
 using HotPotato.Tooling.Formatting;
 using NUnit.Framework;
+using HotPotato.Tests;
 
 namespace HotPotato.Tooling.Tests;
 
@@ -28,9 +29,7 @@ public sealed class FormattingTests
     public void RefusesInvalidSyntax() =>
         Assert.That(SourceFormatter.Format(new HotPotatoParserService().Parse("i32 F(){ return 1 }")), Is.Null);
 
-    private static IEnumerable<string> Examples() =>
-        Directory.EnumerateFiles(Path.Combine(TestContext.CurrentContext.TestDirectory, "Examples"), "*.hp", SearchOption.AllDirectories)
-            .OrderBy(path => path, StringComparer.Ordinal);
+    private static IEnumerable<TestCaseData> Examples() => ExampleFixtures.Cases(nameof(EveryExampleFormatsIdempotently));
 
     [TestCaseSource(nameof(Examples))]
     public void EveryExampleFormatsIdempotently(string path)

@@ -1,13 +1,12 @@
 using NUnit.Framework;
+using HotPotato.Tests;
 using HotPotato.Syntax.Ast;
 
 namespace HotPotato.Syntax.Tests;
 
 public sealed class ExampleParsingTests
 {
-    private static IEnumerable<string> Examples() =>
-        Directory.EnumerateFiles(Path.Combine(TestContext.CurrentContext.TestDirectory, "Examples"), "*.hp", SearchOption.AllDirectories)
-            .OrderBy(path => path, StringComparer.Ordinal);
+    private static IEnumerable<TestCaseData> Examples() => ExampleFixtures.Cases(nameof(ParsesExample));
 
     [TestCaseSource(nameof(Examples))]
     public void ParsesExample(string path)

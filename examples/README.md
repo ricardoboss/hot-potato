@@ -2,21 +2,44 @@
 
 These are provisional source-language examples, now exercised by the syntax parser test suite, not executable programs yet. Semantic analysis, bytecode compilation, standard library and runtime entry points are not implemented. The file extension and illustrative library APIs are not final decisions. Expected results describe the intended behavior, not test runs.
 
+Examples are organized by topic: basics, collections, generics, errors, text, and embedded. Future multi-file example projects can live in their own subdirectories (for example projects/ExampleName/src/); syntax and formatting tests recursively discover source files, preserving relative paths. Whole-project compilation and execution tests will be added when package manifests and the compiler are implemented.
+
+## Basics
+
 | Example | Tutorial inspiration | Expected behavior |
 |---|---|---|
-| [Fibonacci](Fibonacci.hp) | [Zig language overview](https://ziglang.org/learn/overview/) | Fibonacci(0) = 0; Fibonacci(10) = 55; Fibonacci(93) = 12200160415121876738; higher indexes eventually fault on checked overflow. |
-| [Fibonacci sequence](FibonacciSequence.hp) | [Go Tour: Fibonacci closure](https://go.dev/tour/moretypes/26) | FirstTen returns 0, 1, 1, 2, 3, 5, 8, 13, 21, 34. Explicit mutable struct state replaces deferred captured lambdas. |
-| [Fibonacci list](FibonacciList.hp) | [C# data collections tutorial](https://learn.microsoft.com/en-us/dotnet/csharp/tour-of-csharp/tutorials/arrays-and-collections) | FirstTwenty returns 20 values, starting at 0 and ending at 4181. The list is explicitly allocated and ownership moves out of the function. |
-| [FizzBuzz](FizzBuzz.hp) | [Rust By Example: functions](https://doc.rust-lang.org/rust-by-example/fn.html) | FizzBuzz(1) = "1", (3) = "Fizz", (5) = "Buzz", (15) = "FizzBuzz". |
-| [Checked division](CheckedDivision.hp) | [Rust By Example: Result](https://doc.rust-lang.org/rust-by-example/std/result.html) | Divide(10, 2) = Ok(5); Divide(10, 0) = Error(DivisionByZero). DivideTwice(100, 2, 5) = Ok(10); failures propagate using try. |
-| [Square root](SquareRoot.hp) | [Go Tour: loops and functions](https://go.dev/tour/flowcontrol/8) | SquareRoot(0) = 0; SquareRoot(4) is 2; SquareRoot(2) approximates 1.41421356. Named iteration count can be overridden. |
+| [Fibonacci](basics/Fibonacci.hp) | [Zig language overview](https://ziglang.org/learn/overview/) | Fibonacci(0) = 0; Fibonacci(10) = 55; Fibonacci(93) = 12200160415121876738; higher indexes eventually fault on checked overflow. |
+| [Fibonacci sequence](basics/FibonacciSequence.hp) | [Go Tour: Fibonacci closure](https://go.dev/tour/moretypes/26) | FirstTen returns 0, 1, 1, 2, 3, 5, 8, 13, 21, 34. Explicit mutable struct state replaces deferred captured lambdas. |
+| [FizzBuzz](basics/FizzBuzz.hp) | [Rust By Example: functions](https://doc.rust-lang.org/rust-by-example/fn.html) | FizzBuzz(1) = "1", (3) = "Fizz", (5) = "Buzz", (15) = "FizzBuzz". |
+| [Square root](basics/SquareRoot.hp) | [Go Tour: loops and functions](https://go.dev/tour/flowcontrol/8) | SquareRoot(0) = 0; SquareRoot(4) is 2; SquareRoot(2) approximates 1.41421356. Named iteration count can be overridden. |
 
-| [Generic pair](GenericPair.hp) | [The Rust Book: generic data types](https://doc.rust-lang.org/book/ch10-01-syntax.html) | MakePair creates an inline pair containing 42 and true. |
-| [Generic fixed buffer](GenericBuffer.hp) | [Rust By Example: arrays and slices](https://doc.rust-lang.org/rust-by-example/primitives/array.html) | ReadBuffer(2) returns Some(30); ReadBuffer(4) returns None. Type and length specialize at compile time. |
-| [Generic owner](GenericOwner.hp) | [Rust By Example: ownership and moves](https://doc.rust-lang.org/stable/rust-by-example/scope/move.html), [C# object initializers](https://learn.microsoft.com/en-us/dotnet/csharp/programming-guide/classes-and-structs/object-and-collection-initializers) | ReadCounter returns 7. A generic class stores an explicitly moved owner; the original variable is no longer available. |
-| [Generic callback](GenericCallback.hp) | [C# delegates and lambdas](https://learn.microsoft.com/en-us/dotnet/csharp/fundamentals/types/delegates-lambdas) | ApplyBoth returns 15; callables carry no state and must satisfy the effect contract. Callable spelling is provisional. |
-| [Nested outcome](NestedOutcome.hp) | [The Rust Book: generic enums](https://doc.rust-lang.org/book/ch10-01-syntax.html) | DescribeLookup(false, false) = -1; (true, false) = 0; (true, true) = 12. |
-| [First word](FirstWord.hp) | [The Rust Book: the slice type](https://doc.rust-lang.org/book/ch04-03-slices.html) | FirstWord("hello world") borrows "hello" without allocating; a string with no spaces yields a full-string slice. |
+## Collections
+
+| Example | Tutorial inspiration | Expected behavior |
+|---|---|---|
+| [Fibonacci list](collections/FibonacciList.hp) | [C# data collections tutorial](https://learn.microsoft.com/en-us/dotnet/csharp/tour-of-csharp/tutorials/arrays-and-collections) | FirstTwenty returns 20 values, starting at 0 and ending at 4181. The list is explicitly allocated and ownership moves out of the function. |
+
+## Generics
+
+| Example | Tutorial inspiration | Expected behavior |
+|---|---|---|
+| [Generic pair](generics/GenericPair.hp) | [The Rust Book: generic data types](https://doc.rust-lang.org/book/ch10-01-syntax.html) | MakePair creates an inline pair containing 42 and true. |
+| [Generic fixed buffer](generics/GenericBuffer.hp) | [Rust By Example: arrays and slices](https://doc.rust-lang.org/rust-by-example/primitives/array.html) | ReadBuffer(2) returns Some(30); ReadBuffer(4) returns None. Type and length specialize at compile time. |
+| [Generic owner](generics/GenericOwner.hp) | [Rust By Example: ownership and moves](https://doc.rust-lang.org/stable/rust-by-example/scope/move.html), [C# object initializers](https://learn.microsoft.com/en-us/dotnet/csharp/programming-guide/classes-and-structs/object-and-collection-initializers) | ReadCounter returns 7. A generic class stores an explicitly moved owner; the original variable is no longer available. |
+| [Generic callback](generics/GenericCallback.hp) | [C# delegates and lambdas](https://learn.microsoft.com/en-us/dotnet/csharp/fundamentals/types/delegates-lambdas) | ApplyBoth returns 15; callables carry no state and must satisfy the effect contract. Callable spelling is provisional. |
+
+## Errors
+
+| Example | Tutorial inspiration | Expected behavior |
+|---|---|---|
+| [Checked division](errors/CheckedDivision.hp) | [Rust By Example: Result](https://doc.rust-lang.org/rust-by-example/std/result.html) | Divide(10, 2) = Ok(5); Divide(10, 0) = Error(DivisionByZero). DivideTwice(100, 2, 5) = Ok(10); failures propagate using try. |
+| [Nested outcome](errors/NestedOutcome.hp) | [The Rust Book: generic enums](https://doc.rust-lang.org/book/ch10-01-syntax.html) | DescribeLookup(false, false) = -1; (true, false) = 0; (true, true) = 12. |
+
+## Text
+
+| Example | Tutorial inspiration | Expected behavior |
+|---|---|---|
+| [First word](text/FirstWord.hp) | [The Rust Book: the slice type](https://doc.rust-lang.org/book/ch04-03-slices.html) | FirstWord("hello world") borrows "hello" without allocating; a string with no spaces yields a full-string slice. |
 
 ## Embedded tutorial adaptations
 

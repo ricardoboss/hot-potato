@@ -9,7 +9,7 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="NUnit" />
     <PackageReference Include="NUnit3TestAdapter" />
-    <None Include="../../examples/Fibonacci.hp" Link="Examples/Fibonacci.hp" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../examples/basics/Fibonacci.hp" Link="Examples/basics/Fibonacci.hp" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <Target Name="CopyCliArtifacts" AfterTargets="Build">
     <ItemGroup>
