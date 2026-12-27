@@ -2,12 +2,35 @@
   <Folder Name="/src/">
     <Project Path="src/HotPotato.Grammar/HotPotato.Grammar.csproj" />
     <Project Path="src/HotPotato.Syntax/HotPotato.Syntax.csproj" />
+    <Project Path="src/HotPotato.Compiler/HotPotato.Compiler.csproj" />
     <Project Path="src/HotPotato.Tooling/HotPotato.Tooling.csproj" />
     <Project Path="src/HotPotato.Cli/HotPotato.Cli.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/HotPotato.Syntax.Tests/HotPotato.Syntax.Tests.csproj" />
+    <Project Path="tests/HotPotato.Compiler.Tests/HotPotato.Compiler.Tests.csproj" />
     <Project Path="tests/HotPotato.Tooling.Tests/HotPotato.Tooling.Tests.csproj" />
     <Project Path="tests/HotPotato.Cli.Tests/HotPotato.Cli.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Solution Items/">
+    <File Path=".editorconfig" />
+    <File Path=".gitignore" />
+    <File Path="AGENTS.md" />
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+    <File Path="global.json" />
+    <File Path="README.md" />
+  </Folder>
+  <Folder Name="/Solution Items/docs/">
+    <File Path="docs/language-validation.md" />
+  </Folder>
+  <Folder Name="/Solution Items/docs/adr/">
+    <File Path="docs/adr/0001-runtime-and-toolchain.md" />
+    <File Path="docs/adr/0002-application-lifecycle.md" />
+    <File Path="docs/adr/0003-native-libraries.md" />
+    <File Path="docs/adr/0004-language-memory.md" />
+    <File Path="docs/adr/0005-hardware-abstraction.md" />
+    <File Path="docs/adr/0006-function-effects.md" />
+    <File Path="docs/adr/0007-compiler-and-deployment.md" />
   </Folder>
 </Solution>

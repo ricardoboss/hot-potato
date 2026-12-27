@@ -1,0 +1,13 @@
+using HotPotato.Syntax;
+
+namespace HotPotato.Compiler.Ir;
+
+public abstract record IrInstruction(SourceSpan Span)
+{
+    public sealed record Constant(IrSlot Target, ulong Bits, SourceSpan Span) : IrInstruction(Span);
+    public sealed record LoadGlobal(IrSlot Target, string Name, SourceSpan Span) : IrInstruction(Span);
+    public sealed record Copy(IrSlot Target, IrSlot Source, SourceSpan Span) : IrInstruction(Span);
+    public sealed record Convert(IrSlot Target, IrSlot Source, SourceSpan Span) : IrInstruction(Span);
+    public sealed record Binary(IrSlot Target, BinaryOperator Operator, IrSlot Left, IrSlot Right, SourceSpan Span) : IrInstruction(Span);
+    public sealed record Call(IrSlot? Target, string Function, IReadOnlyList<IrSlot> Arguments, SourceSpan Span) : IrInstruction(Span);
+}
