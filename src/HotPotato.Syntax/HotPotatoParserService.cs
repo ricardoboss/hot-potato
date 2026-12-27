@@ -24,7 +24,7 @@ public sealed class HotPotatoParserService
 		parser.RemoveErrorListeners();
 		parser.AddErrorListener(new SyntaxErrorListener(source, diagnostics));
 		var root = parser.compilationUnit();
-		var builder = new SyntaxTreeBuilder(source, parser);
+		var builder = new SyntaxTreeBuilder(source);
 		var tree = builder.Build(root);
 		if (diagnostics.Count == 0)
 			GenericConstraintValidator.Validate(tree, diagnostics);
@@ -39,7 +39,7 @@ public sealed class HotPotatoParserService
 		lexer.AddErrorListener(new SyntaxErrorListener(source, diagnostics));
 		var stream = new CommonTokenStream(lexer);
 		stream.Fill();
-		var factory = new SyntaxTokenFactory(source, lexer.Vocabulary);
+		var factory = new SyntaxTokenFactory(source);
 		var tokens = stream.GetTokens().Select(factory.Create).ToArray();
 		LiteralValidator.Validate(source, tokens, diagnostics);
 

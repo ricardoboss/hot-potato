@@ -1,3 +1,5 @@
+using HotPotato.Grammar;
+
 namespace HotPotato.Syntax.Ast;
 
 /// <summary>Lower the successful concrete syntax tree into a compact, compiler-owned AST.</summary>
@@ -5,58 +7,91 @@ public static partial class AstBuilder
 {
 	public static AstNode? Build(ParseResult result) => result.Succeeded ? Lower(result.Root) : null;
 
-	private static AstNode Lower(SyntaxNode node) => node.Kind switch
+	private static AstNode Lower(SyntaxNode node) => node.RuleKind switch
 	{
-		"compilationUnit" => Make(node, AstKind.Program, children: Rules(node).Select(Lower)),
-		"topLevelDeclaration" or "memberDeclaration" => Declaration(node),
-		"functionDeclaration" or "constructorDeclaration" or "constantDeclaration" or "propertyDeclaration" or "fieldDeclaration" or "typeDeclaration" or "enumCase" or "accessor" => Declared(node),
-		"importDeclaration" => Make(node, AstKind.Import, Text(Rules(node).Single())),
-		"typeRef" => Lower(Rules(node).Single()),
-		"ordinaryType" => Type(node),
-		"callableType" => CallableType(node),
-		"callableParameterList" or "callableParameter" => Make(node, WrapperKind(node.Kind), children: Rules(node).Select(Lower)),
-		"numericType" or "integerType" or "typeConstraint" or "accessMode" or "visibility" => Make(node, WrapperKind(node.Kind), Text(node)),
-		"qualifiedName" => Make(node, AstKind.Name, Text(node)),
-		"parameter" or "lambdaParameter" or "genericParameter" or "genericConstraintClause" => Parameter(node),
-		"localDeclaration" => Local(node),
-		"statement" => Statement(node),
-		"block" => Make(node, AstKind.Block, children: Rules(node).Select(Lower)),
-		"simpleStatement" or "expression" => Lower(Rules(node).Single()),
-		"forInitializer" or "forCondition" or "forUpdate" => Make(node, WrapperKind(node.Kind), children: Rules(node).Select(Lower)),
-		"genericArgument" => Rules(node).SingleOrDefault() is { } argument ? Lower(argument) : Make(node, AstKind.Literal, FirstToken(node)),
-		"assignmentStatement" => Assignment(node),
-		"incrementStatement" => Make(node, AstKind.Increment, FirstToken(node), Rules(node).Select(Lower)),
-		"conditionalExpression" => Conditional(node),
-		"logicalOrExpression" or "logicalAndExpression" or "bitwiseOrExpression" or "bitwiseXorExpression" or "bitwiseAndExpression" or
-		"equalityExpression" or "comparisonExpression" or "shiftExpression" or "additiveExpression" or "multiplicativeExpression" => Binary(node),
-		"unaryExpression" => Unary(node),
-		"postfixExpression" => Postfix(node),
-		"primaryExpression" => Primary(node),
-		"typedNumericLiteral" => Make(node, AstKind.Literal, TokenText(node, "Number"), Rules(node).Select(Lower)),
-		"lambdaExpression" => Make(node, AstKind.Lambda, children: Rules(node).Select(Lower)),
-		"matchExpression" => Make(node, AstKind.Match, children: Rules(node).Select(Lower)),
-		"matchArm" => MatchArm(node),
-		"pattern" => Pattern(node),
-		"argument" => Make(node, AstKind.Argument, TokenText(node, "Identifier"), Rules(node).Select(Lower)),
-		"initializer" => Make(node, AstKind.Initializer, TokenText(node, "Identifier"), Rules(node).Select(Lower)),
-		"attributeList" => Make(node, AstKind.Attributes, children: Rules(node).Select(Lower)),
-		"enumCaseList" or "genericParameters" or "genericArguments" or "parameterList" or "namedParameters" or "lambdaParameters" or
-		"argumentList" or "objectInitializer" => Make(node, WrapperKind(node.Kind), children: Rules(node).Select(Lower)),
+		SyntaxRuleKind.CompilationUnit => Children(node, AstKind.Program),
+		SyntaxRuleKind.TopLevelDeclaration or SyntaxRuleKind.MemberDeclaration => Declaration(node),
+		SyntaxRuleKind.TypeDeclaration => Declared(node, FirstTokenKind(node) switch
+		{
+			SyntaxTokenKind.KeywordClass => AstKind.Class,
+			SyntaxTokenKind.KeywordStruct => AstKind.Struct,
+			SyntaxTokenKind.KeywordEnum => AstKind.Enum,
+			_ => throw new InvalidOperationException("Unknown type declaration."),
+		}),
+		SyntaxRuleKind.FunctionDeclaration => Declared(node, AstKind.Function),
+		SyntaxRuleKind.ConstructorDeclaration => Declared(node, AstKind.Constructor),
+		SyntaxRuleKind.ConstantDeclaration => Declared(node, AstKind.Constant),
+		SyntaxRuleKind.PropertyDeclaration => Declared(node, AstKind.Property),
+		SyntaxRuleKind.FieldDeclaration => Declared(node, AstKind.Field),
+		SyntaxRuleKind.EnumCase => Declared(node, AstKind.Case),
+		SyntaxRuleKind.Accessor => Declared(node, AstKind.Accessor),
+		SyntaxRuleKind.ImportDeclaration => Make(node, AstKind.Import, Text(Rules(node).Single())),
+		SyntaxRuleKind.TypeRef => Lower(Rules(node).Single()),
+		SyntaxRuleKind.OrdinaryType => Type(node),
+		SyntaxRuleKind.CallableType => CallableType(node),
+		SyntaxRuleKind.CallableParameterList => Children(node, AstKind.CallableParameterList),
+		SyntaxRuleKind.CallableParameter => Children(node, AstKind.CallableParameter),
+		SyntaxRuleKind.ForInitializer => Children(node, AstKind.ForInitializer),
+		SyntaxRuleKind.ForCondition => Children(node, AstKind.ForCondition),
+		SyntaxRuleKind.ForUpdate => Children(node, AstKind.ForUpdate),
+		SyntaxRuleKind.EnumCaseList => Children(node, AstKind.EnumCaseList),
+		SyntaxRuleKind.GenericParameters => Children(node, AstKind.GenericParameters),
+		SyntaxRuleKind.GenericArguments => Children(node, AstKind.GenericArguments),
+		SyntaxRuleKind.ParameterList => Children(node, AstKind.ParameterList),
+		SyntaxRuleKind.NamedParameters => Children(node, AstKind.NamedParameters),
+		SyntaxRuleKind.LambdaParameters => Children(node, AstKind.LambdaParameters),
+		SyntaxRuleKind.ArgumentList => Children(node, AstKind.ArgumentList),
+		SyntaxRuleKind.ObjectInitializer => Children(node, AstKind.ObjectInitializer),
+		SyntaxRuleKind.NumericType => Make(node, AstKind.NumericType, Text(node)),
+		SyntaxRuleKind.IntegerType => Make(node, AstKind.IntegerType, Text(node)),
+		SyntaxRuleKind.TypeConstraint => Make(node, AstKind.TypeConstraint, Text(node)),
+		SyntaxRuleKind.AccessMode => Make(node, AstKind.AccessMode, Text(node)),
+		SyntaxRuleKind.Visibility => Make(node, AstKind.Visibility, Text(node)),
+		SyntaxRuleKind.QualifiedName => Make(node, AstKind.Name, Text(node)),
+		SyntaxRuleKind.Parameter => Parameter(node, AstKind.Parameter),
+		SyntaxRuleKind.LambdaParameter => Parameter(node, AstKind.LambdaParameter),
+		SyntaxRuleKind.GenericParameter => Parameter(node, AstKind.GenericParameter),
+		SyntaxRuleKind.GenericConstraintClause => Parameter(node, AstKind.GenericConstraintClause),
+		SyntaxRuleKind.LocalDeclaration => Local(node),
+		SyntaxRuleKind.Statement => Statement(node),
+		SyntaxRuleKind.Block => Children(node, AstKind.Block),
+		SyntaxRuleKind.SimpleStatement or SyntaxRuleKind.Expression => Lower(Rules(node).Single()),
+		SyntaxRuleKind.GenericArgument => Rules(node).SingleOrDefault() is { } argument ? Lower(argument) : Make(node, AstKind.Literal, FirstToken(node)),
+		SyntaxRuleKind.AssignmentStatement => Assignment(node),
+		SyntaxRuleKind.IncrementStatement => Make(node, AstKind.Increment, FirstToken(node), Rules(node).Select(Lower)),
+		SyntaxRuleKind.ConditionalExpression => Conditional(node),
+		SyntaxRuleKind.LogicalOrExpression or SyntaxRuleKind.LogicalAndExpression or SyntaxRuleKind.BitwiseOrExpression or SyntaxRuleKind.BitwiseXorExpression or SyntaxRuleKind.BitwiseAndExpression or
+		SyntaxRuleKind.EqualityExpression or SyntaxRuleKind.ComparisonExpression or SyntaxRuleKind.ShiftExpression or SyntaxRuleKind.AdditiveExpression or SyntaxRuleKind.MultiplicativeExpression => Binary(node),
+		SyntaxRuleKind.UnaryExpression => Unary(node),
+		SyntaxRuleKind.PostfixExpression => Postfix(node),
+		SyntaxRuleKind.PrimaryExpression => Primary(node),
+		SyntaxRuleKind.TypedNumericLiteral => Make(node, AstKind.Literal, TokenText(node, SyntaxTokenKind.Number), Rules(node).Select(Lower)),
+		SyntaxRuleKind.LambdaExpression => Children(node, AstKind.Lambda),
+		SyntaxRuleKind.MatchExpression => Children(node, AstKind.Match),
+		SyntaxRuleKind.MatchArm => MatchArm(node),
+		SyntaxRuleKind.Pattern => Pattern(node),
+		SyntaxRuleKind.Argument => Make(node, AstKind.Argument, TokenText(node, SyntaxTokenKind.Identifier), Rules(node).Select(Lower)),
+		SyntaxRuleKind.Initializer => Make(node, AstKind.Initializer, TokenText(node, SyntaxTokenKind.Identifier), Rules(node).Select(Lower)),
+		SyntaxRuleKind.AttributeList => Children(node, AstKind.Attributes),
 		_ when node.Token is not null => Make(node, AstKind.Token, node.Token.Text),
-		_ => throw new InvalidOperationException($"No AST lowering for {node.Kind}"),
+		_ => throw new InvalidOperationException($"No AST lowering for {node.RuleKind}"),
 	};
 
-	private static IEnumerable<SyntaxNode> Rules(SyntaxNode node) => node.Children.Where(child => child.Token is null);
+	private static IEnumerable<SyntaxNode> Rules(SyntaxNode node) => node.Children.Where(child => child.RuleKind is not null);
 
 	private static IEnumerable<SyntaxNode> Tokens(SyntaxNode node) => node.Children.Where(child => child.Token is not null);
 
-	private static string? TokenText(SyntaxNode node, string kind) => Tokens(node).FirstOrDefault(token => token.Kind == kind)?.Token?.Text;
+	private static string? TokenText(SyntaxNode node, SyntaxTokenKind kind) => Tokens(node).FirstOrDefault(token => token.Token?.Kind == kind)?.Token?.Text;
 
 	private static string? FirstToken(SyntaxNode node) => Tokens(node).FirstOrDefault()?.Token?.Text;
+
+	private static SyntaxTokenKind? FirstTokenKind(SyntaxNode node) => Tokens(node).FirstOrDefault()?.Token?.Kind;
 
 	private static string Text(SyntaxNode node) => node.Token?.Text ?? string.Concat(node.Children.Select(Text));
 
 	private static bool Has(SyntaxNode node, string text) => Tokens(node).Any(token => token.Token?.Text == text);
+
+	private static bool Has(SyntaxNode node, SyntaxTokenKind kind) => Tokens(node).Any(token => token.Token?.Kind == kind);
 
 	private static SourceSpan Cover(SourceSpan start, SourceSpan end) =>
 		start with
@@ -64,42 +99,8 @@ public static partial class AstBuilder
 			Length = end.Start + end.Length - start.Start,
 		};
 
+	private static AstNode Children(SyntaxNode node, AstKind kind) => Make(node, kind, children: Rules(node).Select(Lower));
+
 	private static AstNode Make(SyntaxNode source, AstKind kind, string? value = null, IEnumerable<AstNode>? children = null) =>
 		new(kind, source.Span, value, children is null ? [] : [.. children,]);
-
-	private static AstKind WrapperKind(string kind) => kind switch
-	{
-		"callableParameterList" => AstKind.CallableParameterList,
-		"callableParameter" => AstKind.CallableParameter,
-		"numericType" => AstKind.NumericType,
-		"integerType" => AstKind.IntegerType,
-		"typeConstraint" => AstKind.TypeConstraint,
-		"accessMode" => AstKind.AccessMode,
-		"visibility" => AstKind.Visibility,
-		"parameter" => AstKind.Parameter,
-		"lambdaParameter" => AstKind.LambdaParameter,
-		"genericParameter" => AstKind.GenericParameter,
-		"genericConstraintClause" => AstKind.GenericConstraintClause,
-		"forInitializer" => AstKind.ForInitializer,
-		"forCondition" => AstKind.ForCondition,
-		"forUpdate" => AstKind.ForUpdate,
-		"enumCaseList" => AstKind.EnumCaseList,
-		"genericParameters" => AstKind.GenericParameters,
-		"genericArguments" => AstKind.GenericArguments,
-		"parameterList" => AstKind.ParameterList,
-		"namedParameters" => AstKind.NamedParameters,
-		"lambdaParameters" => AstKind.LambdaParameters,
-		"argumentList" => AstKind.ArgumentList,
-		"objectInitializer" => AstKind.ObjectInitializer,
-		"if" => AstKind.If,
-		"while" => AstKind.While,
-		"for" => AstKind.For,
-		"return" => AstKind.Return,
-		"break" => AstKind.Break,
-		"continue" => AstKind.Continue,
-		"keep" => AstKind.Keep,
-		"interpolationVariable" => AstKind.InterpolationVariable,
-		"interpolationText" => AstKind.InterpolationText,
-		_ => throw new InvalidOperationException($"No AST kind for {kind}"),
-	};
 }

@@ -1,3 +1,4 @@
+using HotPotato.Grammar;
 using HotPotato.Syntax;
 
 namespace HotPotato.Tooling.Formatting;
@@ -11,7 +12,7 @@ internal static class TokenSpacing
 
 	public static bool NeedsSpace(SyntaxToken previous, SyntaxToken next, FormattingHints hints)
 	{
-		if (previous.Kind is "LineComment" or "BlockComment" || next.Kind is "LineComment" or "BlockComment")
+		if (previous.Kind is SyntaxTokenKind.LineComment or SyntaxTokenKind.BlockComment || next.Kind is SyntaxTokenKind.LineComment or SyntaxTokenKind.BlockComment)
 			return true;
 
 		// Never introduce a different token by joining distinct operators.
@@ -28,7 +29,7 @@ internal static class TokenSpacing
 		if (previous.Text == "{" && next.Text == "}")
 			return false;
 
-		if (next.Text == "(" && (previous.Kind == "Identifier" || previous.Text is ")" or "]" or ">"))
+		if (next.Text == "(" && (previous.Kind == SyntaxTokenKind.Identifier || previous.Text is ")" or "]" or ">"))
 			return false;
 
 		return true;

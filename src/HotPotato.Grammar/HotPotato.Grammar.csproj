@@ -18,14 +18,15 @@
   </Target>
   <Target Name="GenerateAntlr" DependsOnTargets="DownloadAntlr"
           Inputs="@(AntlrGrammar);$(AntlrJar);$(MSBuildProjectFullPath);$(MSBuildThisFileDirectory)../../Directory.Build.props;$(MSBuildThisFileDirectory)../../Directory.Packages.props"
-          Outputs="$(AntlrOutput)/HotPotatoLexer.cs;$(AntlrOutput)/HotPotatoParser.cs;$(AntlrOutput)/HotPotatoBaseVisitor.cs;$(AntlrOutput)/HotPotatoVisitor.cs">
+          Outputs="$(AntlrOutput)/HotPotatoLexer.cs;$(AntlrOutput)/HotPotatoParser.cs;$(AntlrOutput)/HotPotatoBaseVisitor.cs;$(AntlrOutput)/HotPotatoVisitor.cs;$(AntlrOutput)/HotPotato.interp;$(AntlrOutput)/HotPotato.tokens">
     <MakeDir Directories="$(AntlrOutput)" />
     <Message Text="Generating Hot Potato lexer and parser" Importance="high" />
     <Exec Command="java -jar &quot;$(AntlrJar)&quot; -Dlanguage=CSharp -visitor -no-listener -package HotPotato.Grammar -Xexact-output-dir -o &quot;$(AntlrOutput)&quot; &quot;%(AntlrGrammar.FullPath)&quot;" />
   </Target>
-  <Target Name="IncludeGeneratedAntlr" BeforeTargets="CoreCompile" DependsOnTargets="GenerateAntlr">
+  <Target Name="IncludeGeneratedAntlr" BeforeTargets="CoreCompile" DependsOnTargets="GenerateSyntaxKinds">
     <ItemGroup>
       <Compile Include="$(AntlrOutput)/*.cs" />
     </ItemGroup>
   </Target>
+  <Import Project="GenerateSyntaxKinds.targets" />
 </Project>

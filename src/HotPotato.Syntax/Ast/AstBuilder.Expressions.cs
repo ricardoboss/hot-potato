@@ -1,3 +1,5 @@
+using HotPotato.Grammar;
+
 namespace HotPotato.Syntax.Ast;
 
 public static partial class AstBuilder
@@ -33,9 +35,9 @@ public static partial class AstBuilder
 	private static AstNode Unary(SyntaxNode node)
 	{
 		var rules = Rules(node).ToArray();
-		if (rules.Length == 1 && rules[0].Kind == "postfixExpression")
+		if (rules.Length == 1 && rules[0].RuleKind == SyntaxRuleKind.PostfixExpression)
 			return Lower(rules[0]);
-		if (rules.Length == 2 && rules[0].Kind == "castType")
+		if (rules.Length == 2 && rules[0].RuleKind == SyntaxRuleKind.CastType)
 			return Make(node, AstKind.Cast, Text(rules[0]), [Lower(rules[1]),]);
 
 		return Make(node, AstKind.Unary, string.Join(" ", Tokens(node).Select(token => token.Token!.Text)), rules.Select(Lower));
@@ -52,7 +54,7 @@ public static partial class AstBuilder
 			var children = new[] { result, }.Concat(Rules(part).Select(Lower));
 			result = prefix switch
 			{
-				"." => Make(part, AstKind.MemberAccess, TokenText(part, "Identifier"), children),
+				"." => Make(part, AstKind.MemberAccess, TokenText(part, SyntaxTokenKind.Identifier), children),
 				"[" => Make(part, AstKind.IndexAccess, children: children),
 
 				_ => Make(part, AstKind.Call, children: children),
@@ -69,7 +71,7 @@ public static partial class AstBuilder
 	private static AstNode Primary(SyntaxNode node)
 	{
 		var rules = Rules(node).ToArray();
-		if (rules.Length == 1 && rules[0].Kind is "typedNumericLiteral" or "matchExpression")
+		if (rules.Length == 1 && rules[0].RuleKind is SyntaxRuleKind.TypedNumericLiteral or SyntaxRuleKind.MatchExpression)
 			return Lower(rules[0]);
 		var first = Tokens(node).First();
 
@@ -79,8 +81,8 @@ public static partial class AstBuilder
 			"[" => Make(node, AstKind.Array, children: rules.Select(Lower)),
 			"new" => Make(node, AstKind.New, children: rules.Select(Lower)),
 			"_" => Make(node, AstKind.Discard),
-			_ when first.Kind == "InterpolatedString" => Make(node, AstKind.InterpolatedString, children: InterpolationParser.Parse(first.Token, []).Select(part => new AstNode(WrapperKind(part.Kind), part.Span, part.Value, []))),
-			_ when first.Kind == "Identifier" => Make(node, AstKind.Identifier, first.Token.Text),
+			_ when first.Token.Kind == SyntaxTokenKind.InterpolatedString => Make(node, AstKind.InterpolatedString, children: InterpolationParser.Parse(first.Token, []).Select(part => new AstNode(part.Kind, part.Span, part.Value, []))),
+			_ when first.Token.Kind == SyntaxTokenKind.Identifier => Make(node, AstKind.Identifier, first.Token.Text),
 			_ => Make(node, AstKind.Literal, first.Token.Text),
 		};
 	}

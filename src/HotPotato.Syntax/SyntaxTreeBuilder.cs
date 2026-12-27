@@ -1,11 +1,12 @@
 using Antlr4.Runtime;
 using Antlr4.Runtime.Tree;
+using HotPotato.Grammar;
 
 namespace HotPotato.Syntax;
 
-internal sealed class SyntaxTreeBuilder(SourceText source, Parser parser)
+internal sealed class SyntaxTreeBuilder(SourceText source)
 {
-	private readonly SyntaxTokenFactory tokens = new(source, parser.Vocabulary);
+	private readonly SyntaxTokenFactory tokens = new(source);
 
 	public SyntaxNode Build(IParseTree tree)
 	{
@@ -13,7 +14,7 @@ internal sealed class SyntaxTreeBuilder(SourceText source, Parser parser)
 		{
 			var token = tokens.Create(terminal.Symbol);
 
-			return new SyntaxNode(token.Kind, token.Span, [], token, tree is IErrorNode);
+			return new(null, token.Span, [], token, tree is IErrorNode);
 		}
 
 		var rule = (ParserRuleContext)tree;
@@ -21,6 +22,6 @@ internal sealed class SyntaxTreeBuilder(SourceText source, Parser parser)
 		var start = Math.Max(0, rule.Start?.StartIndex ?? 0);
 		var end = rule.Stop is { StopIndex: >= 0, } stop ? stop.StopIndex + 1 : start;
 
-		return new SyntaxNode(parser.RuleNames[rule.RuleIndex], source.Span(start, Math.Max(0, end - start)), children);
+		return new((SyntaxRuleKind)rule.RuleIndex, source.Span(start, Math.Max(0, end - start)), children);
 	}
 }

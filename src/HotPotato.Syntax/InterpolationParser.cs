@@ -1,3 +1,4 @@
+using HotPotato.Syntax.Ast;
 using System.Buffers;
 using System.Text;
 using Antlr4.Runtime;
@@ -7,7 +8,7 @@ namespace HotPotato.Syntax;
 
 internal static class InterpolationParser
 {
-	internal sealed record Part(string Kind, string Value, SourceSpan Span);
+	internal sealed record Part(AstKind Kind, string Value, SourceSpan Span);
 
 	internal static IReadOnlyList<Part> Parse(SyntaxToken token, List<SyntaxDiagnostic> diagnostics)
 	{
@@ -59,7 +60,7 @@ internal static class InterpolationParser
 
 				var name = remaining[..closing].Trim().ToString();
 				if (IsIdentifier(name))
-					parts.Add(new Part("interpolationVariable", name, Span(index, closing + 2)));
+					parts.Add(new Part(AstKind.InterpolationVariable, name, Span(index, closing + 2)));
 				else
 					Report("HP1005", "Interpolation requires a single variable name.", index, closing + 2);
 				index += closing + 2;
@@ -84,7 +85,7 @@ internal static class InterpolationParser
 		void AddText(int start, int end)
 		{
 			if (start < end)
-				parts.Add(new Part("interpolationText", token.Text.Substring(2 + start, end - start), Span(start, end - start)));
+				parts.Add(new Part(AstKind.InterpolationText, token.Text.Substring(2 + start, end - start), Span(start, end - start)));
 		}
 
 		SourceSpan Span(int start, int length) =>

@@ -1,3 +1,4 @@
+using HotPotato.Grammar;
 using System.Text;
 using System.Text.RegularExpressions;
 using HotPotato.Syntax;
@@ -23,10 +24,10 @@ public static partial class SourceFormatter
 
 		foreach (var token in result.Tokens)
 		{
-			if (token.Kind == "EOF")
+			if (token.Kind == SyntaxTokenKind.Eof)
 				break;
 
-			if (token.Kind == "Whitespace")
+			if (token.Kind == SyntaxTokenKind.Whitespace)
 			{
 				foreach (Match newline in Newlines().Matches(token.Text))
 				{
@@ -60,6 +61,6 @@ public static partial class SourceFormatter
 		return check.Succeeded && Significant(result.Tokens).SequenceEqual(Significant(check.Tokens)) ? formatted : null;
 	}
 
-	private static IEnumerable<(string Kind, string Text)> Significant(IReadOnlyList<SyntaxToken> tokens) =>
-		tokens.Where(token => token.Kind != "Whitespace").Select(token => (token.Kind, token.Text));
+	private static IEnumerable<(SyntaxTokenKind Kind, string Text)> Significant(IReadOnlyList<SyntaxToken> tokens) =>
+		tokens.Where(token => token.Kind != SyntaxTokenKind.Whitespace).Select(token => (token.Kind, token.Text));
 }

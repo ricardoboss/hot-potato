@@ -1,3 +1,4 @@
+using HotPotato.Grammar;
 using System.Text;
 using HotPotato.Syntax;
 using Spectre.Console;
@@ -11,7 +12,7 @@ internal static class SourceHighlighter
 		var builder = new StringBuilder();
 		var offset = 0;
 
-		foreach (var token in source.Tokens.Where(token => token.Kind != "EOF"))
+		foreach (var token in source.Tokens.Where(token => token.Kind != SyntaxTokenKind.Eof))
 		{
 			if (token.Span.Start > offset)
 				_ = builder.Append("[red]").Append(Markup.Escape(source.Source.Text[offset..token.Span.Start])).Append("[/]");
@@ -29,10 +30,10 @@ internal static class SourceHighlighter
 
 	private static string? Color(SyntaxToken token) => token.Kind switch
 	{
-		"LineComment" or "BlockComment" => "grey",
-		"String" or "Character" or "InterpolatedString" => "green",
-		"Number" => "yellow",
-		"Identifier" or "Whitespace" => null,
+		SyntaxTokenKind.LineComment or SyntaxTokenKind.BlockComment => "grey",
+		SyntaxTokenKind.String or SyntaxTokenKind.Character or SyntaxTokenKind.InterpolatedString => "green",
+		SyntaxTokenKind.Number => "yellow",
+		SyntaxTokenKind.Identifier or SyntaxTokenKind.Whitespace => null,
 		_ when token.Text.Length > 0 && char.IsLetter(token.Text[0]) => "blue",
 		_ => "grey",
 	};

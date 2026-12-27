@@ -1,3 +1,4 @@
+using HotPotato.Syntax;
 using System.CommandLine;
 using HotPotato.Tooling;
 using Spectre.Console;
@@ -17,7 +18,7 @@ internal static class TokenCommand
 		{
 			var table = new Table().AddColumns("Kind", "Text", "Line", "Column", "Length");
 			foreach (var token in source.Tokens.Where(token => result.GetValue(trivia) || !token.IsTrivia))
-				_ = table.AddRow(Markup.Escape(token.Kind), Markup.Escape(SyntaxLabels.DisplayText(token.Text)),
+				_ = table.AddRow(Markup.Escape(token.Kind.DisplayName()), Markup.Escape(SyntaxLabels.DisplayText(token.Text)),
 					token.Span.Line.ToString(), token.Span.Column.ToString(), token.Span.Length.ToString());
 			AnsiConsole.Write(table);
 		}));

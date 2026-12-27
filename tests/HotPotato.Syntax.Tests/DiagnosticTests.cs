@@ -1,3 +1,4 @@
+using HotPotato.Grammar;
 using NUnit.Framework;
 
 namespace HotPotato.Syntax.Tests;
@@ -10,7 +11,7 @@ public sealed class DiagnosticTests
 		var result = new HotPotatoParserService().Parse("public i32 First() {\n    return 1\n}\npublic i32 Second() {\n    return 2\n}");
 		Assert.That(result.Succeeded, Is.False);
 		Assert.That(result.Diagnostics.Select(d => (d.Span.Line, d.Span.Column)), Is.EqualTo([(3, 1), (6, 1),]));
-		Assert.That(result.Root.Children.Count(node => node.Kind == "topLevelDeclaration"), Is.EqualTo(2));
+		Assert.That(result.Root.Children.Count(node => node.RuleKind == SyntaxRuleKind.TopLevelDeclaration), Is.EqualTo(2));
 	}
 
 	[Test]
@@ -26,7 +27,7 @@ public sealed class DiagnosticTests
 	{
 		var result = new HotPotatoParserService().Parse("// comment\npublic i32 Example() { return <i32>42; }");
 		Assert.That(result.Succeeded, Is.True);
-		Assert.That(result.Tokens.Single(t => t.Kind == "LineComment").IsTrivia, Is.True);
+		Assert.That(result.Tokens.Single(t => t.Kind == SyntaxTokenKind.LineComment).IsTrivia, Is.True);
 		var token = result.Tokens.Single(t => t.Text == "42");
 		Assert.That(token.Span.Line, Is.EqualTo(2));
 		Assert.That(result.Source.Text.Substring(token.Span.Start, token.Span.Length), Is.EqualTo("42"));

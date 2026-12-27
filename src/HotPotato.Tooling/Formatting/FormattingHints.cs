@@ -1,3 +1,4 @@
+using HotPotato.Grammar;
 using HotPotato.Syntax;
 
 namespace HotPotato.Tooling.Formatting;
@@ -17,33 +18,33 @@ internal sealed class FormattingHints
 	{
 		var tokens = node.Children.Where(child => child.Token is not null).Select(child => child.Token!).ToArray();
 
-		if (node.Kind is "genericArguments" or "genericParameters" or "typedNumericLiteral")
+		if (node.RuleKind is SyntaxRuleKind.GenericArguments or SyntaxRuleKind.GenericParameters or SyntaxRuleKind.TypedNumericLiteral)
 		{
 			foreach (var token in tokens)
 			{
 				if (token.Text == "<")
 				{
-					if (node.Kind != "typedNumericLiteral")
+					if (node.RuleKind != SyntaxRuleKind.TypedNumericLiteral)
 						_ = tightBefore.Add(token.Span.Start);
 					_ = tightAfter.Add(token.Span.Start);
 				}
 				else if (token.Text == ">")
 				{
 					_ = tightBefore.Add(token.Span.Start);
-					if (node.Kind == "typedNumericLiteral")
+					if (node.RuleKind == SyntaxRuleKind.TypedNumericLiteral)
 						_ = tightAfter.Add(token.Span.Start);
 				}
 			}
 		}
 
-		if (node.Kind is "typeSuffix" or "postfixPart")
+		if (node.RuleKind is SyntaxRuleKind.TypeSuffix or SyntaxRuleKind.PostfixPart)
 			foreach (var token in tokens.Where(token => token.Text is "[" or "?"))
 				_ = tightBefore.Add(token.Span.Start);
 
-		if (node.Kind is "shiftOperator" or "assignmentOperator" && tokens.Length == 2)
+		if (node.RuleKind is SyntaxRuleKind.ShiftOperator or SyntaxRuleKind.AssignmentOperator && tokens.Length == 2)
 			_ = tightBefore.Add(tokens[1].Span.Start);
 
-		if (node.Kind == "incrementStatement")
+		if (node.RuleKind == SyntaxRuleKind.IncrementStatement)
 		{
 			var token = tokens.Single();
 			if (node.Children[0].Token is not null)
@@ -52,11 +53,11 @@ internal sealed class FormattingHints
 				_ = tightBefore.Add(token.Span.Start);
 		}
 
-		if (node.Kind == "callableSuffix")
+		if (node.RuleKind == SyntaxRuleKind.CallableSuffix)
 			foreach (var token in tokens.Where(token => token.Text == "("))
 				_ = tightBefore.Add(token.Span.Start);
 
-		if (node.Kind == "unaryExpression")
+		if (node.RuleKind == SyntaxRuleKind.UnaryExpression)
 			foreach (var token in tokens.Where(token => token.Text is "!" or "~" or "+" or "-" or ")"))
 				_ = tightAfter.Add(token.Span.Start);
 

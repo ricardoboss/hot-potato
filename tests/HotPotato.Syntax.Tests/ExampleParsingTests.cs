@@ -1,3 +1,4 @@
+using HotPotato.Grammar;
 using NUnit.Framework;
 using HotPotato.Tests;
 using HotPotato.Syntax.Ast;
@@ -13,7 +14,7 @@ public sealed class ExampleParsingTests
 	{
 		var result = new HotPotatoParserService().Parse(File.ReadAllText(path), path);
 		Assert.That(result.Diagnostics, Is.Empty, string.Join(Environment.NewLine, result.Diagnostics));
-		Assert.That(result.Root.Kind, Is.EqualTo("compilationUnit"));
+		Assert.That(result.Root.RuleKind, Is.EqualTo(SyntaxRuleKind.CompilationUnit));
 		Assert.That(result.Root.Children, Is.Not.Empty);
 		Assert.That(AstBuilder.Build(result), Is.Not.Null);
 	}

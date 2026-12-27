@@ -1,3 +1,4 @@
+using HotPotato.Grammar;
 using System.Buffers;
 using System.Globalization;
 using System.Text;
@@ -8,10 +9,10 @@ internal static class LiteralValidator
 {
 	internal static void Validate(SourceText source, IEnumerable<SyntaxToken> tokens, List<SyntaxDiagnostic> diagnostics)
 	{
-		foreach (var token in tokens.Where(token => token.Kind == "InterpolatedString"))
+		foreach (var token in tokens.Where(token => token.Kind == SyntaxTokenKind.InterpolatedString))
 			_ = InterpolationParser.Parse(token, diagnostics);
 
-		foreach (var token in tokens.Where(token => token.Kind is "Character" or "String"))
+		foreach (var token in tokens.Where(token => token.Kind is SyntaxTokenKind.Character or SyntaxTokenKind.String))
 		{
 			var content = token.Text.AsSpan(1, token.Text.Length - 2);
 			var count = 0;
@@ -49,7 +50,7 @@ internal static class LiteralValidator
 				count++;
 			}
 
-			if (valid && token.Kind == "Character" && count != 1)
+			if (valid && token.Kind == SyntaxTokenKind.Character && count != 1)
 				diagnostics.Add(new SyntaxDiagnostic("HP1003", "Character literal must contain exactly one Unicode scalar value.", token.Span));
 		}
 	}
