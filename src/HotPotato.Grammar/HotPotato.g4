@@ -105,7 +105,7 @@ Number : '0x' [0-9a-fA-F]+ | '0b' [01]+ | [0-9]+ ('.' [0-9]+)? ;
 fragment Escape : '\\' ~[\r\n] ;
 String : '"' (Escape | ~["\\\r\n])* '"' ;
 Character : '\'' (Escape | ~['\\\r\n])* '\'' ;
-// Interpolation internals are deliberately opaque in this first syntax slice.
+// Preserve the complete literal token; the syntax layer validates variable-only holes and builds AST parts.
 InterpolatedString : '$"' (Escape | ~["\\\r\n])* '"' ;
 LineComment : '//' ~[\r\n]* -> channel(HIDDEN) ;
 BlockComment : '/*' .*? '*/' -> channel(HIDDEN) ;

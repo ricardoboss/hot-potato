@@ -8,6 +8,9 @@ internal static class LiteralValidator
 {
     internal static void Validate(SourceText source, IEnumerable<SyntaxToken> tokens, List<SyntaxDiagnostic> diagnostics)
     {
+        foreach (var token in tokens.Where(token => token.Kind == "InterpolatedString"))
+            InterpolationParser.Parse(token, diagnostics);
+
         foreach (var token in tokens.Where(token => token.Kind is "Character" or "String"))
         {
             var content = token.Text.AsSpan(1, token.Text.Length - 2);
@@ -46,7 +49,7 @@ internal static class LiteralValidator
         }
     }
 
-    private static bool TryEscape(ReadOnlySpan<char> text, out int length, out string? message)
+    internal static bool TryEscape(ReadOnlySpan<char> text, out int length, out string? message)
     {
         length = Math.Min(2, text.Length);
         message = null;

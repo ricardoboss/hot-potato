@@ -67,6 +67,7 @@ public static partial class AstBuilder
             "[" => Make(node, "array", children: rules.Select(Lower)),
             "new" => Make(node, "new", children: rules.Select(Lower)),
             "_" => Make(node, "discard"),
+            _ when first.Kind == "InterpolatedString" => Make(node, "interpolatedString", children: InterpolationParser.Parse(first.Token, []).Select(part => new AstNode(part.Kind, part.Span, part.Value, []))),
             _ when first.Kind == "Identifier" => Make(node, "identifier", first.Token.Text),
             _ => Make(node, "literal", first.Token.Text)
         };

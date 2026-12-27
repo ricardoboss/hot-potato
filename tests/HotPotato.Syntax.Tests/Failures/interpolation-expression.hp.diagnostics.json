@@ -1,0 +1,9 @@
+[
+  {
+    "Code": "HP1005",
+    "Message": "Interpolation requires a single variable name.",
+    "Line": 1,
+    "Column": 23,
+    "Length": 7
+  }
+]
