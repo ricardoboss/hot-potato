@@ -26,7 +26,7 @@ Examples are organized by topic: basics, collections, generics, errors, text, an
 | [Generic pair](generics/GenericPair.hp) | [The Rust Book: generic data types](https://doc.rust-lang.org/book/ch10-01-syntax.html) | MakePair creates an inline pair containing 42 and true. |
 | [Generic fixed buffer](generics/GenericBuffer.hp) | [Rust By Example: arrays and slices](https://doc.rust-lang.org/rust-by-example/primitives/array.html) | ReadBuffer(2) returns Some(30); ReadBuffer(4) returns None. Type and length specialize at compile time. |
 | [Generic owner](generics/GenericOwner.hp) | [Rust By Example: ownership and moves](https://doc.rust-lang.org/stable/rust-by-example/scope/move.html), [C# object initializers](https://learn.microsoft.com/en-us/dotnet/csharp/programming-guide/classes-and-structs/object-and-collection-initializers) | ReadCounter returns 7. A generic class stores an explicitly moved owner; the original variable is no longer available. |
-| [Generic callback](generics/GenericCallback.hp) | [C# delegates and lambdas](https://learn.microsoft.com/en-us/dotnet/csharp/fundamentals/types/delegates-lambdas) | ApplyBoth returns 15; callables carry no state and must satisfy the effect contract. Callable spelling is provisional. |
+| [Generic callback](generics/GenericCallback.hp) | [C# delegates and lambdas](https://learn.microsoft.com/en-us/dotnet/csharp/fundamentals/types/delegates-lambdas) | ApplyBoth returns 15; callables carry no state and must satisfy the effect contract. Callable types use return-first Function syntax. |
 
 ## Errors
 
@@ -60,7 +60,7 @@ The examples are independent adaptations of familiar exercises, not copies of tu
 - The typed literal form and contextual typing make numeric widths visible without constructor-style syntax.
 - Fibonacci exposes the checked overflow contract, the benefit of compile-time evaluation, and why explicit state is useful without closures.
 - A fixed array needs complete initialization; recursively defaultable numeric elements satisfy that rule. A list uses explicit construction and length/capacity semantics.
-- Explicit borrow of otherwise copyable arrays, the callable type notation, optional injection/pattern names, the generic list API names (Add and indexing), exact string interpolation notation, string literal ownership/promotion, contextual enum construction, wildcard pattern spelling, and test harness naming are illustrative and still need specification.
+- Explicit borrow of otherwise copyable arrays, optional injection/pattern names, the generic list API names (Add and indexing), exact string interpolation notation, string literal ownership/promotion, contextual enum construction, wildcard pattern spelling, and test harness naming are illustrative and still need specification.
 - The embedded wrappers illustrate native calls, while the other examples remain runtime-independent. None require hidden global mutable state. They can become positive fixtures for a future compiler, paired with negative fixtures for invalid casts, unused returns, moved owners, and illegal borrows.
 
 ## Illustrative native binding contracts

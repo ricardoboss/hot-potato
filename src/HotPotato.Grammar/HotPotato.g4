@@ -14,7 +14,7 @@ typeDeclaration
     ;
 memberDeclaration : attributeList? visibility? 'static'? (functionDeclaration | constantDeclaration | propertyDeclaration | fieldDeclaration | constructorDeclaration) ;
 constantDeclaration : 'const' typeRef Identifier '=' expression ';' ;
-functionDeclaration : accessMode? typeRef Identifier genericParameters? '(' parameterList? ')' genericConstraintClause* block ;
+functionDeclaration : (typeRef | accessMode typeRef) Identifier genericParameters? '(' parameterList? ')' genericConstraintClause* block ;
 constructorDeclaration : Identifier '(' parameterList? ')' block ;
 propertyDeclaration : typeRef Identifier '{' accessor+ '}' ('=' expression ';')? ;
 accessor : visibility? ('get' | 'set' | 'init') (';' | block) ;
@@ -28,14 +28,19 @@ genericConstraintClause : 'where' Identifier ':' ('const' integerType | typeCons
 typeConstraint : 'copyable' | 'defaultable' | 'class' | 'struct' | 'enum' | 'integer' | 'floating' | 'numeric' ;
 genericArguments : '<' genericArgument (',' genericArgument)* ','? '>' ;
 genericArgument : typeRef | typedNumericLiteral | Number ;
-typeRef : (numericType | 'void' | 'bool' | 'string' | 'char' | qualifiedName genericArguments?) typeSuffix* ;
+typeRef : callableType | ordinaryType ;
+ordinaryType : (numericType | 'void' | 'bool' | 'string' | 'char' | qualifiedName genericArguments?) typeSuffix* ;
+callableType : attributeList? accessMode? ordinaryType callableSuffix (typeSuffix | callableSuffix)* ;
+callableSuffix : 'Function' '(' callableParameterList? ')' ;
+callableParameterList : callableParameter (',' callableParameter)* ','? ;
+callableParameter : typeRef | accessMode typeRef ;
 numericType : integerType | 'f32' | 'f64' ;
 integerType : 'i8' | 'i16' | 'i32' | 'i64' | 'u8' | 'u16' | 'u32' | 'u64' ;
 typeSuffix : '?' | '[' expression ']' ;
 accessMode : 'move' | 'mutable' | 'borrow' 'mutable'? ;
 parameterList : parameter (',' parameter)* (',' namedParameters)? ','? | namedParameters ','? ;
 namedParameters : '{' parameter (',' parameter)* ','? '}' ;
-parameter : attributeList? accessMode? typeRef Identifier ('=' expression)? ;
+parameter : (typeRef | attributeList? accessMode? typeRef) Identifier ('=' expression)? ;
 
 block : '{' statement* '}' ;
 statement

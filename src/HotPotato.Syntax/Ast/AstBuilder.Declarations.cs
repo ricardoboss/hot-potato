@@ -51,4 +51,23 @@ public static partial class AstBuilder
             type = Make(node, Has(suffix, "?") ? "nullableType" : "arrayType", children: new[] { type }.Concat(Rules(suffix).Select(Lower)));
         return type;
     }
+
+    private static AstNode CallableType(SyntaxNode node)
+    {
+        var rules = Rules(node).ToArray();
+        var type = Lower(rules.Single(rule => rule.Kind == "ordinaryType"));
+        var modifiers = rules.TakeWhile(rule => rule.Kind != "ordinaryType").Select(Lower).ToArray();
+        foreach (var suffix in rules.SkipWhile(rule => rule.Kind != "ordinaryType").Skip(1))
+        {
+            if (suffix.Kind == "callableSuffix")
+            {
+                var children = new[] { type }.Concat(Rules(suffix).Select(Lower));
+                type = Make(node, "callableType", children: modifiers.Concat(children));
+                modifiers = [];
+            }
+            else
+                type = Make(node, Has(suffix, "?") ? "nullableType" : "arrayType", children: new[] { type }.Concat(Rules(suffix).Select(Lower)));
+        }
+        return type;
+    }
 }

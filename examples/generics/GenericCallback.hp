@@ -1,6 +1,6 @@
-// Func syntax is a candidate for the not-yet-final callable type grammar.
+// Stateless callbacks use return-first Function types.
 [Pure, NoAlloc]
-public T Apply<T>(T value, [Pure, NoAlloc] Func<T, T> transform)
+public T Apply<T>(T value, [Pure, NoAlloc] T Function(T) transform)
     where T: copyable
 {
     return transform(value);
