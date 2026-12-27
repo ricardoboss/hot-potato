@@ -2,17 +2,19 @@ use super::MAX_PAYLOAD;
 
 pub struct FrameHeader {
 	pub command: u8,
+	pub correlation_id: u32,
 	pub length: usize,
 	pub checksum: u32,
 }
 
 impl FrameHeader {
 	pub const MAGIC: [u8; 4] = *b"HPD1";
-	pub const SIZE: usize = 13;
+	pub const SIZE: usize = 17;
 
-	pub fn new(command: u8, payload: &[u8]) -> Self {
+	pub fn new(command: u8, correlation_id: u32, payload: &[u8]) -> Self {
 		Self {
 			command,
+			correlation_id,
 			length: payload.len(),
 			checksum: Self::checksum(payload),
 		}
@@ -23,7 +25,8 @@ impl FrameHeader {
 		bytes[..4].copy_from_slice(&Self::MAGIC);
 		bytes[4] = self.command;
 		bytes[5..9].copy_from_slice(&(self.length as u32).to_le_bytes());
-		bytes[9..].copy_from_slice(&self.checksum.to_le_bytes());
+		bytes[9..13].copy_from_slice(&self.checksum.to_le_bytes());
+		bytes[13..17].copy_from_slice(&self.correlation_id.to_le_bytes());
 
 		bytes
 	}
@@ -38,7 +41,8 @@ impl FrameHeader {
 		Some(Self {
 			command: bytes[4],
 			length,
-			checksum: u32::from_le_bytes(bytes[9..].try_into().ok()?),
+			checksum: u32::from_le_bytes(bytes[9..13].try_into().ok()?),
+			correlation_id: u32::from_le_bytes(bytes[13..17].try_into().ok()?),
 		})
 	}
 

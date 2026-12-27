@@ -17,7 +17,7 @@ public sealed class BytecodeTests
 		var image = BytecodeEmitter.Emit(program);
 		Assert.That(image.Bytes, Is.EqualTo(BytecodeEmitter.Emit(program).Bytes));
 		using var reader = new BinaryReader(new MemoryStream(image.Bytes), Encoding.UTF8);
-		Assert.That(reader.ReadBytes(4), Is.EqualTo("HPBC"u8.ToArray()));
+		Assert.That(reader.ReadBytes(4), Is.EqualTo((byte[])[.."HPBC"u8]));
 		Assert.That(reader.ReadUInt16(), Is.EqualTo(BytecodeFormat.Version));
 		Assert.That(reader.ReadUInt16(), Is.EqualTo(1));
 		Assert.That(Encoding.UTF8.GetString(reader.ReadBytes(reader.ReadUInt16())), Is.EqualTo("Fibonacci"));

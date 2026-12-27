@@ -18,6 +18,10 @@ pub const PING: u8 = 3;
 pub const PATCH: u8 = 4;
 pub const SUCCESS: u8 = 128;
 pub const BASE_MISMATCH: u8 = 129;
+pub const APPLICATION_CHANGED: u8 = 130;
+pub const RUNTIME_FAULT: u8 = 131;
+pub const APPLICATION_CRASHED: u8 = 132;
+pub const APPLICATION_OUTPUT: u8 = 133;
 pub const ERROR: u8 = 255;
 
 #[derive(Default)]
@@ -34,7 +38,7 @@ impl Deployment {
 				self.image_hash = patch::fingerprint(&payload);
 				self.image = payload;
 
-				Ok(format!("Uploaded {} bytes", self.image.len()).into_bytes())
+				Ok(self.image_hash.to_vec())
 			},
 			PATCH => {
 				let (image, hash) = patch::reconstruct(&self.image, &self.image_hash, &payload)?;
@@ -42,7 +46,7 @@ impl Deployment {
 				self.image = image;
 				self.image_hash = hash;
 
-				Ok(format!("Uploaded {}-byte patch", payload.len()).into_bytes())
+				Ok(self.image_hash.to_vec())
 			},
 			INVOKE => self
 				.invoke(&payload)

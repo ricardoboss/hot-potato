@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Text;
+using System.Threading.Channels;
 
 namespace HotPotato.Cli.Deployment;
 
@@ -27,7 +28,7 @@ internal static class DeviceSessionWire
 		}
 	}
 
-	public static string Call(Stream stream, byte operation, byte[] payload, bool trace)
+	public static string Call(Stream stream, byte operation, byte[] payload, bool trace, Guid origin = default)
 	{
 		if (payload.Length > MaxPayload)
 			throw new IOException($"Payload exceeds {MaxPayload} bytes.");
@@ -37,6 +38,7 @@ internal static class DeviceSessionWire
 		writer.Write(operation);
 		writer.Write(trace);
 		writer.Write(payload.Length);
+		writer.Write(origin.ToByteArray());
 		writer.Write(payload);
 		writer.Flush();
 
@@ -61,15 +63,16 @@ internal static class DeviceSessionWire
 		}
 	}
 
-	public static async Task Serve(Stream stream, Func<byte, byte[], Action<string, string, string, long?>?, string> execute, bool trace)
+	public static async Task Serve(Stream stream, Func<Guid, byte, byte[], Action<string, string, string, long?>?, Task<string>> execute)
 	{
-		using var writer = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true);
+		await stream.WriteAsync(new byte[] { Ready, });
+		await stream.FlushAsync();
+		var frames = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions { SingleReader = true, });
+		var sending = SendFrames(stream, frames.Reader);
 		try
 		{
-			writer.Write(Ready);
-			writer.Flush();
 			using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-			var header = new byte[6];
+			var header = new byte[22];
 			await stream.ReadExactlyAsync(header, timeout.Token);
 			var operation = header[0];
 			var clientTrace = header[1] != 0;
@@ -77,34 +80,56 @@ internal static class DeviceSessionWire
 			if (size is < 0 or > MaxPayload)
 				throw new IOException("Invalid local session payload size.");
 
+			var origin = new Guid(header.AsSpan(6, 16));
 			var payload = new byte[size];
 			await stream.ReadExactlyAsync(payload, timeout.Token);
-			void Emit(string direction, string message, string color, long? elapsed)
-			{
-				if (trace)
-					CliFeedback.Trace(direction, message, color, elapsed);
-
-				if (clientTrace)
+			void Emit(string direction, string message, string color, long? elapsed) =>
+				frames.Writer.TryWrite(Encode(writer =>
 				{
 					writer.Write(Trace);
 					writer.Write(direction);
 					writer.Write(message);
 					writer.Write(color);
 					writer.Write(elapsed ?? -1);
-					writer.Flush();
-				}
-			}
+				}));
 
-			var result = execute(operation, payload, trace || clientTrace ? Emit : null);
-			writer.Write(Success);
-			writer.Write(result);
+			var result = await execute(origin, operation, payload, clientTrace ? Emit : null);
+			_ = frames.Writer.TryWrite(Encode(writer =>
+			{
+				writer.Write(Success);
+				writer.Write(result);
+			}));
 		}
 		catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or TimeoutException or InvalidOperationException or ArgumentException or OperationCanceledException)
 		{
-			writer.Write(Error);
-			writer.Write(exception.Message);
+			_ = frames.Writer.TryWrite(Encode(writer =>
+			{
+				writer.Write(Error);
+				writer.Write(exception.Message);
+			}));
 		}
+		finally
+		{
+			frames.Writer.TryComplete();
+			await sending;
+		}
+	}
 
-		writer.Flush();
+	private static async Task SendFrames(Stream stream, ChannelReader<byte[]> frames)
+	{
+		await foreach (var frame in frames.ReadAllAsync())
+		{
+			await stream.WriteAsync(frame);
+			await stream.FlushAsync();
+		}
+	}
+
+	private static byte[] Encode(Action<BinaryWriter> write)
+	{
+		using var buffer = new MemoryStream();
+		using var writer = new BinaryWriter(buffer, Encoding.UTF8, leaveOpen: true);
+		write(writer);
+
+		return buffer.ToArray();
 	}
 }

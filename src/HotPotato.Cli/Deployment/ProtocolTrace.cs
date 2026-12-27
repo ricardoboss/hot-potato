@@ -23,16 +23,28 @@ internal static class ProtocolTrace
 
 	public static void Response(byte command, byte status, byte[] payload, long elapsed, Action<string, string, string, long?>? emit = null)
 	{
-		var name = status switch { 128 => "Success", 129 => "Base mismatch", 255 => "Error", _ => $"Unknown ({status})", };
+		var name = status switch { 128 => "Success", 129 => "Base mismatch", 130 => "ApplicationChanged", 255 => "Error", _ => $"Unknown ({status})", };
 		var details = (command, status) switch
 		{
-			(1 or 4, 128) => "",
+			(1 or 4, 130) => Fingerprint(payload),
 			(3, 128) => Capabilities(payload),
 			_ => Encoding.UTF8.GetString(payload),
 		};
 
-		(emit ?? CliFeedback.Trace)("←", Message(name, details), status == 128 ? "green" : "red", elapsed);
+		(emit ?? CliFeedback.Trace)("←", Message(name, details), status is 128 or 130 ? "green" : "red", elapsed);
 	}
+
+	public static string Fingerprint(byte[] payload) => payload.Length == 32
+		? Convert.ToHexString(payload.AsSpan(0, 6)).ToLowerInvariant()
+		: "Invalid image fingerprint";
+
+	public static string Notification(DeploymentFrame frame) => frame.Kind switch
+	{
+		131 => $"RuntimeFault: {Encoding.UTF8.GetString(frame.Payload)}",
+		132 => $"ApplicationCrashed: {Encoding.UTF8.GetString(frame.Payload)}",
+		133 => $"ApplicationOutput: {Encoding.UTF8.GetString(frame.Payload)}",
+		_ => $"Unknown notification ({frame.Kind})",
+	};
 
 	private static string Capabilities(byte[] payload)
 	{

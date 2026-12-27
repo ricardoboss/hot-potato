@@ -30,7 +30,7 @@ public sealed class DeviceSessionTests
 		var serve = Task.Run(async () =>
 		{
 			await server.WaitForConnectionAsync(timeout.Token);
-			await DeviceSessionWire.Serve(server, (operation, payload, _) =>
+			await DeviceSessionWire.Serve(server, (_, operation, payload, _) =>
 			{
 				Assert.That(operation, Is.EqualTo(2));
 				Assert.That(Encoding.UTF8.GetString(payload), Is.EqualTo("Answer"));
@@ -38,17 +38,48 @@ public sealed class DeviceSessionTests
 				if (fail)
 					throw new IOException("Unknown function");
 
-				return "42";
-			}, false);
+				return Task.FromResult("42");
+			});
 		});
 		await client.ConnectAsync(timeout.Token);
 		Assert.That(DeviceSessionWire.WaitReady(client), Is.True);
 
 		if (fail)
-			Assert.That(() => DeviceSessionWire.Call(client, 2, "Answer"u8.ToArray(), false), Throws.TypeOf<IOException>().With.Message.EqualTo("Unknown function"));
+			Assert.That(() => DeviceSessionWire.Call(client, 2, [.."Answer"u8], false), Throws.TypeOf<IOException>().With.Message.EqualTo("Unknown function"));
 		else
-			Assert.That(DeviceSessionWire.Call(client, 2, "Answer"u8.ToArray(), false), Is.EqualTo("42"));
+			Assert.That(DeviceSessionWire.Call(client, 2, [.."Answer"u8], false), Is.EqualTo("42"));
 
 		await serve.WaitAsync(timeout.Token);
+	}
+
+	[Test]
+	public async Task NotificationsBroadcastToOtherWatchersAndAllForUnsolicitedEvents()
+	{
+		var name = $"hotpotato-test-{Guid.NewGuid():N}";
+		using var hub = new DeviceNotifications(name);
+		using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+		var a = Guid.NewGuid();
+		var b = Guid.NewGuid();
+		var messagesA = System.Threading.Channels.Channel.CreateUnbounded<string>();
+		var messagesB = System.Threading.Channels.Channel.CreateUnbounded<string>();
+		var readyA = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+		var readyB = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+		var taskA = DeviceNotifications.Subscribe(name, a, value => messagesA.Writer.TryWrite(value), stop.Token, () => readyA.TrySetResult());
+		var taskB = DeviceNotifications.Subscribe(name, b, value => messagesB.Writer.TryWrite(value), stop.Token, () => readyB.TrySetResult());
+		try
+		{
+			await Task.WhenAll(readyA.Task, readyB.Task).WaitAsync(stop.Token);
+			hub.Publish("ApplicationChanged: deadbeef", a);
+			hub.Publish("RuntimeFault: test");
+
+			Assert.That(await messagesA.Reader.ReadAsync(stop.Token), Is.EqualTo("RuntimeFault: test"));
+			Assert.That(await messagesB.Reader.ReadAsync(stop.Token), Is.EqualTo("ApplicationChanged: deadbeef"));
+			Assert.That(await messagesB.Reader.ReadAsync(stop.Token), Is.EqualTo("RuntimeFault: test"));
+		}
+		finally
+		{
+			stop.Cancel();
+			await Task.WhenAll(taskA, taskB);
+		}
 	}
 }

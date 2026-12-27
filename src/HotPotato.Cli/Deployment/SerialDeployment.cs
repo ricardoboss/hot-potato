@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
 using System.IO.Ports;
+using System.Security.Cryptography;
 using System.Text;
 using HotPotato.Tooling;
 
@@ -9,24 +10,44 @@ namespace HotPotato.Cli.Deployment;
 internal sealed class SerialDeployment : IDisposable
 {
 	private const int MaxPayload = 32 * 1024;
-	private static readonly byte[] Magic = "HPD1"u8.ToArray();
+	private static readonly byte[] Magic = [.."HPD1"u8];
 	private readonly SerialPort port;
+	private readonly Lock state = new();
+	private readonly CancellationTokenSource stop = new();
+	private readonly Task reader;
+	private readonly Action<DeploymentFrame> notify;
 	private RuntimeCapabilities? capabilities;
 	private byte[]? previousImage;
+	private uint nextId;
+	private uint pendingId;
+	private TaskCompletionSource<DeploymentFrame>? pending;
+	private bool failed;
+	private bool disposed;
 
-	public SerialDeployment(string name)
+	public SerialDeployment(string name, Action<DeploymentFrame> notify)
 	{
+		this.notify = notify;
 		port = new(name, 115200)
 		{
-			ReadTimeout = 5000,
+			ReadTimeout = 250,
 			WriteTimeout = 5000,
 			DtrEnable = false,
 			RtsEnable = false,
 		};
 		port.Open();
+		reader = Task.Run(ReadFrames);
 	}
 
-	public string Upload(byte[] image, bool full = false, Action<string, string, string, long?>? trace = null)
+	public bool Healthy
+	{
+		get
+		{
+			lock (state)
+				return !failed;
+		}
+	}
+
+	public string Upload(byte[] image, bool full = false, Action<string, string, string, long?>? trace = null, Action<byte[]>? activated = null)
 	{
 		capabilities ??= RuntimeCapabilities.Decode(RequestBytes(3, [], trace));
 		capabilities.ValidateImage(image);
@@ -45,10 +66,9 @@ internal sealed class SerialDeployment : IDisposable
 					{
 						try
 						{
-							var result = Request(4, patch, trace);
-							previousImage = image;
+							ConfirmActivation(image, RequestBytes(4, patch, trace), activated);
 
-							return result;
+							return $"Uploaded {patch.Length}-byte patch";
 						}
 						catch (PatchBaseMismatchException)
 						{
@@ -58,10 +78,9 @@ internal sealed class SerialDeployment : IDisposable
 				}
 			}
 
-			var confirmation = Request(1, image, trace);
-			previousImage = image;
+			ConfirmActivation(image, RequestBytes(1, image, trace), activated);
 
-			return confirmation;
+			return $"Uploaded {image.Length} bytes";
 		}
 		catch
 		{
@@ -70,69 +89,159 @@ internal sealed class SerialDeployment : IDisposable
 		}
 	}
 
+	private void ConfirmActivation(byte[] image, byte[] hash, Action<byte[]>? activated)
+	{
+		if (!SHA256.HashData(image).AsSpan().SequenceEqual(hash))
+		{
+			Fail(new IOException("Activation returned an unexpected image fingerprint."));
+			throw new IOException("Activation returned an unexpected image fingerprint.");
+		}
+
+		previousImage = image;
+		activated?.Invoke(hash);
+	}
+
 	public string Request(byte command, byte[] payload, Action<string, string, string, long?>? trace = null) =>
 		Encoding.UTF8.GetString(RequestBytes(command, payload, trace));
 
 	private byte[] RequestBytes(byte command, byte[] payload, Action<string, string, string, long?>? trace)
 	{
 		if (payload.Length > MaxPayload)
-		{
 			throw new IOException($"Payload exceeds {MaxPayload} bytes.");
+
+		var completion = new TaskCompletionSource<DeploymentFrame>(TaskCreationOptions.RunContinuationsAsynchronously);
+		uint id;
+		lock (state)
+		{
+			if (failed)
+				throw new IOException("Device connection is closed.");
+
+			if (pending is not null)
+				throw new InvalidOperationException("Another device request is pending.");
+
+			id = unchecked(++nextId);
+			if (id == 0)
+				id = ++nextId;
+
+			pendingId = id;
+			pending = completion;
 		}
 
-		var header = new byte[13];
+		var header = new byte[17];
 		Magic.CopyTo(header, 0);
 		header[4] = command;
 		BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(5), (uint)payload.Length);
-		var checksum = Checksum(payload);
-		BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(9), checksum);
+		BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(9), Checksum(payload));
+		BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(13), id);
 		if (trace is not null)
 			ProtocolTrace.Request(command, payload, trace);
 
 		var stopwatch = Stopwatch.StartNew();
-		port.Write(header, 0, header.Length);
-		port.Write(payload, 0, payload.Length);
-
-		// Ignore ESP-IDF console output before the framed response.
-		var matched = 0;
-		while (matched < Magic.Length)
+		DeploymentFrame response;
+		try
 		{
-			var value = port.ReadByte();
-			matched = value == Magic[matched] ? matched + 1 : value == Magic[0] ? 1 : 0;
+			port.Write(header, 0, header.Length);
+			port.Write(payload, 0, payload.Length);
+			response = completion.Task.WaitAsync(TimeSpan.FromSeconds(5)).GetAwaiter().GetResult();
 		}
-
-		ReadExactly(header.AsSpan(4));
-		var length = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(5));
-		if (length > MaxPayload)
+		catch (Exception exception) when (exception is IOException or TimeoutException or InvalidOperationException)
 		{
-			throw new IOException("Invalid response length.");
+			Fail(exception);
+			throw;
 		}
-
-		var response = new byte[length];
-		ReadExactly(response);
-		if (Checksum(response) != BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(9)))
+		finally
 		{
-			throw new IOException("Invalid response checksum.");
+			lock (state)
+				pending = null;
 		}
 
 		if (trace is not null)
-			ProtocolTrace.Response(command, header[4], response, stopwatch.ElapsedMilliseconds, trace);
+			ProtocolTrace.Response(command, response.Kind, response.Payload, stopwatch.ElapsedMilliseconds, trace);
 
+		var deploy = command is 1 or 4;
 
-		return header[4] switch
+		return response.Kind switch
 		{
-			128 => response,
-			129 => throw new PatchBaseMismatchException(Encoding.UTF8.GetString(response)),
-			255 => throw new IOException(Encoding.UTF8.GetString(response)),
+			128 when !deploy => response.Payload,
+			130 when deploy => response.Payload,
+			129 => throw new PatchBaseMismatchException(Encoding.UTF8.GetString(response.Payload)),
+			255 => throw new IOException(Encoding.UTF8.GetString(response.Payload)),
 			_ => throw new IOException("Invalid response status."),
 		};
 	}
 
-	private void ReadExactly(Span<byte> buffer)
+	private void ReadFrames()
 	{
-		for (var i = 0; i < buffer.Length; i++)
+		try
 		{
-			buffer[i] = (byte)port.ReadByte();
+			var header = new byte[17];
+			var matched = 0;
+			while (!stop.IsCancellationRequested)
+			{
+				int value;
+				try
+				{
+					value = port.ReadByte();
+				}
+				catch (TimeoutException)
+				{
+					continue;
+				}
+
+				matched = value == Magic[matched] ? matched + 1 : value == Magic[0] ? 1 : 0;
+				if (matched != Magic.Length)
+					continue;
+
+				matched = 0;
+				ReadExactly(header, 4);
+				var length = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(5));
+				if (length > MaxPayload)
+					throw new IOException("Invalid response length.");
+
+				var payload = new byte[length];
+				ReadExactly(payload, 0);
+				if (Checksum(payload) != BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(9)))
+					throw new IOException("Invalid response checksum.");
+
+				var frame = new DeploymentFrame(header[4], BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(13)), payload);
+				if (frame.CorrelationId == 0)
+				{
+					notify(frame);
+					continue;
+				}
+
+				lock (state)
+				{
+					if (pending is null || pendingId != frame.CorrelationId || !pending.TrySetResult(frame))
+						throw new IOException("Unexpected response correlation ID.");
+				}
+			}
+		}
+		catch (Exception exception) when (exception is IOException or TimeoutException or InvalidOperationException or UnauthorizedAccessException)
+		{
+			Fail(exception);
+		}
+	}
+
+	private void Fail(Exception exception)
+	{
+		lock (state)
+		{
+			failed = true;
+			_ = pending?.TrySetException(exception);
+		}
+		stop.Cancel();
+	}
+
+	private void ReadExactly(byte[] buffer, int offset)
+	{
+		while (offset < buffer.Length)
+		{
+			var count = port.Read(buffer, offset, buffer.Length - offset);
+			if (count <= 0)
+				throw new IOException("Incomplete frame.");
+
+			offset += count;
 		}
 	}
 
@@ -144,13 +253,21 @@ internal sealed class SerialDeployment : IDisposable
 			crc ^= value;
 
 			for (var bit = 0; bit < 8; bit++)
-			{
 				crc = (crc >> 1) ^ (0xedb88320u & unchecked(0u - (crc & 1)));
-			}
 		}
 
 		return ~crc;
 	}
 
-	public void Dispose() => port.Dispose();
+	public void Dispose()
+	{
+		if (disposed)
+			return;
+
+		disposed = true;
+		stop.Cancel();
+		reader.GetAwaiter().GetResult();
+		port.Dispose();
+		stop.Dispose();
+	}
 }

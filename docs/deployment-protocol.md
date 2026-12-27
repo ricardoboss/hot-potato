@@ -4,32 +4,45 @@ The resident ESP32 runtime listens on UART0 at 115200 baud, 8 data bits, no pari
 
 ## Frames
 
-All multi-byte fields are little-endian. Each request and response begins with this 13-byte header:
+All multi-byte fields are little-endian. Every message begins with this 17-byte header:
 
 | Offset | Width | Field |
 | --- | --- | --- |
 | 0 | 4 | ASCII `HPD1` protocol signature |
-| 4 | 1 | Command or response status |
+| 4 | 1 | Message kind |
 | 5 | 4 | Payload byte count, at most 32768 |
 | 9 | 4 | IEEE CRC-32 of payload (polynomial `0xedb88320`, initial and final XOR `0xffffffff`) |
+| 13 | 4 | Correlation ID; zero for unsolicited notifications |
 
-Immediately after the header, send exactly the declared number of bytes. CRC-32 detects accidental corruption, not malicious traffic. A receiver scans for the signature after a timeout; it rejects incomplete, oversized, malformed and corrupted requests. Wait for the response before sending another request.
+Immediately after the header, send exactly the declared number of bytes. CRC-32 detects accidental corruption, not malicious traffic. A receiver scans for the signature after a timeout; it rejects incomplete, oversized, malformed and corrupted requests. The PC owns the request queue and sends one request at a time. The receiver listens continuously, including between requests.
 
 | Command | Payload | Success response |
 | --- | --- | --- |
-| 1 — Upload | Complete HPBC image | UTF-8 upload confirmation |
+| 1 — Upload | Complete HPBC image | ApplicationChanged (SHA-256 image fingerprint) |
 | 2 — Invoke | UTF-8 function name, then zero or more NUL-delimited decimal scalar arguments | UTF-8 result (empty for void) |
 | 3 — Ping | Empty | Binary capability record (see below) |
-| 4 — Patch | Binary delta (see below) | UTF-8 patch confirmation |
+| 4 — Patch | Binary delta (see below) | ApplicationChanged (SHA-256 image fingerprint) |
 
-Responses use the same framing; 128 means success, 129 means patch base mismatch, and 255 means error, with a binary Ping response or a UTF-8 message for other commands. Runtime faults report the function and bytecode offset. No unsolicited application messages are defined.
+### Device messages
+
+| Kind | Message | Correlation | Payload | Routing |
+| --- | --- | --- | --- | --- |
+| 128 | Success | Request ID | Binary capabilities or UTF-8 invocation result | Requester |
+| 129 | Base mismatch | Request ID | UTF-8 error | Requester |
+| 130 | ApplicationChanged | Request ID | SHA-256 active image fingerprint (32 bytes) | Requester and other active watchers |
+| 131 | RuntimeFault | 0 | UTF-8 fault details | Active watchers |
+| 132 | ApplicationCrashed | 0 | UTF-8 fault details (reserved for application lifecycle) | Active watchers |
+| 133 | ApplicationOutput | 0 | UTF-8 output (reserved for autonomous application activity) | Active watchers |
+| 255 | Error | Request ID | UTF-8 error | Requester |
+
+The shared host session assigns nonzero correlation IDs and routes outcomes to the originating CLI command. ApplicationChanged is both the successful deployment response and the state-change notification. Emit it only after atomic activation; failed deployments do not broadcast. The host checks the returned fingerprint against its candidate image before caching it. The device does not address individual CLI processes.
+
+Notifications are live and are not replayed after reconnecting. A request timeout invalidates the physical session; reconnect before the next request without replaying the timed-out operation. The host then renegotiates capabilities and has no cached base image. Runtime faults not associated with a request use correlation ID zero; invocation faults remain correlated error responses.
 
 The uploader queries Ping before the first upload on a serial connection and caches the advertised capabilities until the connection closes. The capability record is binary, and incomplete or unrecognized records are rejected. Compatibility uses the bytecode format in the image header and the explicitly advertised accepted versions, not the product build version. Missing or unrecognized capability responses are rejected.
 
 ## Ping capabilities
 
-| Field | Encoding |
-| --- | --- |
 Each field is encoded as tag u8, value length u16, then value bytes. Unknown tags are skipped, and duplicate known tags are rejected.
 
 | Tag | Field | Value encoding | Required |

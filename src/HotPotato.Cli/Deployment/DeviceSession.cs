@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO.Pipes;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading.Channels;
 
 namespace HotPotato.Cli.Deployment;
 
@@ -10,18 +11,24 @@ internal sealed class DeviceSession : IDisposable
 	private readonly string port;
 	private readonly string pipeName;
 	private readonly bool trace;
-	private readonly Lock gate = new();
+	private readonly Guid origin = Guid.NewGuid();
+	private readonly Channel<SessionRequest> queue = Channel.CreateUnbounded<SessionRequest>(new UnboundedChannelOptions { SingleReader = true, });
 	private readonly CancellationTokenSource stop = new();
 	private NamedPipeServerStream? server;
 	private SerialDeployment? serial;
 	private Task? listener;
+	private Task? worker;
+	private DeviceNotifications? notifications;
+	private readonly Task? subscription;
 
-	public DeviceSession(string port, bool trace)
+	public DeviceSession(string port, bool trace, bool watch = false)
 	{
 		this.port = port;
 		this.trace = trace;
 		pipeName = PipeName(port);
 		_ = TryOwn();
+		if (watch)
+			subscription = DeviceNotifications.Subscribe(pipeName + ".events", origin, message => CliFeedback.Trace("←", message, "yellow"), stop.Token);
 	}
 
 	public static NamedPipeServerStream ReserveExclusive(string port)
@@ -45,12 +52,12 @@ internal sealed class DeviceSession : IDisposable
 		var timeout = Stopwatch.StartNew();
 		while (serial is null)
 		{
-			using var client = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+			using var client = new NamedPipeClientStream(".", pipeName + ".requests", PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
 			try
 			{
 				client.Connect(100);
 				if (DeviceSessionWire.WaitReady(client))
-					return DeviceSessionWire.Call(client, operation, payload, trace);
+					return DeviceSessionWire.Call(client, operation, payload, trace, origin);
 			}
 			catch (TimeoutException) when (!client.IsConnected)
 			{
@@ -64,7 +71,7 @@ internal sealed class DeviceSession : IDisposable
 				throw new IOException($"Device {port} is busy.");
 		}
 
-		return ExecuteOwned(operation, payload, trace ? CliFeedback.Trace : null);
+		return ExecuteOwned(origin, operation, payload, trace ? CliFeedback.Trace : null).GetAwaiter().GetResult();
 	}
 
 	private bool TryOwn()
@@ -81,8 +88,10 @@ internal sealed class DeviceSession : IDisposable
 
 		try
 		{
-			serial = new(port);
+			serial = new(port, OnNotification);
+			notifications = new(pipeName + ".events");
 			server = reservation;
+			worker = Task.Run(ProcessQueue);
 			listener = Task.Run(Listen);
 
 			return true;
@@ -96,42 +105,87 @@ internal sealed class DeviceSession : IDisposable
 
 	private async Task Listen()
 	{
-		var pipe = server!;
-		while (!stop.IsCancellationRequested)
+		var sessions = new List<Task>();
+		try
+		{
+			while (!stop.IsCancellationRequested)
+			{
+				var pipe = new NamedPipeServerStream(pipeName + ".requests", PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+				try
+				{
+					await pipe.WaitForConnectionAsync(stop.Token);
+				}
+				catch
+				{
+					await pipe.DisposeAsync();
+					throw;
+				}
+
+				sessions.RemoveAll(task => task.IsCompleted);
+				sessions.Add(Serve(pipe));
+			}
+		}
+		catch (OperationCanceledException) when (stop.IsCancellationRequested)
+		{
+		}
+		finally
+		{
+			await Task.WhenAll(sessions);
+		}
+	}
+
+	private async Task Serve(NamedPipeServerStream pipe)
+	{
+		await using (pipe)
 		{
 			try
 			{
-				await pipe.WaitForConnectionAsync(stop.Token);
-				await DeviceSessionWire.Serve(pipe, (operation, payload, emit) => ExecuteOwned(operation, payload, emit), trace);
-			}
-			catch (OperationCanceledException) when (stop.IsCancellationRequested)
-			{
-				break;
+				await DeviceSessionWire.Serve(pipe, ExecuteOwned);
 			}
 			catch (IOException)
 			{
-				// The local caller disconnected.
-			}
-			finally
-			{
-				if (pipe.IsConnected)
-					pipe.Disconnect();
 			}
 		}
 	}
 
-	private string ExecuteOwned(byte operation, byte[] payload, Action<string, string, string, long?>? emit)
+	private Task<string> ExecuteOwned(Guid sender, byte operation, byte[] payload, Action<string, string, string, long?>? emit)
 	{
-		lock (gate)
+		var completion = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+		if (!queue.Writer.TryWrite(new(sender, operation, payload, emit, completion)))
+			throw new IOException("Device connection is closed.");
+
+		return completion.Task;
+	}
+
+	private async Task ProcessQueue()
+	{
+		await foreach (var request in queue.Reader.ReadAllAsync())
 		{
-			return operation switch
+			try
 			{
-				1 or 3 => serial!.Upload(payload, operation == 3, emit),
-				2 => serial!.Request(2, payload, emit),
-				_ => throw new IOException("Unknown session operation."),
-			};
+				if (!serial!.Healthy)
+				{
+					serial.Dispose();
+					serial = new(port, OnNotification);
+				}
+
+				var result = request.Operation switch
+				{
+					1 or 3 => serial.Upload(request.Payload, request.Operation == 3, request.Trace, hash => notifications?.Publish($"ApplicationChanged: {ProtocolTrace.Fingerprint(hash)}", request.Origin)),
+					2 => serial.Request(2, request.Payload, request.Trace),
+					_ => throw new IOException("Unknown session operation."),
+				};
+				_ = request.Completion.TrySetResult(result);
+			}
+			catch (Exception exception)
+			{
+				_ = request.Completion.TrySetException(exception);
+			}
 		}
 	}
+
+	private void OnNotification(DeploymentFrame frame) =>
+		notifications?.Publish(ProtocolTrace.Notification(frame));
 
 	private static string PipeName(string port)
 	{
@@ -149,10 +203,14 @@ internal sealed class DeviceSession : IDisposable
 		try
 		{
 			listener?.GetAwaiter().GetResult();
+			subscription?.GetAwaiter().GetResult();
+			queue.Writer.TryComplete();
+			worker?.GetAwaiter().GetResult();
 		}
 		finally
 		{
 			serial?.Dispose();
+			notifications?.Dispose();
 			server?.Dispose();
 			stop.Dispose();
 		}

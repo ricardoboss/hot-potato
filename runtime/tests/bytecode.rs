@@ -65,10 +65,11 @@ fn deployed_image_replacement_is_atomic() {
 fn checksummed_frames() {
 	use hotpotato_vm::deployment::{FrameHeader, MAX_PAYLOAD, UPLOAD};
 
-	let header = FrameHeader::new(UPLOAD, b"123456789");
+	let header = FrameHeader::new(UPLOAD, 42, b"123456789");
 	let bytes = header.encode();
-	assert_eq!(&bytes[9..], &0xcbf43926u32.to_le_bytes());
+	assert_eq!(&bytes[9..13], &0xcbf43926u32.to_le_bytes());
 	let decoded = FrameHeader::decode(&bytes).unwrap();
+	assert_eq!(decoded.correlation_id, 42);
 	assert!(decoded.verify(b"123456789"));
 	assert!(!decoded.verify(b"123456788"));
 	assert!(!decoded.verify(b"12345678"));

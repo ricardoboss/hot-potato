@@ -27,7 +27,10 @@ fn literal(bytes: &[u8]) -> Vec<u8> {
 #[test]
 fn patch_is_atomic_and_rejects_wrong_base_or_result() {
 	let mut deployment = Deployment::default();
-	deployment.handle(UPLOAD, IMAGE.to_vec()).unwrap();
+	assert_eq!(
+		deployment.handle(UPLOAD, IMAGE.to_vec()).unwrap(),
+		Sha256::digest(IMAGE).as_slice()
+	);
 	let mut changed = IMAGE;
 	changed[22] = 9;
 	let delta = patch(
@@ -55,7 +58,10 @@ fn patch_is_atomic_and_rejects_wrong_base_or_result() {
 	assert!(deployment.handle(PATCH, invalid).is_err());
 	assert_eq!(deployment.handle(INVOKE, b"F".to_vec()).unwrap(), b"42");
 
-	deployment.handle(PATCH, delta.clone()).unwrap();
+	assert_eq!(
+		deployment.handle(PATCH, delta.clone()).unwrap(),
+		Sha256::digest(changed).as_slice()
+	);
 	assert_eq!(deployment.handle(INVOKE, b"F".to_vec()).unwrap(), b"9");
 	assert_eq!(
 		deployment.handle(PATCH, delta).unwrap_err().status(),
@@ -66,7 +72,10 @@ fn patch_is_atomic_and_rejects_wrong_base_or_result() {
 #[test]
 fn patch_can_grow_and_shrink_image() {
 	let mut deployment = Deployment::default();
-	deployment.handle(UPLOAD, IMAGE.to_vec()).unwrap();
+	assert_eq!(
+		deployment.handle(UPLOAD, IMAGE.to_vec()).unwrap(),
+		Sha256::digest(IMAGE).as_slice()
+	);
 	let mut grown = IMAGE.to_vec();
 	grown[6] = 2;
 	let mut second = IMAGE[8..].to_vec();

@@ -71,7 +71,7 @@ internal static class WatchCommand
 					var status = InspectionCommand.RunCompilation(file, source, program =>
 					{
 						var bytes = BytecodeEmitter.Emit(program).Bytes;
-						deployment ??= new(port, trace);
+						deployment ??= new(port, trace, watch: true);
 						CliFeedback.Success($"{deployment.Upload(bytes, full)} ({stopwatch.ElapsedMilliseconds} ms compile + upload)");
 						if (function is not null)
 						{

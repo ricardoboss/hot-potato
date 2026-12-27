@@ -14,6 +14,7 @@ Hot Potato is an experimental toolchain. The syntax baseline is broader than the
 | Host bytecode VM and classic ESP32 VM | Tested on PC and physical ESP32 |
 | Browser-only playground | C# compiler and Rust VM run in WebAssembly |
 | Complete RAM image upload and named invocation over USB | Implemented and tested on hardware |
+| Shared host queue, correlated USB responses and live deployment notifications | Implemented; autonomous application events not implemented yet |
 | Float, character, string execution | Not implemented yet |
 | Classes, structs, arrays, lists, enums, optional and Result value semantics | Grammar/design fixtures |
 | Generics, lambdas, native libraries and effect/borrow checking | Grammar/design fixtures; implementation incomplete |

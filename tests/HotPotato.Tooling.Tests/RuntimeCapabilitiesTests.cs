@@ -30,7 +30,7 @@ public sealed class RuntimeCapabilitiesTests
 	[Test]
 	public void RejectsUnstructuredOrIncompleteCapabilities()
 	{
-		Assert.That(() => RuntimeCapabilities.Decode("Hot Potato test; bytecode v1; patch v1; max image 32768 bytes"u8.ToArray()), Throws.TypeOf<IOException>());
+		Assert.That(() => RuntimeCapabilities.Decode([.."Hot Potato test; bytecode v1; patch v1; max image 32768 bytes"u8]), Throws.TypeOf<IOException>());
 
 		var valid = Payload("test", [1], 1, 32768);
 		for (var length = 0; length < valid.Length; length++)
