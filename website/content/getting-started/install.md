@@ -1,59 +1,36 @@
 ---
 title: Install Hot Potato
-description: Build the CLI and portable VM from source.
+description: Install the CLI, SDK and local runtime to start writing Hot Potato programs.
 ---
 
-Hot Potato is a statically typed language and toolchain for programming microcontrollers with a fast edit–build–upload cycle. The host compiler produces a compact bytecode image that runs on a resident VM.
+Hot Potato runs on your computer as well as on embedded devices. You only need the Hot Potato toolchain to start writing and running programs.
 
 ## Prerequisites
 
-- A checkout of the Hot Potato repository.
-- [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0) and a Java runtime accessible as `java` to build the compiler.
-- [Rust and Cargo](https://rustup.rs/) to build the portable VM.
-- For device development, a USB-connected ESP32 and the ESP Rust toolchain.
+- A computer and a text editor of your choice.
+- An optional supported embedded device and USB data cable, if you want to run code on hardware.
 
-The host tools have been verified on Windows x64. The VM core is portable; other platforms should build from source and run the test suites before relying on them.
+You do not need .NET, Java, Rust, Cargo, ESP-IDF or a connected device to develop Hot Potato applications.
 
-## Build the tools
+## Install the toolchain
 
-From the repository root:
+The planned distribution provides an installer or setup script that installs:
 
-```sh
-dotnet build -c Release
-cargo build --manifest-path runtime/Cargo.toml --release
-```
+- The Hot Potato CLI and compiler.
+- The Hot Potato SDK, including standard libraries and target definitions.
+- The local virtual machine, so you can run programs without hardware.
+- The tools and runtime images needed to prepare supported embedded devices.
 
-The first .NET build downloads the pinned ANTLR generator. Later builds reuse generated code unless input files change.
+The installer makes the command-line tools available on your PATH. Open a terminal and check the installation:
 
 ```sh
-dotnet run --project src/HotPotato.Cli -c Release -- --help
-```
-
-## Publish a fast-starting CLI
-
-On Windows x64, with the Native AOT prerequisites installed:
-
-```powershell
-dotnet publish src/HotPotato.Cli -c Release -r win-x64 -p:PublishAot=true
-```
-
-The executable is in `src/HotPotato.Cli/bin/Release/net11.0/win-x64/publish/hotpotato.exe`. Add that directory to your PATH, or use its full path. The rest of the guides use `hotpotato` as shorthand. If not on PATH, replace it with `dotnet run --project src/HotPotato.Cli -c Release --` from the repository root.
-
-The host VM executable is `runtime/target/release/hotpotato-vm.exe` (omit the extension on Unix). Add its directory to PATH as well.
-
-
-In PowerShell, from the repository root, add both executables to the current terminal session without changing your system PATH:
-
-```powershell
-$env:Path = "$PWD\src\HotPotato.Cli\bin\Release\net11.0\win-x64\publish;$PWD\runtime\target\release;$env:Path"
 hotpotato --help
 ```
 
-## Verify the setup
+:::note
+The packaged installer is planned, not available yet. To try the toolchain before its release, use the [browser playground](/playground/) or [build Hot Potato from source](/reference/build-from-source/).
+:::
 
-```sh
-dotnet test -c Release
-cargo test --manifest-path runtime/Cargo.toml --release --locked
-```
+## Choose where to run
 
-Continue with [your first program](/getting-started/first-program/).
+Start on your computer with [your first program](/getting-started/first-program/). When you are ready for hardware, [prepare an embedded device](/getting-started/device/). The language and VM core are the same in both environments.

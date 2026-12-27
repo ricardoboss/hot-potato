@@ -9,6 +9,6 @@ internal static class Navigation
 		new("Language", ["language/tour", "language/numbers", "language/types", "language/ownership", "language/generics-errors", "language/effects", "language/style",]),
 		new("Tools", ["tools/cli", "playground",]),
 		new("Architecture", ["architecture/compiler", "architecture/runtime", "architecture/deployment",]),
-		new("Reference", ["reference/status",]),
+		new("Reference", ["reference/status", "reference/build-from-source",]),
 	];
 }
