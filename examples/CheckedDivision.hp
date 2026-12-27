@@ -1,0 +1,29 @@
+public enum DivideError {
+    DivisionByZero
+}
+
+[Pure]
+[NoAlloc]
+public Result<u32, DivideError> Divide(u32 numerator, u32 denominator) {
+    if (denominator == 0) {
+        return Error(DivideError.DivisionByZero);
+    }
+
+    return Ok(numerator / denominator);
+}
+
+[Pure]
+[NoAlloc]
+public Result<u32, DivideError> DivideTwice(u32 numerator, u32 first, u32 second) {
+    var intermediate = try Divide(numerator, first);
+    return Divide(intermediate, second);
+}
+
+[Pure]
+[NoAlloc]
+public u32 OrZero(Result<u32, DivideError> result) {
+    return match result {
+        Ok(value) => value,
+        Error(_) => 0
+    };
+}

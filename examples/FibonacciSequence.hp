@@ -1,0 +1,22 @@
+public struct FibonacciSequence {
+    u64 previous = 0;
+    u64 current = 1;
+
+    public u64 Next() {
+        var value = previous;
+        previous = current;
+        current = value + current;
+        return value;
+    }
+}
+
+public u64[10] FirstTen() {
+    var sequence = new FibonacciSequence();
+    u64[10] values;
+
+    for (u32 i = 0; i < 10; i += 1) {
+        values[i] = sequence.Next();
+    }
+
+    return values;
+}

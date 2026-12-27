@@ -38,6 +38,10 @@ The tracks have separate decisions and validation criteria; cross-cutting guaran
 - Native library ABI and versioning, and the precise development/production deployment target.
 - How state survives deep sleep or power loss (distinct from hot reload with the runtime awake).
 
+## Language examples
+
+See [example programs](examples) for small, runtime-independent language design exercises.
+
 ## Reference implementations
 
 - [ESP32forth](https://esp32forth.appspot.com/) — on-device interactive language.
