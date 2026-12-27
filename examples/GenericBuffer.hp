@@ -1,0 +1,23 @@
+public struct Buffer<T, const u32 N> {
+    public T[N] Data { get; init; }
+}
+
+// The spelling of built-in generic constraints is provisional.
+[Pure, NoAlloc]
+public T? TryAt<T, const u32 N>(borrow T[N] data, u32 index)
+    where T : copyable {
+    if (index >= N) {
+        return null;
+    }
+
+    return data[index];
+}
+
+[Pure, NoAlloc]
+public u8? ReadBuffer(u32 index) {
+    var buffer = new Buffer<u8, 4> {
+        Data = [10, 20, 30, 40]
+    };
+
+    return TryAt<u8, 4>(buffer.Data, index);
+}

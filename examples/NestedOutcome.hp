@@ -1,0 +1,27 @@
+public enum LookupFailure {
+    Unavailable
+}
+
+[Pure, NoAlloc]
+public Result<u32?, LookupFailure> Lookup(bool connected, bool found) {
+    if (!connected) {
+        return Error(LookupFailure.Unavailable);
+    }
+
+    if (!found) {
+        return Ok(null);
+    }
+
+    return Ok(Some(12<u32>));
+}
+
+[Pure, NoAlloc]
+public i32 DescribeLookup(bool connected, bool found) {
+    var result = Lookup(connected, found);
+
+    return match result {
+        Ok(Some(value)) => (i32)value,
+        Ok(None) => 0,
+        Error(_) => -1
+    };
+}

@@ -1,0 +1,9 @@
+// Pure blink logic; no GPIO, clock, sleep or runtime dependency.
+[Pure, NoAlloc]
+public bool IsLedOn(u64 elapsedMs, { u64 periodMs = 1000 }) {
+    if (periodMs == 0) {
+        return false;
+    }
+
+    return elapsedMs % periodMs < periodMs / 2;
+}

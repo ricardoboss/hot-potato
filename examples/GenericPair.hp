@@ -1,0 +1,12 @@
+public struct Pair<TFirst, TSecond> {
+    public TFirst First { get; init; }
+    public TSecond Second { get; init; }
+}
+
+[Pure, NoAlloc]
+public Pair<i32, bool> MakePair() {
+    return new Pair<i32, bool> {
+        First = 42,
+        Second = true
+    };
+}

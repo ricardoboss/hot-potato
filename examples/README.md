@@ -11,6 +11,25 @@ These are provisional source-language examples for paper validation, not executa
 | [Checked division](CheckedDivision.hp) | [Rust By Example: Result](https://doc.rust-lang.org/rust-by-example/std/result.html) | Divide(10, 2) = Ok(5); Divide(10, 0) = Error(DivisionByZero). DivideTwice(100, 2, 5) = Ok(10); failures propagate using try. |
 | [Square root](SquareRoot.hp) | [Go Tour: loops and functions](https://go.dev/tour/flowcontrol/8) | SquareRoot(0) = 0; SquareRoot(4) is 2; SquareRoot(2) approximates 1.41421356. Named iteration count can be overridden. |
 
+| [Generic pair](GenericPair.hp) | [The Rust Book: generic data types](https://doc.rust-lang.org/book/ch10-01-syntax.html) | MakePair creates an inline pair containing 42 and true. |
+| [Generic fixed buffer](GenericBuffer.hp) | [Rust By Example: arrays and slices](https://doc.rust-lang.org/rust-by-example/primitives/array.html) | ReadBuffer(2) returns Some(30); ReadBuffer(4) returns None. Type and length specialize at compile time. |
+| [Generic owner](GenericOwner.hp) | [Rust By Example: ownership and moves](https://doc.rust-lang.org/stable/rust-by-example/scope/move.html), [C# object initializers](https://learn.microsoft.com/en-us/dotnet/csharp/programming-guide/classes-and-structs/object-and-collection-initializers) | ReadCounter returns 7. A generic class stores an explicitly moved owner; the original variable is no longer available. |
+| [Generic callback](GenericCallback.hp) | [C# delegates and lambdas](https://learn.microsoft.com/en-us/dotnet/csharp/fundamentals/types/delegates-lambdas) | ApplyBoth returns 15; callables carry no state and must satisfy the effect contract. Callable spelling is provisional. |
+| [Nested outcome](NestedOutcome.hp) | [The Rust Book: generic enums](https://doc.rust-lang.org/book/ch10-01-syntax.html) | DescribeLookup(false, false) = -1; (true, false) = 0; (true, true) = 12. |
+| [First word](FirstWord.hp) | [The Rust Book: the slice type](https://doc.rust-lang.org/book/ch04-03-slices.html) | FirstWord("hello world") borrows "hello" without allocating; a string with no spaces yields a full-string slice. |
+
+## Embedded tutorial adaptations
+
+These examples isolate the application logic and accept timing or sensor values as inputs. Real pin access, event registration, timers and device lifetimes remain runtime/native-library design work.
+
+| Example | Tutorial inspiration | Expected behavior |
+|---|---|---|
+| [Blink](embedded/Blink.hp) | [Arduino Blink Without Delay](https://docs.arduino.cc/built-in-examples/digital/BlinkWithoutDelay/), [Raspberry Pi Pico examples](https://github.com/raspberrypi/pico-examples) | With default period, LED is on at 0 ms, off at 500 ms, on at 1000 ms. No blocking. |
+| [Debounce](embedded/Debounce.hp) | [Arduino Debounce](https://docs.arduino.cc/built-in-examples/digital/Debounce) | A new sampled input must stay stable for the configured interval before the output changes. |
+| [Analog scaling](embedded/AnalogScale.hp) | [Arduino built-in examples](https://docs.arduino.cc/built-in-examples/) | ScaleSample(0) = Ok(0); ScaleSample(4095) = Ok(255); ScaleSample(4096) = Error(InvalidRange). |
+
+The [ESP-IDF GPIO example](https://github.com/espressif/esp-idf/tree/master/examples/peripherals/gpio/generic_gpio), [ESP-IDF peripheral examples](https://github.com/espressif/esp-idf/tree/master/examples/peripherals), and Raspberry Pi Pico SDK example catalog provide reference scenarios for the runtime/HAL phase: GPIO edges, timers, PWM, ADC, I2C/SPI, storage and power management. These are not chosen hardware bindings.
+
 The examples are independent adaptations of familiar exercises, not copies of tutorial source code. Each exposes functions with meaningful return values instead of assuming a console, main function, or device-specific runtime entry point.
 
 ## Design review observations
@@ -18,5 +37,5 @@ The examples are independent adaptations of familiar exercises, not copies of tu
 - The typed literal form and contextual typing make numeric widths visible without constructor-style syntax.
 - Fibonacci exposes the checked overflow contract, the benefit of compile-time evaluation, and why explicit state is useful without closures.
 - A fixed array needs complete initialization; recursively defaultable numeric elements satisfy that rule. A list uses explicit construction and length/capacity semantics.
-- The generic list API names (Add and indexing), exact string interpolation notation, string literal ownership/promotion, contextual enum construction, wildcard pattern spelling, and test harness naming are illustrative and still need specification.
+- Generic constraint names, explicit borrow of otherwise copyable arrays, the callable type notation, optional injection/pattern names, the generic list API names (Add and indexing), exact string interpolation notation, string literal ownership/promotion, contextual enum construction, wildcard pattern spelling, and test harness naming are illustrative and still need specification.
 - The examples deliberately avoid native calls and hidden global mutable state. They can become positive fixtures for a future compiler, paired with negative fixtures for invalid casts, unused returns, moved owners, and illegal borrows.

@@ -1,0 +1,23 @@
+public class Counter {
+    public i32 Value { get; init; }
+}
+
+public class Box<T> where T : class {
+    public T Value { get; init; }
+}
+
+[Pure]
+public Box<T> BoxObject<T>(move T value) where T : class {
+    return new Box<T> {
+        Value = move value
+    };
+}
+
+[Pure]
+public i32 ReadCounter() {
+    var counter = new Counter { Value = 7 };
+    var box = BoxObject(move counter);
+
+    // counter is unavailable after the ownership transfer.
+    return box.Value.Value;
+}

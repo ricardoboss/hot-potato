@@ -1,0 +1,14 @@
+public enum ScaleError {
+    InvalidRange
+}
+
+// Convert a bounded sample into an 8-bit intensity without float arithmetic.
+[Pure, NoAlloc]
+public Result<u8, ScaleError> ScaleSample(u16 sample, { u16 maximum = 4095 }) {
+    if (maximum == 0 || sample > maximum) {
+        return Error(ScaleError.InvalidRange);
+    }
+
+    var scaled = (u32)sample * 255 / maximum;
+    return Ok((u8)scaled);
+}
