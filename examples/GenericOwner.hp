@@ -2,12 +2,12 @@ public class Counter {
     public i32 Value { get; init; }
 }
 
-public class Box<T> where T : class {
+public class Box<T: class> {
     public T Value { get; init; }
 }
 
 [Pure]
-public Box<T> BoxObject<T>(move T value) where T : class {
+public Box<T> BoxObject<T: class>(move T value) {
     return new Box<T> {
         Value = move value
     };

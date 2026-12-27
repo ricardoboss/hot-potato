@@ -1,11 +1,10 @@
-public struct Buffer<T, const u32 N> {
+public struct Buffer<T, N: const u32> {
     public T[N] Data { get; init; }
 }
 
 // The spelling of built-in generic constraints is provisional.
 [Pure, NoAlloc]
-public T? TryAt<T, const u32 N>(borrow T[N] data, u32 index)
-    where T : copyable {
+public T? TryAt<T: copyable, N: const u32>(borrow T[N] data, u32 index) {
     if (index >= N) {
         return null;
     }
