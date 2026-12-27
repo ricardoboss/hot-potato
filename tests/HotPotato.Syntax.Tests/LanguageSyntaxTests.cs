@@ -12,7 +12,7 @@ public sealed class LanguageSyntaxTests
     [TestCase("i32 Read(Result<i32?, ErrorType> result) { return match result { Ok(Some(value)) => value, Ok(None) => 0, Error(_) => -1, }; }")]
     [TestCase("i32 Read(Result<i32, ErrorType> result) { return match move result { Ok(value) => value, Error(error) => return 0, }; }")]
     [TestCase("class Screen { i32 width; public Screen(i32 width) { this.width = width; } public i32 Width { get { return width; } } }")]
-    [TestCase("struct Pair<T: copyable> { public T First { get; init; } public T Second { get; init; } }")]
+    [TestCase("struct Pair<T> where T: copyable { public T First { get; init; } public T Second { get; init; } }")]
     [TestCase("i32 F(i32 arg, { i32 offset, i32 scale = 2, },) { return G(arg, scale: scale, offset: offset,); }")]
     [TestCase("[Pure, NoAlloc,] u8 F() { return <u8>0xff; }")]
     [TestCase("bool Space(u8 value) { return value == ' '; }")]

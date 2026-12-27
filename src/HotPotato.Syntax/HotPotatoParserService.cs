@@ -24,7 +24,10 @@ public sealed class HotPotatoParserService
         parser.AddErrorListener(new SyntaxErrorListener(source, diagnostics));
         var root = parser.compilationUnit();
         var builder = new SyntaxTreeBuilder(source, parser);
-        return new ParseResult(source, builder.Build(root), tokens, diagnostics.ToArray());
+        var tree = builder.Build(root);
+        if (diagnostics.Count == 0)
+            GenericConstraintValidator.Validate(tree, diagnostics);
+        return new ParseResult(source, tree, tokens, diagnostics.ToArray());
     }
 
     private static (CommonTokenStream Stream, SyntaxToken[] Tokens) Lex(SourceText source, List<SyntaxDiagnostic> diagnostics)

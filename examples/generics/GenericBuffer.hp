@@ -1,10 +1,15 @@
-public struct Buffer<T, N: const u32> {
+public struct Buffer<T, N>
+    where N: const u32
+{
     public T[N] Data { get; init; }
 }
 
 // A copyable element can be returned without transferring ownership.
 [Pure, NoAlloc]
-public T? TryAt<T: copyable, N: const u32>(borrow T[N] data, u32 index) {
+public T? TryAt<T, N>(borrow T[N] data, u32 index)
+    where T: copyable
+    where N: const u32
+{
     if (index >= N) {
         return null;
     }

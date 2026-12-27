@@ -9,12 +9,12 @@ attributeList : '[' qualifiedName (',' qualifiedName)* ','? ']' ;
 qualifiedName : Identifier ('.' Identifier)* ;
 
 typeDeclaration
-    : ('class' | 'struct') Identifier genericParameters? '{' memberDeclaration* '}'
-    | 'enum' Identifier genericParameters? (':' numericType)? '{' enumCaseList? '}'
+    : ('class' | 'struct') Identifier (genericParameters genericConstraintClause*)? '{' memberDeclaration* '}'
+    | 'enum' Identifier genericParameters? (':' numericType)? genericConstraintClause* '{' enumCaseList? '}'
     ;
 memberDeclaration : attributeList? visibility? 'static'? (functionDeclaration | constantDeclaration | propertyDeclaration | fieldDeclaration | constructorDeclaration) ;
 constantDeclaration : 'const' typeRef Identifier '=' expression ';' ;
-functionDeclaration : accessMode? typeRef Identifier genericParameters? '(' parameterList? ')' block ;
+functionDeclaration : accessMode? typeRef Identifier genericParameters? '(' parameterList? ')' genericConstraintClause* block ;
 constructorDeclaration : Identifier '(' parameterList? ')' block ;
 propertyDeclaration : typeRef Identifier '{' accessor+ '}' ('=' expression ';')? ;
 accessor : visibility? ('get' | 'set' | 'init') (';' | block) ;
@@ -23,12 +23,14 @@ enumCaseList : enumCase (',' enumCase)* ','? ;
 enumCase : attributeList? Identifier ('(' parameterList? ')' | '=' expression)? ;
 
 genericParameters : '<' genericParameter (',' genericParameter)* ','? '>' ;
-genericParameter : Identifier (':' ('const' numericType | typeConstraint))? ;
+genericParameter : Identifier ;
+genericConstraintClause : 'where' Identifier ':' ('const' integerType | typeConstraint (',' typeConstraint)* ','?) ;
 typeConstraint : 'copyable' | 'defaultable' | 'class' | 'struct' | 'enum' | 'integer' | 'floating' | 'numeric' ;
 genericArguments : '<' genericArgument (',' genericArgument)* ','? '>' ;
 genericArgument : typeRef | typedNumericLiteral | Number ;
 typeRef : (numericType | 'void' | 'bool' | 'string' | 'char' | qualifiedName genericArguments?) typeSuffix* ;
-numericType : 'i8' | 'i16' | 'i32' | 'i64' | 'u8' | 'u16' | 'u32' | 'u64' | 'f32' | 'f64' ;
+numericType : integerType | 'f32' | 'f64' ;
+integerType : 'i8' | 'i16' | 'i32' | 'i64' | 'u8' | 'u16' | 'u32' | 'u64' ;
 typeSuffix : '?' | '[' expression ']' ;
 accessMode : 'move' | 'mutable' | 'borrow' 'mutable'? ;
 parameterList : parameter (',' parameter)* (',' namedParameters)? ','? | namedParameters ','? ;

@@ -40,7 +40,7 @@ public static partial class SourceFormatter
                 indentation = Math.Max(0, indentation - 1);
 
             if (lineStart)
-                output.Append(' ', indentation * 4);
+                output.Append(' ', (indentation + (token.Text == "where" ? 1 : 0)) * 4);
             else if (previous is not null && TokenSpacing.NeedsSpace(previous, token, hints))
                 output.Append(' ');
 

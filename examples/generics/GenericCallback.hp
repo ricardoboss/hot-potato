@@ -1,6 +1,8 @@
 // Func syntax is a candidate for the not-yet-final callable type grammar.
 [Pure, NoAlloc]
-public T Apply<T: copyable>(T value, [Pure, NoAlloc] Func<T, T> transform) {
+public T Apply<T>(T value, [Pure, NoAlloc] Func<T, T> transform)
+    where T: copyable
+{
     return transform(value);
 }
 
