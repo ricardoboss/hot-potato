@@ -11,7 +11,7 @@ These features have parser coverage but are not yet supported by executable code
 
 Constraints follow the signature, one `where` clause per constrained parameter. Multiple requirements in one clause are comma-separated. A compile-time integer parameter can specify an array length.
 
-```csharp
+```hotpotato
 [Pure, NoAlloc]
 public T? TryAt<T, N>(borrow T[N] data, u32 index)
     where T: copyable
@@ -31,7 +31,7 @@ The element can be returned as a copy because of its constraint.
 
 Callable types place the return type before `Function`, followed by the parameter types. Parentheses are mandatory for lambda parameter lists, even for one parameter.
 
-```csharp
+```hotpotato
 [Pure, NoAlloc]
 public T Apply<T>(T value, [Pure, NoAlloc] T Function(T) transform)
     where T: copyable
@@ -44,7 +44,7 @@ Callables are designed to be stateless, with effect and ownership constraints vi
 
 ## Use typed results for recoverable problems
 
-```csharp
+```hotpotato
 public enum DivideError {
     DivisionByZero,
 }

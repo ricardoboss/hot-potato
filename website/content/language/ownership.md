@@ -11,7 +11,7 @@ Ownership and borrow checking are language design commitments, not implemented s
 
 Owned values have one owner. A `move` transfers that responsibility; the original owner may no longer be used.
 
-```csharp
+```hotpotato
 public class Counter {
     public i32 Value { get; init; }
 }

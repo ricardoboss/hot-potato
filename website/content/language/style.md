@@ -36,7 +36,7 @@ The first previews, the second fails when changes are required, and the third wr
 
 **DON'T** narrow implicitly or rely on overflow wrapping.
 
-```csharp
+```hotpotato
 u64 elapsed = 1000;
 var half = elapsed / 2;
 ```

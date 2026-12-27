@@ -36,7 +36,7 @@ Nested generic closing brackets can be adjacent; a shift operator must have adja
 
 ## Mutations and blocks
 
-```csharp
+```hotpotato
 for (u32 i = 0; i < 10; i++) {
     // Loop body.
 }

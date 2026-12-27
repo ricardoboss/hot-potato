@@ -11,7 +11,7 @@ These examples are language and API design fixtures. Native bindings, typed Resu
 
 Open `examples/embedded/Blink.hp`. Pure logic determines whether an LED should be on from the elapsed time. The native wrapper gets time from the runtime and passes the result to the GPIO driver.
 
-```csharp
+```hotpotato
 [Pure, NoAlloc]
 public bool IsLedOn(u64 elapsedMs, { u64 periodMs = 1000 }) {
     if (periodMs == 0) {

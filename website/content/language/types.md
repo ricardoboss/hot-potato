@@ -11,7 +11,7 @@ This page describes accepted language design. Structured values and text current
 
 A struct is an inline value type. A class owns a separately allocated instance; copies and moves have different ownership semantics.
 
-```csharp
+```hotpotato
 public struct Pair<TFirst, TSecond> {
     public TFirst First { get; init; }
     public TSecond Second { get; init; }
