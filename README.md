@@ -13,6 +13,23 @@ A live-programmable embedded runtime, compiler, and development workflow for a m
 
 Initial target: LILYGO T5 V2.4 Q299-A with DEPG0213BN black/white e-paper panel (250 × 122 landscape), ESP32-D0WD-V3 revision 3.1, and microSD slot. Resource and power budgets must be measured on the target hardware.
 
+## Building the syntax toolchain
+
+Install the .NET 11 SDK and a Java runtime accessible as `java`. From the repository root:
+
+```sh
+dotnet build
+dotnet test
+```
+
+The first build downloads the pinned ANTLR generator into the grammar project's ignored intermediate directory and generates C# source. Later builds regenerate only when the grammar, generator, or generation configuration changes. Generator and runtime versions are controlled together in `Directory.Build.props`.
+
+- `src/HotPotato.Grammar`: declarative ANTLR grammar and automatically generated code.
+- `src/HotPotato.Syntax`: source spans, tokens, diagnostics, parse service and grammar-level syntax tree independent of generated ANTLR types.
+- `tests/HotPotato.Syntax.Tests`: tests discovering every `.hp` example, plus diagnostic and malformed-syntax tests.
+
+The grammar covers the existing examples, not the entire final language. Interpolated strings are temporarily opaque tokens; full interpolation, Unicode character validation, detailed operator/cast disambiguation, semantic AST lowering, type/ownership/effect checking, CLI inspection and the runtime are later slices. Successful parsing is not successful compilation or execution.
+
 ## Architecture decisions
 
 See [architecture decision records](docs/adr).

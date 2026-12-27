@@ -1,6 +1,6 @@
 # Hot Potato language examples
 
-These are provisional source-language examples for paper validation, not executable programs yet. The compiler, host test runner, standard library and runtime entry points are not implemented. The file extension and illustrative library APIs are not final decisions. Expected results describe the intended behavior, not test runs.
+These are provisional source-language examples, now exercised by the syntax parser test suite, not executable programs yet. Semantic analysis, bytecode compilation, standard library and runtime entry points are not implemented. The file extension and illustrative library APIs are not final decisions. Expected results describe the intended behavior, not test runs.
 
 | Example | Tutorial inspiration | Expected behavior |
 |---|---|---|

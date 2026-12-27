@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <NoWarn>$(NoWarn);CS3021</NoWarn>
+    <AntlrDirectory>$(MSBuildProjectDirectory)/obj/antlr/$(AntlrVersion)</AntlrDirectory>
+    <AntlrJar>$(AntlrDirectory)/antlr-$(AntlrVersion)-complete.jar</AntlrJar>
+    <AntlrOutput>$(AntlrDirectory)/generated</AntlrOutput>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Antlr4.Runtime.Standard" Version="$(AntlrVersion)" />
+    <AntlrGrammar Include="HotPotato.g4" />
+  </ItemGroup>
+  <Target Name="DownloadAntlr" Condition="!Exists('$(AntlrJar)')">
+    <MakeDir Directories="$(AntlrDirectory)" />
+    <Message Text="Downloading ANTLR $(AntlrVersion)" Importance="high" />
+    <DownloadFile SourceUrl="https://www.antlr.org/download/antlr-$(AntlrVersion)-complete.jar"
+                  DestinationFolder="$(AntlrDirectory)"
+                  DestinationFileName="antlr-$(AntlrVersion)-complete.jar" />
+  </Target>
+  <Target Name="GenerateAntlr" DependsOnTargets="DownloadAntlr"
+          Inputs="@(AntlrGrammar);$(AntlrJar);$(MSBuildProjectFullPath);$(MSBuildThisFileDirectory)../../Directory.Build.props"
+          Outputs="$(AntlrOutput)/HotPotatoLexer.cs;$(AntlrOutput)/HotPotatoParser.cs;$(AntlrOutput)/HotPotatoBaseVisitor.cs;$(AntlrOutput)/HotPotatoVisitor.cs">
+    <MakeDir Directories="$(AntlrOutput)" />
+    <Message Text="Generating Hot Potato lexer and parser" Importance="high" />
+    <Exec Command="java -jar &quot;$(AntlrJar)&quot; -Dlanguage=CSharp -visitor -no-listener -package HotPotato.Grammar -Xexact-output-dir -o &quot;$(AntlrOutput)&quot; &quot;%(AntlrGrammar.FullPath)&quot;" />
+  </Target>
+  <Target Name="IncludeGeneratedAntlr" BeforeTargets="CoreCompile" DependsOnTargets="GenerateAntlr">
+    <ItemGroup>
+      <Compile Include="$(AntlrOutput)/*.cs" />
+    </ItemGroup>
+  </Target>
+</Project>

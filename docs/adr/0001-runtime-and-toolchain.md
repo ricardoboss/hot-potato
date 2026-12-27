@@ -17,7 +17,7 @@ Existing native builds require repeated firmware compilation and flashing. A nat
 - Keep expensive hardware and system operations native, including graphics/display and networking.
 - Favor fast feedback, bounded resource use and energy efficiency over maximal generality.
 - Implement the resident runtime in minimal C++ for native ESP-IDF and library interoperability.
-- Implement the host-side compiler and developer tooling in C#/.NET.
+- Implement the host-side compiler and developer tooling in C# on .NET 11, using the latest stable C# language features.
 - Developer diagnostics should identify precise source locations and present the relevant highlighted code, a clear explanation, and related locations or actionable guidance where appropriate. Preserve source-to-bytecode mapping so device faults can be diagnosed against the original application source; the mapping format and storage location remain open.
 
 ## Host tooling reference

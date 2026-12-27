@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../HotPotato.Grammar/HotPotato.Grammar.csproj" />
+  </ItemGroup>
+</Project>

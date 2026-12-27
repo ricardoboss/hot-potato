@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/HotPotato.Grammar/HotPotato.Grammar.csproj" />
+    <Project Path="src/HotPotato.Syntax/HotPotato.Syntax.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/HotPotato.Syntax.Tests/HotPotato.Syntax.Tests.csproj" />
+  </Folder>
+</Solution>

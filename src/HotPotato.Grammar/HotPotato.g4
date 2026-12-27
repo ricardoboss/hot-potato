@@ -1,0 +1,111 @@
+grammar HotPotato;
+
+// The first syntax slice. Ownership, effects, and types are checked later.
+compilationUnit : importDeclaration* topLevelDeclaration* EOF ;
+importDeclaration : 'import' qualifiedName ';' ;
+topLevelDeclaration : attributeList? visibility? (typeDeclaration | functionDeclaration | constantDeclaration) ;
+visibility : 'public' | 'internal' ;
+attributeList : '[' qualifiedName (',' qualifiedName)* ','? ']' ;
+qualifiedName : Identifier ('.' Identifier)* ;
+
+typeDeclaration
+    : ('class' | 'struct') Identifier genericParameters? '{' memberDeclaration* '}'
+    | 'enum' Identifier genericParameters? (':' numericType)? '{' enumCaseList? '}'
+    ;
+memberDeclaration : attributeList? visibility? 'static'? (functionDeclaration | constantDeclaration | propertyDeclaration | fieldDeclaration | constructorDeclaration) ;
+constantDeclaration : 'const' typeRef Identifier '=' expression ';' ;
+functionDeclaration : accessMode? typeRef Identifier genericParameters? '(' parameterList? ')' block ;
+constructorDeclaration : Identifier '(' parameterList? ')' block ;
+propertyDeclaration : typeRef Identifier '{' accessor+ '}' ('=' expression ';')? ;
+accessor : visibility? ('get' | 'set' | 'init') (';' | block) ;
+fieldDeclaration : typeRef Identifier ('=' expression)? ';' ;
+enumCaseList : enumCase (',' enumCase)* ','? ;
+enumCase : attributeList? Identifier ('(' parameterList? ')' | '=' expression)? ;
+
+genericParameters : '<' genericParameter (',' genericParameter)* ','? '>' ;
+genericParameter : Identifier (':' ('const' numericType | typeConstraint))? ;
+typeConstraint : 'copyable' | 'defaultable' | 'class' | 'struct' | 'enum' | 'integer' | 'floating' | 'numeric' ;
+genericArguments : '<' genericArgument (',' genericArgument)* ','? '>' ;
+genericArgument : typeRef | typedNumericLiteral | Number ;
+typeRef : (numericType | 'void' | 'bool' | 'string' | 'char' | qualifiedName genericArguments?) typeSuffix* ;
+numericType : 'i8' | 'i16' | 'i32' | 'i64' | 'u8' | 'u16' | 'u32' | 'u64' | 'f32' | 'f64' ;
+typeSuffix : '?' | '[' expression ']' ;
+accessMode : 'move' | 'mutable' | 'borrow' 'mutable'? ;
+parameterList : parameter (',' parameter)* (',' namedParameters)? ','? | namedParameters ','? ;
+namedParameters : '{' parameter (',' parameter)* ','? '}' ;
+parameter : attributeList? accessMode? typeRef Identifier ('=' expression)? ;
+
+block : '{' statement* '}' ;
+statement
+    : block
+    | 'if' '(' expression ')' statement ('else' statement)?
+    | 'while' '(' expression ')' statement
+    | 'for' '(' forInitializer? ';' expression? ';' expression? ')' statement
+    | 'foreach' '(' ('var' | typeRef) Identifier 'in' expression ')' statement
+    | 'return' expression? ';'
+    | ('break' | 'continue') ';'
+    | 'keep' '(' expression ')' block
+    | 'keep' expression ';'
+    | localDeclaration ';'
+    | expression ';'
+    ;
+forInitializer : localDeclaration | expression ;
+localDeclaration : 'const'? ('var' | typeRef) Identifier ('=' expression)? ;
+expression : lambdaExpression | assignmentExpression ;
+lambdaExpression : '(' lambdaParameters? ')' '=>' expression ;
+lambdaParameters : lambdaParameter (',' lambdaParameter)* ','? ;
+lambdaParameter : accessMode? (typeRef)? (Identifier | '_') ;
+assignmentExpression : conditionalExpression (('=' | '+=' | '-=' | '*=' | '/=' | '%=') expression)? ;
+conditionalExpression : logicalOrExpression ('?' expression ':' expression)? ;
+logicalOrExpression : logicalAndExpression ('||' logicalAndExpression)* ;
+logicalAndExpression : bitwiseOrExpression ('&&' bitwiseOrExpression)* ;
+bitwiseOrExpression : bitwiseXorExpression ('|' bitwiseXorExpression)* ;
+bitwiseXorExpression : bitwiseAndExpression ('^' bitwiseAndExpression)* ;
+bitwiseAndExpression : equalityExpression ('&' equalityExpression)* ;
+equalityExpression : comparisonExpression (('==' | '!=' | '===' | '!==') comparisonExpression)* ;
+comparisonExpression : additiveExpression (('<' | '>' | '<=' | '>=') additiveExpression)* ;
+additiveExpression : multiplicativeExpression (('+' | '-') multiplicativeExpression)* ;
+multiplicativeExpression : unaryExpression (('*' | '/' | '%') unaryExpression)* ;
+unaryExpression
+    : ('!' | '~' | '-' | '+' | '++' | '--' | 'try' | 'move') unaryExpression
+    | 'borrow' 'mutable'? unaryExpression
+    | 'mutable' unaryExpression
+    | '(' typeRef ')' unaryExpression
+    | postfixExpression
+    ;
+postfixExpression : primaryExpression postfixPart* ;
+postfixPart
+    : '.' Identifier
+    | genericArguments? '(' argumentList? ')'
+    | '[' expression ']'
+    | '++' | '--'
+    ;
+argumentList : argument (',' argument)* ','? ;
+argument : (Identifier ':')? expression ;
+primaryExpression
+    : typedNumericLiteral
+    | Number | String | Character | InterpolatedString
+    | 'true' | 'false' | 'null'
+    | Identifier | '_'
+    | '(' expression ')'
+    | '[' (expression (',' expression)* ','?)? ']'
+    | 'new' typeRef ('(' argumentList? ')' objectInitializer? | objectInitializer)
+    | matchExpression
+    ;
+typedNumericLiteral : '<' numericType '>' Number ;
+objectInitializer : '{' (initializer (',' initializer)* ','?)? '}' ;
+initializer : Identifier '=' expression ;
+matchExpression : 'match' expression '{' matchArm (',' matchArm)* ','? '}' ;
+matchArm : pattern '=>' ('return' expression? | expression) ;
+pattern : '_' | 'null' | 'true' | 'false' | Number | String | Character | qualifiedName ('(' pattern (',' pattern)* ','? ')')? ;
+
+Identifier : [a-zA-Z] [a-zA-Z_0-9]* | '_' [a-zA-Z_0-9]+ ;
+Number : '0x' [0-9a-fA-F]+ | '0b' [01]+ | [0-9]+ ('.' [0-9]+)? ;
+fragment Escape : '\\' ~[\r\n] ;
+String : '"' (Escape | ~["\\\r\n])* '"' ;
+Character : '\'' (Escape | ~['\\\r\n])+ '\'' ;
+// Interpolation internals are deliberately opaque in this first syntax slice.
+InterpolatedString : '$"' (Escape | ~["\\\r\n])* '"' ;
+LineComment : '//' ~[\r\n]* -> channel(HIDDEN) ;
+BlockComment : '/*' .*? '*/' -> channel(HIDDEN) ;
+Whitespace : [ \t\r\n]+ -> channel(HIDDEN) ;
