@@ -65,13 +65,19 @@ internal static class SiteBuilder
 			await File.WriteAllTextAsync(Path.Combine(target, "index.html"), rendered);
 		}
 
-		await File.WriteAllTextAsync(Path.Combine(output, "search.json"), JsonSerializer.Serialize(articles.Values.Select(article => new
+		await File.WriteAllTextAsync(Path.Combine(output, "search.json"), JsonSerializer.Serialize(articles.Values.Where(article => article.Slug == "reference/errors").SelectMany(article => article.Headings.Select(heading => new
+		{
+			title = heading.Title,
+			description = article.Title,
+			url = "/" + article.Slug + "/#" + heading.Id,
+			text = heading.Title,
+		})).Concat(articles.Values.Select(article => new
 		{
 			title = article.Title,
 			description = article.Description,
 			url = "/" + article.Slug + "/",
 			text = article.Markdown,
-		})));
+		}))));
 
 		return output;
 	}

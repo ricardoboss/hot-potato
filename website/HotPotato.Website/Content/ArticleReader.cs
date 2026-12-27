@@ -30,7 +30,7 @@ internal static class ArticleReader
 		var renderer = new HtmlRenderer(writer);
 		Pipeline.Setup(renderer);
 		var snippets = new Dictionary<string, string>(StringComparer.Ordinal);
-		foreach (var block in document.Descendants<FencedCodeBlock>().Where(block => block.Info is "hotpotato" or "hotpotato-run"))
+		foreach (var block in document.Descendants<FencedCodeBlock>().Where(block => block.Info is "hotpotato" or "hotpotato-run" or "hotpotato-error"))
 		{
 			var source = block.Lines.ToString();
 			if (snippets.ContainsKey(source))

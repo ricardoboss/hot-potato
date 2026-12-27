@@ -154,3 +154,7 @@ textarea { font-weight: 400; }
 .monaco-host { width: 100%; background: var(--code); }
 .monaco-host[hidden] { display: none; }
 .source-editor.with-run .monaco-host { padding-right: 4.5rem; }
+
+pre.diff code > span { display: inline-block; min-width: 100%; }
+pre.diff .addition { color: light-dark(#166534, #86efac); background: light-dark(#dcfce7, #16351f); }
+pre.diff .deletion { color: light-dark(#991b1b, #fca5a5); background: light-dark(#fee2e2, #402020); }

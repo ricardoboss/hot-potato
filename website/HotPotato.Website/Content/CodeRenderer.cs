@@ -1,6 +1,7 @@
 using System.Text.Encodings.Web;
 using HotPotato.Bytecode;
 using HotPotato.Compiler;
+using HotPotato.Syntax;
 using Markdig.Renderers;
 using Markdig.Renderers.Html;
 using Markdig.Syntax;
@@ -13,7 +14,36 @@ internal sealed class CodeRenderer(bool showControlsByDefault, IReadOnlyDictiona
 
 	protected override void Write(HtmlRenderer renderer, CodeBlock obj)
 	{
-		if (obj is not FencedCodeBlock block || block.Info is not ("hotpotato" or "hotpotato-run"))
+		if (obj is FencedCodeBlock { Info: "diff" } diff)
+		{
+			var lines = diff.Lines.ToString().Split('\n');
+			if (diff.Arguments?.Trim() is { Length: > 0 } expected)
+			{
+				var before = string.Join('\n', lines.Where(line => line.StartsWith(' ') || line.StartsWith('-')).Select(line => line[1..]));
+				var after = string.Join('\n', lines.Where(line => line.StartsWith(' ') || line.StartsWith('+')).Select(line => line[1..]));
+				var compilation = new CompilerService().Compile(before);
+				if (!compilation.Diagnostics.Any(diagnostic => diagnostic.Code == expected))
+					throw new InvalidOperationException($"Patch must start with {expected}: {string.Join("; ", compilation.Diagnostics.Select(item => item.Message))}");
+
+				var diagnostics = expected.StartsWith("HP1", StringComparison.Ordinal)
+					? new HotPotatoParserService().Parse(after).Diagnostics
+					: new CompilerService().Compile(after).Diagnostics;
+				if (diagnostics.Count != 0)
+					throw new InvalidOperationException($"Patch must fix {expected}: {string.Join("; ", diagnostics.Select(item => item.Message))}");
+			}
+
+			_ = renderer.Write("<pre class=\"diff\"><code>");
+			foreach (var line in lines)
+			{
+				var kind = line.StartsWith('+') ? "addition" : line.StartsWith('-') ? "deletion" : "context";
+				_ = renderer.Write($"<span class=\"{kind}\">{HtmlEncoder.Default.Encode(line)}</span>\n");
+			}
+			_ = renderer.Write("</code></pre>\n");
+
+			return;
+		}
+
+		if (obj is not FencedCodeBlock block || block.Info is not ("hotpotato" or "hotpotato-run" or "hotpotato-error"))
 		{
 			base.Write(renderer, obj);
 
@@ -22,6 +52,14 @@ internal sealed class CodeRenderer(bool showControlsByDefault, IReadOnlyDictiona
 
 		var source = block.Lines.ToString();
 		var highlighted = snippets[source];
+
+		if (block.Info == "hotpotato-error")
+		{
+			var code = block.Arguments?.Trim();
+			var compilation = new CompilerService().Compile(source);
+			if (!compilation.Diagnostics.Any(diagnostic => diagnostic.Code == code))
+				throw new InvalidOperationException($"Diagnostic example must produce {code}: {string.Join("; ", compilation.Diagnostics.Select(item => item.Code + ": " + item.Message))}");
+		}
 
 		if (block.Info == "hotpotato-run")
 		{
