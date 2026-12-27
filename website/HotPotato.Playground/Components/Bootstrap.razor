@@ -1,0 +1,25 @@
+@inject IJSRuntime JS
+@if (error is not null)
+{
+	<p role="alert">@error</p>
+}
+@code {
+	private string? error;
+
+	protected override async Task OnAfterRenderAsync(bool firstRender)
+	{
+		if (!firstRender)
+			return;
+
+		try
+		{
+			await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./playground-mount.js");
+			await module.InvokeVoidAsync("mount");
+		}
+		catch (JSException exception)
+		{
+			error = exception.Message;
+			StateHasChanged();
+		}
+	}
+}

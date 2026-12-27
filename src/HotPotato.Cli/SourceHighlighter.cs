@@ -1,6 +1,7 @@
 using HotPotato.Grammar;
 using System.Text;
 using HotPotato.Syntax;
+using HotPotato.Tooling;
 using Spectre.Console;
 
 namespace HotPotato.Cli;
@@ -51,13 +52,12 @@ internal static class SourceHighlighter
 		return builder.ToString();
 	}
 
-	private static string? Color(SyntaxToken token) => token.Kind switch
+	private static string? Color(SyntaxToken token) => SyntaxHighlighting.Classify(token) switch
 	{
-		SyntaxTokenKind.LineComment or SyntaxTokenKind.BlockComment => "grey",
-		SyntaxTokenKind.String or SyntaxTokenKind.Character or SyntaxTokenKind.InterpolatedString => "green",
-		SyntaxTokenKind.Number => "yellow",
-		SyntaxTokenKind.Identifier or SyntaxTokenKind.Whitespace => null,
-		_ when token.Text.Length > 0 && char.IsLetter(token.Text[0]) => "blue",
-		_ => "grey",
+		SyntaxHighlightKind.Comment or SyntaxHighlightKind.Punctuation => "grey",
+		SyntaxHighlightKind.String => "green",
+		SyntaxHighlightKind.Number => "yellow",
+		SyntaxHighlightKind.Keyword => "blue",
+		_ => null,
 	};
 }

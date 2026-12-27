@@ -67,4 +67,10 @@
   <Folder Name="/examples/text/">
     <File Path="examples/text/FirstWord.hp" />
   </Folder>
+  <Folder Name="/website/">
+    <Project Path="website/HotPotato.Website/HotPotato.Website.csproj" />
+    <Project Path="website/HotPotato.Playground/HotPotato.Playground.csproj" />
+    <File Path="website/README.md" />
+    <File Path="website/BRAND.md" />
+  </Folder>
 </Solution>

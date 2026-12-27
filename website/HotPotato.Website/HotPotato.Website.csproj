@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <PackageReference Include="Markdig" />
+    <ProjectReference Include="../../src/HotPotato.Tooling/HotPotato.Tooling.csproj" />
+    <ProjectReference Include="../../src/HotPotato.Bytecode/HotPotato.Bytecode.csproj" />
+  </ItemGroup>
+</Project>

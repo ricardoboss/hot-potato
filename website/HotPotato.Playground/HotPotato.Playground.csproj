@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
+  <PropertyGroup>
+    <RunAOTCompilation>false</RunAOTCompilation>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" />
+    <ProjectReference Include="../../src/HotPotato.Compiler/HotPotato.Compiler.csproj" />
+    <ProjectReference Include="../../src/HotPotato.Bytecode/HotPotato.Bytecode.csproj" />
+  </ItemGroup>
+</Project>

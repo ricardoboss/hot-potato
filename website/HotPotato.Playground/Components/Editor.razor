@@ -1,0 +1,23 @@
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<section class="playground" aria-label="Hot Potato playground">
+	<header class="playground-header">
+		<strong>Hot Potato playground</strong>
+		<span class="playground-label">Runs in your browser</span>
+	</header>
+	<div class="playground-body">
+		<label class="editor-label">
+			Source <span class="filename">Program.hp</span>
+			<textarea spellcheck="false" autocapitalize="off" @bind="source" @bind:event="oninput" rows="@(Math.Clamp(source.Count(c => c == '\n') + 1, 6, 24))" aria-label="Hot Potato source"></textarea>
+		</label>
+		<div class="playground-controls">
+			<label>Function <input @bind="function" /></label>
+			<label>Arguments <input @bind="arguments" placeholder="e.g. 10" /></label>
+			<button class="button primary" @onclick="RunAsync" disabled="@running">@(running ? "Running…" : "Run")</button>
+			<button class="button" @onclick="Reset" disabled="@running">Reset</button>
+		</div>
+		<div class="console-label">Console</div>
+		<pre class="console @(failed ? "console-error" : "")" aria-live="polite">@output</pre>
+	</div>
+</section>

@@ -1,29 +1,47 @@
 # Hot Potato documentation
 
-The developer website lives beside the compiler and runtime in this repository. It uses Astro Starlight and Markdown/MDX.
+This static website is generated from Markdown with Markdig and Razor components. The same compiler and syntax highlighter used by the CLI are referenced directly. Interactive examples compile locally in Blazor WebAssembly and execute the shared Rust VM through a small wasm-bindgen adapter. No npm, TypeScript, server API or code execution service is required.
 
-From this directory, with a compatible Node.js version (22.23.4 or newer):
+## Build and preview
 
-```sh
-npm ci
-npm run dev
-```
-
-The development server prints its local URL. To build and serve the production output:
+Install the .NET 11 SDK, Java and Rust toolchain as described in the main project README, plus the official browser toolchains:
 
 ```sh
-npm run build
-npm run preview
+dotnet workload install wasm-tools
+rustup target add wasm32-unknown-unknown
+cargo install wasm-bindgen-cli --version 0.2.131 --locked
 ```
 
-The static output is in `dist/`. No publishing service or backend is required.
+The CLI must match the pinned wasm-bindgen dependency in `runtime/web/Cargo.toml`.
+
+From the repository root:
+
+```sh
+dotnet run --project website/HotPotato.Website -c Release -- --serve
+```
+
+Open <http://127.0.0.1:4322/>. Omit `--serve` to generate the static site without starting a server. Publish the contents of `website/HotPotato.Website/bin/site/` to a static host at the domain root. Serve `.wasm` as `application/wasm`, JavaScript modules as JavaScript and other binary runtime assets as appropriate; no fallback routes or backend application are required. The preview server serves only static files.
+
+```sh
+dotnet run --project website/HotPotato.Website -c Release -- --check
+```
+
+The optional check also runs every inline example's bytecode with the host VM and verifies its expected output. Every interactive example is compiled when the site is generated.
 
 ## Contributing
 
-Articles are in `src/content/docs/` and sidebar ordering is in `astro.config.mjs`. Prefer short topic pages, runnable examples and expected output. Mark design features explicitly and verify examples against the real CLI and VM. Keep project installation, tutorials, language reference, style, tooling and internals separate.
+Articles live in `content/`. Each has a title and description in its front matter. The sidebar order is defined in `HotPotato.Website/Content/Navigation.cs`. Use Markdown, and prefer focused tutorials with expected outputs over long all-in-one pages. To embed the shared inline Razor playground, use a fenced block with the function name, whitespace-separated arguments and expected result:
 
-Editorial references: [Dart language tour](https://dart.dev/language), [Effective Dart](https://dart.dev/effective-dart), [Flutter learning pathway](https://docs.flutter.dev/learn/pathway), [Flutter architecture](https://docs.flutter.dev/resources/architectural-overview), [Go tutorials](https://go.dev/doc/tutorial/), [The Rust Book](https://doc.rust-lang.org/book/), and the [C# guide](https://learn.microsoft.com/dotnet/csharp/). These are structural inspirations, not copied articles.
+````markdown
+```hotpotato-run Double 21 | 42
+public u32 Double(u32 value) {
+    return value * 2;
+}
+```
+````
 
-Run `npm run check:examples` to compile and execute the runnable tutorial snippets using the actual host tools. This requires the .NET, Java and Rust toolchains described in the installation guide.
+Use `hotpotato` fences for non-executable language design snippets. Mark unsupported features clearly. Source highlighting uses the same lexer and token classification as the CLI. The playground is a Razor component, and the website's small native browser scripts handle only mounting, navigation, search, theme and clipboard interactions. The VM adapter is under `runtime/web`.
 
-The current upstream Astro dependency tree reports npm audit advisories in build-time SVG/CSS processing. The site builds only repository-controlled content and serves static output locally; keep the dependencies updated before public deployment.
+The canonical icon and its exact geometric specification are recorded in [BRAND.md](BRAND.md).
+
+Editorial references: [Dart language tour](https://dart.dev/language), [Effective Dart](https://dart.dev/effective-dart), [Flutter learning pathway](https://docs.flutter.dev/learn/pathway), [Flutter architecture](https://docs.flutter.dev/resources/architectural-overview), [Go tutorials](https://go.dev/doc/tutorial/), [The Rust Book](https://doc.rust-lang.org/book/), and the [C# guide](https://learn.microsoft.com/dotnet/csharp/).
