@@ -20,7 +20,7 @@ public static partial class AstBuilder
         {
             "if" or "while" or "for" or "return" or "break" or "continue" or "keep" =>
                 Make(node, keyword, children: rules.Select(Lower)),
-            "foreach" => Make(node, "foreach", TokenText(node, "Identifier"), rules.Select(Lower)),
+            "foreach" => Make(node, "foreach", TokenText(node, "Identifier"), Has(node, "var") ? new[] { Make(Tokens(node).Single(token => token.Token!.Text == "var"), "type", "var") }.Concat(rules.Select(Lower)) : rules.Select(Lower)),
             _ when rules.Length == 1 && rules[0].Kind is "localDeclaration" or "block" => Lower(rules[0]),
             _ => Make(node, "expressionStatement", children: rules.Select(Lower))
         };

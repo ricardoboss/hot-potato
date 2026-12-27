@@ -21,7 +21,8 @@ public static partial class AstBuilder
         "localDeclaration" => Local(node),
         "statement" => Statement(node),
         "block" => Make(node, "block", children: Rules(node).Select(Lower)),
-        "forInitializer" or "simpleStatement" or "expression" => Lower(Rules(node).Single()),
+        "simpleStatement" or "expression" => Lower(Rules(node).Single()),
+        "forInitializer" or "forCondition" or "forUpdate" => Make(node, node.Kind, children: Rules(node).Select(Lower)),
         "genericArgument" => Rules(node).SingleOrDefault() is { } argument ? Lower(argument) : Make(node, "literal", FirstToken(node)),
         "assignmentStatement" => Assignment(node),
         "incrementStatement" => Make(node, "increment", FirstToken(node), Rules(node).Select(Lower)),
@@ -51,6 +52,9 @@ public static partial class AstBuilder
     private static string? FirstToken(SyntaxNode node) => Tokens(node).FirstOrDefault()?.Token?.Text;
     private static string Text(SyntaxNode node) => node.Token?.Text ?? string.Concat(node.Children.Select(Text));
     private static bool Has(SyntaxNode node, string text) => Tokens(node).Any(token => token.Token?.Text == text);
+
+    private static SourceSpan Cover(SourceSpan start, SourceSpan end) =>
+        start with { Length = end.Start + end.Length - start.Start };
 
     private static AstNode Make(SyntaxNode source, string kind, string? value = null, IEnumerable<AstNode>? children = null) =>
         new(kind, source.Span, value, children?.ToArray() ?? []);

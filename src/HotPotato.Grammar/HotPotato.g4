@@ -47,7 +47,7 @@ statement
     : block
     | 'if' '(' expression ')' statement ('else' statement)?
     | 'while' '(' expression ')' statement
-    | 'for' '(' forInitializer? ';' expression? ';' simpleStatement? ')' statement
+    | 'for' '(' forInitializer ';' forCondition ';' forUpdate ')' statement
     | 'foreach' '(' ('var' | typeRef) Identifier 'in' expression ')' statement
     | 'return' expression? ';'
     | ('break' | 'continue') ';'
@@ -56,7 +56,9 @@ statement
     | localDeclaration ';'
     | simpleStatement ';'
     ;
-forInitializer : localDeclaration | simpleStatement ;
+forInitializer : (localDeclaration | simpleStatement)? ;
+forCondition : expression? ;
+forUpdate : simpleStatement? ;
 simpleStatement : assignmentStatement | incrementStatement | expression ;
 assignmentStatement : postfixExpression assignmentOperator expression ;
 incrementStatement : ('++' | '--') postfixExpression | postfixExpression ('++' | '--') ;

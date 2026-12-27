@@ -21,7 +21,7 @@ public static partial class AstBuilder
         {
             var op = Text(node.Children[index]);
             var right = Lower(node.Children[index + 1]);
-            left = Make(node, "binary", op, [left, right]);
+            left = new AstNode("binary", Cover(node.Children[0].Span, node.Children[index + 1].Span), op, [left, right]);
         }
         return left;
     }
@@ -46,11 +46,12 @@ public static partial class AstBuilder
             var children = new[] { result }.Concat(Rules(part).Select(Lower));
             result = prefix switch
             {
-                "." => Make(node, "memberAccess", TokenText(part, "Identifier"), children),
-                "[" => Make(node, "indexAccess", children: children),
+                "." => Make(part, "memberAccess", TokenText(part, "Identifier"), children),
+                "[" => Make(part, "indexAccess", children: children),
 
-                _ => Make(node, "call", children: children)
+                _ => Make(part, "call", children: children)
             };
+            result = result with { Span = Cover(parts[0].Span, part.Span) };
         }
         return result;
     }
