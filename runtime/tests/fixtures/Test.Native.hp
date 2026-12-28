@@ -6,3 +6,10 @@ public struct Request {
 public external u32 Add(Request request);
 public external void Notify();
 public external u32 Invalid(u32 first, u32 second);
+public external List<u8> Transform(move List<u8> request);
+public external List<u8> Fetch();
+public enum ReadResult {
+    Buffer(List<u8> data),
+    Failure(u8 code),
+}
+public external ReadResult Echo(move ReadResult request);

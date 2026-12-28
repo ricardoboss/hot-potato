@@ -106,9 +106,10 @@ public static class BytecodeEmitter
 				output.Write(checked((ushort)functions[method]));
 		}
 
-		if (program.Functions.SelectMany(function => function.Blocks).SelectMany(block => block.Instructions)
-		    .Any(instruction => instruction is IrInstruction.ScheduleJob))
-			output.Write("JOBS"u8);
+		var jobs = program.Functions.SelectMany(function => function.Blocks).SelectMany(block => block.Instructions)
+			.OfType<IrInstruction.ScheduleJob>().ToList();
+		if (jobs.Count != 0)
+			output.Write(jobs.Any(job => job.JobOnly) ? "JOB2"u8 : "JOBS"u8);
 
 		if (layouts.Count != 0)
 		{

@@ -221,7 +221,7 @@ internal static class ComponentFingerprint
 
 				break;
 			case IrInstruction.ScheduleJob job:
-				writer.Write((byte)24);
+				writer.Write((byte)(job.JobOnly ? 25 : 24));
 				writer.Write(job.Status.Index);
 				writer.Write(job.Function);
 				writer.Write(job.Completions.Count);
@@ -229,12 +229,21 @@ internal static class ComponentFingerprint
 				{
 					writer.Write(completion.Function);
 					writer.Write(completion.Rank.Index);
+					if (job.JobOnly)
+						writer.Write((byte)completion.Access);
 				}
 
 				writer.Write(job.Rank.Index);
 				writer.Write(job.Request.Count);
 				foreach (var word in job.Request)
 					writer.Write(word.Index);
+
+				if (job.JobOnly)
+				{
+					writer.Write(job.ReturnedHandles.Count);
+					foreach (var handle in job.ReturnedHandles)
+						writer.Write(handle.Index);
+				}
 
 				break;
 			case IrInstruction.ConnectEvent connection:

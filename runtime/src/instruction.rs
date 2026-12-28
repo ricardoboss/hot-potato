@@ -41,6 +41,7 @@ pub(crate) enum Instruction {
 		target: usize,
 		completions: usize,
 		count: usize,
+		owned: bool,
 	},
 	DescribeKeyed {
 		component: usize,
@@ -136,15 +137,17 @@ impl Instruction {
 				handler: usize::from(reader.u16()?),
 				access: PayloadAccess::try_from(reader.u8()?)?,
 			},
-			36 => {
+			opcode @ (36 | 37) => {
 				let target = usize::from(reader.u16()?);
 				let count = usize::from(reader.u16()?);
 				let completions = reader.offset();
-				reader.take(count * 2)?;
+				let owned = opcode == 37;
+				reader.take(count * if owned { 3 } else { 2 })?;
 				Self::ScheduleJob {
 					target,
 					completions,
 					count,
+					owned,
 				}
 			},
 			_ => return Err("unknown opcode"),

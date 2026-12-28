@@ -18,6 +18,7 @@ pub struct Program<'a> {
 	key_layouts: Vec<KeyLayout>,
 	event_layouts: Vec<EventLayout>,
 	pub(super) native_jobs: bool,
+	pub(super) owned_native_jobs: bool,
 }
 
 impl Program<'static> {
@@ -173,9 +174,13 @@ impl<'a> Program<'a> {
 			});
 		}
 
-		let native_jobs = image
+		let owned_native_jobs = image
 			.get(reader.offset()..)
-			.is_some_and(|tail| tail.starts_with(b"JOBS"));
+			.is_some_and(|tail| tail.starts_with(b"JOB2"));
+		let native_jobs = owned_native_jobs
+			|| image
+				.get(reader.offset()..)
+				.is_some_and(|tail| tail.starts_with(b"JOBS"));
 		if native_jobs {
 			reader.take(4)?;
 		}
@@ -344,6 +349,7 @@ impl<'a> Program<'a> {
 			key_layouts,
 			event_layouts,
 			native_jobs,
+			owned_native_jobs,
 		};
 		for function in program.functions() {
 			function.validate(&program, component_count)?;

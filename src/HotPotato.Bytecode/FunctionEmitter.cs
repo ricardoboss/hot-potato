@@ -154,13 +154,19 @@ internal sealed class FunctionEmitter(
 				foreach (var completion in job.Completions)
 					Load(completion.Rank);
 
-				Write(Opcode.ScheduleJob);
+				Write(job.JobOnly ? Opcode.ScheduleOwnedJob : Opcode.ScheduleJob);
 				writer.Write(checked((ushort)functions[job.Function]));
 				writer.Write(checked((ushort)job.Completions.Count));
 				foreach (var completion in job.Completions)
+				{
 					writer.Write(checked((ushort)functions[completion.Function]));
+					if (job.JobOnly)
+						writer.Write((byte)completion.Access);
+				}
 
 				Store(job.Status);
+				foreach (var handle in job.ReturnedHandles.Reverse())
+					Store(handle);
 
 				break;
 			case IrInstruction.ConnectEvent connection:

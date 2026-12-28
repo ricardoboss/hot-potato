@@ -115,7 +115,7 @@ impl Deployment {
 	pub fn complete_native_job(
 		&mut self,
 		id: JobId,
-		result: Result<Vec<u64>, &'static str>,
+		result: Result<crate::application::NativeJobResult, &'static str>,
 		now: u64,
 	) {
 		if let (Some(program), Some(application)) = (&self.program, &mut self.application) {

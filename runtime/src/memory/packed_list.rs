@@ -1,6 +1,6 @@
 use crate::ScalarType;
 
-use super::{ObjectHandle, ObjectStore, ObjectStoreError, OwnedObject};
+use super::{ObjectHandle, ObjectStore, ObjectStoreError, OwnedObject, OwnedObjectAllocator};
 
 const LIST_LAYOUT: u32 = u32::MAX;
 
@@ -115,7 +115,18 @@ impl PackedList {
 		handle: ObjectHandle,
 		owner: u64,
 	) -> Result<(), ObjectStoreError> {
-		let bytes = store.read(handle, owner, LIST_LAYOUT)?;
+		Self::validate_detached_bytes(store.read(handle, owner, LIST_LAYOUT)?)
+	}
+
+	pub(crate) fn validate_detached(object: &OwnedObject) -> Result<(), ObjectStoreError> {
+		if object.layout() != LIST_LAYOUT {
+			return Err(ObjectStoreError::WrongLayout);
+		}
+
+		Self::validate_detached_bytes(object.bytes())
+	}
+
+	fn validate_detached_bytes(bytes: &[u8]) -> Result<(), ObjectStoreError> {
 		let count = u16::from_le_bytes(
 			bytes
 				.get(..2)
@@ -143,6 +154,51 @@ impl PackedList {
 		}
 
 		Ok(())
+	}
+
+	/// Allocate a packed list directly in the detached worker budget.
+	pub fn allocate_detached(
+		allocator: &OwnedObjectAllocator,
+		layout: &[ScalarType],
+		length: usize,
+	) -> Result<OwnedObject, ObjectStoreError> {
+		if layout
+			.iter()
+			.any(|ty| !ty.is_integer() && *ty != ScalarType::Bool)
+		{
+			return Err(ObjectStoreError::WrongLayout);
+		}
+
+		let width = Self::width(layout)?;
+		let words = u16::try_from(layout.len()).map_err(|_| ObjectStoreError::WrongLayout)?;
+		let header = 2 + layout.len();
+		let size = length
+			.checked_mul(width)
+			.and_then(|size| size.checked_add(header))
+			.ok_or(ObjectStoreError::ByteLimit)?;
+		let mut object = allocator.allocate(LIST_LAYOUT, size)?;
+		let bytes = object.bytes_mut();
+		bytes[..2].copy_from_slice(&words.to_le_bytes());
+		for (target, &kind) in bytes[2..header].iter_mut().zip(layout) {
+			*target = kind as u8;
+		}
+
+		Ok(object)
+	}
+
+	pub fn detached_u8(object: &OwnedObject) -> Result<&[u8], ObjectStoreError> {
+		if object.layout() != LIST_LAYOUT
+			|| !object.bytes().starts_with(&[1, 0, ScalarType::U8 as u8])
+		{
+			return Err(ObjectStoreError::WrongLayout);
+		}
+
+		Ok(&object.bytes()[3..])
+	}
+
+	pub fn detached_u8_mut(object: &mut OwnedObject) -> Result<&mut [u8], ObjectStoreError> {
+		Self::detached_u8(object)?;
+		Ok(&mut object.bytes_mut()[3..])
 	}
 
 	pub(crate) fn detach_owned(

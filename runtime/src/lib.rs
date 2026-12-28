@@ -16,6 +16,7 @@ pub mod memory;
 mod named_invocation;
 mod native_binding;
 mod native_context;
+mod native_direct_invoke;
 mod native_functions;
 mod native_invoke;
 mod generated_bindings {
@@ -37,6 +38,7 @@ pub fn product_version() -> &'static str {
 pub use named_invocation::invoke_local;
 pub use native_binding::NativeBinding;
 pub use native_context::NativeContext;
+pub use native_direct_invoke::NativeDirectInvoke;
 pub use native_invoke::NativeInvoke;
 pub use scalar::ScalarType;
 pub use vm::{

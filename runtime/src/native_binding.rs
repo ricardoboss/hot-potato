@@ -11,6 +11,10 @@ pub struct NativeBinding {
 }
 
 impl NativeBinding {
+	pub fn job_only(&self) -> bool {
+		matches!(self.invoke, NativeInvoke::Job(_))
+	}
+
 	pub(crate) fn matches(
 		&self,
 		name: &str,
@@ -19,7 +23,14 @@ impl NativeBinding {
 		effects: u8,
 		contextual: bool,
 	) -> bool {
-		self.name == name
+		let owned = self
+			.parameters
+			.iter()
+			.chain(self.return_layout)
+			.any(|ty| ty.is_owned_handle_slot());
+		owned == self.job_only()
+			&& (!owned || (!self.contextual && self.effects & 8 == 0))
+			&& self.name == name
 			&& return_layout.words().eq(self.return_layout.iter().copied())
 			&& self.contextual == contextual
 			&& self.effects == effects

@@ -336,7 +336,10 @@ impl Machine<'_, '_, '_, '_> {
 				.map_err(|_| "out of memory")?;
 			self.stack.resize(end, 0);
 			let (args, results) = self.stack.split_at_mut(output_base);
-			(native.invoke)(context, &args[stack_base..], results)?;
+			let crate::NativeInvoke::Direct(invoke) = native.invoke else {
+				return Err("owned native bindings must be scheduled as jobs");
+			};
+			invoke(context, &args[stack_base..], results)?;
 			if results
 				.iter()
 				.zip(native.return_layout)
@@ -968,6 +971,7 @@ impl Machine<'_, '_, '_, '_> {
 				target,
 				completions,
 				count,
+				owned,
 			} => {
 				let binding = self
 					.program
@@ -985,15 +989,26 @@ impl Machine<'_, '_, '_, '_> {
 					.as_mut()
 					.ok_or("job scheduling requires component")?;
 				let rank_index = base + binding.parameters.len();
+				let width = if owned { 3 } else { 2 };
+				let (request, ranks) = self.stack.split_at_mut(rank_index);
 				let status = context.schedule_job(
 					binding,
-					&function.code()[completions..completions + count * 2],
-					self.stack[rank_index] as i32,
-					&self.stack[base..rank_index],
-					&self.stack[rank_index + 1..],
+					&function.code()[completions..completions + count * width],
+					ranks[0] as i32,
+					&mut request[base..],
+					&ranks[1..],
 					self.limits.stack_values,
 				)?;
-				self.stack.truncate(base);
+				let mut handles = 0;
+				if owned {
+					for (index, ty) in binding.parameters.iter().enumerate() {
+						if ty.is_owned_handle_slot() {
+							self.stack[base + handles] = self.stack[base + index];
+							handles += 1;
+						}
+					}
+				}
+				self.stack.truncate(base + handles);
 				self.push(u64::from(status))?;
 			},
 			Instruction::EmitEvent(event) | Instruction::EmitOwnedEvent(event) => {

@@ -265,31 +265,48 @@ impl<'a> Function<'a> {
 					target,
 					completions,
 					count,
+					owned,
 				} => {
 					let binding = program
 						.function(target)
 						.and_then(|native| native.native())
 						.ok_or("invalid native job")?;
 					if !program.native_jobs
+						|| (owned && !program.owned_native_jobs)
+						|| binding.job_only() != owned
 						|| self.component.is_none()
 						|| self.is_child_description()
 						|| binding.contextual
 						|| binding.effects & 8 != 0
-						|| count == 0 || !binding
-						.parameters
-						.iter()
-						.chain(binding.return_layout)
-						.all(|ty| ty.is_integer() || *ty == ScalarType::Bool)
-					{
+						|| count == 0 || !binding.parameters.iter().chain(binding.return_layout).all(
+						|ty| {
+							ty.is_integer()
+								|| *ty == ScalarType::Bool
+								|| (owned && ty.is_owned_handle_slot())
+						},
+					) {
 						return Err("invalid native job");
 					}
 
-					let handlers = self.code[completions..completions + count * 2]
-						.as_chunks::<2>()
-						.0;
-					for (index, &encoded) in handlers.iter().enumerate() {
-						let completion = usize::from(u16::from_le_bytes(encoded));
-						if handlers[..index].contains(&encoded)
+					let width = if owned { 3 } else { 2 };
+					let handlers = &self.code[completions..completions + count * width];
+					let owned_result = binding
+						.return_layout
+						.iter()
+						.any(|ty| ty.is_owned_handle_slot());
+					let mut consuming = false;
+					for (index, encoded) in handlers.chunks_exact(width).enumerate() {
+						let completion = usize::from(u16::from_le_bytes([encoded[0], encoded[1]]));
+						let access = if owned {
+							crate::scheduler::PayloadAccess::try_from(encoded[2])?
+						} else {
+							crate::scheduler::PayloadAccess::Read
+						};
+						if (!owned_result && access != crate::scheduler::PayloadAccess::Read)
+							|| (access == crate::scheduler::PayloadAccess::Move && consuming)
+							|| handlers[..index * width]
+								.chunks_exact(width)
+								.any(|previous| previous[..2] == encoded[..2])
 							|| !program.function(completion).is_some_and(|handler| {
 								handler.component() == self.component
 									&& handler.is_nonblocking() && !handler.is_initializer()
@@ -304,6 +321,8 @@ impl<'a> Function<'a> {
 							}) {
 							return Err("invalid native job completion");
 						}
+
+						consuming |= access == crate::scheduler::PayloadAccess::Move;
 					}
 				},
 
@@ -449,6 +468,15 @@ impl<'a> Function<'a> {
 				},
 				Instruction::Call(index) if index >= program.functions().len() => {
 					return Err("invalid function index");
+				},
+
+				Instruction::Call(index)
+					if program
+						.function(index)
+						.and_then(|function| function.native())
+						.is_some_and(|binding| binding.job_only()) =>
+				{
+					return Err("owned native bindings must be scheduled as jobs");
 				},
 
 				Instruction::Call(index)

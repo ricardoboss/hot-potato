@@ -108,6 +108,18 @@ public sealed class RuntimeCapabilitiesTests
 	}
 
 	[Test]
+	public void RequiresOwnedJobCapabilityBeforeTransfer()
+	{
+		byte[] image = [.. "HPBC"u8, 1, 0, 0, 0, 0, 0, .. "JOB2"u8];
+		var older = RuntimeCapabilities.Decode([.. Payload("older", [1], 1, 32768), 10, 8, 0, 1, 2, 3, 4, 5, 6, 7, 8]);
+		Assert.That(() => older.ValidateImage(image),
+			Throws.TypeOf<IOException>().With.Message.Contains("owned native job payloads"));
+		var newer = RuntimeCapabilities.Decode(
+			[.. Payload("newer", [1], 1, 32768), 10, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+		Assert.DoesNotThrow(() => newer.ValidateImage(image));
+	}
+
+	[Test]
 	public void RequiresConfiguredComponentCapabilityBeforeTransfer()
 	{
 		using var stream = new MemoryStream();

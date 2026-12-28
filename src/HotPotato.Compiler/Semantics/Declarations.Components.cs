@@ -208,7 +208,7 @@ internal sealed partial class Declarations
 		}
 	}
 
-	private static bool SupportsEventPayload(ValueTypeSymbol type) =>
+	internal static bool SupportsEventPayload(ValueTypeSymbol type) =>
 		type.Layout.All(word => word.IsInteger() || word == PrimitiveType.Bool || word.IsOwnedHandleSlot()) &&
 		(type.ListElement?.Layout.All(word => word.IsInteger() || word == PrimitiveType.Bool) != false) &&
 		(type.Structure?.Fields.Values.All(field => SupportsEventPayload(field.Type)) != false) &&

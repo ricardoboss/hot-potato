@@ -1,16 +1,19 @@
 use crate::{
-	NativeBinding, ScalarType,
+	NativeBinding, NativeInvoke, ScalarType,
+	memory::OwnedObjectAllocator,
 	scheduler::{AdmissionError, Rejected},
 };
 use alloc::vec::Vec;
 
-/// A blocking native call owns its arguments and result storage before admission.
-/// No application state, callback index, or bytecode reference crosses the worker boundary.
+use super::{NativeJobContext, NativeJobResult, OwnedPayload};
+
+/// A blocking call owns its request and result storage before admission.
 #[derive(Debug)]
 pub struct NativeJob {
 	binding: &'static NativeBinding,
-	arguments: Vec<u64>,
-	results: Vec<u64>,
+	request: OwnedPayload,
+	result: OwnedPayload,
+	allocator: Option<OwnedObjectAllocator>,
 }
 
 impl NativeJob {
@@ -22,6 +25,7 @@ impl NativeJob {
 		let copyable = |ty: ScalarType| ty.is_integer() || ty == ScalarType::Bool;
 		if binding.contextual
 			|| binding.effects & 8 != 0
+			|| binding.job_only()
 			|| arguments.len() != binding.parameters.len()
 			|| arguments.len() > max_words
 			|| binding.return_layout.len() > max_words
@@ -36,42 +40,101 @@ impl NativeJob {
 				payload: arguments,
 			});
 		}
-		let mut results = Vec::new();
-		if results
-			.try_reserve_exact(binding.return_layout.len())
-			.is_err()
-		{
-			return Err(Rejected {
-				reason: AdmissionError::OutOfMemory,
-				payload: arguments,
-			});
-		}
-		results.resize(binding.return_layout.len(), 0);
+
+		let result = match OwnedPayload::result(binding.return_layout) {
+			Ok(result) => result,
+			Err(_) => {
+				return Err(Rejected {
+					reason: AdmissionError::OutOfMemory,
+					payload: arguments,
+				});
+			},
+		};
+
 		Ok(Self {
 			binding,
-			arguments,
-			results,
+			request: OwnedPayload::inline(arguments),
+			result,
+			allocator: None,
 		})
 	}
 
+	pub(crate) fn prepare_owned(
+		binding: &'static NativeBinding,
+		request: OwnedPayload,
+		allocator: OwnedObjectAllocator,
+		max_words: usize,
+	) -> Result<Self, Rejected<OwnedPayload>> {
+		if !binding.job_only()
+			|| binding.contextual
+			|| binding.effects & 8 != 0
+			|| request.words().len() != binding.parameters.len()
+			|| request.words().len() > max_words
+			|| binding.return_layout.len() > max_words
+		{
+			return Err(Rejected {
+				reason: AdmissionError::InvalidReservation,
+				payload: request,
+			});
+		}
+
+		let result = match OwnedPayload::result(binding.return_layout) {
+			Ok(result) => result,
+			Err(_) => {
+				return Err(Rejected {
+					reason: AdmissionError::OutOfMemory,
+					payload: request,
+				});
+			},
+		};
+
+		Ok(Self {
+			binding,
+			request,
+			result,
+			allocator: Some(allocator),
+		})
+	}
+
+	pub(crate) fn recover_request(self) -> OwnedPayload {
+		self.request
+	}
+
 	pub(super) fn fits(&self, max_words: usize) -> bool {
-		self.arguments.len() <= max_words && self.results.len() <= max_words
+		self.request.words().len() <= max_words && self.result.words().len() <= max_words
 	}
 
 	pub fn return_layout(&self) -> &'static [ScalarType] {
 		self.binding.return_layout
 	}
 
-	pub fn execute(mut self) -> Result<Vec<u64>, &'static str> {
-		(self.binding.invoke)(None, &self.arguments, &mut self.results)?;
-		if self
-			.results
-			.iter()
-			.zip(self.binding.return_layout)
-			.any(|(&bits, &ty)| !ty.valid_bits(bits))
-		{
-			return Err("invalid native job return value");
+	pub fn execute(mut self) -> Result<NativeJobResult, &'static str> {
+		match self.binding.invoke {
+			NativeInvoke::Direct(invoke) => {
+				invoke(None, self.request.words(), self.result.words_mut())?
+			},
+			NativeInvoke::Job(invoke) => invoke(&mut NativeJobContext {
+				request: &mut self.request,
+				result: &mut self.result,
+				request_layout: self.binding.parameters,
+				result_layout: self.binding.return_layout,
+				allocator: self
+					.allocator
+					.as_ref()
+					.ok_or("missing job allocation budget")?,
+			})?,
 		}
-		Ok(self.results)
+
+		self.result.validate_result(self.binding.return_layout)?;
+		if self
+			.binding
+			.return_layout
+			.iter()
+			.any(|ty| ty.is_owned_handle_slot())
+		{
+			Ok(NativeJobResult::Owned(self.result))
+		} else {
+			Ok(NativeJobResult::Inline(self.result.into_words()))
+		}
 	}
 }

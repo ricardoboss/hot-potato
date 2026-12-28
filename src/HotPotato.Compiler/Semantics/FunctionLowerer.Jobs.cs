@@ -26,12 +26,15 @@ internal sealed partial class FunctionLowerer
 		var target = ResolveFunction(callee);
 		if (target is not { ExternalEffects: { } effects, ExternalContext: false } ||
 		    (effects & 8) != 0 || target.Parameters.Count > 1 ||
-		    target.Parameters.Any(parameter => parameter.Named || parameter.Access != ParameterAccess.Copy))
+		    target.Parameters.Any(parameter => parameter.Named ||
+			    parameter.Access != (parameter.Type.IsOwned ? ParameterAccess.Move : ParameterAccess.Copy)))
 			Fail(callee, "HP2002", "A job requires a blocking, context-free native function with one or no request.");
 
-		if (target.Parameters.SelectMany(parameter => parameter.Type.Layout).Concat(target.ReturnType.Layout)
-		    .Any(word => !word.IsInteger() && word != PrimitiveType.Bool))
-			Fail(callee, "HP2002", "Owned native job requests and results are not implemented yet.");
+		if (!Declarations.SupportsEventPayload(target.ReturnType) ||
+		    target.Parameters.Any(parameter => !Declarations.SupportsEventPayload(parameter.Type)))
+			Fail(callee,
+				"HP2002",
+				"Native jobs containing native resources or component descriptions are not implemented yet.");
 
 		return target;
 	}
@@ -91,14 +94,28 @@ internal sealed partial class FunctionLowerer
 			throw new LoweringException();
 
 		var status = NewSlot(PrimitiveType.U8);
+		IReadOnlyList<IrSlot> returnedHandles =
+		[
+			.. payload.Slots.Where(slot => slot.Type.IsOwnedHandleSlot())
+				.Select(_ => NewSlot(PrimitiveType.OptionalListHandle))
+		];
 		Emit(new IrInstruction.ScheduleJob(
 			status,
 			target.Name,
 			rank,
 			payload.Slots,
-			[.. completions.Select(completion => (completion.Handler.Name, completion.Rank ?? rank))],
-			node.Span));
-		return LowerAdmissionResult(node, type, payload, status, []);
+			[
+				.. completions.Select(completion => (
+					completion.Handler.Name,
+					completion.Rank ?? rank,
+					CompletionAccess(completion.Handler)))
+			],
+			node.Span)
+		{
+			JobOnly = target.JobOnly,
+			ReturnedHandles = returnedHandles,
+		});
+		return LowerAdmissionResult(node, type, payload, status, returnedHandles);
 	}
 
 	private void LowerJobCompletions(
@@ -135,6 +152,7 @@ internal sealed partial class FunctionLowerer
 			Fail(expression, "HP2002", "The completion event must match the native function result.");
 
 		HashSet<string> handlers = new(StringComparer.Ordinal);
+		var consuming = false;
 		foreach (var call in calls)
 		{
 			var arguments = JobArguments(call);
@@ -145,6 +163,14 @@ internal sealed partial class FunctionLowerer
 			var callback = JobCompletion(arguments[0].Children[0], result);
 			if (!handlers.Add(callback.Name))
 				Fail(call, "HP2003", "Duplicate completion handler.");
+
+			if (CompletionAccess(callback) == EventPayloadAccess.Move)
+			{
+				if (consuming)
+					Fail(call, "HP2002", "A job may have at most one consuming completion handler.");
+
+				consuming = true;
+			}
 
 			IrSlot? rank = null;
 			if (arguments.Count == 2)
@@ -160,6 +186,14 @@ internal sealed partial class FunctionLowerer
 		}
 	}
 
+	private static EventPayloadAccess CompletionAccess(FunctionSymbol handler) =>
+		handler.Parameters.FirstOrDefault()?.Access switch
+		{
+			ParameterAccess.Move => EventPayloadAccess.Move,
+			ParameterAccess.BorrowMutable => EventPayloadAccess.Mutable,
+			_ => EventPayloadAccess.Read,
+		};
+
 	private FunctionSymbol JobCompletion(AstNode expression, ValueTypeSymbol result)
 	{
 		var completion = FindComponentMethod(expression.Value);
@@ -167,8 +201,8 @@ internal sealed partial class FunctionLowerer
 		    !completion.ReturnType.IsVoid ||
 		    (result.IsVoid
 			    ? completion.Parameters.Count != 0
-			    : completion.Parameters is not [{ Type: var parameter, Access: ParameterAccess.Copy }] ||
-			      parameter != result) ||
+			    : completion.Parameters is not [{ Type: var parameter, Access: var access }] ||
+			      parameter != result || (access == ParameterAccess.Copy) == result.IsOwned) ||
 		    !completion.Declaration.Children.Where(child => child.Kind == AstKind.Attributes)
 			    .SelectMany(child => child.Children).Any(attribute => attribute.Value == "NonBlocking"))
 			Fail(expression, "HP2002", "Completion must be a nonblocking instance method with the job result.");

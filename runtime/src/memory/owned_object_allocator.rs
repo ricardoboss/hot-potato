@@ -11,6 +11,10 @@ pub struct OwnedObjectAllocator {
 }
 
 impl OwnedObjectAllocator {
+	pub(crate) fn owns(&self, object: &OwnedObject) -> bool {
+		Arc::ptr_eq(&self.budget, &object.budget)
+	}
+
 	pub fn allocate(&self, layout: u32, size: usize) -> Result<OwnedObject, ObjectStoreError> {
 		if layout == EXTERNAL_LAYOUT {
 			return Err(ObjectStoreError::WrongLayout);

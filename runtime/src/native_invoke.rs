@@ -1,4 +1,7 @@
-use crate::NativeContext;
+use crate::{NativeDirectInvoke, application::NativeJobContext};
 
-pub type NativeInvoke =
-	fn(Option<&mut NativeContext<'_>>, &[u64], &mut [u64]) -> Result<(), &'static str>;
+#[derive(Clone, Copy, Debug)]
+pub enum NativeInvoke {
+	Direct(NativeDirectInvoke),
+	Job(fn(&mut NativeJobContext<'_>) -> Result<(), &'static str>),
+}

@@ -279,13 +279,16 @@ impl VmApplication {
 		&mut self,
 		program: &Program<'_>,
 		id: JobId,
-		result: Result<Vec<u64>, &'static str>,
+		result: Result<super::NativeJobResult, &'static str>,
 		now: u64,
 	) -> Result<Admission, Rejected<RuntimeEvent>> {
 		let fault = result.as_ref().err().copied();
-		let outcome = self
-			.runtime
-			.complete_job(id, RuntimeEvent::NativeJob(result));
+		let event = match result {
+			Ok(super::NativeJobResult::Inline(words)) => RuntimeEvent::Inline(words),
+			Ok(super::NativeJobResult::Owned(payload)) => RuntimeEvent::Owned(payload),
+			Err(message) => RuntimeEvent::NativeJobFault(message),
+		};
+		let outcome = self.runtime.complete_job(id, event);
 		if let (Ok(_), Some(message)) = (&outcome, fault) {
 			self.tree.stop(
 				&mut VmLifecycle::new(program, self.limits, now),
@@ -381,9 +384,7 @@ impl VmApplication {
 						timer_arguments = [tick.deadline];
 						(context.for_tick(*tick), &timer_arguments)
 					},
-					RuntimeEvent::Inline(words) | RuntimeEvent::NativeJob(Ok(words)) => {
-						(context, words)
-					},
+					RuntimeEvent::Inline(words) => (context, words),
 					RuntimeEvent::Owned(owned) => {
 						let context = if borrowed {
 							context.for_borrowed_payload(owned, handler.access)
@@ -392,7 +393,7 @@ impl VmApplication {
 						};
 						(context, owned.words())
 					},
-					RuntimeEvent::NativeJob(Err(message)) => {
+					RuntimeEvent::NativeJobFault(message) => {
 						return Err(ExecutionError {
 							function_index: handler.function,
 							offset: 0,

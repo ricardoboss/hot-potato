@@ -455,6 +455,9 @@ internal sealed partial class FunctionLowerer
 		if (target is null)
 			Fail(callee, "HP2004", $"Unknown function '{QualifiedName(callee)}'.");
 
+		if (target.JobOnly)
+			Fail(callee, "HP2002", "Owned blocking native bindings must be scheduled as jobs.");
+
 		if (target.Initializer || target.ChildDescriptions)
 			Fail(callee, "HP2002", "Component lifecycle methods are called by the runtime.");
 

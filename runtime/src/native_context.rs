@@ -1,8 +1,6 @@
 use crate::{
 	ScalarType,
-	application::{
-		InlineEventRegistry, NativeJob, OwnedEventPayload, RebuildRequests, RuntimeEvent,
-	},
+	application::{InlineEventRegistry, NativeJob, OwnedPayload, RebuildRequests, RuntimeEvent},
 	memory::{BORROW_OWNER, ObjectHandle, ObjectStore, ObjectStoreError, TEMP_OWNER},
 	scheduler::{
 		AdmissionError, Handler, PayloadAccess, Scheduler, TimerError, TimerQueue, TimerTick,
@@ -16,7 +14,7 @@ pub struct NativeContext<'a> {
 	now: u64,
 	tick: Option<TimerTick>,
 	description: &'a [u8],
-	borrowed_payload: Option<(&'a OwnedEventPayload, PayloadAccess)>,
+	borrowed_payload: Option<(&'a OwnedPayload, PayloadAccess)>,
 	timers: &'a mut TimerQueue,
 	scheduler: &'a mut Scheduler<RuntimeEvent, NativeJob>,
 	objects: &'a mut ObjectStore,
@@ -67,7 +65,7 @@ impl<'a> NativeContext<'a> {
 
 	pub(crate) fn for_borrowed_payload(
 		mut self,
-		payload: &'a OwnedEventPayload,
+		payload: &'a OwnedPayload,
 		access: PayloadAccess,
 	) -> Self {
 		self.borrowed_payload = Some((payload, access));
@@ -111,40 +109,97 @@ impl<'a> NativeContext<'a> {
 		binding: &'static crate::NativeBinding,
 		completions: &[u8],
 		rank: i32,
-		request: &[u64],
+		request: &mut [u64],
 		ranks: &[u64],
 		max_words: usize,
 	) -> Result<u8, &'static str> {
-		let mut arguments = alloc::vec::Vec::new();
 		let mut handlers = alloc::vec::Vec::new();
-		if arguments.try_reserve_exact(request.len()).is_err()
-			|| handlers.try_reserve_exact(ranks.len()).is_err()
-		{
+		if handlers.try_reserve_exact(ranks.len()).is_err() {
 			return Ok(3);
 		}
 
-		arguments.extend_from_slice(request);
-		let task = match NativeJob::prepare(binding, arguments, max_words) {
-			Ok(task) => task,
-			Err(rejected) if rejected.reason == AdmissionError::OutOfMemory => return Ok(3),
-			Err(_) => return Err("invalid native job request"),
-		};
-		for (&encoded, &rank) in completions.as_chunks::<2>().0.iter().zip(ranks) {
+		let width = if binding.job_only() { 3 } else { 2 };
+		for (encoded, &rank) in completions.chunks_exact(width).zip(ranks) {
 			handlers.push(Handler {
 				component: self.owner,
-				function: usize::from(u16::from_le_bytes(encoded)),
+				function: usize::from(u16::from_le_bytes([encoded[0], encoded[1]])),
 				rank: rank as i32,
-				access: PayloadAccess::Read,
+				access: if width == 3 {
+					PayloadAccess::try_from(encoded[2])?
+				} else {
+					PayloadAccess::Read
+				},
 			});
 		}
+
+		let task = if binding.job_only() {
+			let payload = match OwnedPayload::capture_typed(
+				self.objects,
+				TEMP_OWNER,
+				binding.parameters,
+				request,
+			) {
+				Ok(payload) => payload,
+				Err(ObjectStoreError::OutOfMemory) => return Ok(3),
+				Err(error) => return Err(error.message()),
+			};
+			let allocator = self.objects.detached_allocator();
+			match NativeJob::prepare_owned(binding, payload, allocator, max_words) {
+				Ok(task) => task,
+				Err(rejected) => {
+					self.restore_job_request(rejected.payload, request)?;
+					return Self::job_error(rejected.reason);
+				},
+			}
+		} else {
+			let mut arguments = alloc::vec::Vec::new();
+			if arguments.try_reserve_exact(request.len()).is_err() {
+				return Ok(3);
+			}
+
+			arguments.extend_from_slice(request);
+			match NativeJob::prepare(binding, arguments, max_words) {
+				Ok(task) => task,
+				Err(rejected) => return Self::job_error(rejected.reason),
+			}
+		};
+
 		match self.scheduler.submit_job(self.owner, rank, task, handlers) {
-			Ok(_) => Ok(0),
-			Err(rejected) => match rejected.reason {
-				AdmissionError::QueueFull => Ok(1),
-				AdmissionError::JobQueueFull => Ok(2),
-				AdmissionError::OutOfMemory => Ok(3),
-				_ => Err("invalid native job submission"),
+			Ok(_) => {
+				for (ty, word) in binding.parameters.iter().zip(request) {
+					if ty.is_owned_handle_slot() {
+						*word = 0;
+					}
+				}
+				Ok(0)
 			},
+			Err(rejected) => {
+				if binding.job_only() {
+					self.restore_job_request(rejected.payload.recover_request(), request)?;
+				}
+				Self::job_error(rejected.reason)
+			},
+		}
+	}
+
+	fn restore_job_request(
+		&mut self,
+		mut payload: OwnedPayload,
+		request: &mut [u64],
+	) -> Result<(), &'static str> {
+		payload
+			.attach(self.objects, TEMP_OWNER)
+			.map_err(ObjectStoreError::message)?;
+		request.copy_from_slice(payload.words());
+		Ok(())
+	}
+
+	fn job_error(error: AdmissionError) -> Result<u8, &'static str> {
+		match error {
+			AdmissionError::QueueFull => Ok(1),
+			AdmissionError::JobQueueFull => Ok(2),
+			AdmissionError::OutOfMemory => Ok(3),
+			_ => Err("invalid native job submission"),
 		}
 	}
 
@@ -205,7 +260,7 @@ impl<'a> NativeContext<'a> {
 			.events
 			.find(self.owner, |layout| layout.declaration == Some(event))
 		else {
-			OwnedEventPayload::discard(self.objects, TEMP_OWNER, layout, words)
+			OwnedPayload::discard(self.objects, TEMP_OWNER, layout, words)
 				.map_err(ObjectStoreError::message)?;
 			clear_handles(words);
 			return Ok(0);
@@ -222,7 +277,7 @@ impl<'a> NativeContext<'a> {
 			return Err("invalid owned event layout");
 		}
 
-		let payload = match OwnedEventPayload::capture(self.objects, TEMP_OWNER, layout, words) {
+		let payload = match OwnedPayload::capture(self.objects, TEMP_OWNER, layout, words) {
 			Ok(payload) => payload,
 			Err(ObjectStoreError::OutOfMemory) => return Ok(2),
 			Err(error) => return Err(error.message()),

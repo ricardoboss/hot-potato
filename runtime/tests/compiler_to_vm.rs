@@ -303,7 +303,7 @@ fn generated_sdk_native_call() {
 		return_layout: &[ScalarType::U32],
 		contextual: false,
 		effects: 13,
-		invoke: leading_zero_count,
+		invoke: hotpotato_vm::NativeInvoke::Direct(leading_zero_count),
 	};
 	const OTHER: NativeBinding = NativeBinding {
 		name: "Other",
@@ -319,7 +319,7 @@ fn generated_sdk_native_call() {
 		..BINDING
 	}];
 	static WRONG_RESULT: &[NativeBinding] = &[NativeBinding {
-		invoke: wrong_result,
+		invoke: hotpotato_vm::NativeInvoke::Direct(wrong_result),
 		..BINDING
 	}];
 	static DUPLICATE: &[NativeBinding] = &[BINDING, BINDING];
@@ -1228,7 +1228,7 @@ fn native_job_result_uses_typed_component_dispatch_and_obsolete_results_are_disc
 		return_layout: &[ScalarType::U32],
 		contextual: false,
 		effects: 0,
-		invoke: add,
+		invoke: hotpotato_vm::NativeInvoke::Direct(add),
 	};
 	let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
 	let directory = FixtureDirectory::new();
@@ -1283,7 +1283,9 @@ public ComponentDescription Start() { return new Root(); }
 			}],
 		)
 		.unwrap_err();
-	assert_eq!(rejected.payload.execute(), Ok(vec![5]));
+	assert!(
+		matches!(rejected.payload.execute(), Ok(hotpotato_vm::application::NativeJobResult::Inline(words)) if words == [5])
+	);
 	let job = application
 		.schedule_native_job(
 			&program,
@@ -2827,7 +2829,7 @@ fn source_jobs_reserve_completions_and_return_the_typed_request() {
 			return_layout: &[ScalarType::U32],
 			contextual: false,
 			effects: 0,
-			invoke: add,
+			invoke: hotpotato_vm::NativeInvoke::Direct(add),
 		},
 		NativeBinding {
 			name: "Test.Native.Notify",
@@ -2835,7 +2837,7 @@ fn source_jobs_reserve_completions_and_return_the_typed_request() {
 			return_layout: &[],
 			contextual: false,
 			effects: 0,
-			invoke: notify,
+			invoke: hotpotato_vm::NativeInvoke::Direct(notify),
 		},
 	];
 	let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
@@ -2967,5 +2969,343 @@ class State : ComponentState<Root, void> {
 			.output()
 			.unwrap();
 		assert!(!output.status.success());
+	}
+}
+#[test]
+fn owned_native_jobs_move_buffers_return_rejections_and_dispatch_ranked_results() {
+	use hotpotato_vm::{
+		NativeBinding, NativeInvoke, Program, ScalarType,
+		application::{ApplicationLimits, NativeJobContext, VmApplication},
+		memory::PackedList,
+		scheduler::Admission,
+	};
+	fn transform(context: &mut NativeJobContext<'_>) -> Result<(), &'static str> {
+		let mut buffer = context.take_list(0)?.ok_or("missing request")?;
+		PackedList::detached_u8_mut(&mut buffer).map_err(|_| "invalid buffer")?[0] += 1;
+		context.set_result_list(0, buffer)
+	}
+	fn fetch(context: &mut NativeJobContext<'_>) -> Result<(), &'static str> {
+		let mut buffer = context
+			.allocate_list(&[ScalarType::U8], 1)
+			.map_err(|_| "allocation failed")?;
+		PackedList::detached_u8_mut(&mut buffer).map_err(|_| "invalid buffer")?[0] = 50;
+		context.set_result_list(0, buffer)
+	}
+	static BINDINGS: &[NativeBinding] = &[
+		NativeBinding {
+			name: "Test.Native.Transform",
+			parameters: &[ScalarType::ListHandle],
+			return_layout: &[ScalarType::ListHandle],
+			contextual: false,
+			effects: 0,
+			invoke: NativeInvoke::Job(transform),
+		},
+		NativeBinding {
+			name: "Test.Native.Fetch",
+			parameters: &[],
+			return_layout: &[ScalarType::ListHandle],
+			contextual: false,
+			effects: 0,
+			invoke: NativeInvoke::Job(fetch),
+		},
+	];
+	let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+	let directory = FixtureDirectory::new();
+	let source = directory.0.join("OwnedJob.hp");
+	let image = directory.0.join("OwnedJob.hpbc");
+	let original = r#"
+import Core.Components;
+import Core.Events;
+import Core.Jobs;
+import Test.Native;
+class Root : StatefulComponent<State> {}
+class State : ComponentState<Root, void> {
+    u32 value = 0;
+    u32 length = 0;
+    [NonBlocking] Result<void, Rejected<List<u8>, JobError>> Submit(u8 input) {
+        var request = new List<u8>();
+        request.Add(input);
+        try Job.Schedule(Transform, move request, completion: Event<List<u8>>.Connect(Consume).Connect(Mutate, rank: 10).Connect(Observe, rank: 11));
+        return Ok();
+    }
+    [NonBlocking] public u32 Run(u8 input) {
+        return match Submit(input) {
+            Ok => 0,
+            Error(rejected) => Recover(move rejected),
+        };
+    }
+    [NonBlocking] u32 Recover(move Rejected<List<u8>, JobError> rejected) {
+        var request = move rejected.Payload;
+        return request[0];
+    }
+    [NonBlocking] public u32 FetchResult() {
+        return match Job.Schedule(Fetch, completion: Consume) {
+            Ok => 0,
+            Error(_) => 1,
+        };
+    }
+    [NonBlocking] void Mutate(borrow mutable List<u8> result) { result.Add(7); }
+    [NonBlocking] void Observe(borrow List<u8> result) { length = result.Length; }
+    [NonBlocking] void Consume(move List<u8> result) { value = result[0]; _ = move result; }
+    [NonBlocking] public u32 Read() { return value; }
+    [NonBlocking] public u32 Length() { return length; }
+}
+[EntryPoint, NonBlocking] public ComponentDescription Start() { return new Root(); }
+"#;
+	fs::write(&source, original).unwrap();
+	compile(repository, &source, &image);
+	let bytes = fs::read(&image).unwrap();
+	assert!(bytes.windows(4).any(|window| window == b"JOB2"));
+	let program = Program::load_with_bindings(&bytes, BINDINGS).unwrap();
+	let native = program
+		.functions()
+		.position(|f| f.name() == "Test.Native.Transform")
+		.unwrap() as u16;
+	let submit = program
+		.functions()
+		.find(|f| f.name() == "Root.Submit")
+		.unwrap();
+	let mut direct = bytes.clone();
+	let target = native.to_le_bytes();
+	let opcode = submit
+		.code()
+		.windows(3)
+		.position(|word| word == [37, target[0], target[1]])
+		.unwrap();
+	let offset = submit.code().as_ptr() as usize - bytes.as_ptr() as usize + opcode;
+	direct[offset] = 6;
+	assert_eq!(
+		Program::load_with_bindings(&direct, BINDINGS).unwrap_err(),
+		"owned native bindings must be scheduled as jobs"
+	);
+	let mut missing_marker = bytes.clone();
+	let marker = missing_marker
+		.windows(4)
+		.position(|word| word == b"JOB2")
+		.unwrap();
+	missing_marker.drain(marker..marker + 4);
+	assert!(Program::load_with_bindings(&missing_marker, BINDINGS).is_err());
+	let mut app = VmApplication::new(ApplicationLimits {
+		native_jobs: 1,
+		event_handlers: 3,
+		objects: 3,
+		object_bytes: 64,
+		..ApplicationLimits::default()
+	})
+	.unwrap();
+	app.activate(&program).unwrap();
+	let find = |name| program.functions().position(|f| f.name() == name).unwrap();
+	let run = find("Root.Run");
+	let read = find("Root.Read");
+	let length = find("Root.Length");
+	let fetch = find("Root.FetchResult");
+	for _ in 0..50 {
+		assert_eq!(app.invoke_component(&program, run, &[40]).unwrap(), Some(0));
+		assert_eq!(
+			app.invoke_component(&program, run, &[99]).unwrap(),
+			Some(99)
+		);
+		let (id, task) = app.take_native_job().unwrap();
+		let result = execute_owned_job(id, task);
+		assert_eq!(
+			app.complete_native_job(&program, id, result, 0).unwrap(),
+			Admission::Queued
+		);
+		assert!(app.service(&program, 0, |_| {}).unwrap());
+		assert!(app.service(&program, 0, |_| {}).unwrap());
+		assert_eq!(
+			app.invoke_component(&program, length, &[]).unwrap(),
+			Some(2)
+		);
+		assert!(app.service(&program, 0, |_| {}).unwrap());
+		assert_eq!(app.invoke_component(&program, read, &[]).unwrap(), Some(41));
+	}
+	assert_eq!(app.invoke_component(&program, fetch, &[]).unwrap(), Some(0));
+	let (id, task) = app.take_native_job().unwrap();
+	assert_eq!(
+		app.complete_native_job(&program, id, execute_owned_job(id, task), 0)
+			.unwrap(),
+		Admission::Queued
+	);
+	assert!(app.service(&program, 0, |_| {}).unwrap());
+	assert_eq!(app.invoke_component(&program, read, &[]).unwrap(), Some(50));
+
+	// An accepted running job loses its completion when its component is replaced.
+	assert_eq!(app.invoke_component(&program, run, &[80]).unwrap(), Some(0));
+	let (id, task) = app.take_native_job().unwrap();
+	fs::write(
+		&source,
+		original.replace("value = result[0];", "value = result[0] + 1;"),
+	)
+	.unwrap();
+	compile(repository, &source, &image);
+	let replacement_bytes = fs::read(&image).unwrap();
+	let replacement = Program::load_with_bindings(&replacement_bytes, BINDINGS).unwrap();
+	app.replace(&replacement, Some(&program)).unwrap();
+	assert!(
+		app.complete_native_job(&replacement, id, execute_owned_job(id, task), 0)
+			.is_err()
+	);
+	assert!(!app.has_pending());
+
+	for (needle, replacement) in [
+		(
+			"Job.Schedule(Transform, move request,",
+			"Job.Schedule(Transform, request,",
+		),
+		(
+			"Event<List<u8>>.Connect(Consume)",
+			"Event<List<u8>>.Connect(Consume).Connect(ConsumeOther)",
+		),
+		(
+			"var request = new List<u8>();",
+			"var request = new List<u8>(); _ = Transform(move request);",
+		),
+	] {
+		let changed = original.replace(needle, replacement)
+			.replace("[NonBlocking] void Consume(move", "[NonBlocking] void ConsumeOther(move List<u8> result) { _ = move result; } [NonBlocking] void Consume(move");
+		fs::write(&source, changed).unwrap();
+		let output = compiler(repository)
+			.arg("compile")
+			.arg(&source)
+			.arg("--output")
+			.arg(&image)
+			.output()
+			.unwrap();
+		assert!(!output.status.success());
+	}
+}
+#[test]
+fn owned_job_enum_variants_keep_typed_optional_handle_slots() {
+	use hotpotato_vm::{
+		NativeBinding, NativeInvoke, Program, ScalarType,
+		application::{ApplicationLimits, NativeJobContext, VmApplication},
+		scheduler::Admission,
+	};
+	fn echo(context: &mut NativeJobContext<'_>) -> Result<(), &'static str> {
+		context.set_result_word(0, context.argument_word(0)?)?;
+		context.set_result_word(1, context.argument_word(1)?)?;
+		if let Some(buffer) = context.take_list(2)? {
+			context.set_result_list(2, buffer)?;
+		}
+		Ok(())
+	}
+	static BINDINGS: &[NativeBinding] = &[NativeBinding {
+		name: "Test.Native.Echo",
+		parameters: &[
+			ScalarType::U8,
+			ScalarType::U8,
+			ScalarType::OptionalListHandle,
+		],
+		return_layout: &[
+			ScalarType::U8,
+			ScalarType::U8,
+			ScalarType::OptionalListHandle,
+		],
+		contextual: false,
+		effects: 0,
+		invoke: NativeInvoke::Job(echo),
+	}];
+	let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+	let directory = FixtureDirectory::new();
+	let source = directory.0.join("JobEnum.hp");
+	let image = directory.0.join("JobEnum.hpbc");
+	fs::write(
+		&source,
+		r#"
+import Core.Components;
+import Core.Jobs;
+import Test.Native;
+class Root : StatefulComponent<State> {}
+class State : ComponentState<Root, void> {
+    u32 value = 0;
+    ReadResult Make(bool data) {
+        if (data) {
+            var bytes = new List<u8>();
+            bytes.Add(42);
+            return ReadResult.Buffer(move bytes);
+        }
+        return ReadResult.Failure(9);
+    }
+    [NonBlocking] public u32 Submit(bool data) {
+        var request = Make(data);
+        return match Job.Schedule(Echo, move request, completion: Complete) {
+            Ok => 0,
+            Error(rejected) => Recover(move rejected),
+        };
+    }
+    [NonBlocking] u32 Recover(move Rejected<ReadResult, JobError> rejected) {
+        return Read(move rejected.Payload);
+    }
+    [NonBlocking] u32 Read(move ReadResult result) {
+        return match move result { Buffer(bytes) => bytes[0], Failure(code) => code };
+    }
+    [NonBlocking] void Complete(move ReadResult result) { value = Read(move result); }
+    [NonBlocking] public u32 Current() { return value; }
+}
+[EntryPoint, NonBlocking] public ComponentDescription Start() { return new Root(); }
+"#,
+	)
+	.unwrap();
+	compile(repository, &source, &image);
+	let bytes = fs::read(&image).unwrap();
+	let program = Program::load_with_bindings(&bytes, BINDINGS).unwrap();
+	let mut app = VmApplication::new(ApplicationLimits {
+		native_jobs: 1,
+		event_handlers: 1,
+		objects: 2,
+		object_bytes: 32,
+		..ApplicationLimits::default()
+	})
+	.unwrap();
+	app.activate(&program).unwrap();
+	let find = |name| program.functions().position(|f| f.name() == name).unwrap();
+	let submit = find("Root.Submit");
+	let current = find("Root.Current");
+	for (boolean, expected) in [(1, 42), (0, 9)].into_iter().cycle().take(40) {
+		assert_eq!(
+			app.invoke_component(&program, submit, &[boolean]).unwrap(),
+			Some(0)
+		);
+		assert_eq!(
+			app.invoke_component(&program, submit, &[boolean]).unwrap(),
+			Some(expected)
+		);
+		let (id, task) = app.take_native_job().unwrap();
+		assert_eq!(
+			app.complete_native_job(&program, id, execute_owned_job(id, task), 0)
+				.unwrap(),
+			Admission::Queued
+		);
+		assert!(app.service(&program, 0, |_| {}).unwrap());
+		assert_eq!(
+			app.invoke_component(&program, current, &[]).unwrap(),
+			Some(expected)
+		);
+	}
+}
+fn execute_owned_job(
+	id: hotpotato_vm::scheduler::JobId,
+	task: hotpotato_vm::application::NativeJob,
+) -> Result<hotpotato_vm::application::NativeJobResult, &'static str> {
+	#[cfg(not(feature = "native-worker"))]
+	{
+		let _ = id;
+		task.execute()
+	}
+	#[cfg(feature = "native-worker")]
+	{
+		use hotpotato_vm::{application::NativeJob, worker::NativeWorker};
+		let mut worker = NativeWorker::spawn(NativeJob::execute).unwrap();
+		worker.submit(id, task).unwrap();
+		let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+		loop {
+			if let Some((completed, result)) = worker.poll() {
+				assert_eq!(completed, id);
+				break result.unwrap();
+			}
+			assert!(std::time::Instant::now() < deadline);
+			std::thread::yield_now();
+		}
 	}
 }

@@ -1,8 +1,12 @@
-use hotpotato_vm::{application::NativeJob, deployment::Deployment, worker::NativeWorker};
+use hotpotato_vm::{
+	application::{NativeJob, NativeJobResult},
+	deployment::Deployment,
+	worker::NativeWorker,
+};
 
 const COMPLETION_POLL_MS: u64 = 10;
 
-type Worker = NativeWorker<NativeJob, Result<Vec<u64>, &'static str>>;
+type Worker = NativeWorker<NativeJob, Result<NativeJobResult, &'static str>>;
 
 /// The worker belongs to the resident firmware, not the uploaded application.
 #[derive(Default)]
