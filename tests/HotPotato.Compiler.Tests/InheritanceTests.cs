@@ -5,6 +5,19 @@ namespace HotPotato.Compiler.Tests;
 public sealed class InheritanceTests
 {
 	[Test]
+	public void LeafComponentsInheritAnEmptyDescriptionWithoutGeneratingAChildMethod()
+	{
+		var result = new CompilerService().Compile("""
+			import Core.Components;
+			class Leaf : StatelessComponent {}
+			class Sensor : StatefulComponent<SensorState> {}
+			class SensorState : ComponentState<Sensor, void> {}
+			""");
+		Assert.That(result.Diagnostics, Is.Empty, string.Join(Environment.NewLine, result.Diagnostics));
+		Assert.That(result.Program!.Functions.Any(function => function.ChildDescriptions), Is.False);
+	}
+
+	[Test]
 	public void BindsGenericAbstractOverrideAndInheritsEffects()
 	{
 		var result = new CompilerService().Compile("""

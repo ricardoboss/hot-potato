@@ -278,6 +278,11 @@ internal sealed partial class Declarations
 				if (!TryValueType(typeNode, member, out var fieldType, definition.Scope, substitutions: substitutions))
 					return null;
 
+				if (fieldType.IsVoid && member.Value == "Payload" &&
+				    definition.Scope is { Source.Package: "$sdk" } coreScope &&
+				    Qualified(definition.Declaration, coreScope) == "Core.Rejected")
+					continue;
+
 				if (fieldType.IsVoid ||
 				    fieldType.Layout.Any(word =>
 					    word is PrimitiveType.ComponentDescription or PrimitiveType.TimerTick

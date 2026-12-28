@@ -2157,3 +2157,90 @@ fn timer_driven_source_events_are_autonomous_and_failed_wiring_cleans_up_only_th
 		Some(5)
 	);
 }
+
+#[test]
+fn signal_only_events_and_leaf_defaults_execute_with_uniform_rejection() {
+	use hotpotato_vm::{
+		Program,
+		application::{ApplicationLimits, VmApplication},
+	};
+
+	let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+	let directory = FixtureDirectory::new();
+	let source = directory.0.join("Signal.hp");
+	let image = directory.0.join("Signal.hpbc");
+	fs::write(
+		&source,
+		r#"
+import Core.Components;
+import Core.Events;
+
+class Leaf : StatelessComponent {}
+class Signal : StatefulComponent<SignalState> {
+    public event void Completed;
+}
+class SignalState : ComponentState<Signal, void> {
+    [NonBlocking]
+    public u32 Send() {
+        return match Description.Completed.Emit() {
+            Ok => 0,
+            Error(rejected) => match rejected.Error {
+                QueueFull => 1,
+                OutOfMemory => 2,
+            },
+        };
+    }
+}
+class Root : StatefulComponent<RootState> {}
+class RootState : ComponentState<Root, void> {
+    u32 count = 0;
+    public override List<ComponentDescription> DescribeChildren() {
+        return [new Signal { Completed = Event<void>.Connect(OnSignal) }, new Leaf()];
+    }
+    [NonBlocking]
+    void OnSignal() { count++; }
+    [NonBlocking]
+    public u32 Count() { return count; }
+}
+[EntryPoint, NonBlocking]
+public ComponentDescription Start() { return new Root(); }
+"#,
+	)
+	.unwrap();
+	compile(repository, &source, &image);
+	let bytes = fs::read(&image).unwrap();
+	let program = Program::load(&bytes).unwrap();
+	assert!(
+		program
+			.functions()
+			.all(|function| function.name() != "Signal.DescribeChildren"
+				&& function.name() != "Leaf.DescribeChildren")
+	);
+	let mut application = VmApplication::new(ApplicationLimits {
+		event_handlers: 1,
+		..ApplicationLimits::default()
+	})
+	.unwrap();
+	application.activate(&program).unwrap();
+	assert_eq!(application.root().unwrap().children().len(), 2);
+	let find = |name| program.functions().position(|f| f.name() == name).unwrap();
+	assert_eq!(
+		application
+			.invoke_component(&program, find("Signal.Send"), &[])
+			.unwrap(),
+		Some(0)
+	);
+	assert_eq!(
+		application
+			.invoke_component(&program, find("Signal.Send"), &[])
+			.unwrap(),
+		Some(1)
+	);
+	assert!(application.service(&program, 0, |_| {}).unwrap());
+	assert_eq!(
+		application
+			.invoke_component(&program, find("Root.Count"), &[])
+			.unwrap(),
+		Some(1)
+	);
+}

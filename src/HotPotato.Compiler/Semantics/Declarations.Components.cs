@@ -341,6 +341,9 @@ internal sealed partial class Declarations
 			if (method.Children.Any(child => child is { Kind: AstKind.Modifier, Value: "static", }))
 				continue;
 
+			if (method.Value == "DescribeChildren" && contract?.DeclaringType.Scope?.Source.Package == "$sdk")
+				continue;
+
 			if (component.Fields.ContainsKey(method.Value!) ||
 			    sdkStateless && component.Configuration.ContainsKey(method.Value!))
 			{

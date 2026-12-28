@@ -14,7 +14,7 @@ public abstract class ComponentDescription {
 
 public abstract class StatelessComponent : ComponentDescription {
     [Children, Pure, NonBlocking]
-    public abstract List<ComponentDescription> DescribeChildren();
+    public virtual List<ComponentDescription> DescribeChildren() { return []; }
 }
 
 public abstract class StatefulComponent<TState> : ComponentDescription {}
@@ -33,5 +33,5 @@ public abstract class ComponentState<TDescription, E> {
     }
 
     [Children, Pure, NonBlocking]
-    public abstract List<ComponentDescription> DescribeChildren();
+    public virtual List<ComponentDescription> DescribeChildren() { return []; }
 }
