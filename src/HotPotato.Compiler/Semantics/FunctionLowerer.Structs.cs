@@ -36,8 +36,13 @@ internal sealed partial class FunctionLowerer
 		}
 
 		foreach (var field in structure.Fields.Values.Where(field => !initialized.Contains(field.Name)))
-		foreach (var slot in FieldValue(target, field).Slots)
-			Emit(new IrInstruction.Constant(slot, 0, node.Span));
+		{
+			if (!field.Type.IsDefaultable)
+				Fail(node, "HP2002", $"Struct member '{field.Name}' requires an initializer.");
+
+			foreach (var slot in FieldValue(target, field).Slots)
+				Emit(new IrInstruction.Constant(slot, 0, node.Span));
+		}
 
 		return target;
 	}

@@ -1,0 +1,16 @@
+using HotPotato.Compiler.Types;
+
+namespace HotPotato.Compiler.Semantics;
+
+internal sealed class EnumSymbol(string name, bool isResult, PrimitiveType tag)
+{
+	public string Name { get; } = name;
+
+	public bool IsResult { get; } = isResult;
+
+	public PrimitiveType TagType { get; } = tag;
+
+	public Dictionary<string, EnumCaseSymbol> Cases { get; } = new(StringComparer.Ordinal);
+
+	public List<PrimitiveType> Layout { get; } = [tag];
+}

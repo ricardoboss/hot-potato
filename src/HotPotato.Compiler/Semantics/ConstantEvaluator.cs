@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using HotPotato.Compiler.Ir;
 using HotPotato.Compiler.Types;
 using HotPotato.Syntax;
@@ -79,7 +80,7 @@ internal sealed class ConstantEvaluator(
 			foreach (var instruction in block.Instructions)
 			{
 				Spend(instruction.Span);
-				ExecuteInstruction(instruction, frame, depth);
+				ExecuteInstruction(instruction, frame, function.Slots, depth);
 			}
 
 			Spend(block.Terminator.Span);
@@ -102,7 +103,7 @@ internal sealed class ConstantEvaluator(
 		}
 	}
 
-	private void ExecuteInstruction(IrInstruction instruction, ulong[] frame, int depth)
+	private void ExecuteInstruction(IrInstruction instruction, ulong[] frame, IReadOnlyList<IrSlot> slots, int depth)
 	{
 		try
 		{
@@ -120,6 +121,10 @@ internal sealed class ConstantEvaluator(
 					frame[copy.Target.Index] = frame[copy.Source.Index];
 
 					break;
+				case IrInstruction.CopyPacked copy:
+					CopyPacked(copy, frame, slots);
+
+					break;
 				case IrInstruction.Convert conversion:
 					frame[conversion.Target.Index] = IntegerValue.Encode(conversion.Target.Type,
 						IntegerValue.Decode(conversion.Source.Type, frame[conversion.Source.Index]));
@@ -133,10 +138,10 @@ internal sealed class ConstantEvaluator(
 
 					break;
 				case IrInstruction.TimerDeadline deadline:
-				throw new ConstantEvaluationException(
+					throw new ConstantEvaluationException(
 						"Timer ticks are available only during event dispatch.",
 						deadline.Span);
-			case IrInstruction.DescribeComponent description:
+				case IrInstruction.DescribeComponent description:
 					throw new ConstantEvaluationException(
 						"Component descriptions cannot be evaluated as scalar constants.",
 						description.Span);
@@ -150,6 +155,7 @@ internal sealed class ConstantEvaluator(
 					var result = Execute(callee,
 						[.. call.Arguments.Select(argument => frame[argument.Index])],
 						depth + 1);
+
 					if (call.Targets.Count != result.Count)
 						throw new InvalidOperationException("Call result layout does not match.");
 
@@ -165,6 +171,33 @@ internal sealed class ConstantEvaluator(
 		{
 			throw new ConstantEvaluationException($"Compile-time evaluation failed: {exception.Message}",
 				instruction.Span);
+		}
+	}
+
+	private static void CopyPacked(IrInstruction.CopyPacked copy, ulong[] frame, IReadOnlyList<IrSlot> slots)
+	{
+		var offsets = new int[slots.Count + 1];
+		for (var i = 0; i < slots.Count; i++)
+			offsets[i + 1] = checked(offsets[i] + slots[i].Type.StorageWidth());
+
+		var bytes = new byte[offsets[^1]];
+		Span<byte> word = stackalloc byte[8];
+
+		for (var i = 0; i < slots.Count; i++)
+		{
+			BinaryPrimitives.WriteUInt64LittleEndian(word, frame[i]);
+			word[..slots[i].Type.StorageWidth()].CopyTo(bytes.AsSpan(offsets[i]));
+		}
+
+		bytes.AsSpan(offsets[copy.Source.Index] + copy.SourceOffset, copy.ByteCount)
+			.CopyTo(bytes.AsSpan(offsets[copy.Target.Index] + copy.TargetOffset, copy.ByteCount));
+
+		for (var i = 0; i < slots.Count; i++)
+		{
+			var value = bytes.AsSpan(offsets[i], slots[i].Type.StorageWidth());
+			word.Fill(slots[i].Type.IsSigned() && (value[^1] & 0x80) != 0 ? (byte)0xff : (byte)0);
+			value.CopyTo(word);
+			frame[i] = BinaryPrimitives.ReadUInt64LittleEndian(word);
 		}
 	}
 

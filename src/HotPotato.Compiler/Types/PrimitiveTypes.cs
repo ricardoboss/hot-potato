@@ -30,6 +30,15 @@ public static class PrimitiveTypes
 
 		public bool IsSigned() => type is >= PrimitiveType.I8 and <= PrimitiveType.I64;
 
+		public int StorageWidth() => type switch
+		{
+			PrimitiveType.Void => 0,
+			PrimitiveType.Bool => 1,
+			PrimitiveType.ComponentDescription => 2,
+			PrimitiveType.TimerTick => 8,
+			_ => type.BitWidth() / 8,
+		};
+
 		public int BitWidth() => type switch
 		{
 			PrimitiveType.I8 or PrimitiveType.U8 => 8,

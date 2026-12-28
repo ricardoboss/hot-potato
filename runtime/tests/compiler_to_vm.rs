@@ -635,3 +635,17 @@ fn nested_inline_structs_execute() {
 	);
 	expect(&image, &["Answer"], "42");
 }
+
+#[test]
+fn typed_result_success_and_failure_execute() {
+	let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+	let directory = FixtureDirectory::new();
+	let source = directory.0.join("Division.hp");
+	let original =
+		fs::read_to_string(repository.join("examples/errors/CheckedDivision.hp")).unwrap();
+	fs::write(&source, format!("{original}\npublic u32 Answer() {{ return OrZero(DivideTwice(100, 2, 5)); }}\npublic u32 Failure() {{ return OrZero(DivideTwice(100, 0, 5)); }}")).unwrap();
+	let image = directory.0.join("Division.hpbc");
+	compile(repository, &source, &image);
+	expect(&image, &["Answer"], "10");
+	expect(&image, &["Failure"], "0");
+}

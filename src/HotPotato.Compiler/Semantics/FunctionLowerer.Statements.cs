@@ -42,6 +42,11 @@ internal sealed partial class FunctionLowerer
 					Fail(node, "HP2008", "A non-void result must be used or explicitly discarded.");
 
 				break;
+			case AstKind.Unary when node.Value == "try":
+				if (!LowerTry(node).Type.IsVoid)
+					Fail(node, "HP2008", "A non-void result must be used or explicitly discarded.");
+
+				break;
 			case AstKind.Return:
 				LowerReturn(node);
 
@@ -76,6 +81,9 @@ internal sealed partial class FunctionLowerer
 			Fail(typeNode, "HP2002", "A local cannot have type void.");
 
 		var value = LowerExpression(initializer, declared);
+		if (value.Type.IsVoid)
+			Fail(initializer, "HP2002", "A local cannot have type void.");
+
 		if (declared is { } target)
 			value = ConvertValue(value, target, initializer);
 

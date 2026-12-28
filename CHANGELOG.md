@@ -9,3 +9,4 @@
 ### Added
 
 - Inline and type-generic structs with nested values, field initialization, copy semantics and function parameters/returns.
+- Basic tagged enums and the core Result type, including try propagation, void success, and exhaustive flat case matching.

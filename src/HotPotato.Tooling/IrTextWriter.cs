@@ -77,6 +77,9 @@ public static class IrTextWriter
 		IrInstruction.LoadField field => $"{Declaration(field.Target)} = load-field {field.Field.Name}",
 		IrInstruction.StoreField field => $"store-field {field.Field.Name}, {Slot(field.Source)}",
 		IrInstruction.Copy copy => $"{Declaration(copy.Target)} = copy {Slot(copy.Source)}",
+		IrInstruction.CopyPacked copy =>
+			$"copy-packed {Slot(copy.Target)}+{copy.TargetOffset}, {Slot(copy.Source)}+{copy.SourceOffset}, " +
+			$"{copy.ByteCount} bytes",
 		IrInstruction.Convert convert => $"{Declaration(convert.Target)} = convert {Slot(convert.Source)}",
 		IrInstruction.Binary binary =>
 			$"{Declaration(binary.Target)} = {binary.Operator.ToString().ToLowerInvariant()} " +

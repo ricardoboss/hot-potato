@@ -57,6 +57,7 @@ internal sealed class FunctionEmitter(
 				Load(deadline.Tick);
 				Write(Opcode.TimerDeadline);
 				Store(deadline.Target);
+
 				break;
 			case IrInstruction.DescribeComponent description:
 				Write(Opcode.DescribeComponent);
@@ -90,6 +91,15 @@ internal sealed class FunctionEmitter(
 			case IrInstruction.Copy copy:
 				Load(copy.Source);
 				Store(copy.Target);
+
+				break;
+			case IrInstruction.CopyPacked copy:
+				Write(Opcode.CopyPacked);
+				writer.Write(checked((ushort)copy.Target.Index));
+				writer.Write(checked((ushort)copy.TargetOffset));
+				writer.Write(checked((ushort)copy.Source.Index));
+				writer.Write(checked((ushort)copy.SourceOffset));
+				writer.Write(checked((ushort)copy.ByteCount));
 
 				break;
 			case IrInstruction.Convert convert:

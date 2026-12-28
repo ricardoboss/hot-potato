@@ -52,6 +52,24 @@ impl<'a> Function<'a> {
 		self.slots.write(storage, index, bits)
 	}
 
+	pub(crate) fn copy_packed(
+		&self,
+		storage: &mut [u8],
+		target: (usize, usize),
+		source: (usize, usize),
+		count: usize,
+	) -> Result<(), &'static str> {
+		let target = self.slots.byte_range(target.0, target.1, count)?;
+		let source = self.slots.byte_range(source.0, source.1, count)?;
+		if target.end > storage.len() || source.end > storage.len() {
+			return Err("invalid packed copy storage");
+		}
+
+		storage.copy_within(source, target.start);
+
+		Ok(())
+	}
+
 	pub fn code(&self) -> &'a [u8] {
 		self.code
 	}
@@ -138,6 +156,24 @@ impl<'a> Function<'a> {
 			offset = next;
 
 			match instruction {
+				Instruction::CopyPacked {
+					target,
+					target_offset,
+					source,
+					source_offset,
+					count,
+				} => {
+					self.slots.verify_copy_range(self.slots.byte_range(
+						target,
+						target_offset,
+						count,
+					)?)?;
+					self.slots.verify_copy_range(self.slots.byte_range(
+						source,
+						source_offset,
+						count,
+					)?)?;
+				},
 				Instruction::PushConstant(ty, bits)
 					if matches!(ty, ScalarType::ComponentDescription | ScalarType::TimerTick)
 						|| !ty.valid_bits(bits) =>

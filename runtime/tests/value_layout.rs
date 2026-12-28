@@ -113,3 +113,27 @@ fn packed_component_state_rejects_bad_boolean_initializers() {
 	bytes[index] = 2;
 	assert!(Program::load(&bytes).is_err());
 }
+
+#[test]
+fn copies_verified_inline_payload_ranges_without_boxing() {
+	let mut bytes = b"HPBC\x01\x00\x01\x00".to_vec();
+	let code = [
+		1, 3, 0xd6, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 3, 0, 0, 19, 1, 0, 2, 0, 0, 0, 0, 0,
+		2, 0, 19, 2, 0, 0, 0, 1, 0, 2, 0, 2, 0, 2, 2, 0, 9,
+	];
+	function(&mut bytes, b"Copy", &[3], &[3, 9, 3], &code);
+	bytes.extend_from_slice(&[0, 0]);
+	let program = Program::load(&bytes).unwrap();
+	assert_eq!(
+		execute(&program, 0, &[], ExecutionLimits::default()),
+		Ok(Some((-42i64) as u64))
+	);
+	let mut invalid = bytes.clone();
+	// The first local's type byte follows the function name and header.
+	invalid[19] = 10;
+	assert!(Program::load(&invalid).is_err());
+	let copy_offset = bytes.iter().position(|&b| b == 19).unwrap();
+	invalid = bytes;
+	invalid[copy_offset + 3] = 200;
+	assert!(Program::load(&invalid).is_err());
+}

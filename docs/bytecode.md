@@ -61,6 +61,7 @@ Type IDs: void=0, bool=1, i8=2, i16=3, i32=4, i64=5, u8=6, u16=7, u32=8, u64=9, 
 | 16 | release.entry.point | none | Mark the first instruction of a Release entry point |
 | 17 | nonblocking | none | Mark a nonblocking function's initial instruction |
 | 18 | timer.deadline | none | Convert the typed TimerTick payload to its monotonic deadline (u64 milliseconds) |
+| 19 | copy.packed | target slot, target byte offset, source slot, source byte offset, byte count (all u16) | Copy checked local storage ranges; no operand stack change |
 
 Binary operator IDs: add=0, subtract=1, multiply=2, divide=3, remainder=4, equal=5, not equal=6, less=7, less or equal=8, greater=9, greater or equal=10. Comparisons produce bool. Arithmetic and narrowing conversions fault on overflow; division and remainder fault on zero divisors. Branch offsets are absolute relative to the beginning of the function's instruction bytes and must identify instruction boundaries.
 

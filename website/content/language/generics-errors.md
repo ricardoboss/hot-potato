@@ -4,7 +4,7 @@ description: Reusable typed code, explicit constraints and typed error propagati
 ---
 
 :::note
-These features have parser coverage but are not yet supported by executable code generation.
+Type-generic inline structures, basic tagged enums, Result, try and flat exhaustive case matching execute. Generic functions, constraints and callable values are not implemented yet.
 :::
 
 ## Generic parameters
@@ -44,7 +44,7 @@ Callables are designed to be stateless, with effect and ownership constraints vi
 
 ## Use typed results for recoverable problems
 
-```hotpotato
+```hotpotato-run Answer 2 | 10
 public enum DivideError {
     DivisionByZero,
 }
@@ -62,6 +62,13 @@ public Result<u32, DivideError> Divide(u32 numerator, u32 denominator) {
 public Result<u32, DivideError> DivideTwice(u32 numerator, u32 first, u32 second) {
     var intermediate = try Divide(numerator, first);
     return Divide(intermediate, second);
+}
+
+public u32 Answer(u32 first) {
+    return match DivideTwice(100, first, 5) {
+        Ok(value) => value,
+        Error(_) => 0,
+    };
 }
 ```
 

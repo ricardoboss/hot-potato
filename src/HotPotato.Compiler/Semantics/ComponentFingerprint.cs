@@ -100,6 +100,7 @@ internal static class ComponentFingerprint
 				writer.Write((byte)10);
 				writer.Write(deadline.Target.Index);
 				writer.Write(deadline.Tick.Index);
+
 				break;
 			case IrInstruction.DescribeComponent description:
 				writer.Write((byte)9);
@@ -125,6 +126,15 @@ internal static class ComponentFingerprint
 				writer.Write((byte)3);
 				writer.Write(copy.Target.Index);
 				writer.Write(copy.Source.Index);
+
+				break;
+			case IrInstruction.CopyPacked copy:
+				writer.Write((byte)11);
+				writer.Write(copy.Target.Index);
+				writer.Write(copy.TargetOffset);
+				writer.Write(copy.Source.Index);
+				writer.Write(copy.SourceOffset);
+				writer.Write(copy.ByteCount);
 
 				break;
 			case IrInstruction.Convert convert:

@@ -20,4 +20,5 @@ public enum Opcode : byte
 	ReleaseEntryPoint = 16,
 	NonBlocking = 17,
 	TimerDeadline = 18,
+	CopyPacked = 19,
 }

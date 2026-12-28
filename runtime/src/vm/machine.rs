@@ -285,6 +285,18 @@ impl Machine<'_, '_, '_> {
 			| Instruction::DebugCallable
 			| Instruction::ReleaseEntryPoint
 			| Instruction::NonBlocking => {},
+			Instruction::CopyPacked {
+				target,
+				target_offset,
+				source,
+				source_offset,
+				count,
+			} => function.copy_packed(
+				&mut self.locals[frame.local_base..],
+				(target, target_offset),
+				(source, source_offset),
+				count,
+			)?,
 			Instruction::LoadLocal(index) => {
 				self.push(function.read_slot(&self.locals[frame.local_base..], index)?)?
 			},

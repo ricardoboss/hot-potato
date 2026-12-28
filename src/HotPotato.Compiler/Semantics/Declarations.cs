@@ -39,8 +39,8 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 					_ = sdkTypes.Add(Qualified(node, scope!));
 
 					break;
-				case AstKind.Struct:
-					ValidateStruct(node, scope);
+				case AstKind.Struct or AstKind.Enum:
+					ValidateValueType(node, scope);
 
 					break;
 				case AstKind.Class:

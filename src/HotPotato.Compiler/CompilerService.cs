@@ -37,17 +37,20 @@ public sealed class CompilerService
 			using var reader = new StreamReader(stream);
 			var parsedSdk = new HotPotatoParserService().Parse(reader.ReadToEnd(), $"sdk/{ns}.hp");
 			diagnostics.AddRange(parsedSdk.Diagnostics);
+
 			if (AstBuilder.Build(parsedSdk) is { } sdk)
-				declarations.Collect(sdk,
-					new(parsedSdk.Source, "$sdk", ns, $"{ns}.hp", new HashSet<string>()),
-					trustedSdk: true);
+			{
+				ProjectSource sdkProject = new(parsedSdk.Source, "$sdk", ns, $"{ns}.hp", new HashSet<string>());
+				declarations.PredeclareValueTypes(sdk, sdkProject, trustedSdk: true);
+				declarations.Collect(sdk, sdkProject, trustedSdk: true);
+			}
 		}
 
 		var asts = units.Select(unit => (Ast: AstBuilder.Build(unit.Parsed), unit.Project))
 			.Where(unit => unit.Ast is not null)
 			.ToList();
 		foreach (var (ast, project) in asts)
-			declarations.PredeclareStructs(ast!, project);
+			declarations.PredeclareValueTypes(ast!, project);
 		foreach (var (ast, project) in asts)
 			declarations.Collect(ast!, project);
 

@@ -77,12 +77,14 @@ public static class BytecodeEmitter
 			output.Write(checked((ushort)component.Fields.Count));
 			foreach (var field in component.Fields)
 				output.Write((byte)field.Type);
+
 			foreach (var field in component.Fields)
 			{
 				BinaryPrimitives.WriteUInt64LittleEndian(initialBits, field.InitialBits);
-				var width = field.Type == PrimitiveType.Bool ? 1 : field.Type.BitWidth() / 8;
+				var width = field.Type.StorageWidth();
 				output.Write(initialBits[..width]);
 			}
+
 			output.Write(checked((ushort)component.Methods.Count));
 			foreach (var method in component.Methods)
 				output.Write(checked((ushort)functions[method]));

@@ -5,29 +5,66 @@ namespace HotPotato.Compiler.Semantics;
 
 internal sealed partial class Declarations
 {
-	private readonly Dictionary<string, StructDefinition> structs = new(StringComparer.Ordinal);
+	private readonly Dictionary<string, TypeDefinition> valueTypes = new(StringComparer.Ordinal);
 	private readonly Dictionary<string, StructSymbol> specializations = new(StringComparer.Ordinal);
-	private readonly HashSet<string> bindingStructs = new(StringComparer.Ordinal);
+	private readonly HashSet<string> bindingTypes = new(StringComparer.Ordinal);
 
-	public void PredeclareStructs(AstNode root, ProjectSource? project)
+	public void PredeclareValueTypes(AstNode root, ProjectSource? project, bool trustedSdk = false)
 	{
 		var scope = project is null
 			? null
 			: new SourceScope(project, [.. root.Children.Where(n => n.Kind == AstKind.Import).Select(n => n.Value!)]);
 
-		foreach (var node in root.Children.Where(node => node.Kind == AstKind.Struct))
+		foreach (var node in root.Children.Where(node =>
+			         node.Kind == AstKind.Enum || (!trustedSdk && node.Kind == AstKind.Struct)))
 		{
 			var key = Key(node, scope);
-			if (!structs.TryAdd(key, new(key, node, scope)))
-				Report(node, "HP2003", $"Duplicate struct '{node.Value}'.");
+			if (!valueTypes.TryAdd(key, new(key, node, scope)))
+				Report(node, "HP2003", $"Duplicate type '{node.Value}'.");
 		}
 	}
 
-	private void ValidateStruct(AstNode node, SourceScope? scope)
+	private void ValidateValueType(AstNode node, SourceScope? scope)
 	{
 		var parameters = node.Children.FirstOrDefault(child => child.Kind == AstKind.GenericParameters);
-		if (parameters is null)
-			_ = BindStruct(structs[Key(node, scope)], [], node);
+
+		if (parameters is not null)
+			return;
+
+		var definition = valueTypes[Key(node, scope)];
+		if (node.Kind == AstKind.Struct)
+			_ = BindStruct(definition, [], node);
+		else
+			_ = BindEnum(definition, [], node);
+	}
+
+	private TypeDefinition[] FindValueTypes(string name, SourceScope? scope)
+	{
+		var definitions = Find(valueTypes.Values,
+			name,
+			scope,
+			definition => (definition.Declaration, definition.Scope));
+
+		if (definitions.Length == 0 && name == "Result")
+			return [.. valueTypes.Values.Where(IsCoreResult)];
+
+		return definitions;
+	}
+
+	private static bool IsCoreResult(TypeDefinition definition) =>
+		definition.Scope?.Source.Package == "$sdk" &&
+		definition.Scope.Source.Namespace == "Core" &&
+		definition.Declaration.Value == "Result";
+
+	public EnumSymbol? FindEnum(string name, SourceScope? scope, AstNode use)
+	{
+		var definitions = FindValueTypes(name, scope);
+
+		return definitions is [var definition] &&
+		       definition.Declaration.Kind == AstKind.Enum &&
+		       !definition.Declaration.Children.Any(child => child.Kind == AstKind.GenericParameters)
+			? BindEnum(definition, [], use)
+			: null;
 	}
 
 	public bool TryValueType(
@@ -49,14 +86,11 @@ internal sealed partial class Declarations
 				return true;
 			}
 
-			var definitions = Find(structs.Values,
-				name,
-				scope,
-				definition => (definition.Declaration, definition.Scope));
+			var definitions = FindValueTypes(name, scope);
 
 			if (definitions.Length > 1)
 			{
-				Report(node, "HP2004", $"Ambiguous struct type '{name}'.");
+				Report(node, "HP2004", $"Ambiguous value type '{name}'.");
 
 				return false;
 			}
@@ -77,15 +111,25 @@ internal sealed partial class Declarations
 				}
 				else if (node.Children.Count != 0)
 				{
-					Unsupported(node, "Struct type syntax");
+					Unsupported(node, "Composite type syntax");
 
 					return false;
 				}
 
-				if (BindStruct(definition, arguments, node) is not { } structure)
-					return false;
+				if (definition.Declaration.Kind == AstKind.Struct)
+				{
+					if (BindStruct(definition, arguments, node) is not { } structure)
+						return false;
 
-				type = new(null, structure);
+					type = new(null, structure);
+				}
+				else
+				{
+					if (BindEnum(definition, arguments, node) is not { } enumeration)
+						return false;
+
+					type = new(null, null, enumeration);
+				}
 
 				return true;
 			}
@@ -100,7 +144,7 @@ internal sealed partial class Declarations
 	}
 
 	private StructSymbol? BindStruct(
-		StructDefinition definition,
+		TypeDefinition definition,
 		IReadOnlyList<ValueTypeSymbol> arguments,
 		AstNode use)
 	{
@@ -129,7 +173,7 @@ internal sealed partial class Declarations
 		if (specializations.TryGetValue(key, out var cached))
 			return cached;
 
-		if (!bindingStructs.Add(definition.Name))
+		if (!bindingTypes.Add(definition.Name))
 		{
 			Report(use, "HP2002", $"Struct '{definition.Declaration.Value}' contains recursive inline storage.");
 
@@ -208,7 +252,7 @@ internal sealed partial class Declarations
 		}
 		finally
 		{
-			_ = bindingStructs.Remove(definition.Name);
+			_ = bindingTypes.Remove(definition.Name);
 		}
 	}
 }

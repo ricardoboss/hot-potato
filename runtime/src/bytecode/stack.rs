@@ -53,7 +53,8 @@ pub(super) fn validate(
 				Instruction::EntryPoint
 				| Instruction::DebugCallable
 				| Instruction::ReleaseEntryPoint
-				| Instruction::NonBlocking => {},
+				| Instruction::NonBlocking
+				| Instruction::CopyPacked { .. } => {},
 				Instruction::LoadLocal(slot) => push(
 					&mut stack,
 					function.slot_type(slot).ok_or("invalid local index")?,

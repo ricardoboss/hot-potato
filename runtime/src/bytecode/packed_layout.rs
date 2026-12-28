@@ -45,4 +45,43 @@ impl PackedLayout<'_> {
 		let (ty, range) = self.range(index)?;
 		ty.write_packed(storage.get_mut(range).ok_or("invalid slot storage")?, bits)
 	}
+
+	pub(super) fn byte_range(
+		self,
+		slot: usize,
+		offset: usize,
+		count: usize,
+	) -> Result<core::ops::Range<usize>, &'static str> {
+		let (_, base) = self.range(slot)?;
+		let start = base
+			.start
+			.checked_add(offset)
+			.ok_or("invalid packed copy range")?;
+		let end = start
+			.checked_add(count)
+			.filter(|&end| end <= self.byte_count)
+			.ok_or("invalid packed copy range")?;
+		if count == 0 {
+			return Err("invalid packed copy range");
+		}
+
+		Ok(start..end)
+	}
+
+	pub(super) fn verify_copy_range(
+		self,
+		range: core::ops::Range<usize>,
+	) -> Result<(), &'static str> {
+		for index in 0..self.len() {
+			let (ty, slot) = self.range(index)?;
+			if slot.start < range.end
+				&& range.start < slot.end
+				&& matches!(ty, ScalarType::ComponentDescription | ScalarType::TimerTick)
+			{
+				return Err("opaque values cannot be copied as raw bytes");
+			}
+		}
+
+		Ok(())
+	}
 }

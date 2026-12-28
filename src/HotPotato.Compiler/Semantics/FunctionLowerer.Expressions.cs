@@ -24,8 +24,12 @@ internal sealed partial class FunctionLowerer
 				return LowerIdentifier(node);
 			case AstKind.Binary:
 				return BoundValue.Scalar(LowerBinary(node, context?.Scalar));
+			case AstKind.Unary when node.Value == "try":
+				return LowerTry(node);
 			case AstKind.Unary:
 				return BoundValue.Scalar(LowerUnary(node, context?.Scalar));
+			case AstKind.Match:
+				return LowerEnumMatch(node, context);
 			case AstKind.Cast:
 				if (!PrimitiveTypes.TryParse(node.Value, out var type) || !type.IsInteger())
 					Unsupported(node, $"Cast to '{node.Value}'");
@@ -35,7 +39,7 @@ internal sealed partial class FunctionLowerer
 					node,
 					explicitCast: true));
 			case AstKind.Call:
-				var result = LowerCall(node);
+				var result = TryLowerEnumCall(node, context) ?? LowerCall(node);
 				if (result is null)
 					Fail(node, "HP2002", "A void call cannot produce a value.");
 
@@ -132,6 +136,9 @@ internal sealed partial class FunctionLowerer
 
 			return BoundValue.Scalar(target);
 		}
+
+		if (EnumMember(node) is { } member)
+			return BuildEnum(new(null, null, member.Type), member.Case, [], node);
 
 		if (ResolveGlobal(node) is { } global)
 		{
@@ -298,6 +305,9 @@ internal sealed partial class FunctionLowerer
 
 	private ValueTypeSymbol? NaturalType(AstNode node)
 	{
+		if (EnumMember(node) is { } enumMember && enumMember.Case.Payload.Count == 0)
+			return new(null, null, enumMember.Type);
+
 		if (node.Kind == AstKind.MemberAccess &&
 		    NaturalType(node.Children[0])?.Structure is { } structure &&
 		    structure.Fields.TryGetValue(node.Value!, out var member))

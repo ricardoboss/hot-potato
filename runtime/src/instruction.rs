@@ -24,6 +24,13 @@ pub(crate) enum Instruction {
 	ReleaseEntryPoint,
 	NonBlocking,
 	TimerDeadline,
+	CopyPacked {
+		target: usize,
+		target_offset: usize,
+		source: usize,
+		source_offset: usize,
+		count: usize,
+	},
 }
 
 impl Instruction {
@@ -49,6 +56,13 @@ impl Instruction {
 			16 => Self::ReleaseEntryPoint,
 			17 => Self::NonBlocking,
 			18 => Self::TimerDeadline,
+			19 => Self::CopyPacked {
+				target: usize::from(reader.u16()?),
+				target_offset: usize::from(reader.u16()?),
+				source: usize::from(reader.u16()?),
+				source_offset: usize::from(reader.u16()?),
+				count: usize::from(reader.u16()?),
+			},
 			_ => return Err("unknown opcode"),
 		};
 

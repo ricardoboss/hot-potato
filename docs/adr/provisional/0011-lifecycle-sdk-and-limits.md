@@ -8,6 +8,8 @@
 
 Explicit typed component descriptions and event subscriptions, component-owned timers, ranked nonblocking dispatch, bounded admission, typed failures, and deterministic cleanup. Replaced instances release resources before initialization of their replacements.
 
+Initializers return Result<void, E> with an application-specific typed error enum E, not a required common runtime initialization error. Report the actual error type and case on failure. Decision (2026-12-28): "Application-specific typed error enum".
+
 ## Decisions needed
 
 - Finalize lifecycle attribute names beyond EntryPoint and the exact initializer, child-description, rebuild, and parent failure-handler signatures.

@@ -18,6 +18,14 @@ public abstract record IrInstruction(SourceSpan Span)
 
 	public sealed record Copy(IrSlot Target, IrSlot Source, SourceSpan Span) : IrInstruction(Span);
 
+	public sealed record CopyPacked(
+		IrSlot Target,
+		int TargetOffset,
+		IrSlot Source,
+		int SourceOffset,
+		int ByteCount,
+		SourceSpan Span) : IrInstruction(Span);
+
 	public sealed record Convert(IrSlot Target, IrSlot Source, SourceSpan Span) : IrInstruction(Span);
 
 	public sealed record Binary(IrSlot Target, BinaryOperator Operator, IrSlot Left, IrSlot Right, SourceSpan Span)
