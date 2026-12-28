@@ -17,6 +17,10 @@ Initial target: LILYGO T5 V2.4 Q299-A with DEPG0213BN black/white e-paper panel 
 
 The [documentation website](website) contains installation guides, runnable tutorials, a language tour, style guidance, CLI reference and runtime architecture. It is generated with .NET/Razor and Markdown, with a browser-only playground using the same C# compiler and Rust VM. See the [website build instructions](website/README.md).
 
+## Project tracking
+
+[Open to-dos](TODO.md) · [Changelog](CHANGELOG.md)
+
 ## Building the toolchain
 
 Install the .NET 11 SDK and a Java runtime accessible as `java`. From the repository root:

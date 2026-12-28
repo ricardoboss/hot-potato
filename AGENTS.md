@@ -4,9 +4,13 @@ Read [README.md](README.md) and its linked [architecture decisions](docs/adr) be
 
 Keep repository documentation suitable for public release: describe this project, not private or local projects, personal conversations, or machine-specific details. The README links to the ADR directory, not individual records. No firmware flashing or hardware changes are implied by editing design documents.
 
+## Project tracking (2026-12-28)
+
+Maintain TODO.md as the prioritized list of open work; remove completed items and reflect agreed changes to milestone order. Maintain CHANGELOG.md for user-visible changes from its introduction, under Unreleased until a version is prepared for public distribution. Both are repository-only documents. Do not add them to the website unless explicitly requested.
+
 ## Website synchronization (2026-12-27)
 
-Keep the developer website synchronized with every project or documentation change. Ricardo's decision: "changing anything in the project or documentation requires that we also update the website accordingly". Review the affected website pages, examples, and playground content in the same change; update anything affected and verify the site and runnable examples when applicable. Distinguish implemented features from planned behavior.
+Keep the developer website synchronized with every project or documentation change. Ricardo's decision: "changing anything in the project or documentation requires that we also update the website accordingly". Review the affected website pages, examples, and playground content in the same change; update anything affected and verify the site and runnable examples when applicable. Distinguish implemented features from planned behavior. Synchronizing affected pages does not imply publishing repository-only documents or creating new pages without agreement.
 
 ## C# code style (2026-12-27)
 
