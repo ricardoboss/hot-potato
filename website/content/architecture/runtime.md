@@ -15,7 +15,7 @@ Development host                  ESP32
                                    └──────────────────────────┘
 ```
 
-The same memory-safe Rust VM core runs on the PC and the ESP32. The device adapter provides UART transport through ESP-IDF. The VM validates structural bytecode, checks integer operations and enforces instruction, stack and call-depth budgets.
+The same memory-safe Rust VM core runs on the PC and the ESP32. The device adapter provides UART transport through ESP-IDF. Before activation, the VM validates bytecode structure, operand stack types and branch joins. During execution, it checks integer operations and enforces instruction, stack and call-depth budgets.
 
 ## Stack machine
 

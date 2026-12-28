@@ -1,0 +1,157 @@
+use alloc::vec::Vec;
+
+use super::Function;
+use crate::{
+	ScalarType,
+	instruction::{BinaryOperator, Instruction},
+};
+
+pub(super) fn validate(
+	function: &Function<'_>,
+	functions: &[Function<'_>],
+	mut entries: Vec<usize>,
+) -> Result<(), &'static str> {
+	entries.try_reserve(1).map_err(|_| "out of memory")?;
+	entries.push(0);
+	entries.sort_unstable();
+	entries.dedup();
+
+	let mut states = Vec::new();
+	states
+		.try_reserve_exact(entries.len())
+		.map_err(|_| "out of memory")?;
+	states.resize_with(entries.len(), || None);
+	let mut pending = Vec::new();
+	pending
+		.try_reserve_exact(entries.len())
+		.map_err(|_| "out of memory")?;
+	accept(&entries, &mut states, &mut pending, 0, &[])?;
+
+	while let Some(index) = pending.pop() {
+		let mut stack = Vec::new();
+		let initial = states[index].as_ref().expect("scheduled state");
+		stack
+			.try_reserve_exact(initial.len())
+			.map_err(|_| "out of memory")?;
+		stack.extend_from_slice(initial);
+		let mut offset = entries[index];
+
+		loop {
+			if offset == function.code().len() {
+				return Err("execution fell through the function");
+			}
+			let (instruction, next) = Instruction::decode(function.code(), offset)?;
+			match instruction {
+				Instruction::PushConstant(ty, _) => push(&mut stack, ty)?,
+				Instruction::LoadLocal(slot) => push(
+					&mut stack,
+					function.slot_type(slot).ok_or("invalid local index")?,
+				)?,
+				Instruction::StoreLocal(slot) => pop(
+					&mut stack,
+					function.slot_type(slot).ok_or("invalid local index")?,
+				)?,
+				Instruction::Convert(from, to) => {
+					if from != to && (!from.is_integer() || !to.is_integer()) {
+						return Err("invalid conversion type");
+					}
+					pop(&mut stack, from)?;
+					push(&mut stack, to)?;
+				},
+				Instruction::Binary(operator, ty) => {
+					use BinaryOperator::*;
+					if ty == ScalarType::Bool && !matches!(operator, Equal | NotEqual) {
+						return Err("invalid binary type");
+					}
+					pop(&mut stack, ty)?;
+					pop(&mut stack, ty)?;
+					let result = if matches!(
+						operator,
+						Equal | NotEqual | Less | LessOrEqual | Greater | GreaterOrEqual
+					) {
+						ScalarType::Bool
+					} else {
+						ty
+					};
+					push(&mut stack, result)?;
+				},
+				Instruction::Call(index) => {
+					let callee = &functions[index];
+					for slot in (0..callee.parameter_count()).rev() {
+						pop(
+							&mut stack,
+							callee.slot_type(slot).ok_or("invalid parameter type")?,
+						)?;
+					}
+					if callee.return_type() != ScalarType::Void {
+						push(&mut stack, callee.return_type())?;
+					}
+				},
+				Instruction::Jump(target) => {
+					accept(&entries, &mut states, &mut pending, target, &stack)?;
+					break;
+				},
+				Instruction::BranchFalse(target) => {
+					pop(&mut stack, ScalarType::Bool)?;
+					accept(&entries, &mut states, &mut pending, target, &stack)?;
+				},
+				Instruction::Return | Instruction::ReturnVoid => {
+					if function.return_type() != ScalarType::Void {
+						pop(&mut stack, function.return_type())?;
+					}
+					if !stack.is_empty() {
+						return Err("unbalanced operand stack");
+					}
+					break;
+				},
+			}
+
+			offset = next;
+			if entries.binary_search(&offset).is_ok() {
+				accept(&entries, &mut states, &mut pending, offset, &stack)?;
+				break;
+			}
+		}
+	}
+	Ok(())
+}
+
+fn accept(
+	entries: &[usize],
+	states: &mut [Option<Vec<ScalarType>>],
+	pending: &mut Vec<usize>,
+	offset: usize,
+	stack: &[ScalarType],
+) -> Result<(), &'static str> {
+	let index = entries
+		.binary_search(&offset)
+		.map_err(|_| "invalid branch target")?;
+	if let Some(state) = &states[index] {
+		if state != stack {
+			return Err("incompatible operand stacks at branch target");
+		}
+	} else {
+		let mut state = Vec::new();
+		state
+			.try_reserve_exact(stack.len())
+			.map_err(|_| "out of memory")?;
+		state.extend_from_slice(stack);
+		states[index] = Some(state);
+		pending.push(index);
+	}
+	Ok(())
+}
+
+fn push(stack: &mut Vec<ScalarType>, ty: ScalarType) -> Result<(), &'static str> {
+	stack.try_reserve(1).map_err(|_| "out of memory")?;
+	stack.push(ty);
+	Ok(())
+}
+
+fn pop(stack: &mut Vec<ScalarType>, ty: ScalarType) -> Result<(), &'static str> {
+	match stack.pop() {
+		Some(actual) if actual == ty => Ok(()),
+		Some(_) => Err("invalid operand stack type"),
+		None => Err("operand stack underflow"),
+	}
+}

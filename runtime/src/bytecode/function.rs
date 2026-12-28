@@ -54,7 +54,7 @@ impl<'a> Function<'a> {
 		self.code
 	}
 
-	pub(super) fn validate(&self, function_count: usize) -> Result<(), &'static str> {
+	pub(super) fn validate(&self, functions: &[Function<'_>]) -> Result<(), &'static str> {
 		if self.code.is_empty() {
 			return Err("empty function");
 		}
@@ -91,7 +91,7 @@ impl<'a> Function<'a> {
 
 				Instruction::Binary(_, ScalarType::Void) => return Err("invalid binary type"),
 
-				Instruction::Call(index) if index >= function_count => {
+				Instruction::Call(index) if index >= functions.len() => {
 					return Err("invalid function index");
 				},
 
@@ -112,12 +112,12 @@ impl<'a> Function<'a> {
 			}
 		}
 
-		for target in jumps {
+		for &target in &jumps {
 			if boundaries.get(target) != Some(&true) {
 				return Err("invalid branch target");
 			}
 		}
 
-		Ok(())
+		super::stack::validate(self, functions, jumps)
 	}
 }

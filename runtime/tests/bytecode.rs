@@ -99,3 +99,33 @@ fn runtime_advertises_product_and_bytecode_versions() {
 	assert_eq!(&remaining[9..12], &[4, 4, 0]);
 	assert_eq!(&remaining[12..], &(32 * 1024u32).to_le_bytes());
 }
+
+#[test]
+fn rejects_invalid_operand_stacks_before_activation() {
+	use hotpotato_vm::deployment::{Deployment, INVOKE, UPLOAD};
+
+	fn image(code: &[u8]) -> Vec<u8> {
+		let mut image = IMAGE[..20].to_vec();
+		image[16..20].copy_from_slice(&(code.len() as u32).to_le_bytes());
+		image.extend_from_slice(code);
+		image
+	}
+
+	let mut deployment = Deployment::default();
+	assert!(deployment.handle(UPLOAD, IMAGE.to_vec()).is_ok());
+
+	let malformed = [
+		image(&[9]),                               // Missing return operand.
+		image(&[1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 9]), // Wrong return type.
+		image(&[1, 8, 42, 0, 0, 0, 0, 0, 0, 0]),   // Falls through.
+		image(&[
+			1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 8, 25, 0, 0, 0, 1, 8, 42, 0, 0, 0, 0, 0, 0, 0, 9,
+		]), // Inconsistent branch join.
+	];
+
+	for invalid in malformed {
+		assert!(Program::load(&invalid).is_err());
+		assert!(deployment.handle(UPLOAD, invalid).is_err());
+		assert_eq!(deployment.handle(INVOKE, b"F".to_vec()).unwrap(), b"42");
+	}
+}

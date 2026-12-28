@@ -61,7 +61,7 @@ impl<'a> Program<'a> {
 		}
 
 		for function in &functions {
-			function.validate(count)?;
+			function.validate(&functions)?;
 		}
 
 		Ok(Self { functions })
