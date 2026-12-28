@@ -41,3 +41,5 @@ One near-limit sample (32,705 bytes): full save-to-upload 2,957 ms, 81-byte patc
 ## Alpha.16 entry-point regression check
 
 With a real application root (187 generated functions, 32,646 bytes): full save-to-upload 2,971 ms, 81-byte patch 135 ms, distributed 1,932-byte patch 313 ms. The 1,152-byte application uploaded in 123 ms, and its 81-byte patch took 29 ms. The 65,532-byte host-only build took 124 ms. Single samples; the 32 KiB device limit is unchanged.
+
+Alpha.17 retained the verified image in RAM and switched the UART adapter to safe HAL APIs. At 32,646 bytes: full save-to-upload 3,028 ms, 81-byte patch 196 ms, distributed 1,932-byte patch 409 ms (one sample each). The same image limit remains.
