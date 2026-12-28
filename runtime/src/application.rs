@@ -13,7 +13,9 @@ mod component_error;
 mod component_instance;
 mod component_lifecycle;
 mod component_tree;
+mod native_job;
 mod prepared_root;
+mod runtime_event;
 mod vm_application;
 mod vm_lifecycle;
 
@@ -24,3 +26,5 @@ pub use component_error::ComponentError;
 pub use component_instance::ComponentInstance;
 pub use component_lifecycle::ComponentLifecycle;
 pub use component_tree::ComponentTree;
+pub use native_job::NativeJob;
+pub use runtime_event::RuntimeEvent;

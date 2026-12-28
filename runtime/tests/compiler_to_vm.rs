@@ -1176,3 +1176,182 @@ public ComponentDescription Start() { return new Root(); }
 	assert!(deployment.handle(INVOKE, b"Child.Read".to_vec()).is_err());
 	assert_eq!(deployment.next_wake(0), None);
 }
+
+#[test]
+fn native_job_result_uses_typed_component_dispatch_and_obsolete_results_are_discarded() {
+	use hotpotato_vm::{
+		NativeBinding, NativeContext, Program, ScalarType,
+		application::{ApplicationLimits, NativeJob, VmApplication},
+		scheduler::{Admission, Handler, PayloadAccess},
+	};
+	fn add(
+		_: Option<&mut NativeContext<'_>>,
+		arguments: &[u64],
+		results: &mut [u64],
+	) -> Result<(), &'static str> {
+		results[0] = arguments[0] + 1;
+		Ok(())
+	}
+	static BINDING: NativeBinding = NativeBinding {
+		name: "Test.Increment",
+		parameters: &[ScalarType::U32],
+		return_layout: &[ScalarType::U32],
+		contextual: false,
+		effects: 0,
+		invoke: add,
+	};
+	let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+	let directory = FixtureDirectory::new();
+	let source = directory.0.join("Job.hp");
+	let image = directory.0.join("Job.hpbc");
+	let original = r#"
+import Core.Components;
+class Root : StatefulComponent<State> {}
+class State : ComponentState<Root, void> {
+    u32 value = 0;
+    public override List<ComponentDescription> DescribeChildren() { return []; }
+    [NonBlocking]
+    void Complete(u32 result) { value = result; }
+    [NonBlocking]
+    public u32 Read() { return value; }
+}
+[EntryPoint, NonBlocking]
+public ComponentDescription Start() { return new Root(); }
+"#;
+	fs::write(&source, original).unwrap();
+	compile(repository, &source, &image);
+	let bytes = fs::read(&image).unwrap();
+	let program = Program::load(&bytes).unwrap();
+	let mut application = VmApplication::new(ApplicationLimits::default()).unwrap();
+	application.activate(&program).unwrap();
+	let root = application.root().unwrap().id;
+	let complete = program
+		.functions()
+		.position(|f| f.name() == "Root.Complete")
+		.unwrap();
+	let read = program
+		.functions()
+		.position(|f| f.name() == "Root.Read")
+		.unwrap();
+	let handler = Handler {
+		component: root,
+		function: complete,
+		rank: 0,
+		access: PayloadAccess::Read,
+	};
+	let invalid_input = NativeJob::prepare(&BINDING, vec![u64::MAX], 10).unwrap_err();
+	assert_eq!(invalid_input.payload, vec![u64::MAX]);
+	let rejected = application
+		.schedule_native_job(
+			&program,
+			root,
+			0,
+			NativeJob::prepare(&BINDING, vec![4], 10).unwrap(),
+			vec![Handler {
+				function: read,
+				..handler
+			}],
+		)
+		.unwrap_err();
+	assert_eq!(rejected.payload.execute(), Ok(vec![5]));
+	let job = application
+		.schedule_native_job(
+			&program,
+			root,
+			0,
+			NativeJob::prepare(&BINDING, vec![41], 10).unwrap(),
+			vec![handler],
+		)
+		.unwrap();
+	let (active, task) = application.take_native_job().unwrap();
+	assert_eq!(job, active);
+	assert_eq!(
+		application.invoke_component(&program, read, &[]).unwrap(),
+		Some(0)
+	);
+	#[cfg(not(feature = "native-worker"))]
+	let result = task.execute();
+	#[cfg(feature = "native-worker")]
+	let result = {
+		use hotpotato_vm::worker::NativeWorker;
+		use std::{
+			thread,
+			time::{Duration, Instant},
+		};
+		let mut worker = NativeWorker::spawn(NativeJob::execute).unwrap();
+		worker.submit(active, task).unwrap();
+		let deadline = Instant::now() + Duration::from_secs(2);
+		loop {
+			if let Some((id, outcome)) = worker.poll() {
+				assert_eq!(id, active);
+				break outcome.unwrap();
+			}
+			assert!(Instant::now() < deadline);
+			thread::yield_now();
+		}
+	};
+	assert_eq!(
+		application
+			.complete_native_job(&program, active, result, 0)
+			.unwrap(),
+		Admission::Queued
+	);
+	assert!(application.service(&program, 0, |_| {}).unwrap());
+	assert_eq!(
+		application.invoke_component(&program, read, &[]).unwrap(),
+		Some(42)
+	);
+	let obsolete = application
+		.schedule_native_job(
+			&program,
+			root,
+			0,
+			NativeJob::prepare(&BINDING, vec![99], 10).unwrap(),
+			vec![handler],
+		)
+		.unwrap();
+	let (_, task) = application.take_native_job().unwrap();
+	fs::write(
+		&source,
+		original.replace("value = result;", "value = result + 1;"),
+	)
+	.unwrap();
+	compile(repository, &source, &image);
+	let replacement_bytes = fs::read(&image).unwrap();
+	let replacement = Program::load(&replacement_bytes).unwrap();
+	application.replace(&replacement, Some(&program)).unwrap();
+	assert!(
+		application
+			.complete_native_job(&replacement, obsolete, task.execute(), 0)
+			.is_err()
+	);
+	assert!(!application.has_pending());
+	let new_read = replacement
+		.functions()
+		.position(|f| f.name() == "Root.Read")
+		.unwrap();
+	assert_eq!(
+		application
+			.invoke_component(&replacement, new_read, &[])
+			.unwrap(),
+		Some(0)
+	);
+	let new_owner = application.root().unwrap().id;
+	let failed = application
+		.schedule_native_job(
+			&replacement,
+			new_owner,
+			0,
+			NativeJob::prepare(&BINDING, vec![1], 10).unwrap(),
+			vec![],
+		)
+		.unwrap();
+	assert_eq!(application.take_native_job().unwrap().0, failed);
+	assert_eq!(
+		application
+			.complete_native_job(&replacement, failed, Err("native job fault"), 0)
+			.unwrap(),
+		Admission::NoSubscribers
+	);
+	assert!(application.root().is_none());
+}

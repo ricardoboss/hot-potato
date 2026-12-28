@@ -1,9 +1,9 @@
 use super::{
-	ApplicationRuntime, ComponentDescription, ComponentLifecycle, prepared_root::PreparedRoot,
+	ApplicationRuntime, ComponentDescription, ComponentLifecycle, NativeJob, RuntimeEvent,
+	prepared_root::PreparedRoot,
 };
 use crate::{
 	ExecutionLimits, NativeContext, Program,
-	scheduler::TimerTick,
 	vm::{execute_component_descriptions, execute_component_words_with_context},
 };
 use alloc::{format, string::String, vec::Vec};
@@ -47,7 +47,7 @@ impl<'a, 'image> VmLifecycle<'a, 'image> {
 	}
 }
 
-impl ComponentLifecycle<String, (), (), Vec<u8>, TimerTick> for VmLifecycle<'_, '_> {
+impl ComponentLifecycle<String, (), (), Vec<u8>, RuntimeEvent, NativeJob> for VmLifecycle<'_, '_> {
 	type InitializationError = String;
 	type Fault = String;
 
@@ -55,7 +55,7 @@ impl ComponentLifecycle<String, (), (), Vec<u8>, TimerTick> for VmLifecycle<'_, 
 		&mut self,
 		owner: u64,
 		description: &ComponentDescription<String, (), ()>,
-		runtime: &mut ApplicationRuntime<TimerTick>,
+		runtime: &mut ApplicationRuntime<RuntimeEvent, NativeJob>,
 	) -> Result<Vec<u8>, String> {
 		let component = self.index(description)?;
 		let mut state = if self
@@ -100,7 +100,7 @@ impl ComponentLifecycle<String, (), (), Vec<u8>, TimerTick> for VmLifecycle<'_, 
 		owner: u64,
 		state: &mut Vec<u8>,
 		description: &ComponentDescription<String, (), ()>,
-		runtime: &mut ApplicationRuntime<TimerTick>,
+		runtime: &mut ApplicationRuntime<RuntimeEvent, NativeJob>,
 	) -> Result<Vec<ComponentDescription<String, (), ()>>, String> {
 		let component = self.index(description)?;
 		let Some(index) = self.program.functions().position(|function| {
@@ -143,7 +143,7 @@ impl ComponentLifecycle<String, (), (), Vec<u8>, TimerTick> for VmLifecycle<'_, 
 		_: u64,
 		description: ComponentDescription<String, (), ()>,
 		error: String,
-		_: &mut ApplicationRuntime<TimerTick>,
+		_: &mut ApplicationRuntime<RuntimeEvent, NativeJob>,
 	) {
 		self.diagnostics.push(format!(
 			"Child {} initialization failed: {error}",

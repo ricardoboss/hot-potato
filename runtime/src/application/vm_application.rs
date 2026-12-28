@@ -1,4 +1,7 @@
-use crate::scheduler::{AdmissionError, Delivery, TimerExpiration, TimerId, TimerSpec, TimerTick};
+use crate::scheduler::{
+	Admission, AdmissionError, Delivery, Handler, JobId, PayloadAccess, Rejected, TimerExpiration,
+	TimerId, TimerSpec,
+};
 use crate::{
 	ExecutionError, ExecutionLimits, NativeContext, Program, ScalarType,
 	vm::execute_component_words_with_context,
@@ -7,12 +10,12 @@ use alloc::{string::String, vec::Vec};
 
 use super::{
 	ApplicationLimits, ApplicationRuntime, ComponentError, ComponentInstance, ComponentTree,
-	prepared_root::PreparedRoot, vm_lifecycle::VmLifecycle,
+	NativeJob, RuntimeEvent, prepared_root::PreparedRoot, vm_lifecycle::VmLifecycle,
 };
 
 pub struct VmApplication {
 	tree: ComponentTree<String, (), (), Vec<u8>>,
-	runtime: ApplicationRuntime<TimerTick>,
+	runtime: ApplicationRuntime<RuntimeEvent, NativeJob>,
 	limits: ExecutionLimits,
 	release: bool,
 	fault: Option<ExecutionError>,
@@ -25,7 +28,7 @@ impl VmApplication {
 	pub fn new(limits: ApplicationLimits) -> Result<Self, &'static str> {
 		Ok(Self {
 			tree: ComponentTree::new(limits.components, limits.component_depth),
-			runtime: ApplicationRuntime::new(limits).map_err(|_| "out of memory")?,
+			runtime: ApplicationRuntime::with_job_payloads(limits).map_err(|_| "out of memory")?,
 			limits: limits.execution,
 			release: false,
 			fault: None,
@@ -135,11 +138,94 @@ impl VmApplication {
 		timers.schedule(scheduler, spec)
 	}
 
+	/// Admit a verified blocking native call with typed completion handlers.
+	pub fn schedule_native_job(
+		&mut self,
+		program: &Program<'_>,
+		owner: u64,
+		rank: i32,
+		task: NativeJob,
+		handlers: Vec<Handler>,
+	) -> Result<JobId, Rejected<NativeJob>> {
+		let owner_live = self
+			.tree
+			.unique_instance(|node| node.id == owner)
+			.ok()
+			.flatten()
+			.is_some();
+		let handlers_valid = handlers.iter().all(|handler| {
+			handler.access != PayloadAccess::Mutable
+				&& program.function(handler.function).is_some_and(|function| {
+					function.is_nonblocking()
+						&& function.return_layout().is_empty()
+						&& function.parameter_count() == task.return_layout().len()
+						&& task
+							.return_layout()
+							.iter()
+							.enumerate()
+							.all(|(index, &ty)| function.slot_type(index) == Some(ty))
+						&& function
+							.component()
+							.and_then(|index| program.component(index))
+							.is_some_and(|component| {
+								self.tree
+									.unique_instance(|node| {
+										node.id == handler.component
+											&& node.description.component_type == component.name()
+											&& &node.description.code_identity
+												== component.code_identity()
+									})
+									.ok()
+									.flatten()
+									.is_some()
+							})
+				})
+		});
+		if !owner_live || !handlers_valid || !task.fits(self.limits.stack_values) {
+			return Err(Rejected {
+				reason: AdmissionError::InvalidReservation,
+				payload: task,
+			});
+		}
+		let Some(scheduler) = self.runtime.scheduler() else {
+			return Err(Rejected {
+				reason: AdmissionError::InvalidReservation,
+				payload: task,
+			});
+		};
+		scheduler.submit_job(owner, rank, task, handlers)
+	}
+
+	pub fn take_native_job(&mut self) -> Option<(JobId, NativeJob)> {
+		self.runtime.take_next_job()
+	}
+
+	pub fn complete_native_job(
+		&mut self,
+		program: &Program<'_>,
+		id: JobId,
+		result: Result<Vec<u64>, &'static str>,
+		now: u64,
+	) -> Result<Admission, Rejected<RuntimeEvent>> {
+		let fault = result.as_ref().err().copied();
+		let outcome = self
+			.runtime
+			.complete_job(id, RuntimeEvent::NativeJob(result));
+		if let (Ok(_), Some(message)) = (&outcome, fault) {
+			self.tree.stop(
+				&mut VmLifecycle::new(program, self.limits, now),
+				&mut self.runtime,
+			);
+			self.lifecycle_fault = Some(alloc::format!("native job failed: {message}"));
+		}
+		outcome
+	}
+
 	pub fn service(
 		&mut self,
 		program: &Program<'_>,
 		now: u64,
-		report: impl FnMut(TimerExpiration<TimerTick>),
+		report: impl FnMut(TimerExpiration<RuntimeEvent>),
 	) -> Result<bool, ExecutionError> {
 		if let Some(owner) = self.runtime.next_rebuild() {
 			let mut lifecycle = VmLifecycle::new(program, self.limits, now);
@@ -161,15 +247,16 @@ impl VmApplication {
 				},
 			}
 		}
-		self.runtime.service_timers(now, |tick| tick, report);
+		self.runtime
+			.service_timers(now, RuntimeEvent::Timer, report);
 		let result = self.tree.dispatch_next(
 			&mut self.runtime,
 			&mut VmLifecycle::new(program, self.limits, now),
 			|state, scheduler, timers, objects, rebuilds, handler, delivery, limits| {
-				let tick = match delivery {
-					Delivery::Read(tick) => *tick,
-					Delivery::Mutable(tick) => *tick,
-					Delivery::Move(tick) => tick,
+				let payload = match &delivery {
+					Delivery::Read(payload) => *payload,
+					Delivery::Mutable(payload) => &**payload,
+					Delivery::Move(payload) => payload,
 				};
 				let component = program
 					.function(handler.function)
@@ -177,7 +264,7 @@ impl VmApplication {
 					.ok_or(ExecutionError {
 						function_index: handler.function,
 						offset: 0,
-						message: "invalid timer handler",
+						message: "invalid event handler",
 					})?;
 				let context = NativeContext::new(
 					handler.component,
@@ -186,14 +273,28 @@ impl VmApplication {
 					scheduler,
 					objects,
 					rebuilds,
-				)
-				.for_tick(tick);
+				);
+				let timer_arguments;
+				let (context, arguments): (_, &[u64]) = match payload {
+					RuntimeEvent::Timer(tick) => {
+						timer_arguments = [tick.deadline];
+						(context.for_tick(*tick), &timer_arguments)
+					},
+					RuntimeEvent::NativeJob(Ok(words)) => (context, words),
+					RuntimeEvent::NativeJob(Err(message)) => {
+						return Err(ExecutionError {
+							function_index: handler.function,
+							offset: 0,
+							message,
+						});
+					},
+				};
 				execute_component_words_with_context(
 					program,
 					component,
 					handler.function,
 					state,
-					&[tick.deadline],
+					arguments,
 					limits,
 					Some(context),
 				)?;

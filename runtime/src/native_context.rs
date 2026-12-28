@@ -1,5 +1,5 @@
 use crate::{
-	application::RebuildRequests,
+	application::{NativeJob, RebuildRequests, RuntimeEvent},
 	memory::ObjectStore,
 	scheduler::{Scheduler, TimerError, TimerQueue, TimerTick},
 };
@@ -11,7 +11,7 @@ pub struct NativeContext<'a> {
 	now: u64,
 	tick: Option<TimerTick>,
 	timers: &'a mut TimerQueue,
-	scheduler: &'a mut Scheduler<TimerTick>,
+	scheduler: &'a mut Scheduler<RuntimeEvent, NativeJob>,
 	objects: &'a mut ObjectStore,
 	rebuilds: &'a mut RebuildRequests,
 }
@@ -21,7 +21,7 @@ impl<'a> NativeContext<'a> {
 		owner: u64,
 		now: u64,
 		timers: &'a mut TimerQueue,
-		scheduler: &'a mut Scheduler<TimerTick>,
+		scheduler: &'a mut Scheduler<RuntimeEvent, NativeJob>,
 		objects: &'a mut ObjectStore,
 		rebuilds: &'a mut RebuildRequests,
 	) -> Self {

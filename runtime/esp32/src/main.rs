@@ -3,13 +3,15 @@
 use esp_idf_hal::reset::ResetReason;
 use esp_idf_sys::{CONFIG_ESP_MAIN_TASK_STACK_SIZE, CONFIG_FREERTOS_HZ};
 use hotpotato_vm::deployment::{
-	APPLICATION_CHANGED, APPLICATION_CRASHED, APPLICATION_OUTPUT, BootDiagnostics, Deployment, ERROR, FrameHeader,
-	FrameReadError, FrameReceiver, MAX_PAYLOAD, PATCH, RUNTIME_FAULT, RUNTIME_STARTED,
-	RESTART, RequestFrame, ResetCause, SUCCESS, UPLOAD,
+	APPLICATION_CHANGED, APPLICATION_CRASHED, APPLICATION_OUTPUT, BootDiagnostics, Deployment,
+	ERROR, FrameHeader, FrameReadError, FrameReceiver, MAX_PAYLOAD, PATCH, RESTART, RUNTIME_FAULT,
+	RUNTIME_STARTED, RequestFrame, ResetCause, SUCCESS, UPLOAD,
 };
 use std::{io::Write, sync::LazyLock, time::Instant};
 
+mod native_worker;
 mod uart;
+use native_worker::ResidentWorker;
 use uart::Uart;
 
 const INTERBYTE_TIMEOUT_MS: u64 = 1000;
@@ -100,6 +102,7 @@ fn main() {
 		main_stack_bytes: CONFIG_ESP_MAIN_TASK_STACK_SIZE,
 	};
 	let mut deployment = Deployment::with_boot_diagnostics(boot);
+	let mut worker = ResidentWorker::default();
 	let mut receiver = FrameReceiver::default();
 	let mut last_byte = milliseconds();
 	respond(&mut serial, RUNTIME_STARTED, 0, &boot.encode());
@@ -108,7 +111,10 @@ fn main() {
 		let now = milliseconds();
 		let ticks = wait_ticks(
 			now,
-			deployment.next_wake(now),
+			[deployment.next_wake(now), worker.deadline(now)]
+				.into_iter()
+				.flatten()
+				.min(),
 			receiver.has_partial(),
 			last_byte,
 		);
@@ -120,11 +126,13 @@ fn main() {
 
 		// A complete pending host command takes precedence over the next callback.
 		let now = milliseconds();
+		worker.poll(&mut deployment, now);
 		if let Err(error) = deployment.service(now, |message| {
 			respond(&mut serial, RUNTIME_FAULT, 0, message.as_bytes())
 		}) {
 			respond(&mut serial, RUNTIME_FAULT, 0, error.message().as_bytes());
 		}
+		worker.start(&mut deployment, now);
 		while let Some(diagnostic) = deployment.take_application_diagnostic() {
 			respond(&mut serial, APPLICATION_OUTPUT, 0, diagnostic.as_bytes());
 		}

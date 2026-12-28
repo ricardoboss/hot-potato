@@ -1,7 +1,8 @@
 use alloc::{format, string::String, vec::Vec};
 
-use crate::application::{ApplicationLimits, VmApplication};
+use crate::application::{ApplicationLimits, NativeJob, VmApplication};
 use crate::named_invocation::{NamedInvocation, format_fault};
+use crate::scheduler::JobId;
 use crate::{ExecutionLimits, Program, execute};
 
 mod boot_diagnostics;
@@ -104,6 +105,24 @@ impl Deployment {
 				.map_err(Into::into),
 			PING if payload.is_empty() => capabilities::encode(self.boot).map_err(Into::into),
 			_ => Err("invalid command".into()),
+		}
+	}
+
+	pub fn take_native_job(&mut self) -> Option<(JobId, NativeJob)> {
+		self.application.as_mut()?.take_native_job()
+	}
+
+	pub fn complete_native_job(
+		&mut self,
+		id: JobId,
+		result: Result<Vec<u64>, &'static str>,
+		now: u64,
+	) {
+		if let (Some(program), Some(application)) = (&self.program, &mut self.application) {
+			let _ = application.complete_native_job(program, id, result, now);
+			if let Some(fault) = application.take_lifecycle_fault() {
+				self.application_fault = Some(fault);
+			}
 		}
 	}
 
