@@ -7,15 +7,124 @@ internal sealed partial class Declarations
 {
 	public Dictionary<string, ComponentSymbol> Components { get; } = new(StringComparer.Ordinal);
 
+	private ClassBaseReference? FindSdkBase(TypeDefinition definition, string qualified)
+	{
+		var current = definition;
+		Dictionary<string, ClassArgument> substitutions = new(StringComparer.Ordinal);
+		HashSet<string> visited = new(StringComparer.Ordinal);
+
+		while (visited.Add(current.Name))
+		{
+			if (current.Declaration.Children.FirstOrDefault(child => child.Kind == AstKind.BaseClass) is not
+			    {
+				    Value: { } name,
+			    } baseClass ||
+			    FindClasses(name, current.Scope) is not [var parent])
+				return null;
+
+			var raw = baseClass.Children.SingleOrDefault()?.Children ?? [];
+			var parameters = GenericClassParameters(parent);
+
+			if (raw.Count != parameters.Count)
+				return null;
+
+			List<ClassArgument> arguments = [];
+			foreach (var argument in raw)
+				arguments.Add(argument is { Kind: AstKind.Type, Value: { } parameter, Children.Count: 0, } &&
+				              substitutions.TryGetValue(parameter, out var bound)
+					? bound
+					: new(argument, current.Scope));
+
+			if (parent.Scope is { Source.Package: "$sdk", } scope && Qualified(parent.Declaration, scope) == qualified)
+				return new(parent, arguments);
+
+			substitutions = parameters.Zip(arguments)
+				.ToDictionary(pair => pair.First, pair => pair.Second, StringComparer.Ordinal);
+			current = parent;
+		}
+
+		return null;
+	}
+
+	private bool IsSdkBase(TypeDefinition definition, string qualified) =>
+		FindSdkBase(definition, qualified) is not null;
+
+	private bool IsConcreteDescription(TypeDefinition definition) =>
+		!HasModifier(definition.Declaration, "abstract") &&
+		(IsSdkBase(definition, "Core.Components.StatefulComponent") ||
+		 IsSdkBase(definition, "Core.Components.StatelessComponent"));
+
 	private void CollectComponent(AstNode node, SourceScope? scope)
 	{
+		var definition = classTypes[Key(node, scope)];
+
+		if (IsSdkBase(definition, "Core.Components.ComponentState"))
+			return;
+
+		var stateBaseReference = FindSdkBase(definition, "Core.Components.StatefulComponent");
+		var sdkStateful = stateBaseReference is not null;
+		var sdkStateless = IsSdkBase(definition, "Core.Components.StatelessComponent");
+		var state = definition;
+
+		if (sdkStateful)
+		{
+			if (node.Children.Any(child =>
+				    child.Kind is AstKind.Field or AstKind.Property or AstKind.Constructor or AstKind.Function))
+			{
+				Unsupported(node, "Component description configuration and members");
+
+				return;
+			}
+
+			var parent = node.Children.Single(child => child.Kind == AstKind.BaseClass);
+
+			if (stateBaseReference!.Arguments is not [{ Type.Value: { } stateName, Scope: var stateScope, }] ||
+			    FindClasses(stateName, stateScope) is not [var declaredState])
+			{
+				Report(parent, "HP2002", "A stateful description requires its concrete state class.");
+
+				return;
+			}
+
+			var reference = FindSdkBase(declaredState, "Core.Components.ComponentState");
+
+			if (reference is null)
+			{
+				Report(parent, "HP2002", "A state class must extend ComponentState<TDescription, E>.");
+
+				return;
+			}
+
+			var stateBase = declaredState.Declaration.Children.Single(child => child.Kind == AstKind.BaseClass);
+
+			if (reference.Arguments is not [{ Type.Value: { } descriptionName, Scope: var descriptionScope, }, _] ||
+			    FindClasses(descriptionName, descriptionScope) is not [var associated] ||
+			    associated.Name != definition.Name)
+			{
+				Report(stateBase, "HP2002", $"State class '{stateName}' must refer to description '{node.Value}'.");
+
+				return;
+			}
+
+			state = declaredState;
+		}
+
+		CollectComponentInstance(definition, state, sdkStateful, sdkStateless);
+	}
+
+	private void CollectComponentInstance(TypeDefinition description,
+		TypeDefinition state,
+		bool sdkStateful,
+		bool sdkStateless)
+	{
+		var node = state.Declaration;
+		var scope = state.Scope;
 		var declaredMethods = node.Children.Where(child => child.Kind == AstKind.Function).ToList();
 		var usesInheritance = HasModifier(node, "abstract") ||
 		                      node.Children.Any(child => child.Kind == AstKind.BaseClass) ||
-		                      declaredMethods.Any(method =>
-			                      HasModifier(method, "abstract") ||
-			                      HasModifier(method, "override") ||
-			                      HasModifier(method, "virtual"));
+		                      declaredMethods.Any(method => HasModifier(method, "abstract") ||
+		                                                    HasModifier(method, "override") ||
+		                                                    HasModifier(method, "virtual"));
 		var contracts = usesInheritance ? BindClassMethods(node, scope) : null;
 
 		if (usesInheritance && contracts is null)
@@ -34,7 +143,7 @@ internal sealed partial class Declarations
 			.Select(child => child.Value)
 			.ToList();
 
-		if (attributes is not ["Stateful" or "Stateless"])
+		if (!sdkStateful && !sdkStateless && attributes is not ["Stateful" or "Stateless"])
 		{
 			Unsupported(node, "Ordinary classes");
 
@@ -48,7 +157,11 @@ internal sealed partial class Declarations
 			return;
 		}
 
-		var component = new ComponentSymbol(Key(node, scope), node, scope);
+		var component = new ComponentSymbol(description.Name, description.Declaration, description.Scope)
+		{
+			StateTypeName = state.Name,
+			StateScope = state.Scope,
+		};
 
 		if (!Components.TryAdd(component.Name, component))
 		{
@@ -57,8 +170,7 @@ internal sealed partial class Declarations
 			return;
 		}
 
-		foreach (var member in
-		         node.Children.Where(child =>
+		foreach (var member in node.Children.Where(child =>
 			         child.Kind is not (AstKind.Attributes or AstKind.Visibility or AstKind.BaseClass)))
 		{
 			if (member.Children.Any(child => child is { Kind: AstKind.Modifier, Value: "static", }))
@@ -70,7 +182,7 @@ internal sealed partial class Declarations
 
 			if (member.Kind == AstKind.Field)
 			{
-				if (attributes[0] == "Stateless")
+				if (sdkStateless || attributes is ["Stateless"])
 				{
 					Report(member, "HP2002", "A stateless component cannot have persistent instance fields.");
 
@@ -79,7 +191,7 @@ internal sealed partial class Declarations
 
 				var typeNode = member.Children.FirstOrDefault(child => child.Kind == AstKind.Type);
 
-				if (!TryType(typeNode, member, out var type))
+				if (!TryType(typeNode, member, out var type, scope))
 					continue;
 
 				if (type == PrimitiveType.Void)

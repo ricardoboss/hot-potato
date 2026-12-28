@@ -1,3 +1,20 @@
-public struct ComponentDescription {}
+public abstract class ComponentDescription {}
+
+public abstract class StatelessComponent : ComponentDescription {
+    [Children, Pure, NonBlocking]
+    public abstract List<ComponentDescription> DescribeChildren();
+}
+
+public abstract class StatefulComponent<TState> : ComponentDescription {}
+
+public abstract class ComponentState<TDescription, E> {
+    [Initialize, NonBlocking]
+    public virtual Result<void, E> Initialize() {
+        return Ok();
+    }
+
+    [Children, Pure, NonBlocking]
+    public abstract List<ComponentDescription> DescribeChildren();
+}
 
 public class Component<T> {}

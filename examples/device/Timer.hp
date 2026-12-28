@@ -1,13 +1,15 @@
 import Core.Components;
 import Core.Timers;
 
-[Stateful]
-class Counter {
+class Counter : StatefulComponent<CounterState> {}
+
+class CounterState : ComponentState<Counter, TimerError> {
+    public override List<ComponentDescription> DescribeChildren() { return []; }
+
     u64 ticks = 0;
     u64 deadline = 0;
 
-    [Initialize, NonBlocking]
-    Result<void, TimerError> Initialize() {
+    public override Result<void, TimerError> Initialize() {
         var timer = try Timer.Create(coalesce: true);
         try timer.Tick.Subscribe(OnTick, rank: 0);
         try timer.StartPeriodic(100);
@@ -33,6 +35,6 @@ class Counter {
 
 [EntryPoint, NonBlocking]
 public ComponentDescription Start() {
-    return new Component<Counter>();
+    return new Counter();
 }
 

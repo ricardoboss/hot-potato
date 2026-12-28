@@ -17,12 +17,13 @@ The result is 55. Now create a file `Answer.hp`:
 ```hotpotato-run Answer | 42
 import Core.Components;
 
-[Stateless]
-class Application {}
+class Application : StatelessComponent {
+    public override List<ComponentDescription> DescribeChildren() { return []; }
+}
 
 [EntryPoint, NonBlocking]
 public ComponentDescription Start() {
-    return new Component<Application>();
+    return new Application();
 }
 
 [NonBlocking]

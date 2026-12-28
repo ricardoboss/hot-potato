@@ -27,20 +27,30 @@ impl PreparedRoot {
 			.component_description_index(value)
 			.ok_or("invalid root component description")?;
 		let layout = &program.component(index).expect("verified component index");
+		let state = layout.allocate_state()?;
+		Ok(Self {
+			description: Self::describe(program, index)?,
+			state,
+			index,
+		})
+	}
+
+	pub(super) fn describe(
+		program: &Program<'_>,
+		index: usize,
+	) -> Result<ComponentDescription<String, (), ()>, String> {
+		let layout = program
+			.component(index)
+			.ok_or("invalid component description")?;
 		let mut name = String::new();
 		name.try_reserve_exact(layout.name().len())
 			.map_err(|_| "out of memory")?;
 		name.push_str(layout.name());
-		let state = layout.allocate_state()?;
-		Ok(Self {
-			description: ComponentDescription {
-				component_type: name,
-				key: None,
-				configuration: (),
-				code_identity: *layout.code_identity(),
-			},
-			state,
-			index,
+		Ok(ComponentDescription {
+			component_type: name,
+			key: None,
+			configuration: (),
+			code_identity: *layout.code_identity(),
 		})
 	}
 }

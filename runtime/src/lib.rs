@@ -36,5 +36,5 @@ pub use native_invoke::NativeInvoke;
 pub use scalar::ScalarType;
 pub use vm::{
 	ExecutionError, ExecutionLimits, execute, execute_component, execute_component_words,
-	execute_words,
+	execute_list, execute_words,
 };

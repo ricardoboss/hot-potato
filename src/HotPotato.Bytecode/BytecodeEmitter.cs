@@ -28,6 +28,12 @@ public static class BytecodeEmitter
 			.ToDictionary(pair => pair.Name, pair => pair.index, StringComparer.Ordinal);
 		var globals = program.Globals.ToDictionary(global => global.Name, StringComparer.Ordinal);
 		List<BytecodeSourceLocation> sourceMap = [];
+		List<IReadOnlyList<PrimitiveType>> layouts = [];
+		foreach (var operation in program.Functions.SelectMany(function => function.Blocks)
+			         .SelectMany(block => block.Instructions)
+			         .OfType<IrInstruction.ListOperation>())
+			if (!layouts.Any(layout => layout.SequenceEqual(operation.ElementLayout)))
+				layouts.Add(operation.ElementLayout);
 
 		output.Write(BytecodeFormat.Magic);
 		output.Write(BytecodeFormat.Version);
@@ -59,7 +65,8 @@ public static class BytecodeEmitter
 
 			using var code = new MemoryStream();
 			using var writer = new BinaryWriter(code, Encoding.UTF8, leaveOpen: true);
-			new FunctionEmitter(writer, functions, globals, components, index, sourceMap, debug).Emit(function);
+			new FunctionEmitter(writer, functions, globals, components, layouts, index, sourceMap, debug)
+				.Emit(function);
 			output.Write(checked((uint)code.Length));
 			output.Write(code.GetBuffer().AsSpan(0, checked((int)code.Length)));
 		}
@@ -90,6 +97,19 @@ public static class BytecodeEmitter
 			output.Write(checked((ushort)component.Methods.Count));
 			foreach (var method in component.Methods)
 				output.Write(checked((ushort)functions[method]));
+		}
+
+		if (layouts.Count != 0)
+		{
+			output.Write("LIST"u8);
+			output.Write(checked((ushort)layouts.Count));
+
+			foreach (var layout in layouts)
+			{
+				output.Write(checked((ushort)layout.Count));
+				foreach (var word in layout)
+					output.Write((byte)word);
+			}
 		}
 
 		return new(image.ToArray(), sourceMap);

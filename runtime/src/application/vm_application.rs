@@ -7,7 +7,7 @@ use alloc::{string::String, vec::Vec};
 
 use super::{
 	ApplicationLimits, ApplicationRuntime, ComponentError, ComponentInstance, ComponentTree,
-	prepared_root::PreparedRoot, root_lifecycle::RootLifecycle,
+	prepared_root::PreparedRoot, vm_lifecycle::VmLifecycle,
 };
 
 pub struct VmApplication {
@@ -17,17 +17,19 @@ pub struct VmApplication {
 	release: bool,
 	fault: Option<ExecutionError>,
 	initialization_failed: bool,
+	diagnostics: Vec<String>,
 }
 
 impl VmApplication {
 	pub fn new(limits: ApplicationLimits) -> Result<Self, &'static str> {
 		Ok(Self {
-			tree: ComponentTree::new(1, 1),
+			tree: ComponentTree::new(limits.components, limits.component_depth),
 			runtime: ApplicationRuntime::new(limits).map_err(|_| "out of memory")?,
 			limits: limits.execution,
 			release: false,
 			fault: None,
 			initialization_failed: false,
+			diagnostics: Vec::new(),
 		})
 	}
 
@@ -53,19 +55,17 @@ impl VmApplication {
 		self.initialization_failed = false;
 		let candidate = PreparedRoot::evaluate(program, self.limits)?;
 		if restart || program.is_release_application() || self.release {
-			self.tree.stop(&mut RootLifecycle(None), &mut self.runtime);
+			self.tree.stop(
+				&mut VmLifecycle::new(program, self.limits, now),
+				&mut self.runtime,
+			);
 		} else if let Some(previous) = previous {
 			self.runtime.remap_handlers(|handler| {
 				program.remap_component_method(previous, handler.function)
 			});
 		}
-		let mut lifecycle = RootLifecycle(Some((
-			program,
-			candidate.index,
-			candidate.state,
-			self.limits,
-			now,
-		)));
+		let mut lifecycle = VmLifecycle::new(program, self.limits, now);
+		lifecycle.prepared_root = Some((candidate.index, candidate.state));
 		if let Err(error) =
 			self.tree
 				.reconcile(candidate.description, &mut lifecycle, &mut self.runtime)
@@ -75,9 +75,13 @@ impl VmApplication {
 				ComponentError::Initialization(_, error) => {
 					alloc::format!("root component initialization failed: {error}")
 				},
-				_ => String::from("root component activation failed"),
+				ComponentError::Fault(error) => error,
+				ComponentError::LimitExceeded => String::from("component tree limit exceeded"),
+				ComponentError::DuplicateKey => String::from("duplicate component key"),
+				ComponentError::OutOfMemory => String::from("out of memory"),
 			});
 		}
+		self.diagnostics = lifecycle.diagnostics;
 		self.release = program.is_release_application();
 		self.fault = None;
 		Ok(())
@@ -137,8 +141,8 @@ impl VmApplication {
 		self.runtime.service_timers(now, |tick| tick, report);
 		let result = self.tree.dispatch_next(
 			&mut self.runtime,
-			&mut RootLifecycle(None),
-			|state, scheduler, timers, handler, delivery, limits| {
+			&mut VmLifecycle::new(program, self.limits, now),
+			|state, scheduler, timers, objects, handler, delivery, limits| {
 				let tick = match delivery {
 					Delivery::Read(tick) => *tick,
 					Delivery::Mutable(tick) => *tick,
@@ -153,7 +157,8 @@ impl VmApplication {
 						message: "invalid timer handler",
 					})?;
 				let context =
-					NativeContext::new(handler.component, now, timers, scheduler).for_tick(tick);
+					NativeContext::new(handler.component, now, timers, scheduler, objects)
+						.for_tick(tick);
 				execute_component_words_with_context(
 					program,
 					component,
@@ -173,6 +178,10 @@ impl VmApplication {
 				Err(error)
 			},
 		}
+	}
+
+	pub(crate) fn take_diagnostic(&mut self) -> Option<String> {
+		(!self.diagnostics.is_empty()).then(|| self.diagnostics.remove(0))
 	}
 
 	pub fn is_release(&self) -> bool {
@@ -215,15 +224,14 @@ impl VmApplication {
 		let layout = program
 			.component(component)
 			.ok_or_else(|| error("invalid component type"))?;
-		let root = self
+		let id = self
 			.tree
-			.root()
-			.filter(|root| {
-				root.description.component_type == layout.name()
-					&& &root.description.code_identity == layout.code_identity()
+			.unique_instance(|node| {
+				node.description.component_type == layout.name()
+					&& &node.description.code_identity == layout.code_identity()
 			})
+			.map_err(error)?
 			.ok_or_else(|| error("component is not active"))?;
-		let id = root.id;
 		let state = self
 			.tree
 			.state_mut(id)
@@ -240,11 +248,11 @@ impl VmApplication {
 		if signature.return_layout().len() > 1 {
 			return Err(error("multi-word result requires word execution"));
 		}
-		let (timers, scheduler) = self
+		let (timers, scheduler, objects) = self
 			.runtime
-			.timers()
+			.services()
 			.ok_or_else(|| error("application is stopped"))?;
-		let context = NativeContext::new(id, now, timers, scheduler);
+		let context = NativeContext::new(id, now, timers, scheduler, objects);
 		let result = execute_component_words_with_context(
 			program,
 			component,
@@ -256,7 +264,10 @@ impl VmApplication {
 		)
 		.map(|mut words| words.pop());
 		if let Err(error) = result {
-			self.tree.stop(&mut RootLifecycle(None), &mut self.runtime);
+			self.tree.stop(
+				&mut VmLifecycle::new(program, self.limits, now),
+				&mut self.runtime,
+			);
 			self.runtime.fault(error);
 			self.fault = Some(error);
 		}

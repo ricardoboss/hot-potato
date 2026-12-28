@@ -1,0 +1,51 @@
+import Core.Components;
+import Core.Timers;
+
+class Application : StatelessComponent {
+    public override List<ComponentDescription> DescribeChildren() {
+        return [new Counter(), new Label()];
+    }
+}
+
+class Counter : StatefulComponent<CounterState> {}
+
+class CounterState : ComponentState<Counter, TimerError> {
+    u64 ticks = 0;
+
+    public override Result<void, TimerError> Initialize() {
+        var timer = try Timer.Create();
+        try timer.Tick.Subscribe(OnTick);
+        try timer.StartPeriodic(100);
+        return Ok();
+    }
+
+    public override List<ComponentDescription> DescribeChildren() {
+        return [];
+    }
+
+    [NonBlocking]
+    void OnTick(TimerTick tick) {
+        ticks++;
+    }
+
+    [NonBlocking]
+    public u64 Ticks() {
+        return ticks;
+    }
+}
+
+class Label : StatelessComponent {
+    public override List<ComponentDescription> DescribeChildren() {
+        return [];
+    }
+
+    [NonBlocking]
+    public u32 Read() {
+        return 42;
+    }
+}
+
+[EntryPoint, NonBlocking]
+public ComponentDescription Start() {
+    return new Application();
+}

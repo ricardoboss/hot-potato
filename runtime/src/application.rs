@@ -12,8 +12,8 @@ mod component_instance;
 mod component_lifecycle;
 mod component_tree;
 mod prepared_root;
-mod root_lifecycle;
 mod vm_application;
+mod vm_lifecycle;
 
 pub use vm_application::VmApplication;
 

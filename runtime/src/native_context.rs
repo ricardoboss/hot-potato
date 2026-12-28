@@ -1,4 +1,7 @@
-use crate::scheduler::{Scheduler, TimerError, TimerQueue, TimerTick};
+use crate::{
+	memory::ObjectStore,
+	scheduler::{Scheduler, TimerError, TimerQueue, TimerTick},
+};
 use core::num::NonZeroU64;
 
 /// Restricted runtime services for a native binding, scoped to the current component.
@@ -8,6 +11,7 @@ pub struct NativeContext<'a> {
 	tick: Option<TimerTick>,
 	timers: &'a mut TimerQueue,
 	scheduler: &'a mut Scheduler<TimerTick>,
+	objects: &'a mut ObjectStore,
 }
 
 impl<'a> NativeContext<'a> {
@@ -16,6 +20,7 @@ impl<'a> NativeContext<'a> {
 		now: u64,
 		timers: &'a mut TimerQueue,
 		scheduler: &'a mut Scheduler<TimerTick>,
+		objects: &'a mut ObjectStore,
 	) -> Self {
 		Self {
 			owner,
@@ -23,7 +28,12 @@ impl<'a> NativeContext<'a> {
 			tick: None,
 			timers,
 			scheduler,
+			objects,
 		}
+	}
+
+	pub(crate) fn objects(&mut self) -> &mut ObjectStore {
+		self.objects
 	}
 
 	pub(crate) fn for_tick(mut self, tick: TimerTick) -> Self {

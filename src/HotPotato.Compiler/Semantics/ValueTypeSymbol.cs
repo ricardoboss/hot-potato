@@ -2,15 +2,24 @@ using HotPotato.Compiler.Types;
 
 namespace HotPotato.Compiler.Semantics;
 
-internal sealed record ValueTypeSymbol(PrimitiveType? Scalar, StructSymbol? Structure, EnumSymbol? Enumeration = null)
+internal sealed record ValueTypeSymbol(
+	PrimitiveType? Scalar,
+	StructSymbol? Structure,
+	EnumSymbol? Enumeration = null,
+	ValueTypeSymbol? ListElement = null,
+	string? DescriptionClass = null)
 {
-	public string Name => Scalar is { } scalar ? scalar.DisplayName() : Structure?.Name ?? Enumeration!.Name;
+	public string Name => ListElement is { } element
+		? $"List<{element.Name}>"
+		: DescriptionClass ?? (Scalar is { } scalar ? scalar.DisplayName() : Structure?.Name ?? Enumeration!.Name);
+
+	public bool IsOwned => ListElement is not null || Scalar == PrimitiveType.ComponentDescription;
 
 	public bool IsVoid => Scalar == PrimitiveType.Void;
 
 	public bool IsDefaultable => Scalar is { } scalar
 		? scalar is not (PrimitiveType.Void or PrimitiveType.ComponentDescription or PrimitiveType.TimerTick or
-			PrimitiveType.TimerHandle or PrimitiveType.EventHandle or PrimitiveType.TimerCallback)
+			PrimitiveType.TimerHandle or PrimitiveType.EventHandle or PrimitiveType.TimerCallback or PrimitiveType.ListHandle)
 		: Structure?.Fields.Values.All(member => member.Type.IsDefaultable) == true;
 
 	public IReadOnlyList<PrimitiveType> Layout => Structure is { } structure

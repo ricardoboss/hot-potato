@@ -595,6 +595,8 @@ public ComponentDescription Start() {
 		event_handlers: 4,
 		native_jobs: 0,
 		timers: 2,
+		components: 16,
+		component_depth: 8,
 		objects: 8,
 		object_bytes: 64,
 		execution: ExecutionLimits::default(),
@@ -819,7 +821,11 @@ fn source_timer_runs_without_host_invocation_and_reloads() {
 		b"1200"
 	);
 
-	let unrelated = original.replace("[Stateful]", "i32 Unrelated() { return 42; }\n[Stateful]");
+	let unrelated = original.replace(
+		"class Counter : StatefulComponent",
+		"i32 Unrelated() { return 42; }\nclass Counter : StatefulComponent",
+	);
+	assert_ne!(original, unrelated);
 	upload(&mut deployment, &unrelated, 1250);
 	assert_eq!(deployment.next_wake(1250), Some(1300));
 	assert!(deployment.service(1300, |_| {}).unwrap());
@@ -898,5 +904,187 @@ fn one_shot_tick_rearms_the_same_component_resource() {
 			.handle(INVOKE, b"DelayCounter.Ticks".to_vec())
 			.unwrap(),
 		b"40"
+	);
+}
+
+#[test]
+fn source_lists_execute_moves_borrows_and_scope_cleanup() {
+	use hotpotato_vm::{ExecutionLimits, Program, ScalarType, execute_list};
+	let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+	let directory = FixtureDirectory::new();
+	let source = directory.0.join("Lists.hp");
+	let image = directory.0.join("Lists.hpbc");
+	let fibonacci =
+		fs::read_to_string(repository.join("examples/collections/FibonacciList.hp")).unwrap();
+	let program_source = format!(
+		r#"{fibonacci}
+List<u32> Create() {{
+    var values = new List<u32>();
+    values.Add(10);
+    return move values;
+}}
+u32 Read(borrow List<u32> values) {{ return values[0]; }}
+void Push(borrow mutable List<u32> values) {{ values.Add(32); }}
+public u32 Answer() {{
+    var values = Create();
+    Push(borrow mutable values);
+    return Read(borrow values) + values[1];
+}}
+public u32 Loop() {{
+    u32 total = 0;
+    for (u32 i = 0; i < 100; i++) {{
+        var values = new List<u32>();
+        values.Add(i);
+        total = total + values[0];
+    }}
+    return total;
+}}
+"#
+	);
+	fs::write(&source, program_source).unwrap();
+	compile(repository, &source, &image);
+	expect(&image, &["Answer"], "42");
+	expect(&image, &["Loop"], "4950");
+	let bytes = fs::read(image).unwrap();
+	let program = Program::load(&bytes).unwrap();
+	let function = program
+		.functions()
+		.position(|function| function.name() == "FirstTwenty")
+		.unwrap();
+	let values = execute_list(
+		&program,
+		function,
+		&[],
+		ExecutionLimits::default(),
+		&[ScalarType::U64],
+	)
+	.unwrap();
+	assert_eq!(
+		values,
+		[
+			0, 1, 1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144, 233, 377, 610, 987, 1597, 2584, 4181
+		]
+	);
+}
+
+#[test]
+fn source_component_descriptions_build_and_reconcile_live_children() {
+	use hotpotato_vm::deployment::{Deployment, INVOKE, UPLOAD};
+	let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+	let directory = FixtureDirectory::new();
+	let source = directory.0.join("Tree.hp");
+	let image = directory.0.join("Tree.hpbc");
+	let original = r#"
+import Core.Components;
+import Core.Timers;
+
+class Root : StatefulComponent<RootState> {}
+class RootState : ComponentState<Root, void> {
+    public override List<ComponentDescription> DescribeChildren() {
+        return [new Child(), new Leaf()];
+    }
+
+    [NonBlocking]
+    public u32 Value() { return 7; }
+}
+
+class Child : StatefulComponent<ChildState> {}
+class ChildState : ComponentState<Child, TimerError> {
+    u32 ticks = 0;
+
+    public override Result<void, TimerError> Initialize() {
+        var timer = try Timer.Create();
+        try timer.Tick.Subscribe(OnTick);
+        try timer.StartPeriodic(100);
+        return Ok();
+    }
+
+    public override List<ComponentDescription> DescribeChildren() { return []; }
+
+    [NonBlocking]
+    void OnTick(TimerTick tick) { ticks++; }
+
+    [NonBlocking]
+    public u32 Ticks() { return ticks; }
+}
+
+class Leaf : StatelessComponent {
+    public override List<ComponentDescription> DescribeChildren() { return []; }
+
+    [NonBlocking]
+    public u32 Read() { return 42; }
+}
+
+[EntryPoint, NonBlocking]
+public ComponentDescription Start() { return new Root(); }
+"#;
+	let mut deployment = Deployment::default();
+	let upload = |deployment: &mut Deployment, text: &str, now| {
+		fs::write(&source, text).unwrap();
+		compile(repository, &source, &image);
+		deployment
+			.handle_at(UPLOAD, fs::read(&image).unwrap(), now)
+			.unwrap();
+	};
+	upload(&mut deployment, original, 0);
+	assert_eq!(
+		deployment.handle(INVOKE, b"Child.Ticks".to_vec()).unwrap(),
+		b"0"
+	);
+	assert_eq!(
+		deployment.handle(INVOKE, b"Leaf.Read".to_vec()).unwrap(),
+		b"42"
+	);
+	deployment.service(100, |_| {}).unwrap();
+	assert_eq!(
+		deployment.handle(INVOKE, b"Child.Ticks".to_vec()).unwrap(),
+		b"1"
+	);
+
+	let parent_changed = original.replace("return 7;", "return 8;");
+	upload(&mut deployment, &parent_changed, 110);
+	assert_eq!(
+		deployment.handle(INVOKE, b"Root.Value".to_vec()).unwrap(),
+		b"8"
+	);
+	assert_eq!(
+		deployment.handle(INVOKE, b"Child.Ticks".to_vec()).unwrap(),
+		b"1"
+	);
+	deployment.service(200, |_| {}).unwrap();
+	assert_eq!(
+		deployment.handle(INVOKE, b"Child.Ticks".to_vec()).unwrap(),
+		b"2"
+	);
+
+	let child_changed = parent_changed.replace("ticks++;", "ticks = ticks + 2;");
+	upload(&mut deployment, &child_changed, 210);
+	assert_eq!(
+		deployment.handle(INVOKE, b"Child.Ticks".to_vec()).unwrap(),
+		b"0"
+	);
+	deployment.service(310, |_| {}).unwrap();
+	assert_eq!(
+		deployment.handle(INVOKE, b"Child.Ticks".to_vec()).unwrap(),
+		b"2"
+	);
+
+	let child_failed = child_changed.replace("StartPeriodic(100)", "StartPeriodic(0)");
+	upload(&mut deployment, &child_failed, 320);
+	assert!(
+		deployment
+			.take_application_diagnostic()
+			.unwrap()
+			.contains("TimerError.InvalidDuration")
+	);
+	assert!(deployment.take_application_fault().is_none());
+	assert!(deployment.handle(INVOKE, b"Child.Ticks".to_vec()).is_err());
+	assert_eq!(
+		deployment.handle(INVOKE, b"Leaf.Read".to_vec()).unwrap(),
+		b"42"
+	);
+	assert_eq!(
+		deployment.handle(INVOKE, b"Root.Value".to_vec()).unwrap(),
+		b"8"
 	);
 }

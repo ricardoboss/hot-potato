@@ -26,6 +26,12 @@ pub(crate) enum Instruction {
 	Initialize,
 	TimerDeadline,
 	BindCallback(usize),
+	ListNew(usize),
+	ListAppend(usize),
+	ListLength(usize),
+	ListGet(usize),
+	ListRelease(usize),
+	ChildDescriptions,
 	CopyPacked {
 		target: usize,
 		target_offset: usize,
@@ -83,6 +89,12 @@ impl Instruction {
 				Self::Initialize
 			},
 			21 => Self::BindCallback(usize::from(reader.u16()?)),
+			22 => Self::ListNew(usize::from(reader.u16()?)),
+			23 => Self::ListAppend(usize::from(reader.u16()?)),
+			24 => Self::ListLength(usize::from(reader.u16()?)),
+			25 => Self::ListGet(usize::from(reader.u16()?)),
+			26 => Self::ListRelease(usize::from(reader.u16()?)),
+			27 => Self::ChildDescriptions,
 			_ => return Err("unknown opcode"),
 		};
 

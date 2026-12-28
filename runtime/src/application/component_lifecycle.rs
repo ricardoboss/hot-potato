@@ -15,8 +15,9 @@ pub trait ComponentLifecycle<T, K, C, S, P> {
 	fn describe_children(
 		&mut self,
 		id: u64,
-		state: &S,
+		state: &mut S,
 		description: &ComponentDescription<T, K, C>,
+		runtime: &mut ApplicationRuntime<P>,
 	) -> Result<Vec<ComponentDescription<T, K, C>>, Self::Fault>;
 	/// Perform deterministic, nonblocking cleanup after runtime resource invalidation.
 	fn remove(&mut self, id: u64, state: Option<S>);

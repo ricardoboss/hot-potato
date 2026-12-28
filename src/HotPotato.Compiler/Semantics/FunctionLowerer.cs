@@ -27,7 +27,12 @@ internal sealed partial class FunctionLowerer(
 			foreach (var parameter in function.Parameters)
 			{
 				var value = NewValue(parameter.Type, parameter.Name);
-				Declare(new(parameter.Name, value, parameter.Declaration, false, parameter: true),
+				Declare(new(parameter.Name,
+						value,
+						parameter.Declaration,
+						false,
+						parameter: true,
+						access: parameter.Access),
 					parameter.Declaration);
 				parameters.AddRange(value.Slots);
 			}
@@ -47,6 +52,7 @@ internal sealed partial class FunctionLowerer(
 				if (!function.ReturnType.IsVoid)
 					Fail(function.Body, "HP2006", "Not every path returns a value.");
 
+				ReleaseOwnedBindings(function.Body);
 				Terminate(new IrTerminator.Return([], function.Body.Span));
 			}
 
@@ -61,11 +67,13 @@ internal sealed partial class FunctionLowerer(
 			{
 				EntryPoint = function.EntryPoint,
 				Initializer = Initializer(function),
+				ChildDescriptions = function.ChildDescriptions,
 				NonBlocking = function.Declaration.Children.Where(child => child.Kind == AstKind.Attributes)
 					.SelectMany(child => child.Children)
 					.Any(attribute => attribute.Value == "NonBlocking"),
 				DebugCallable = !function.EntryPoint &&
 				                !function.Initializer &&
+				                !function.ChildDescriptions &&
 				                function.ReturnType.Scalar is { } resultType &&
 				                resultType.AllowsDebugInvocation() &&
 				                function.Parameters.All(parameter =>
@@ -124,11 +132,14 @@ internal sealed partial class FunctionLowerer(
 
 	private void LeaveScope()
 	{
-		foreach (var binding in scopes.Pop().Values)
-			if (binding is { Parameter: false, Read: false, })
-				diagnostics.Add(new("HP2007",
-					$"Local variable '{binding.Name}' is unused.",
-					binding.Declaration.Span));
+		foreach (var binding in scopes.Pop().Values.Reverse())
+		{
+			if (current is not null && binding.OwnsValue && !binding.Moved)
+				ReleaseOwnedValue(binding.Value, binding.Declaration);
+
+			if (!binding.Read && (!binding.Parameter || binding.Access == ParameterAccess.Move))
+				diagnostics.Add(new("HP2007", $"Local variable '{binding.Name}' is unused.", binding.Declaration.Span));
+		}
 	}
 
 	private LocalBinding? Find(string? name)
@@ -145,7 +156,8 @@ internal sealed partial class FunctionLowerer(
 
 	private ComponentFieldSymbol? FindField(string? name)
 	{
-		if (function.ClassContract is { DeclaringType.Name: var origin, } && origin != function.Component?.Name)
+		if (function.ClassContract is { DeclaringType.Name: var origin, } &&
+		    origin != function.Component?.StateTypeName)
 			return null;
 
 		return name is not null && function.Component?.Fields.TryGetValue(name, out var field) == true ? field : null;
@@ -161,7 +173,8 @@ internal sealed partial class FunctionLowerer(
 			if (!source.VisibleMethods.Contains(name))
 				return null;
 
-			if (method.ClassContract is { } target && target.DeclaringType != source.DeclaringType &&
+			if (method.ClassContract is { } target &&
+			    target.DeclaringType != source.DeclaringType &&
 			    !method.Declaration.Children.Any(child => child.Kind == AstKind.Visibility))
 				return null;
 		}
@@ -183,8 +196,12 @@ internal sealed partial class FunctionLowerer(
 		    PrimitiveTypes.TryParse(node.Value, out var primitive))
 			return primitive;
 
-		if (!declarations.TryValueType(node, node, out var type, function.Scope,
-			    allowDescription: true, substitutions: function.ClassContract?.ValueArguments))
+		if (!declarations.TryValueType(node,
+			    node,
+			    out var type,
+			    function.Scope,
+			    allowDescription: true,
+			    substitutions: function.ClassContract?.ValueArguments))
 			throw new LoweringException();
 
 		return type;
@@ -216,7 +233,11 @@ internal sealed partial class FunctionLowerer(
 		if (value.Type == target)
 			return value;
 
-		if (value.Type.Scalar is not null && target.Scalar is { } scalar)
+		if (value.Type.DescriptionClass is not null &&
+		    target is { Scalar: PrimitiveType.ComponentDescription, DescriptionClass: null, })
+			return new(target, value.Slots);
+
+		if (!value.Type.IsOwned && !target.IsOwned && value.Type.Scalar is not null && target.Scalar is { } scalar)
 			return BoundValue.Scalar(Convert(Scalar(value, node), scalar, node));
 
 		Fail(node, "HP2002", $"Cannot convert {value.Type.Name} to {target.Name}.");

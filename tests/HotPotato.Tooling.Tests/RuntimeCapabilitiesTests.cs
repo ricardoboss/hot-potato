@@ -76,6 +76,16 @@ public sealed class RuntimeCapabilitiesTests
 	}
 
 	[Test]
+	public void RequiresAdvertisedOwnedListFeatureBeforeTransfer()
+	{
+		byte[] image = [72, 80, 66, 67, 1, 0, 1, 0, 1, 0, 70, 15, 0, 0, 1, 0, 15, 1, 0, 0, 0, 9];
+		var older = RuntimeCapabilities.Decode(Payload("older", [1], 1, 32768));
+		Assert.That(() => older.ValidateImage(image), Throws.TypeOf<IOException>().With.Message.Contains("owned lists"));
+		var newer = RuntimeCapabilities.Decode([.. Payload("newer", [1], 1, 32768), 10, 1, 0, 1]);
+		Assert.DoesNotThrow(() => newer.ValidateImage(image));
+	}
+
+	[Test]
 	public void RejectsAbsentOrIncompatibleNativeSignatureBeforeTransfer()
 	{
 		var name = Encoding.UTF8.GetBytes("Core.Bits.LeadingZeroCount");

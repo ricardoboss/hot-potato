@@ -8,6 +8,7 @@ internal sealed class FunctionEmitter(
 	IReadOnlyDictionary<string, int> functions,
 	IReadOnlyDictionary<string, IrGlobal> globals,
 	IReadOnlyDictionary<string, int> components,
+	IReadOnlyList<IReadOnlyList<PrimitiveType>> layouts,
 	int functionIndex,
 	List<BytecodeSourceLocation> sourceMap,
 	bool debug)
@@ -28,6 +29,8 @@ internal sealed class FunctionEmitter(
 			foreach (var name in initializer.Cases)
 				WriteName(name);
 		}
+		else if (function.ChildDescriptions)
+			Write(Opcode.ChildDescriptions);
 		else if (debug && function.DebugCallable)
 			Write(Opcode.DebugCallable);
 		else if (function.NonBlocking)
@@ -65,10 +68,56 @@ internal sealed class FunctionEmitter(
 		writer.Write(bytes);
 	}
 
+	private void WriteListOperation(Opcode opcode, IrInstruction.ListOperation operation)
+	{
+		Write(opcode);
+
+		for (var index = 0; index < layouts.Count; index++)
+			if (layouts[index].SequenceEqual(operation.ElementLayout))
+			{
+				writer.Write(checked((ushort)index));
+
+				return;
+			}
+
+		throw new InvalidOperationException("Unknown list element layout.");
+	}
+
 	private void EmitInstruction(IrInstruction instruction)
 	{
 		switch (instruction)
 		{
+			case IrInstruction.NewList create:
+				WriteListOperation(Opcode.ListNew, create);
+				Store(create.Target);
+
+				break;
+			case IrInstruction.AppendList append:
+				Load(append.List);
+				foreach (var value in append.Values)
+					Load(value);
+				WriteListOperation(Opcode.ListAppend, append);
+
+				break;
+			case IrInstruction.ListLength length:
+				Load(length.List);
+				WriteListOperation(Opcode.ListLength, length);
+				Store(length.Target);
+
+				break;
+			case IrInstruction.ListGet get:
+				Load(get.List);
+				Load(get.Index);
+				WriteListOperation(Opcode.ListGet, get);
+				foreach (var target in get.Targets.Reverse())
+					Store(target);
+
+				break;
+			case IrInstruction.ReleaseList release:
+				Load(release.List);
+				WriteListOperation(Opcode.ListRelease, release);
+
+				break;
 			case IrInstruction.BindCallback callback:
 				Write(Opcode.BindCallback);
 				writer.Write(checked((ushort)functions[callback.Function]));

@@ -24,10 +24,11 @@ internal sealed partial class Declarations
 	private IReadOnlyList<ClassMethodContract>? BindClassMethods(AstNode node, SourceScope? scope)
 	{
 		var definition = classTypes[Key(node, scope)];
-		var placeholders = GenericClassParameters(definition).ToDictionary(
-			parameter => parameter,
-			parameter => $"!{parameter}",
-			StringComparer.Ordinal);
+		var placeholders = GenericClassParameters(definition)
+			.ToDictionary(
+				parameter => parameter,
+				parameter => $"!{parameter}",
+				StringComparer.Ordinal);
 		var contracts = BindClassContract(definition, placeholders, new Dictionary<string, ValueTypeSymbol>(), []);
 
 		return contracts is null ? null : [.. contracts.Values];
@@ -50,6 +51,7 @@ internal sealed partial class Declarations
 
 		Dictionary<string, ClassMethodContract> methods = new(StringComparer.Ordinal);
 		var baseClass = node.Children.FirstOrDefault(child => child.Kind == AstKind.BaseClass);
+
 		if (baseClass is not null)
 		{
 			var bases = FindClasses(baseClass.Value!, definition.Scope);
@@ -82,13 +84,19 @@ internal sealed partial class Declarations
 
 			Dictionary<string, string> bound = new(StringComparer.Ordinal);
 			Dictionary<string, ValueTypeSymbol> boundValues = new(StringComparer.Ordinal);
+
 			foreach (var (parameter, argument) in parameters.Zip(arguments))
 			{
 				var identity = TypeIdentity(argument, definition.Scope, substitutions);
 				bound.Add(parameter, identity);
 
 				if (identity.Contains('!') ||
-				    (argument.Value is { } className && FindClasses(className, definition.Scope).Length != 0))
+				    (argument.Value is { } className &&
+				     FindClasses(className, definition.Scope) is [var classDefinition] &&
+				     !IsConcreteDescription(classDefinition)) ||
+				    (argument.Value is { } parameterName &&
+				     substitutions.ContainsKey(parameterName) &&
+				     !valueArguments.ContainsKey(parameterName)))
 					continue;
 
 				if (!TryValueType(argument,
@@ -111,9 +119,11 @@ internal sealed partial class Declarations
 		var abstractClass = HasModifier(node, "abstract");
 		var valid = true;
 		HashSet<string> declared = new(StringComparer.Ordinal);
+
 		foreach (var method in node.Children.Where(child => child.Kind == AstKind.Function))
 		{
 			var name = method.Value!;
+
 			if (!declared.Add(name))
 			{
 				Unsupported(method, "Function overloads");
@@ -126,6 +136,18 @@ internal sealed partial class Declarations
 			var isAbstract = HasModifier(method, "abstract");
 			var isOverride = HasModifier(method, "override");
 			var isVirtual = HasModifier(method, "virtual");
+
+			if (definition.Scope?.Source.Package != "$sdk" &&
+			    method.Children
+				    .Where(child => child.Kind == AstKind.Attributes)
+				    .SelectMany(child => child.Children)
+				    .Any(attribute => attribute.Value == "Children"))
+			{
+				Report(method, "HP2002", "Child-description contracts are declared by the SDK base classes.");
+				valid = false;
+
+				continue;
+			}
 
 			if (isAbstract && (!abstractClass || HasModifier(method, "static") || Visibility(method) == "private"))
 			{
@@ -199,7 +221,10 @@ internal sealed partial class Declarations
 		var visibleMethods = methods.Keys.ToHashSet(StringComparer.Ordinal);
 		foreach (var name in declared)
 			if (methods.TryGetValue(name, out var method) && method.DeclaringType == definition)
-				methods[name] = method with { VisibleMethods = visibleMethods, };
+				methods[name] = method with
+				{
+					VisibleMethods = visibleMethods,
+				};
 
 		_ = path.Remove(definition.Name);
 
@@ -258,6 +283,8 @@ internal sealed partial class Declarations
 				name = definition.Name;
 			else if (definitions.Length > 1)
 				Report(node, "HP2004", $"Ambiguous type '{name}'.");
+			else if (IsListType(node, scope))
+				name = "Core.List";
 			else if (sdkTypes.FirstOrDefault(qualified => IsSdkType(name, qualified, scope)) is { } sdkType)
 				name = sdkType;
 			else if (!PrimitiveTypes.TryParse(name, out _) && name is not ("string" or "char" or "f32" or "f64"))

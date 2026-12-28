@@ -1,9 +1,38 @@
+using HotPotato.Compiler.Types;
 using HotPotato.Syntax;
 
 namespace HotPotato.Compiler.Ir;
 
 public abstract record IrInstruction(SourceSpan Span)
 {
+	public abstract record ListOperation(IReadOnlyList<PrimitiveType> ElementLayout, SourceSpan Span)
+		: IrInstruction(Span);
+
+	public sealed record NewList(IrSlot Target, IReadOnlyList<PrimitiveType> ElementLayout, SourceSpan Span)
+		: ListOperation(ElementLayout, Span);
+
+	public sealed record AppendList(
+		IrSlot List,
+		IReadOnlyList<IrSlot> Values,
+		IReadOnlyList<PrimitiveType> ElementLayout,
+		SourceSpan Span) : ListOperation(ElementLayout, Span);
+
+	public sealed record ListLength(
+		IrSlot Target,
+		IrSlot List,
+		IReadOnlyList<PrimitiveType> ElementLayout,
+		SourceSpan Span) : ListOperation(ElementLayout, Span);
+
+	public sealed record ListGet(
+		IReadOnlyList<IrSlot> Targets,
+		IrSlot List,
+		IrSlot Index,
+		IReadOnlyList<PrimitiveType> ElementLayout,
+		SourceSpan Span) : ListOperation(ElementLayout, Span);
+
+	public sealed record ReleaseList(IrSlot List, IReadOnlyList<PrimitiveType> ElementLayout, SourceSpan Span)
+		: ListOperation(ElementLayout, Span);
+
 	public sealed record BindCallback(IrSlot Target, string Function, SourceSpan Span) : IrInstruction(Span);
 
 	public sealed record TimerDeadline(IrSlot Target, IrSlot Tick, SourceSpan Span) : IrInstruction(Span);

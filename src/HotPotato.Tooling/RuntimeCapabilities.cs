@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Text;
+using HotPotato.Compiler.Types;
 
 namespace HotPotato.Tooling;
 
@@ -13,6 +14,8 @@ public sealed record RuntimeCapabilities(
 
 	public IReadOnlyList<byte> OptionalCommands { get; init; } = [];
 
+	public IReadOnlyList<byte> BytecodeFeatures { get; init; } = [];
+
 	public RuntimeBootDiagnostics BootDiagnostics { get; init; } = new(null, null);
 
 	public static RuntimeCapabilities Decode(byte[] payload)
@@ -25,6 +28,7 @@ public sealed record RuntimeCapabilities(
 			List<ushort> versions = [];
 			byte[] patches = [];
 			byte[] optionalCommands = [];
+			byte[] bytecodeFeatures = [];
 			List<NativeBindingSignature> bindings = [];
 			var maximum = 0u;
 			HashSet<byte> seen = [];
@@ -35,7 +39,7 @@ public sealed record RuntimeCapabilities(
 				var length = reader.ReadUInt16();
 				var value = reader.ReadBytes(length);
 
-				if (value.Length != length || (id is (>= 1 and <= 6) or 9 && !seen.Add(id)))
+				if (value.Length != length || (id is (>= 1 and <= 6) or 9 or 10 && !seen.Add(id)))
 					throw InvalidCapabilities();
 
 				switch (id)
@@ -75,6 +79,10 @@ public sealed record RuntimeCapabilities(
 						optionalCommands = value;
 
 						break;
+					case 10:
+						bytecodeFeatures = value;
+
+						break;
 				}
 			}
 
@@ -90,6 +98,7 @@ public sealed record RuntimeCapabilities(
 			{
 				NativeBindings = bindings,
 				OptionalCommands = optionalCommands,
+				BytecodeFeatures = bytecodeFeatures,
 				BootDiagnostics = RuntimeBootDiagnostics.Decode(payload),
 			};
 		}
@@ -197,6 +206,10 @@ public sealed record RuntimeCapabilities(
 
 				var parameters = reader.ReadUInt16();
 				var slots = ReadExactly(reader, reader.ReadUInt16());
+				if (!BytecodeFeatures.Contains((byte)1) &&
+				    (slots.Contains((byte)PrimitiveType.ListHandle) || result.Contains((byte)PrimitiveType.ListHandle)))
+					throw new IOException($"Runtime {ProductVersion} does not support owned lists.");
+
 				var length = reader.ReadUInt32();
 
 				if (length > reader.BaseStream.Length - reader.BaseStream.Position)

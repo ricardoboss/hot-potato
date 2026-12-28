@@ -103,7 +103,7 @@ internal sealed partial class FunctionLowerer
 
 		if (left.Kind == AstKind.Discard && node.Value == "=")
 		{
-			_ = LowerExpression(right);
+			ReleaseOwnedValue(LowerExpression(right), right);
 
 			return;
 		}
@@ -122,7 +122,24 @@ internal sealed partial class FunctionLowerer
 		if (node.Value != "=")
 			Unsupported(node, $"Assignment operator '{node.Value}'");
 
+		var binding = Find(left.Value);
+		if (local.Type.IsOwned)
+		{
+			if (binding is not { OwnsValue: true, })
+				Fail(left, "HP2002", "A borrowed list cannot be reassigned.");
+
+			RequireUnborrowed(binding, left);
+		}
+
 		var value = ConvertValue(LowerExpression(right, local.Type), local.Type, right);
+		if (local.Type.IsOwned)
+		{
+			if (!binding!.Moved)
+				ReleaseOwnedValue(local, left);
+
+			binding.Moved = false;
+		}
+
 		CopyValue(local, value, node);
 	}
 
@@ -185,6 +202,7 @@ internal sealed partial class FunctionLowerer
 			if (node.Children.Count != 0)
 				Fail(node, "HP2002", "A void function cannot return a value.");
 
+			ReleaseOwnedBindings(node);
 			Terminate(new IrTerminator.Return([], node.Span));
 
 			return;
@@ -195,6 +213,7 @@ internal sealed partial class FunctionLowerer
 
 		var expression = node.Children[0];
 		var value = ConvertValue(LowerExpression(expression, function.ReturnType), function.ReturnType, expression);
+		ReleaseOwnedBindings(node);
 		Terminate(new IrTerminator.Return(value.Slots, node.Span));
 	}
 
@@ -207,10 +226,13 @@ internal sealed partial class FunctionLowerer
 		var whenFalse = NewBlock();
 		Terminate(new IrTerminator.Branch(condition, whenTrue.Id, whenFalse.Id, node.Span));
 
+		var before = OwnershipSnapshot();
 		current = whenTrue;
 		LowerScopedStatement(node.Children[1]);
 		var trueEnd = current;
+		var trueOwnership = OwnershipSnapshot();
 
+		RestoreOwnership(before);
 		current = whenFalse;
 		if (node.Children.Count > 2)
 			LowerScopedStatement(node.Children[2]);
@@ -218,6 +240,11 @@ internal sealed partial class FunctionLowerer
 
 		if (trueEnd is null && falseEnd is null)
 			return;
+
+		if (trueEnd is not null && falseEnd is not null)
+			RequireEquivalentOwnership(trueOwnership, node);
+		else if (trueEnd is not null)
+			RestoreOwnership(trueOwnership);
 
 		var join = NewBlock();
 		if (trueEnd is not null)
@@ -240,6 +267,7 @@ internal sealed partial class FunctionLowerer
 		var exit = NewBlock();
 		Terminate(new IrTerminator.Jump(check.Id, node.Span));
 
+		var beforeLoop = OwnershipSnapshot();
 		current = check;
 		var conditionNode = node.Children[1].Children.SingleOrDefault();
 		var condition = conditionNode is null
@@ -247,6 +275,7 @@ internal sealed partial class FunctionLowerer
 			: Convert(Scalar(LowerExpression(conditionNode, PrimitiveType.Bool), conditionNode),
 				PrimitiveType.Bool,
 				conditionNode);
+		RequireEquivalentOwnership(beforeLoop, node);
 		Terminate(new IrTerminator.Branch(condition, body.Id, exit.Id, node.Span));
 
 		current = body;
@@ -258,9 +287,11 @@ internal sealed partial class FunctionLowerer
 			if (update is not null)
 				LowerStatement(update);
 
+			RequireEquivalentOwnership(beforeLoop, node);
 			Terminate(new IrTerminator.Jump(check.Id, node.Span));
 		}
 
+		RestoreOwnership(beforeLoop);
 		current = exit;
 		LeaveScope();
 	}

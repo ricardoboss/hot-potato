@@ -116,7 +116,11 @@ impl<'a> Function<'a> {
 	}
 
 	pub fn is_nonblocking(&self) -> bool {
-		matches!(self.code.first(), Some(14..=17 | 20))
+		matches!(self.code.first(), Some(14..=17 | 20 | 27))
+	}
+
+	pub fn is_child_description(&self) -> bool {
+		self.code.first() == Some(&27)
 	}
 
 	pub fn is_initializer(&self) -> bool {
@@ -220,6 +224,7 @@ impl<'a> Function<'a> {
 							| ScalarType::TimerHandle
 							| ScalarType::EventHandle
 							| ScalarType::TimerCallback
+							| ScalarType::ListHandle
 					) || !ty.valid_bits(bits) =>
 				{
 					return Err("invalid constant");
@@ -244,7 +249,8 @@ impl<'a> Function<'a> {
 					| ScalarType::TimerTick
 					| ScalarType::TimerHandle
 					| ScalarType::EventHandle
-					| ScalarType::TimerCallback,
+					| ScalarType::TimerCallback
+					| ScalarType::ListHandle,
 				) => {
 					return Err("invalid binary type");
 				},
@@ -267,6 +273,15 @@ impl<'a> Function<'a> {
 				{
 					return Err("invalid timer callback");
 				},
+				Instruction::ListNew(index)
+				| Instruction::ListAppend(index)
+				| Instruction::ListLength(index)
+				| Instruction::ListGet(index)
+				| Instruction::ListRelease(index)
+					if program.list_layout(index).is_none() =>
+				{
+					return Err("invalid list layout index");
+				},
 				Instruction::DescribeComponent(index) if index >= component_count => {
 					return Err("invalid component description");
 				},
@@ -277,6 +292,15 @@ impl<'a> Function<'a> {
 					if offset != 1 =>
 				{
 					return Err("invalid entry point marker");
+				},
+				Instruction::ChildDescriptions => {
+					if start != 0
+						|| self.component.is_none()
+						|| self.parameter_count != 0
+						|| self.return_layout().scalar_type() != Some(ScalarType::ListHandle)
+					{
+						return Err("invalid child-description method");
+					}
 				},
 				Instruction::Initialize => {
 					let mut metadata = super::Reader::at(self.code, 1);
@@ -310,11 +334,11 @@ impl<'a> Function<'a> {
 				},
 
 				Instruction::Call(index)
-					if program
-						.function(index)
-						.is_some_and(|function| function.is_initializer()) =>
+					if program.function(index).is_some_and(|function| {
+						function.is_initializer() || function.is_child_description()
+					}) =>
 				{
-					return Err("invalid initializer call");
+					return Err("invalid lifecycle method call");
 				},
 				Instruction::Call(index)
 					if program

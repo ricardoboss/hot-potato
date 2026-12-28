@@ -2,3 +2,5 @@ public enum Result<T, E> {
     Ok(T value),
     Error(E error),
 }
+
+public class List<T> {}

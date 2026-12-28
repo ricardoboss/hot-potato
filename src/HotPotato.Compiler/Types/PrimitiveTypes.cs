@@ -37,7 +37,7 @@ public static class PrimitiveTypes
 			PrimitiveType.Void => 0,
 			PrimitiveType.Bool => 1,
 			PrimitiveType.ComponentDescription => 2,
-			PrimitiveType.TimerTick or PrimitiveType.TimerHandle or PrimitiveType.EventHandle => 8,
+			PrimitiveType.TimerTick or PrimitiveType.TimerHandle or PrimitiveType.EventHandle or PrimitiveType.ListHandle => 8,
 			PrimitiveType.TimerCallback => 2,
 			_ => type.BitWidth() / 8,
 		};
@@ -81,6 +81,7 @@ public static class PrimitiveTypes
 			PrimitiveType.TimerHandle => "Timer",
 			PrimitiveType.EventHandle => "Event<TimerTick>",
 			PrimitiveType.TimerCallback => "void Function(TimerTick)",
+			PrimitiveType.ListHandle => "ListHandle",
 			_ => type.ToString().ToLowerInvariant(),
 		};
 	}

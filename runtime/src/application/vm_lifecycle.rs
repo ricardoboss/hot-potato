@@ -1,0 +1,152 @@
+use super::{
+	ApplicationRuntime, ComponentDescription, ComponentLifecycle, prepared_root::PreparedRoot,
+};
+use crate::{
+	ExecutionLimits, NativeContext, Program,
+	scheduler::TimerTick,
+	vm::{execute_component_descriptions, execute_component_words_with_context},
+};
+use alloc::{format, string::String, vec::Vec};
+
+pub(super) struct VmLifecycle<'a, 'image> {
+	program: &'a Program<'image>,
+	limits: ExecutionLimits,
+	now: u64,
+	pub(super) prepared_root: Option<(usize, Vec<u8>)>,
+	pub(super) diagnostics: Vec<String>,
+}
+
+impl<'a, 'image> VmLifecycle<'a, 'image> {
+	pub(super) fn new(program: &'a Program<'image>, limits: ExecutionLimits, now: u64) -> Self {
+		Self {
+			program,
+			limits,
+			now,
+			prepared_root: None,
+			diagnostics: Vec::new(),
+		}
+	}
+
+	fn index(
+		&self,
+		description: &ComponentDescription<String, (), ()>,
+	) -> Result<usize, &'static str> {
+		let index = self
+			.program
+			.component_index(&description.component_type)
+			.ok_or("component type not found")?;
+		if self
+			.program
+			.component(index)
+			.is_none_or(|layout| layout.code_identity() != &description.code_identity)
+		{
+			return Err("component code identity mismatch");
+		}
+
+		Ok(index)
+	}
+}
+
+impl ComponentLifecycle<String, (), (), Vec<u8>, TimerTick> for VmLifecycle<'_, '_> {
+	type InitializationError = String;
+	type Fault = String;
+
+	fn initialize(
+		&mut self,
+		owner: u64,
+		description: &ComponentDescription<String, (), ()>,
+		runtime: &mut ApplicationRuntime<TimerTick>,
+	) -> Result<Vec<u8>, String> {
+		let component = self.index(description)?;
+		let mut state = if self
+			.prepared_root
+			.as_ref()
+			.is_some_and(|(index, _)| *index == component)
+		{
+			self.prepared_root.take().expect("prepared state").1
+		} else {
+			self.program
+				.component(component)
+				.ok_or("invalid component type")?
+				.allocate_state()?
+		};
+		if let Some((index, function)) =
+			self.program.functions().enumerate().find(|(_, function)| {
+				function.is_initializer() && function.component() == Some(component)
+			}) {
+			let (timers, scheduler, objects) =
+				runtime.services().ok_or("application is stopped")?;
+			let context = NativeContext::new(owner, self.now, timers, scheduler, objects);
+			let words = execute_component_words_with_context(
+				self.program,
+				component,
+				index,
+				&mut state,
+				&[],
+				self.limits,
+				Some(context),
+			)
+			.map_err(|error| crate::named_invocation::format_fault(self.program, error))?;
+			if let Some(error) = function.initialization_failure(&words)? {
+				return Err(format!("{}: {error}", function.name()));
+			}
+		}
+
+		Ok(state)
+	}
+
+	fn describe_children(
+		&mut self,
+		owner: u64,
+		state: &mut Vec<u8>,
+		description: &ComponentDescription<String, (), ()>,
+		runtime: &mut ApplicationRuntime<TimerTick>,
+	) -> Result<Vec<ComponentDescription<String, (), ()>>, String> {
+		let component = self.index(description)?;
+		let Some(index) = self.program.functions().position(|function| {
+			function.is_child_description() && function.component() == Some(component)
+		}) else {
+			return Ok(Vec::new());
+		};
+
+		let (timers, scheduler, objects) = runtime.services().ok_or("application is stopped")?;
+		let context = NativeContext::new(owner, self.now, timers, scheduler, objects);
+		let children = execute_component_descriptions(
+			self.program,
+			component,
+			index,
+			state,
+			self.limits,
+			context,
+		)
+		.map_err(|error| crate::named_invocation::format_fault(self.program, error))?;
+		let mut descriptions = Vec::new();
+		descriptions
+			.try_reserve_exact(children.len())
+			.map_err(|_| "out of memory")?;
+		for child in children {
+			let index = self
+				.program
+				.component_description_index(child)
+				.ok_or("invalid child description")?;
+			descriptions.push(PreparedRoot::describe(self.program, index)?);
+		}
+
+		Ok(descriptions)
+	}
+
+	fn remove(&mut self, _: u64, _: Option<Vec<u8>>) {}
+
+	fn child_failed(
+		&mut self,
+		_: u64,
+		description: ComponentDescription<String, (), ()>,
+		error: String,
+		_: &mut ApplicationRuntime<TimerTick>,
+	) {
+		self.diagnostics.push(format!(
+			"Child {} initialization failed: {error}",
+			description.component_type
+		));
+	}
+}

@@ -143,6 +143,10 @@ impl Deployment {
 		}
 	}
 
+	pub fn take_application_diagnostic(&mut self) -> Option<String> {
+		self.application.as_mut()?.take_diagnostic()
+	}
+
 	pub fn take_application_fault(&mut self) -> Option<String> {
 		self.application_fault.take()
 	}

@@ -137,6 +137,8 @@ internal sealed class ConstantEvaluator(
 						IntegerValue.Calculate(binary.Operator, left, right));
 
 					break;
+				case IrInstruction.ListOperation list:
+					throw new ConstantEvaluationException("Owned lists require runtime storage.", list.Span);
 				case IrInstruction.BindCallback callback:
 					throw new ConstantEvaluationException("Callbacks require a live component.", callback.Span);
 				case IrInstruction.TimerDeadline deadline:

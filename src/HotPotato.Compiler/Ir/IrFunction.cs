@@ -22,4 +22,6 @@ public sealed record IrFunction(
 	public bool NonBlocking { get; init; }
 
 	public IrInitializer? Initializer { get; init; }
+
+	public bool ChildDescriptions { get; init; }
 }

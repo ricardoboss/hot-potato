@@ -13,6 +13,7 @@ pub struct Program<'a> {
 	functions: Vec<FunctionMetadata>,
 	components: Vec<ComponentMetadata>,
 	storage_offsets: Vec<u32>,
+	list_layouts: Vec<Vec<ScalarType>>,
 }
 
 impl Program<'static> {
@@ -132,7 +133,7 @@ impl<'a> Program<'a> {
 					.iter()
 					.any(|component| component.view(&image, &storage_offsets).name() == text)
 				|| image[fields.clone()].iter().any(
-					|&value| !matches!(ScalarType::try_from(value), Ok(ty) if !matches!(ty, ScalarType::Void | ScalarType::ComponentDescription | ScalarType::TimerTick | ScalarType::TimerHandle | ScalarType::EventHandle | ScalarType::TimerCallback)),
+					|&value| !matches!(ScalarType::try_from(value), Ok(ty) if !matches!(ty, ScalarType::Void | ScalarType::ComponentDescription | ScalarType::TimerTick | ScalarType::TimerHandle | ScalarType::EventHandle | ScalarType::TimerCallback | ScalarType::ListHandle)),
 				) {
 				return Err("invalid component table");
 			}
@@ -166,8 +167,42 @@ impl<'a> Program<'a> {
 			});
 		}
 
+		let mut list_layouts = Vec::new();
 		if reader.offset() != image.len() {
-			return Err("trailing bytecode data");
+			if reader.take(4)? != b"LIST" {
+				return Err("trailing bytecode data");
+			}
+			let count = usize::from(reader.u16()?);
+			if count == 0 || count > (image.len() - reader.offset()) / 3 {
+				return Err("invalid list layout table");
+			}
+			list_layouts
+				.try_reserve_exact(count)
+				.map_err(|_| "out of memory")?;
+			for _ in 0..count {
+				let words = usize::from(reader.u16()?);
+				if words == 0 {
+					return Err("invalid list element layout");
+				}
+				let raw = reader.take(words)?;
+				let mut layout = Vec::new();
+				layout
+					.try_reserve_exact(words)
+					.map_err(|_| "out of memory")?;
+				for &word in raw {
+					let kind = ScalarType::try_from(word)?;
+					if !kind.is_integer()
+						&& !matches!(kind, ScalarType::Bool | ScalarType::ComponentDescription)
+					{
+						return Err("invalid list element layout");
+					}
+					layout.push(kind);
+				}
+				list_layouts.push(layout);
+			}
+			if reader.offset() != image.len() {
+				return Err("trailing bytecode data");
+			}
 		}
 
 		for function in &mut functions {
@@ -180,6 +215,7 @@ impl<'a> Program<'a> {
 			functions,
 			components,
 			storage_offsets,
+			list_layouts,
 		};
 		for function in program.functions() {
 			function.validate(&program, component_count)?;
@@ -203,6 +239,15 @@ impl<'a> Program<'a> {
 
 		drop(entry_points);
 		for component in 0..component_count {
+			if program
+				.functions()
+				.filter(|function| {
+					function.is_child_description() && function.component() == Some(component)
+				})
+				.count() > 1
+			{
+				return Err("duplicate child-description method");
+			}
 			if program
 				.functions()
 				.filter(|function| {
@@ -251,6 +296,12 @@ impl<'a> Program<'a> {
 		(index < self.components.len()).then_some(index)
 	}
 
+	pub fn component_index(&self, name: &str) -> Option<usize> {
+		self.components
+			.iter()
+			.position(|metadata| metadata.view(&self.image, &self.storage_offsets).name() == name)
+	}
+
 	pub fn component(&self, index: usize) -> Option<ComponentType<'_>> {
 		self.components
 			.get(index)
@@ -267,6 +318,10 @@ impl<'a> Program<'a> {
 		self.functions
 			.iter()
 			.map(|metadata| metadata.view(&self.image, &self.storage_offsets))
+	}
+
+	pub(crate) fn list_layout(&self, index: usize) -> Option<&[ScalarType]> {
+		self.list_layouts.get(index).map(Vec::as_slice)
 	}
 
 	pub fn image(&self) -> &[u8] {

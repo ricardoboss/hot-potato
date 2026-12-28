@@ -25,4 +25,6 @@ Use a bounded runtime-owned object store with checked generation-tagged handles,
 
 ## Implementation evidence
 
+2026-12-28: Bounded checked-handle storage is tied to application and component lifetimes. Packed lists support copyable inline elements, checked growth/indexing and deterministic cleanup through moves and call-scoped borrows. Runtime tests verify stale-handle rejection, failed allocation atomicity, and mixed-width packing; source-level Fibonacci lists and 100 scoped allocations execute on the portable VM. General owned class layouts, nested owned values, persistent list fields, and measured device defaults remain open.
+
 2026-12-28: The VM and compiler IR support verified multi-word returns. Scalar locals and component fields use compact byte layouts with constant stride for uniform widths and cached offsets for mixed layouts. The remaining aggregate source semantics and allocation contracts are not settled.

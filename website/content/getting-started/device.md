@@ -35,12 +35,13 @@ Create a file named Answer.hp using this example:
 ```hotpotato-run Answer | 42
 import Core.Components;
 
-[Stateless]
-class Application {}
+class Application : StatelessComponent {
+    public override List<ComponentDescription> DescribeChildren() { return []; }
+}
 
 [EntryPoint, NonBlocking]
 public ComponentDescription Start() {
-    return new Component<Application>();
+    return new Application();
 }
 
 [NonBlocking]

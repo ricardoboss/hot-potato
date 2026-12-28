@@ -136,6 +136,7 @@ internal sealed partial class FunctionLowerer
 		current = failed;
 		var failure = ConvertValue(UnpackEnum(value, error, node).Single(), outputError.Payload.Single(), node);
 		var returned = BuildEnum(function.ReturnType, outputError, [failure], node);
+		ReleaseOwnedBindings(node);
 		Terminate(new IrTerminator.Return(returned.Slots, node.Span));
 
 		current = succeeded;
@@ -174,9 +175,12 @@ internal sealed partial class FunctionLowerer
 
 		var join = NewBlock();
 		BoundValue? result = context is null ? null : NewValue(context);
+		var before = OwnershipSnapshot();
+		Dictionary<LocalBinding, bool>? joined = null;
 
 		for (var i = 0; i < arms.Count; i++)
 		{
+			RestoreOwnership(before);
 			var arm = arms[i];
 			var pattern = arm.Children[0];
 			var @case = enumeration.Cases[pattern.Value!];
@@ -205,6 +209,11 @@ internal sealed partial class FunctionLowerer
 			result ??= NewValue(value.Type);
 			CopyValue(result, ConvertValue(value, result.Type, expression), expression);
 			LeaveScope();
+			if (joined is null)
+				joined = OwnershipSnapshot();
+			else
+				RequireEquivalentOwnership(joined, arm);
+
 			Terminate(new IrTerminator.Jump(join.Id, node.Span));
 			current = next;
 		}

@@ -4,10 +4,28 @@ description: Understand who owns data, who may access it, and when resources are
 ---
 
 :::note
-Ownership and borrow checking are language design commitments, not implemented semantic checks yet.
+Owned lists of copyable inline values support moves, call-scoped read-only and mutable borrows, checked access, and deterministic cleanup. General class ownership and stored or returned borrows remain implementation tasks.
 :::
 
 ## Move responsibility explicitly
+
+```hotpotato-run Answer | 42
+void Append(borrow mutable List<u32> values) {
+    values.Add(32);
+}
+
+u32 First(borrow List<u32> values) {
+    return values[0];
+}
+
+public u32 Answer() {
+    var values = new List<u32>();
+    values.Add(10);
+    Append(borrow mutable values);
+    var owned = move values;
+    return First(borrow owned) + owned[1];
+}
+```
 
 Owned values have one owner. A `move` transfers that responsibility; the original owner may no longer be used.
 

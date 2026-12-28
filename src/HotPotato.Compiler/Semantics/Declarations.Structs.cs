@@ -84,6 +84,19 @@ internal sealed partial class Declarations
 	{
 		type = PrimitiveType.Void;
 
+		if (IsListType(node, scope))
+			return TryListType(node!, scope, substitutions, out type);
+
+		if (allowDescription &&
+		    node is { Kind: AstKind.Type, Value: { } descriptionName, Children.Count: 0, } &&
+		    FindClasses(descriptionName, scope) is [var description] &&
+		    IsConcreteDescription(description))
+		{
+			type = new(PrimitiveType.ComponentDescription, null, DescriptionClass: description.Name);
+
+			return true;
+		}
+
 		if (node is { Kind: AstKind.Type, Value: { } sdkName, Children.Count: 0, } &&
 		    IsSdkType(sdkName, "Core.Timers.Timer", scope))
 		{
@@ -255,7 +268,7 @@ internal sealed partial class Declarations
 				if (fieldType.IsVoid ||
 				    fieldType.Layout.Any(word =>
 					    word is PrimitiveType.ComponentDescription or PrimitiveType.TimerTick
-						    or PrimitiveType.TimerCallback))
+						    or PrimitiveType.TimerCallback or PrimitiveType.ListHandle))
 				{
 					Report(member, "HP2002", "A struct field requires an ordinary value type.");
 

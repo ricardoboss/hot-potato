@@ -48,6 +48,33 @@ pub(super) fn validate(
 					pop(&mut stack, ScalarType::TimerTick)?;
 					push(&mut stack, ScalarType::U64)?;
 				},
+				Instruction::ListNew(_) => push(&mut stack, ScalarType::ListHandle)?,
+				Instruction::ListAppend(index) => {
+					for &kind in program
+						.list_layout(index)
+						.ok_or("invalid list layout index")?
+						.iter()
+						.rev()
+					{
+						pop(&mut stack, kind)?;
+					}
+					pop(&mut stack, ScalarType::ListHandle)?;
+				},
+				Instruction::ListLength(_) => {
+					pop(&mut stack, ScalarType::ListHandle)?;
+					push(&mut stack, ScalarType::U32)?;
+				},
+				Instruction::ListGet(index) => {
+					pop(&mut stack, ScalarType::U32)?;
+					pop(&mut stack, ScalarType::ListHandle)?;
+					for &kind in program
+						.list_layout(index)
+						.ok_or("invalid list layout index")?
+					{
+						push(&mut stack, kind)?;
+					}
+				},
+				Instruction::ListRelease(_) => pop(&mut stack, ScalarType::ListHandle)?,
 				Instruction::DescribeComponent(_) => {
 					push(&mut stack, ScalarType::ComponentDescription)?
 				},
@@ -56,6 +83,7 @@ pub(super) fn validate(
 				| Instruction::ReleaseEntryPoint
 				| Instruction::NonBlocking
 				| Instruction::Initialize
+				| Instruction::ChildDescriptions
 				| Instruction::CopyPacked { .. } => {},
 				Instruction::LoadLocal(slot) => push(
 					&mut stack,

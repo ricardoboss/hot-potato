@@ -68,6 +68,11 @@ public static class IrTextWriter
 
 	private static string Describe(IrInstruction instruction) => instruction switch
 	{
+		IrInstruction.NewList create => $"{Declaration(create.Target)} = new-list {Layout(create.ElementLayout)}",
+		IrInstruction.AppendList append => $"list-append {Slot(append.List)}, {string.Join(", ", append.Values.Select(Slot))}",
+		IrInstruction.ListLength length => $"{Declaration(length.Target)} = list-length {Slot(length.List)}",
+		IrInstruction.ListGet get => $"{string.Join(", ", get.Targets.Select(Declaration))} = list-get {Slot(get.List)}, {Slot(get.Index)}",
+		IrInstruction.ReleaseList release => $"list-release {Slot(release.List)}",
 		IrInstruction.BindCallback callback => $"{Declaration(callback.Target)} = bind-callback {callback.Function}",
 		IrInstruction.TimerDeadline deadline =>
 			$"{Declaration(deadline.Target)} = timer-deadline {Slot(deadline.Tick)}",

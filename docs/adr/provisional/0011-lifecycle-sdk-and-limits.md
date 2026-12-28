@@ -27,3 +27,7 @@ The component description itself is an immutable SDK-derived class; callers cons
 
 - Approve the source and SDK contracts and resource-limit model.
 - Verify initialization failures and timer/queue admission, component reconciliation, retained callbacks, and autonomous timer dispatch on real hardware.
+
+## Implementation evidence
+
+2026-12-28: Direct SDK-derived descriptions, separate state classes, virtual typed initialization and inherited `DescribeChildren()` execute in the portable VM. A child timer survives an unrelated parent replacement, resets when the child's code changes, and a failed child's initialization leaves the sibling active. Unconfigured descriptions are represented compactly; configuration, keys, declarative wiring, explicit rebuilds and native jobs remain open.

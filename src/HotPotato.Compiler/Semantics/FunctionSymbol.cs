@@ -21,5 +21,7 @@ internal sealed record FunctionSymbol(
 
 	public bool Initializer { get; init; }
 
+	public bool ChildDescriptions { get; init; }
+
 	public EnumSymbol? InitializationError { get; init; }
 }

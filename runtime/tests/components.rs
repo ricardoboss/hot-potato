@@ -44,8 +44,9 @@ impl ComponentLifecycle<u8, &'static str, u32, u32, u32> for Fixture {
 	fn describe_children(
 		&mut self,
 		_: u64,
-		_: &u32,
+		_: &mut u32,
 		description: &Description,
+		_: &mut ApplicationRuntime<u32>,
 	) -> Result<Vec<Description>, Self::Fault> {
 		Ok(if description.component_type == 0 {
 			self.desired.clone()
@@ -83,6 +84,8 @@ fn unchanged_children_survive_parent_replacement_and_keyed_reordering() {
 		event_handlers: 8,
 		native_jobs: 2,
 		timers: 4,
+		components: 16,
+		component_depth: 8,
 		objects: 8,
 		object_bytes: 64,
 		execution: ExecutionLimits::default(),
@@ -127,6 +130,8 @@ fn unkeyed_components_match_type_and_position() {
 		event_handlers: 8,
 		native_jobs: 2,
 		timers: 4,
+		components: 16,
+		component_depth: 8,
 		objects: 8,
 		object_bytes: 64,
 		execution: ExecutionLimits::default(),
@@ -159,6 +164,8 @@ fn failed_child_is_cleaned_up_and_other_children_remain_active() {
 		event_handlers: 8,
 		native_jobs: 2,
 		timers: 4,
+		components: 16,
+		component_depth: 8,
 		objects: 8,
 		object_bytes: 64,
 		execution: ExecutionLimits::default(),
@@ -197,6 +204,8 @@ fn limits_and_duplicate_keys_stop_the_tree_and_release_state() {
 		event_handlers: 8,
 		native_jobs: 2,
 		timers: 4,
+		components: 16,
+		component_depth: 8,
 		objects: 8,
 		object_bytes: 64,
 		execution: ExecutionLimits::default(),
@@ -233,6 +242,8 @@ fn dispatch_mutates_component_state_and_replacement_invalidates_resources() {
 		event_handlers: 4,
 		native_jobs: 1,
 		timers: 1,
+		components: 16,
+		component_depth: 8,
 		objects: 8,
 		object_bytes: 64,
 		execution: ExecutionLimits::default(),
@@ -256,7 +267,7 @@ fn dispatch_mutates_component_state_and_replacement_invalidates_resources() {
 		.unwrap()
 		.emit(source, 5, vec![handler], false)
 		.unwrap();
-	tree.dispatch_next(&mut runtime, &mut fixture, |state, _, _, _, _, _| {
+	tree.dispatch_next(&mut runtime, &mut fixture, |state, _, _, _, _, _, _| {
 		*state += 5;
 		Ok(())
 	})
@@ -325,6 +336,8 @@ fn callback_fault_releases_component_tree_without_disabling_runtime() {
 		event_handlers: 2,
 		native_jobs: 1,
 		timers: 1,
+		components: 16,
+		component_depth: 8,
 		objects: 8,
 		object_bytes: 64,
 		execution: ExecutionLimits::default(),
@@ -357,9 +370,11 @@ fn callback_fault_releases_component_tree_without_disabling_runtime() {
 		message: "instruction limit exceeded",
 	};
 	assert_eq!(
-		tree.dispatch_next(&mut runtime, &mut fixture, |_, _, _, _, _, _| Err::<(), _>(
-			fault
-		)),
+		tree.dispatch_next(
+			&mut runtime,
+			&mut fixture,
+			|_, _, _, _, _, _, _| Err::<(), _>(fault)
+		),
 		Err(fault)
 	);
 	assert!(tree.root().is_none());

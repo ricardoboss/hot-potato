@@ -13,6 +13,15 @@ internal sealed partial class FunctionLowerer
 	{
 		switch (node.Kind)
 		{
+			case AstKind.New when declarations.IsListType(node.Children[0], function.Scope):
+				return LowerListConstruction(node);
+			case AstKind.Array when context?.ListElement is not null:
+				return LowerListLiteral(node, context);
+			case AstKind.IndexAccess when NaturalType(node.Children[0])?.ListElement is not null:
+				return LowerListIndex(node);
+			case AstKind.New when node.Children[0] is { Kind: AstKind.Type, Value: { } description, Children.Count: 0, } &&
+			                      declarations.FindComponents(description, function.Scope) is [var concrete]:
+				return LowerDirectDescription(node, concrete);
 			case AstKind.New:
 				return declarations.IsSdkType(node.Children[0].Value, "Core.Components.Component", function.Scope)
 					? BoundValue.Scalar(LowerComponentDescription(node))
@@ -26,6 +35,8 @@ internal sealed partial class FunctionLowerer
 				return LowerIdentifier(node);
 			case AstKind.Binary:
 				return BoundValue.Scalar(LowerBinary(node, context?.Scalar));
+			case AstKind.Unary when node.Value == "move":
+				return LowerMove(node, context);
 			case AstKind.Unary when node.Value == "try":
 				return LowerTry(node);
 			case AstKind.Unary:
@@ -51,6 +62,18 @@ internal sealed partial class FunctionLowerer
 
 				return null!;
 		}
+	}
+
+	private BoundValue LowerDirectDescription(AstNode node, ComponentSymbol component)
+	{
+		if (node.Children.Skip(1).Any(child => child.Children.Count != 0))
+			Unsupported(node, "Component description configuration");
+
+		var type = new ValueTypeSymbol(PrimitiveType.ComponentDescription, null, DescriptionClass: component.Name);
+		var target = NewValue(type);
+		Emit(new IrInstruction.DescribeComponent(target.Slots.Single(), component.Name, node.Span));
+
+		return target;
 	}
 
 	private IrSlot LowerComponentDescription(AstNode node)
@@ -125,6 +148,9 @@ internal sealed partial class FunctionLowerer
 
 	private BoundValue LowerIdentifier(AstNode node)
 	{
+		if (node.Kind == AstKind.MemberAccess && node.Value == "Length" && NaturalType(node.Children[0])?.ListElement is not null)
+			return LowerListLength(node);
+
 		if (node.Kind == AstKind.MemberAccess &&
 		    node.Value == "Timer" &&
 		    NaturalType(node.Children[0])?.Scalar == PrimitiveType.TimerTick)
@@ -168,6 +194,12 @@ internal sealed partial class FunctionLowerer
 
 		if (binding is not null)
 		{
+			if (binding.Value.Type.IsOwned)
+			{
+				RequireLive(binding, node);
+				Fail(node, "HP2002", $"Owned value '{binding.Name}' must be moved or borrowed.");
+			}
+
 			binding.Read = true;
 
 			return binding.Value;
@@ -260,6 +292,9 @@ internal sealed partial class FunctionLowerer
 	private BoundValue? LowerCall(AstNode node)
 	{
 		var callee = node.Children[0];
+		if (callee.Kind == AstKind.MemberAccess && NaturalType(callee.Children[0])?.ListElement is not null)
+			return LowerListCall(node);
+
 		if (QualifiedName(callee) is null || node.Children.Any(child => child.Kind == AstKind.GenericArguments))
 			Unsupported(node, "Indirect, member or generic calls");
 
@@ -267,12 +302,13 @@ internal sealed partial class FunctionLowerer
 		if (target is null)
 			Fail(callee, "HP2004", $"Unknown function '{QualifiedName(callee)}'.");
 
-		if (target.Initializer)
-			Fail(callee, "HP2002", "Component initializers are called by the runtime.");
+		if (target.Initializer || target.ChildDescriptions)
+			Fail(callee, "HP2002", "Component lifecycle methods are called by the runtime.");
 
 		var arguments = node.Children.FirstOrDefault(child => child.Kind == AstKind.ArgumentList)?.Children ?? [];
 		var values = new BoundValue?[target.Parameters.Count];
 		var positional = 0;
+		List<(BoundValue Value, LocalBinding? Binding)> borrows = [];
 
 		if (callee.Kind == AstKind.MemberAccess &&
 		    NativeMemberNamespace(NaturalType(callee.Children[0])?.Scalar) is not null)
@@ -296,8 +332,21 @@ internal sealed partial class FunctionLowerer
 			if (values[index] is not null)
 				Fail(argument, "HP2005", $"Argument '{target.Parameters[index].Name}' is supplied more than once.");
 
-			var expected = target.Parameters[index].Type;
-			values[index] = ConvertValue(LowerExpression(argument.Children.Single(), expected), expected, argument);
+			var parameter = target.Parameters[index];
+			var expected = parameter.Type;
+			var expression = argument.Children.Single();
+			if (parameter.Access is ParameterAccess.Borrow or ParameterAccess.BorrowMutable)
+			{
+				var mutable = parameter.Access == ParameterAccess.BorrowMutable;
+				if (expression.Kind != AstKind.Unary || expression.Value != (mutable ? "borrow mutable" : "borrow"))
+					Fail(expression, "HP2002", mutable ? "A mutable borrow is required." : "A read-only borrow is required.");
+
+				var borrow = BorrowList(expression.Children.Single(), mutable);
+				borrows.Add(borrow);
+				values[index] = ConvertValue(borrow.Value, expected, argument);
+			}
+			else
+				values[index] = ConvertValue(LowerExpression(expression, expected), expected, argument);
 		}
 
 		for (var i = 0; i < values.Length; i++)
@@ -319,6 +368,8 @@ internal sealed partial class FunctionLowerer
 			target.Name,
 			[.. values.SelectMany(value => value!.Slots)],
 			node.Span));
+		foreach (var borrow in borrows.AsEnumerable().Reverse())
+			EndListBorrow(borrow, node);
 
 		return result;
 	}
@@ -377,6 +428,15 @@ internal sealed partial class FunctionLowerer
 
 	private ValueTypeSymbol? NaturalType(AstNode node)
 	{
+		if (node.Kind == AstKind.New && declarations.IsListType(node.Children[0], function.Scope))
+			return TypeOf(node.Children[0]);
+
+		if (node.Kind == AstKind.IndexAccess && NaturalType(node.Children[0])?.ListElement is { } element)
+			return element;
+
+		if (node.Kind == AstKind.MemberAccess && node.Value == "Length" && NaturalType(node.Children[0])?.ListElement is not null)
+			return PrimitiveType.U32;
+
 		if (node.Kind == AstKind.MemberAccess &&
 		    node.Value == "Timer" &&
 		    NaturalType(node.Children[0])?.Scalar == PrimitiveType.TimerTick)

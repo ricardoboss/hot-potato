@@ -50,6 +50,7 @@ internal static class ComponentFingerprint
 			writer.Write(function.Name);
 			WriteAttributes(writer, declarations.Functions[name].Declaration);
 			writer.Write(function.Initializer is not null);
+			writer.Write(function.ChildDescriptions);
 
 			if (function.Initializer is { } initializer)
 			{
@@ -112,6 +113,48 @@ internal static class ComponentFingerprint
 	{
 		switch (instruction)
 		{
+			case IrInstruction.ListOperation operation:
+				writer.Write((byte)13);
+				writer.Write(operation.ElementLayout.Count);
+				foreach (var word in operation.ElementLayout)
+					writer.Write((byte)word);
+
+				switch (operation)
+				{
+					case IrInstruction.NewList create:
+						writer.Write((byte)1);
+						writer.Write(create.Target.Index);
+
+						break;
+					case IrInstruction.AppendList append:
+						writer.Write((byte)2);
+						writer.Write(append.List.Index);
+						foreach (var value in append.Values)
+							writer.Write(value.Index);
+
+						break;
+					case IrInstruction.ListLength length:
+						writer.Write((byte)3);
+						writer.Write(length.Target.Index);
+						writer.Write(length.List.Index);
+
+						break;
+					case IrInstruction.ListGet get:
+						writer.Write((byte)4);
+						writer.Write(get.List.Index);
+						writer.Write(get.Index.Index);
+						foreach (var target in get.Targets)
+							writer.Write(target.Index);
+
+						break;
+					case IrInstruction.ReleaseList release:
+						writer.Write((byte)5);
+						writer.Write(release.List.Index);
+
+						break;
+				}
+
+				break;
 			case IrInstruction.BindCallback callback:
 				writer.Write((byte)12);
 				writer.Write(callback.Target.Index);

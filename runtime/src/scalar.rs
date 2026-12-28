@@ -18,6 +18,7 @@ pub enum ScalarType {
 	TimerHandle,
 	EventHandle,
 	TimerCallback,
+	ListHandle,
 }
 
 impl TryFrom<u8> for ScalarType {
@@ -40,6 +41,7 @@ impl TryFrom<u8> for ScalarType {
 			12 => Ok(Self::TimerHandle),
 			13 => Ok(Self::EventHandle),
 			14 => Ok(Self::TimerCallback),
+			15 => Ok(Self::ListHandle),
 			_ => Err("invalid scalar type"),
 		}
 	}
@@ -52,7 +54,12 @@ impl ScalarType {
 			Self::Bool | Self::I8 | Self::U8 => 1,
 			Self::I16 | Self::U16 | Self::ComponentDescription | Self::TimerCallback => 2,
 			Self::I32 | Self::U32 => 4,
-			Self::I64 | Self::U64 | Self::TimerTick | Self::TimerHandle | Self::EventHandle => 8,
+			Self::I64
+			| Self::U64
+			| Self::TimerTick
+			| Self::TimerHandle
+			| Self::EventHandle
+			| Self::ListHandle => 8,
 		}
 	}
 
@@ -97,6 +104,7 @@ impl ScalarType {
 				| Self::TimerHandle
 				| Self::EventHandle
 				| Self::TimerCallback
+				| Self::ListHandle
 		)
 	}
 
@@ -114,6 +122,7 @@ impl ScalarType {
 			Self::ComponentDescription => (1..=u64::from(u16::MAX)).contains(&bits),
 			Self::TimerTick => true,
 			Self::TimerHandle | Self::EventHandle => bits != 0,
+			Self::ListHandle => bits >> 32 != 0,
 			Self::TimerCallback => (1..=u64::from(u16::MAX)).contains(&bits),
 		}
 	}

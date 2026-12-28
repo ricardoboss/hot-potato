@@ -289,9 +289,9 @@ Break the dependency cycle.
 + const i32 B = 42;
 ```
 
-## HP2012 — Component state effect violation {#hp2012}
+## HP2012 — Effect contract violation {#hp2012}
 
-A function marked Pure or ReadOnly modifies component state directly or through another function.
+A function violates its Pure, ReadOnly, NoAlloc or NonBlocking contract directly or through another function.
 
 ```hotpotato-error HP2012
 [Stateful]

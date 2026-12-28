@@ -112,10 +112,10 @@ impl PackedList {
 
 	fn width(layout: &[ScalarType]) -> Result<usize, ObjectStoreError> {
 		if layout.is_empty()
-			|| layout
-				.iter()
-				.any(|kind| !kind.is_integer() && *kind != ScalarType::Bool)
-		{
+			|| layout.iter().any(|kind| {
+				!kind.is_integer()
+					&& !matches!(kind, ScalarType::Bool | ScalarType::ComponentDescription)
+			}) {
 			return Err(ObjectStoreError::WrongLayout);
 		}
 

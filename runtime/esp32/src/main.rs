@@ -3,7 +3,7 @@
 use esp_idf_hal::reset::ResetReason;
 use esp_idf_sys::{CONFIG_ESP_MAIN_TASK_STACK_SIZE, CONFIG_FREERTOS_HZ};
 use hotpotato_vm::deployment::{
-	APPLICATION_CHANGED, APPLICATION_CRASHED, BootDiagnostics, Deployment, ERROR, FrameHeader,
+	APPLICATION_CHANGED, APPLICATION_CRASHED, APPLICATION_OUTPUT, BootDiagnostics, Deployment, ERROR, FrameHeader,
 	FrameReadError, FrameReceiver, MAX_PAYLOAD, PATCH, RUNTIME_FAULT, RUNTIME_STARTED,
 	RESTART, RequestFrame, ResetCause, SUCCESS, UPLOAD,
 };
@@ -124,6 +124,9 @@ fn main() {
 			respond(&mut serial, RUNTIME_FAULT, 0, message.as_bytes())
 		}) {
 			respond(&mut serial, RUNTIME_FAULT, 0, error.message().as_bytes());
+		}
+		while let Some(diagnostic) = deployment.take_application_diagnostic() {
+			respond(&mut serial, APPLICATION_OUTPUT, 0, diagnostic.as_bytes());
 		}
 		if let Some(fault) = deployment.take_application_fault() {
 			respond(&mut serial, APPLICATION_CRASHED, 0, fault.as_bytes());

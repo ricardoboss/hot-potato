@@ -7,7 +7,8 @@ internal sealed record ParameterSymbol(
 	ValueTypeSymbol Type,
 	AstNode Declaration,
 	bool Named,
-	AstNode? DefaultValue)
+	AstNode? DefaultValue,
+	ParameterAccess Access = ParameterAccess.Copy)
 {
 	public string DefaultKey(string function) => $"$parameter:{function}:{Name}";
 }

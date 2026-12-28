@@ -1,8 +1,12 @@
 use alloc::vec::Vec;
 
-use crate::{NativeContext, Program, ScalarType, instruction::Instruction};
+use crate::{
+	NativeContext, Program, ScalarType,
+	instruction::Instruction,
+	memory::{ObjectHandle, ObjectStore, ObjectStoreError, PackedList},
+};
 
-use super::{ExecutionError, ExecutionLimits, frame::Frame};
+use super::{ExecutionError, ExecutionLimits, execution_output::ExecutionOutput, frame::Frame};
 
 struct Machine<'a, 'image, 'state, 'services> {
 	program: &'a Program<'image>,
@@ -12,7 +16,12 @@ struct Machine<'a, 'image, 'state, 'services> {
 	frames: Vec<Frame>,
 	instance: Option<(usize, &'state mut [u8])>,
 	context: Option<NativeContext<'services>>,
+	temporary: ObjectStore,
+	describing: bool,
 }
+
+// Only one application callback executes at a time.
+const TEMP_OWNER: u64 = u64::MAX;
 
 pub fn execute(
 	program: &Program<'_>,
@@ -30,7 +39,33 @@ pub fn execute_words(
 	arguments: &[u64],
 	limits: ExecutionLimits,
 ) -> Result<Vec<u64>, ExecutionError> {
-	execute_with_state(program, function_index, arguments, limits, None, None)
+	execute_with_state(
+		program,
+		function_index,
+		arguments,
+		limits,
+		None,
+		None,
+		ExecutionOutput::Words,
+	)
+}
+
+pub fn execute_list(
+	program: &Program<'_>,
+	function_index: usize,
+	arguments: &[u64],
+	limits: ExecutionLimits,
+	layout: &[ScalarType],
+) -> Result<Vec<u64>, ExecutionError> {
+	execute_with_state(
+		program,
+		function_index,
+		arguments,
+		limits,
+		None,
+		None,
+		ExecutionOutput::List(layout),
+	)
 }
 
 pub fn execute_component(
@@ -76,6 +111,44 @@ pub(crate) fn execute_component_words_with_context(
 	limits: ExecutionLimits,
 	context: Option<NativeContext<'_>>,
 ) -> Result<Vec<u64>, ExecutionError> {
+	validate_component_instance(program, component, function_index, state)?;
+	execute_with_state(
+		program,
+		function_index,
+		arguments,
+		limits,
+		Some((component, state)),
+		context,
+		ExecutionOutput::Words,
+	)
+}
+
+pub(crate) fn execute_component_descriptions(
+	program: &Program<'_>,
+	component: usize,
+	function_index: usize,
+	state: &mut [u8],
+	limits: ExecutionLimits,
+	context: NativeContext<'_>,
+) -> Result<Vec<u64>, ExecutionError> {
+	validate_component_instance(program, component, function_index, state)?;
+	execute_with_state(
+		program,
+		function_index,
+		&[],
+		limits,
+		Some((component, state)),
+		Some(context),
+		ExecutionOutput::Descriptions,
+	)
+}
+
+fn validate_component_instance(
+	program: &Program<'_>,
+	component: usize,
+	function_index: usize,
+	state: &[u8],
+) -> Result<(), ExecutionError> {
 	let failure = |message| ExecutionError {
 		function_index,
 		offset: 0,
@@ -96,14 +169,7 @@ pub(crate) fn execute_component_words_with_context(
 	{
 		return Err(failure("invalid component state"));
 	}
-	execute_with_state(
-		program,
-		function_index,
-		arguments,
-		limits,
-		Some((component, state)),
-		context,
-	)
+	Ok(())
 }
 
 fn require_scalar_return(
@@ -131,7 +197,10 @@ fn execute_with_state(
 	limits: ExecutionLimits,
 	instance: Option<(usize, &mut [u8])>,
 	context: Option<NativeContext<'_>>,
+	output: ExecutionOutput<'_>,
 ) -> Result<Vec<u64>, ExecutionError> {
+	let list_output = output.list_layout();
+	let memory = crate::application::ApplicationLimits::default();
 	let mut machine = Machine {
 		program,
 		limits,
@@ -140,6 +209,8 @@ fn execute_with_state(
 		frames: Vec::new(),
 		instance,
 		context,
+		temporary: ObjectStore::new(memory.objects, memory.object_bytes),
+		describing: matches!(output, ExecutionOutput::Descriptions),
 	};
 
 	let start_error = |message| ExecutionError {
@@ -151,6 +222,14 @@ fn execute_with_state(
 	let function = program
 		.function(function_index)
 		.ok_or_else(|| start_error("invalid function index"))?;
+
+	let layout = function.return_layout();
+	if list_output.is_some() && layout.scalar_type() != Some(ScalarType::ListHandle) {
+		return Err(start_error("function does not return a list"));
+	}
+	if list_output.is_none() && layout.words().any(|kind| kind == ScalarType::ListHandle) {
+		return Err(start_error("owned list result requires list execution"));
+	}
 
 	if arguments.len() != function.parameter_count() {
 		return Err(start_error("invalid argument count"));
@@ -167,7 +246,7 @@ fn execute_with_state(
 	machine.stack.extend_from_slice(arguments);
 	machine.enter(function_index, 0).map_err(start_error)?;
 
-	machine.run()
+	machine.run(function_index, list_output)
 }
 
 impl Machine<'_, '_, '_, '_> {
@@ -192,6 +271,9 @@ impl Machine<'_, '_, '_, '_> {
 			.filter(|&base| base >= caller_base)
 			.ok_or("not enough call arguments")?;
 		if let Some(native) = function.native() {
+			if self.describing && native.effects & 1 == 0 {
+				return Err("child descriptions cannot call impure native functions");
+			}
 			let args = &self.stack[stack_base..];
 			if args
 				.iter()
@@ -287,7 +369,60 @@ impl Machine<'_, '_, '_, '_> {
 		self.stack.pop().ok_or("operand stack underflow")
 	}
 
-	fn run(mut self) -> Result<Vec<u64>, ExecutionError> {
+	fn objects(&mut self) -> &mut ObjectStore {
+		self.context
+			.as_mut()
+			.map_or(&mut self.temporary, NativeContext::objects)
+	}
+
+	fn run(
+		mut self,
+		function_index: usize,
+		list_output: Option<&[ScalarType]>,
+	) -> Result<Vec<u64>, ExecutionError> {
+		let result = self.run_loop().and_then(|_| {
+			if let Some(layout) = list_output {
+				self.finish_list(layout).map_err(|message| ExecutionError {
+					function_index,
+					offset: 0,
+					message,
+				})
+			} else {
+				Ok(core::mem::take(&mut self.stack))
+			}
+		});
+		self.objects().release_owner(TEMP_OWNER);
+
+		result
+	}
+
+	fn finish_list(&mut self, layout: &[ScalarType]) -> Result<Vec<u64>, &'static str> {
+		let [bits] = self.stack.as_slice() else {
+			return Err("invalid list result");
+		};
+		let handle = ObjectHandle::from_bits(*bits);
+		let limit = self.limits.stack_values;
+		let store = self.objects();
+		let count = PackedList::len(store, handle, TEMP_OWNER, layout)
+			.map_err(ObjectStoreError::message)?;
+		let total = count
+			.checked_mul(layout.len())
+			.filter(|&words| words <= limit)
+			.ok_or("list result limit exceeded")?;
+		let mut words = Vec::new();
+		words
+			.try_reserve_exact(total)
+			.map_err(|_| "out of memory")?;
+		words.resize(total, 0);
+		for (index, value) in words.chunks_exact_mut(layout.len()).enumerate() {
+			PackedList::get(store, handle, TEMP_OWNER, layout, index, value)
+				.map_err(ObjectStoreError::message)?;
+		}
+
+		Ok(words)
+	}
+
+	fn run_loop(&mut self) -> Result<(), ExecutionError> {
 		while let Some(frame) = self.frames.last().copied() {
 			let fault = |message| ExecutionError {
 				function_index: frame.function,
@@ -315,7 +450,7 @@ impl Machine<'_, '_, '_, '_> {
 			self.step(frame, instruction).map_err(fault)?;
 		}
 
-		Ok(self.stack)
+		Ok(())
 	}
 
 	fn step(&mut self, frame: Frame, instruction: Instruction) -> Result<(), &'static str> {
@@ -326,6 +461,88 @@ impl Machine<'_, '_, '_, '_> {
 
 		match instruction {
 			Instruction::PushConstant(_, bits) => self.push(bits)?,
+			Instruction::ListNew(index) => {
+				let program = self.program;
+				let layout = program.list_layout(index).ok_or("invalid list layout")?;
+				let handle = PackedList::allocate(self.objects(), TEMP_OWNER, layout)
+					.map_err(ObjectStoreError::message)?;
+				self.push(handle.bits())?;
+			},
+			Instruction::ListAppend(index) => {
+				let layout = self
+					.program
+					.list_layout(index)
+					.ok_or("invalid list layout")?;
+				let base = self
+					.stack
+					.len()
+					.checked_sub(layout.len() + 1)
+					.filter(|&base| base >= frame.stack_base)
+					.ok_or("operand stack underflow")?;
+				let handle = ObjectHandle::from_bits(self.stack[base]);
+				let words = &self.stack[base + 1..];
+				if layout.iter().zip(words).any(|(&kind, &value)| {
+					kind == ScalarType::ComponentDescription
+						&& self.program.component_description_index(value).is_none()
+				}) {
+					return Err("invalid component description");
+				}
+				let store = self
+					.context
+					.as_mut()
+					.map_or(&mut self.temporary, NativeContext::objects);
+				PackedList::append(store, handle, TEMP_OWNER, layout, words)
+					.map_err(ObjectStoreError::message)?;
+				self.stack.truncate(base);
+			},
+			Instruction::ListLength(index) => {
+				let program = self.program;
+				let layout = program.list_layout(index).ok_or("invalid list layout")?;
+				let handle = ObjectHandle::from_bits(self.pop(frame.stack_base)?);
+				let count = PackedList::len(self.objects(), handle, TEMP_OWNER, layout)
+					.map_err(ObjectStoreError::message)?;
+				self.push(u64::from(
+					u32::try_from(count).map_err(|_| "list length exceeded")?,
+				))?;
+			},
+			Instruction::ListGet(index) => {
+				let layout = self
+					.program
+					.list_layout(index)
+					.ok_or("invalid list layout")?;
+				let item = u32::try_from(self.pop(frame.stack_base)?)
+					.map_err(|_| "invalid list index")? as usize;
+				let handle = ObjectHandle::from_bits(self.pop(frame.stack_base)?);
+				let start = self.stack.len();
+				let end = start
+					.checked_add(layout.len())
+					.filter(|&end| end <= self.limits.stack_values)
+					.ok_or("operand stack limit exceeded")?;
+				self.stack
+					.try_reserve(layout.len())
+					.map_err(|_| "out of memory")?;
+				self.stack.resize(end, 0);
+				let store = self
+					.context
+					.as_mut()
+					.map_or(&mut self.temporary, NativeContext::objects);
+				PackedList::get(
+					store,
+					handle,
+					TEMP_OWNER,
+					layout,
+					item,
+					&mut self.stack[start..end],
+				)
+				.map_err(ObjectStoreError::message)?;
+			},
+			Instruction::ListRelease(index) => {
+				let program = self.program;
+				let layout = program.list_layout(index).ok_or("invalid list layout")?;
+				let handle = ObjectHandle::from_bits(self.pop(frame.stack_base)?);
+				PackedList::release(self.objects(), handle, TEMP_OWNER, layout)
+					.map_err(ObjectStoreError::message)?;
+			},
 			Instruction::TimerDeadline => {},
 			Instruction::DescribeComponent(index) | Instruction::BindCallback(index) => {
 				self.push(index as u64 + 1)?
@@ -334,7 +551,8 @@ impl Machine<'_, '_, '_, '_> {
 			| Instruction::DebugCallable
 			| Instruction::ReleaseEntryPoint
 			| Instruction::NonBlocking
-			| Instruction::Initialize => {},
+			| Instruction::Initialize
+			| Instruction::ChildDescriptions => {},
 			Instruction::CopyPacked {
 				target,
 				target_offset,
@@ -364,6 +582,9 @@ impl Machine<'_, '_, '_, '_> {
 				self.push(value)?;
 			},
 			Instruction::StoreField(index) => {
+				if self.describing {
+					return Err("child descriptions cannot mutate component state");
+				}
 				let value = self.pop(frame.stack_base)?;
 				let (component, state) = self.instance.as_mut().ok_or("invalid component field")?;
 				let layout = self

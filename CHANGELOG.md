@@ -12,7 +12,9 @@
 - Basic tagged enums and the core Result type, including try propagation, void success, uninhabited void errors, and exhaustive flat case matching.
 - Component initialization hooks with typed failure diagnostics and resource cleanup before replacing an instance.
 - Component-owned one-shot and periodic timers with typed subscriptions, per-event coalescing, and rearming through `TimerTick.Timer`.
+- Direct SDK-derived component descriptions, separate runtime-owned state classes, inherited virtual typed initialization, and recursive child reconciliation.
 - Contextual native SDK bindings with multi-word results and typed capability negotiation.
+- Owned lists of copyable inline values, explicit moves, call-scoped read-only and mutable borrows, checked indexing, and deterministic scope cleanup.
 - Reset-reason and main-task stack diagnostics in startup and Ping responses; opt-in host capture of hardware panic output.
 - `watch --restart` reinitializes all application components after a successful build, even if the image is unchanged.
 

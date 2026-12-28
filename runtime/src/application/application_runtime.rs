@@ -63,6 +63,16 @@ impl<T> ApplicationRuntime<T> {
 		(self.state == ApplicationState::Running).then_some((&mut self.timers, &mut self.scheduler))
 	}
 
+	pub(crate) fn services(
+		&mut self,
+	) -> Option<(&mut TimerQueue, &mut Scheduler<T>, &mut ObjectStore)> {
+		(self.state == ApplicationState::Running).then_some((
+			&mut self.timers,
+			&mut self.scheduler,
+			&mut self.objects,
+		))
+	}
+
 	pub fn objects(&mut self) -> Option<&mut ObjectStore> {
 		(self.state == ApplicationState::Running).then_some(&mut self.objects)
 	}
@@ -95,6 +105,7 @@ impl<T> ApplicationRuntime<T> {
 		execute: impl FnOnce(
 			&mut Scheduler<T>,
 			&mut TimerQueue,
+			&mut ObjectStore,
 			Handler,
 			Delivery<'_, T>,
 			ExecutionLimits,
@@ -105,11 +116,12 @@ impl<T> ApplicationRuntime<T> {
 		}
 
 		let timers = &mut self.timers;
+		let objects = &mut self.objects;
 		let limits = self.execution;
 		let result = self
 			.scheduler
 			.dispatch_next(|scheduler, handler, delivery| {
-				execute(scheduler, timers, handler, delivery, limits)
+				execute(scheduler, timers, objects, handler, delivery, limits)
 			});
 
 		match result {

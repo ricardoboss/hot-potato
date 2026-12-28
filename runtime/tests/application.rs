@@ -33,6 +33,8 @@ fn application_fault_clears_work_without_disabling_runtime() {
 		event_handlers: 3,
 		native_jobs: 1,
 		timers: 1,
+		components: 16,
+		component_depth: 8,
 		objects: 8,
 		object_bytes: 64,
 		execution: ExecutionLimits {
@@ -69,14 +71,19 @@ fn application_fault_clears_work_without_disabling_runtime() {
 		.unwrap();
 
 	let fault = app
-		.dispatch_next(|_, _, handler, _, limits| execute(&program, handler.function, &[], limits))
+		.dispatch_next(|_, _, _, handler, _, limits| {
+			execute(&program, handler.function, &[], limits)
+		})
 		.unwrap_err();
 	assert_eq!(fault.message, "instruction limit exceeded");
 	assert_eq!(app.state(), ApplicationState::Faulted(fault));
 	assert!(app.scheduler().is_none());
 	assert!(app.timers().is_none());
 	assert!(app.objects().is_none());
-	assert_eq!(app.dispatch_next(|_, _, _, _, _| Ok::<(), _>(())), Ok(None));
+	assert_eq!(
+		app.dispatch_next(|_, _, _, _, _, _| Ok::<(), _>(())),
+		Ok(None)
+	);
 
 	app.activate();
 	assert_eq!(app.scheduler().unwrap().available(), 3);
@@ -90,7 +97,10 @@ fn application_fault_clears_work_without_disabling_runtime() {
 			payload: 42,
 		})
 	);
-	assert_eq!(app.dispatch_next(|_, _, _, _, _| Ok::<(), _>(())), Ok(None));
+	assert_eq!(
+		app.dispatch_next(|_, _, _, _, _, _| Ok::<(), _>(())),
+		Ok(None)
+	);
 }
 
 #[test]
@@ -100,6 +110,8 @@ fn each_callback_receives_its_own_instruction_budget() {
 		event_handlers: 2,
 		native_jobs: 0,
 		timers: 0,
+		components: 16,
+		component_depth: 8,
 		objects: 8,
 		object_bytes: 64,
 		execution: ExecutionLimits {
@@ -116,7 +128,7 @@ fn each_callback_receives_its_own_instruction_budget() {
 
 	for _ in 0..2 {
 		assert_eq!(
-			app.dispatch_next(|_, _, handler, _, limits| {
+			app.dispatch_next(|_, _, _, handler, _, limits| {
 				execute(&program, handler.function, &[], limits)
 			}),
 			Ok(Some(Some(42)))
@@ -132,6 +144,8 @@ fn old_job_and_timer_ids_cannot_target_a_new_application() {
 		event_handlers: 2,
 		native_jobs: 1,
 		timers: 1,
+		components: 16,
+		component_depth: 8,
 		objects: 8,
 		object_bytes: 64,
 		execution: ExecutionLimits::default(),
@@ -200,6 +214,8 @@ fn retained_callback_indices_rebind_and_obsolete_subscribers_release_capacity() 
 		event_handlers: 7,
 		native_jobs: 1,
 		timers: 2,
+		components: 16,
+		component_depth: 8,
 		objects: 8,
 		object_bytes: 64,
 		execution: ExecutionLimits::default(),
@@ -263,7 +279,7 @@ fn retained_callback_indices_rebind_and_obsolete_subscribers_release_capacity() 
 	);
 	let mut called = Vec::new();
 	while app
-		.dispatch_next(|_, _, handler, _, _| {
+		.dispatch_next(|_, _, _, handler, _, _| {
 			called.push(handler.function);
 			Ok(())
 		})

@@ -33,12 +33,13 @@ namespace = "Monitor"
 import Monitor.Measurements;
 import Core.Components;
 
-[Stateless]
-class MonitorApp {}
+class MonitorApp : StatelessComponent {
+    public override List<ComponentDescription> DescribeChildren() { return []; }
+}
 
 [EntryPoint, NonBlocking]
 public ComponentDescription Start() {
-    return new Component<MonitorApp>();
+    return new MonitorApp();
 }
 
 [NonBlocking]

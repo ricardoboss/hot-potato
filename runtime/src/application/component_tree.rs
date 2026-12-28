@@ -1,5 +1,6 @@
 use crate::{
 	ExecutionError, ExecutionLimits,
+	memory::ObjectStore,
 	scheduler::{Delivery, Handler, Scheduler, TimerQueue},
 };
 use alloc::vec::Vec;
@@ -35,6 +36,30 @@ impl<T: Eq, K: Eq, C: Eq, S> ComponentTree<T, K, C, S> {
 
 	pub fn root(&self) -> Option<&Node<T, K, C, S>> {
 		self.root.as_ref()
+	}
+
+	pub fn unique_instance(
+		&self,
+		mut matches: impl FnMut(&Node<T, K, C, S>) -> bool,
+	) -> Result<Option<u64>, &'static str> {
+		fn visit<T, K, C, S>(
+			node: &Node<T, K, C, S>,
+			matches: &mut impl FnMut(&Node<T, K, C, S>) -> bool,
+			found: &mut Option<u64>,
+		) -> Result<(), &'static str> {
+			if matches(node) && found.replace(node.id).is_some() {
+				return Err("multiple active component instances match");
+			}
+			for child in &node.children {
+				visit(child, matches, found)?;
+			}
+			Ok(())
+		}
+		let mut found = None;
+		if let Some(root) = &self.root {
+			visit(root, &mut matches, &mut found)?;
+		}
+		Ok(found)
 	}
 
 	pub fn state_mut(&mut self, id: u64) -> Option<&mut S> {
@@ -81,19 +106,21 @@ impl<T: Eq, K: Eq, C: Eq, S> ComponentTree<T, K, C, S> {
 			&mut S,
 			&mut Scheduler<P>,
 			&mut TimerQueue,
+			&mut ObjectStore,
 			Handler,
 			Delivery<'_, P>,
 			ExecutionLimits,
 		) -> Result<R, ExecutionError>,
 	) -> Result<Option<R>, ExecutionError> {
-		let result = runtime.dispatch_next(|scheduler, timers, handler, delivery, limits| {
-			let state = self.state_mut(handler.component).ok_or(ExecutionError {
-				function_index: handler.function,
-				offset: 0,
-				message: "component instance not found",
-			})?;
-			execute(state, scheduler, timers, handler, delivery, limits)
-		});
+		let result =
+			runtime.dispatch_next(|scheduler, timers, objects, handler, delivery, limits| {
+				let state = self.state_mut(handler.component).ok_or(ExecutionError {
+					function_index: handler.function,
+					offset: 0,
+					message: "component instance not found",
+				})?;
+				execute(state, scheduler, timers, objects, handler, delivery, limits)
+			});
 		if result.is_err()
 			&& let Some(root) = self.root.take()
 		{
@@ -175,14 +202,15 @@ impl<T: Eq, K: Eq, C: Eq, S> ComponentTree<T, K, C, S> {
 			position,
 			children: Vec::new(),
 		};
-		let desired = match lifecycle.describe_children(id, &node.state, &node.description) {
-			Ok(desired) => desired,
-			Err(error) => {
-				Self::remove_children(previous_children, lifecycle, runtime);
-				Self::remove_tree(node, lifecycle, runtime);
-				return Err(ComponentError::Fault(error));
-			},
-		};
+		let desired =
+			match lifecycle.describe_children(id, &mut node.state, &node.description, runtime) {
+				Ok(desired) => desired,
+				Err(error) => {
+					Self::remove_children(previous_children, lifecycle, runtime);
+					Self::remove_tree(node, lifecycle, runtime);
+					return Err(ComponentError::Fault(error));
+				},
+			};
 
 		if desired.iter().enumerate().any(|(i, item)| {
 			item.key.as_ref().is_some_and(|key| {
@@ -204,6 +232,20 @@ impl<T: Eq, K: Eq, C: Eq, S> ComponentTree<T, K, C, S> {
 			Self::remove_children(previous_children, lifecycle, runtime);
 			Self::remove_tree(node, lifecycle, runtime);
 			return Err(ComponentError::OutOfMemory);
+		}
+
+		// Release definitely removed siblings before initializing new siblings.
+		let mut index = 0;
+		while index < previous_children.len() {
+			let child = &previous_children[index];
+			if desired.iter().enumerate().any(|(position, description)| {
+				child.description.same_identity(description)
+					&& (description.key.is_some() || child.position == position)
+			}) {
+				index += 1;
+			} else {
+				Self::remove_tree(previous_children.remove(index), lifecycle, runtime);
+			}
 		}
 
 		for (position, description) in desired.into_iter().enumerate() {

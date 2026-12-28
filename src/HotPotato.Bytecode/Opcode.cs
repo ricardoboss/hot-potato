@@ -23,4 +23,10 @@ public enum Opcode : byte
 	CopyPacked = 19,
 	Initialize = 20,
 	BindCallback = 21,
+	ListNew = 22,
+	ListAppend = 23,
+	ListLength = 24,
+	ListGet = 25,
+	ListRelease = 26,
+	ChildDescriptions = 27,
 }

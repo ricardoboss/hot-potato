@@ -53,12 +53,13 @@ function Set-Anchor([string]$dir,[int]$value){
   [IO.File]::WriteAllText((Join-Path $dir 'src/Main.hp'), @"
 import Core.Components;
 
-[Stateless]
-class Application {}
+class Application : StatelessComponent {
+    public override List<ComponentDescription> DescribeChildren() { return []; }
+}
 
 [EntryPoint, NonBlocking]
 public ComponentDescription Start() {
-    return new Component<Application>();
+    return new Application();
 }
 
 [NonBlocking]

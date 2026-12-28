@@ -2,8 +2,8 @@
 
 ## 1. Application lifecycle and event scheduling
 
-- [ ] Single class inheritance and abstract methods for the SDK component base class.
-- [ ] Child descriptions, immutable configuration, keys, declarative event wiring, and explicit rebuilds.
+- [ ] Migrate remaining development fixtures to the SDK bases and remove the superseded wrapper and component attributes.
+- [ ] Immutable component configuration, keys, declarative event wiring, explicit rebuilds and typed parent child-failure handlers.
 - [ ] Enforce borrowing, moves, and deterministic cleanup for event payloads and native job inputs and results.
 - [ ] Native worker jobs, typed completion events, cancellation, and cleanup.
 - [ ] Per-application resource limits and runtime enforcement.

@@ -58,6 +58,7 @@ Each field is encoded as tag u8, value length u16, then value bytes. Unknown tag
 | 7 | Reset cause | u8 | No |
 | 8 | Main-task stack bytes | u32 | No |
 | 9 | Optional supported commands | List of u8 command IDs (5 = Restart) | No |
+| 10 | Optional bytecode features | List of u8 feature IDs (1 = owned lists) | No |
 
 Missing optional fields indicate unsupported features. The format is extensible without accepting obsolete unstructured capability strings.
 

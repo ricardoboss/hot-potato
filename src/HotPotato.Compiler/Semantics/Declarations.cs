@@ -131,17 +131,25 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 
 			foreach (var parameter in entries)
 			{
+				var accessNode = parameter.Children.FirstOrDefault(child => child.Kind == AstKind.AccessMode);
+				var typeIndex = accessNode is null ? 0 : 1;
+
 				if (parameter.Kind != AstKind.Parameter ||
-				    parameter.Children.Count is < 1 or > 2 ||
-				    parameter.Children[0].Kind is not (AstKind.Type or AstKind.CallableType))
+				    parameter.Children.Count < typeIndex + 1 ||
+				    parameter.Children.Count > typeIndex + 2 ||
+				    parameter.Children[typeIndex].Kind is not (AstKind.Type or AstKind.CallableType))
 				{
 					Unsupported(parameter, "Ownership-qualified parameters");
 
 					return;
 				}
 
-				if (!TryValueType(parameter.Children[0], parameter, out var type, scope,
-					    allowDescription: true, substitutions: contract?.ValueArguments))
+				if (!TryValueType(parameter.Children[typeIndex],
+					    parameter,
+					    out var type,
+					    scope,
+					    allowDescription: true,
+					    substitutions: contract?.ValueArguments))
 					return;
 
 				if (type.IsVoid)
@@ -158,9 +166,32 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 					return;
 				}
 
-				var defaultValue = parameter.Children.Count == 2 ? parameter.Children[1] : null;
+				var access = accessNode?.Value switch
+				{
+					null => ParameterAccess.Copy,
+					"move" => ParameterAccess.Move,
+					"borrow" => ParameterAccess.Borrow,
+					"borrowmutable" => ParameterAccess.BorrowMutable,
+					_ => ParameterAccess.Copy,
+				};
 
-				if (defaultValue is not null && type.Scalar is null)
+				if (type.IsOwned && access == ParameterAccess.Copy)
+				{
+					Report(parameter, "HP2002", "Owned list parameters require move or borrow.");
+
+					return;
+				}
+
+				if (!type.IsOwned && accessNode is not null)
+				{
+					Unsupported(parameter, "Ownership-qualified non-list parameters");
+
+					return;
+				}
+
+				var defaultValue = parameter.Children.Count == typeIndex + 2 ? parameter.Children[^1] : null;
+
+				if (defaultValue is not null && (type.Scalar is null || type.IsOwned))
 				{
 					Unsupported(parameter, "Composite parameter defaults");
 
@@ -175,7 +206,7 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 				}
 
 				positionalDefault |= !named && defaultValue is not null;
-				parameters.Add(new(parameter.Value!, type, parameter, named, defaultValue));
+				parameters.Add(new(parameter.Value!, type, parameter, named, defaultValue, access));
 			}
 		}
 
@@ -201,7 +232,8 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 		foreach (var attribute in node.Children.Where(n => n.Kind == AstKind.Attributes).SelectMany(n => n.Children))
 			if (attribute.Value is not ("Pure" or "NoAlloc" or "NonBlocking" or "ReadOnly" or "EntryPoint"
 				    or "Initialize") &&
-			    !(external && attribute.Value == "RuntimeContext"))
+			    !(external && attribute.Value == "RuntimeContext") &&
+			    !(contract is not null && attribute.Value == "Children"))
 			{
 				Unsupported(attribute, $"Attribute '{attribute.Value}'");
 
@@ -232,6 +264,21 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 		if (entryPoint && Functions.Values.Any(function => function.EntryPoint))
 		{
 			Report(node, "HP2003", "An application can declare only one entry point.");
+
+			return;
+		}
+
+		var childDescriptions = node.Children.Where(child => child.Kind == AstKind.Attributes)
+			.SelectMany(child => child.Children)
+			.Any(attribute => attribute.Value == "Children");
+
+		if (childDescriptions &&
+		    (component is null ||
+		     external ||
+		     parameters.Count != 0 ||
+		     returnType.ListElement is not { Scalar: PrimitiveType.ComponentDescription, DescriptionClass: null, }))
+		{
+			Report(node, "HP2002", "DescribeChildren must return List<ComponentDescription> without parameters.");
 
 			return;
 		}
@@ -296,6 +343,7 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 				                  .Any(attribute => attribute.Value == "RuntimeContext"),
 			EntryPoint = entryPoint,
 			ClassContract = contract,
+			ChildDescriptions = childDescriptions,
 			Initializer = initialize,
 			InitializationError = initializationError,
 		};

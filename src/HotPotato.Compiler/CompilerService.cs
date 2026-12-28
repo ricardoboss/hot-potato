@@ -108,7 +108,7 @@ public sealed class CompilerService
 					null,
 					[new(AstKind.Return, expression.Span, null, [expression])]);
 				var name = FieldInitializer(component, field);
-				var symbol = new FunctionSymbol(name, field.Field.Type, [], field.Declaration, body, component.Scope);
+				var symbol = new FunctionSymbol(name, field.Field.Type, [], field.Declaration, body, component.StateScope);
 				if (new FunctionLowerer(symbol, declarations, diagnostics).Lower() is { } initializer)
 					initializers.Add(name, initializer);
 			}

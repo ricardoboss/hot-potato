@@ -7,7 +7,8 @@ internal sealed class LocalBinding(
 	BoundValue value,
 	AstNode declaration,
 	bool immutable,
-	bool parameter = false)
+	bool parameter = false,
+	ParameterAccess access = ParameterAccess.Copy)
 {
 	public string Name { get; } = name;
 
@@ -18,6 +19,12 @@ internal sealed class LocalBinding(
 	public bool Immutable { get; } = immutable;
 
 	public bool Parameter { get; } = parameter;
+
+	public ParameterAccess Access { get; } = access;
+
+	public bool OwnsValue => Value.Type.IsOwned && Access is ParameterAccess.Copy or ParameterAccess.Move;
+
+	public bool Moved { get; set; }
 
 	public bool Read
 	{
