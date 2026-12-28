@@ -15,7 +15,10 @@ public sealed class CompilerService
 	public CompilationResult Compile(IReadOnlyList<ProjectSource> sources)
 	{
 		var parser = new HotPotatoParserService();
-		return CompileCore([.. sources.Select(source => (parser.Parse(source.Source.Text, source.Source.Path), (ProjectSource?)source))]);
+
+		return CompileCore([
+			.. sources.Select(source => (parser.Parse(source.Source.Text, source.Source.Path), (ProjectSource?)source))
+		]);
 	}
 
 	private static CompilationResult CompileCore(IReadOnlyList<(ParseResult Parsed, ProjectSource? Project)> units)
@@ -25,7 +28,9 @@ public sealed class CompilerService
 		var declarations = new Declarations(diagnostics);
 		var assembly = typeof(CompilerService).Assembly;
 		const string prefix = "HotPotato.Sdk.";
-		foreach (var resource in assembly.GetManifestResourceNames().Where(name => name.StartsWith(prefix, StringComparison.Ordinal)))
+
+		foreach (var resource in assembly.GetManifestResourceNames()
+			         .Where(name => name.StartsWith(prefix, StringComparison.Ordinal)))
 		{
 			var ns = resource[prefix.Length..^".hp".Length];
 			using var stream = assembly.GetManifestResourceStream(resource)!;
@@ -33,8 +38,11 @@ public sealed class CompilerService
 			var parsedSdk = new HotPotatoParserService().Parse(reader.ReadToEnd(), $"sdk/{ns}.hp");
 			diagnostics.AddRange(parsedSdk.Diagnostics);
 			if (AstBuilder.Build(parsedSdk) is { } sdk)
-				declarations.Collect(sdk, new(parsedSdk.Source, "$sdk", ns, $"{ns}.hp", new HashSet<string>()), trustedSdk: true);
+				declarations.Collect(sdk,
+					new(parsedSdk.Source, "$sdk", ns, $"{ns}.hp", new HashSet<string>()),
+					trustedSdk: true);
 		}
+
 		foreach (var (parsed, project) in units)
 			if (AstBuilder.Build(parsed) is { } ast)
 				declarations.Collect(ast, project);
@@ -51,52 +59,79 @@ public sealed class CompilerService
 
 		ComponentEffects.Validate(functions, declarations, diagnostics);
 		var initializers = new Dictionary<string, IrFunction>(StringComparer.Ordinal);
+
 		foreach (var global in declarations.Globals.Values)
 		{
 			var expression = global.Initializer;
-			var body = new AstNode(AstKind.Block, expression.Span, null, [new(AstKind.Return, expression.Span, null, [expression])]);
-			var symbol = new FunctionSymbol($"$constant:{global.Name}", global.Type, [], global.Declaration, body, global.Scope);
+			var body = new AstNode(AstKind.Block,
+				expression.Span,
+				null,
+				[new(AstKind.Return, expression.Span, null, [expression])]);
+			var symbol = new FunctionSymbol($"$constant:{global.Name}",
+				global.Type,
+				[],
+				global.Declaration,
+				body,
+				global.Scope);
 			if (new FunctionLowerer(symbol, declarations, diagnostics).Lower() is { } initializer)
 				initializers.Add(global.Name, initializer);
 		}
 
 		foreach (var component in declarations.Components.Values)
-			foreach (var field in component.Fields.Values)
-				if (field.Initializer is { } expression)
-				{
-					var body = new AstNode(AstKind.Block, expression.Span, null, [new(AstKind.Return, expression.Span, null, [expression])]);
-					var name = FieldInitializer(component, field);
-					var symbol = new FunctionSymbol(name, field.Field.Type, [], field.Declaration, body, component.Scope);
-					if (new FunctionLowerer(symbol, declarations, diagnostics).Lower() is { } initializer)
-						initializers.Add(name, initializer);
-				}
+		foreach (var field in component.Fields.Values)
+			if (field.Initializer is { } expression)
+			{
+				var body = new AstNode(AstKind.Block,
+					expression.Span,
+					null,
+					[new(AstKind.Return, expression.Span, null, [expression])]);
+				var name = FieldInitializer(component, field);
+				var symbol = new FunctionSymbol(name, field.Field.Type, [], field.Declaration, body, component.Scope);
+				if (new FunctionLowerer(symbol, declarations, diagnostics).Lower() is { } initializer)
+					initializers.Add(name, initializer);
+			}
 
 		if (diagnostics.Count != 0)
 			return new(source, null, diagnostics);
 
 		var evaluator = new ConstantEvaluator(functions, initializers);
 		var evaluated = evaluator.Evaluate(diagnostics).ToDictionary(global => global.Name, StringComparer.Ordinal);
+
 		if (diagnostics.Count != 0)
 			return new(source, null, diagnostics);
 
 		var components = declarations.Components.Values.Select(component =>
-		{
-			var fields = component.Fields.Values.Select(field => field.Field with
 			{
-				InitialBits = field.Initializer is null ? 0 : evaluated[FieldInitializer(component, field)].Bits,
-			}).ToList();
-			var methods = component.Methods.Values.Select(method => method.Name).ToList();
-			var identity = ComponentFingerprint.Compute(component, fields, methods, functions, evaluated, declarations);
+				var fields = component.Fields.Values.Select(field => field.Field with
+					{
+						InitialBits =
+						field.Initializer is null ? 0 : evaluated[FieldInitializer(component, field)].Bits,
+					})
+					.ToList();
+				var methods = component.Methods.Values.Select(method => method.Name).ToList();
+				var identity =
+					ComponentFingerprint.Compute(component, fields, methods, functions, evaluated, declarations);
 
-			return new IrComponent(component.Name, fields, methods, identity);
-		}).ToList();
+				return new IrComponent(component.Name, fields, methods, identity);
+			})
+			.ToList();
 		var globals = evaluated.Values.Where(global => declarations.Globals.ContainsKey(global.Name)).ToList();
 
-		var referenced = functions.SelectMany(function => function.Blocks).SelectMany(block => block.Instructions)
-			.OfType<IrInstruction.Call>().Select(call => call.Function).ToHashSet(StringComparer.Ordinal);
+		var referenced = functions.SelectMany(function => function.Blocks)
+			.SelectMany(block => block.Instructions)
+			.OfType<IrInstruction.Call>()
+			.Select(call => call.Function)
+			.ToHashSet(StringComparer.Ordinal);
 		functions.RemoveAll(function => function.ExternalEffects is not null && !referenced.Contains(function.Name));
-		return new(source, new(functions, globals) { Components = components, }, diagnostics);
+
+		return new(source,
+			new(functions, globals)
+			{
+				Components = components,
+			},
+			diagnostics);
 	}
 
-	private static string FieldInitializer(ComponentSymbol component, ComponentFieldSymbol field) => $"$field:{component.Name}:{field.Field.Name}";
+	private static string FieldInitializer(ComponentSymbol component, ComponentFieldSymbol field) =>
+		$"$field:{component.Name}:{field.Field.Name}";
 }

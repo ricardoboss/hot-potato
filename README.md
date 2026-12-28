@@ -78,6 +78,15 @@ On Unix, omit the `.exe` extension. The result is `55`. Use `cargo test --manife
 
 See the [runtime walkthrough](runtime) and the [bytecode format](docs/bytecode.md). The same library runs on the ESP32 using ESP-IDF resident firmware. Once installed, the `upload` and `invoke` commands deploy and execute bytecode over USB without reflashing. Differential bytecode uploads and portable scalar native bindings are implemented; device-specific native libraries and component-preserving reload remain implementation tasks.
 
+## C# formatting
+
+Restore the pinned JetBrains cleanup tool and use the repository's 120-column chop settings:
+
+```sh
+dotnet tool restore
+dotnet jb cleanupcode HotPotato.slnx "--profile=Built-in: Reformat Code" --no-build
+```
+
 ## SDK bindings
 
 The shared binding catalog is `sdk/native-bindings.json`. Regenerate the SDK declarations and Rust registration from the repository root:

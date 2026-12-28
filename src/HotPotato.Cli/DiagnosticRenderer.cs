@@ -31,7 +31,10 @@ internal static class DiagnosticRenderer
 				var chunkEnd = chunkStart + chunkLength;
 				var firstChunk = chunkStart == 0;
 				var lastChunk = chunkEnd == line.Length;
-				var gutter = !active ? " " : !multiline ? firstChunk ? "▶" : " " : number == span.Line && firstChunk ? "╭" : number == last.Line && lastChunk ? "╰" : "│";
+				var gutter = !active ? " " :
+					!multiline ? firstChunk ? "▶" : " " :
+					number == span.Line && firstChunk ? "╭" :
+					number == last.Line && lastChunk ? "╰" : "│";
 				var label = firstChunk ? number.ToString().PadLeft(digits) : new string(' ', digits);
 				var prefix = $" {gutter} {label} │ ";
 				var expanded = ExpandTabs(line[chunkStart..chunkEnd]);
@@ -39,7 +42,12 @@ internal static class DiagnosticRenderer
 				card.Add(prefix + expanded, $" [red]{gutter}[/] [grey]{label} │[/] " + colored);
 
 				var point = start == end;
-				var marked = active && !multiline && (point ? start >= chunkStart && (start < chunkEnd || lastChunk) : start < chunkEnd && end > chunkStart);
+				var marked = active &&
+				             !multiline &&
+				             (point
+					             ? start >= chunkStart && (start < chunkEnd || lastChunk)
+					             : start < chunkEnd && end > chunkStart);
+
 				if (!marked)
 					continue;
 
@@ -47,7 +55,9 @@ internal static class DiagnosticRenderer
 				var localEnd = Math.Min(end, chunkEnd);
 				var column = ExpandTabs(line[chunkStart..localStart]).GetCellWidth();
 				var length = Math.Max(1, ExpandTabs(line[localStart..localEnd]).GetCellWidth());
-				var marker = Marker(length, number == span.Line && localStart == start, number == last.Line && localEnd == end);
+				var marker = Marker(length,
+					number == span.Line && localStart == start,
+					number == last.Line && localEnd == end);
 				var padding = new string(' ', column);
 				var margin = new string(' ', digits);
 				card.Add($"   {margin} │ {padding}{marker}", $"   [grey]{margin} │[/] {padding}[red]{marker}[/]");
@@ -68,6 +78,7 @@ internal static class DiagnosticRenderer
 		{
 			var length = char.IsSurrogatePair(line, index) ? 2 : 1;
 			var next = ExpandTabs(line.Substring(index, length)).GetCellWidth();
+
 			if (index > start && cells + next > width)
 			{
 				yield return (start, index - start);

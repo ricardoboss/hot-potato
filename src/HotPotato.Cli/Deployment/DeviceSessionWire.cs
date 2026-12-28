@@ -16,6 +16,7 @@ internal static class DeviceSessionWire
 	{
 		using var timeout = new CancellationTokenSource(TimeSpan.FromMilliseconds(250));
 		var ready = new byte[1];
+
 		try
 		{
 			stream.ReadExactlyAsync(ready, timeout.Token).AsTask().GetAwaiter().GetResult();
@@ -52,6 +53,7 @@ internal static class DeviceSessionWire
 					var color = reader.ReadString();
 					var elapsed = reader.ReadInt64();
 					CliFeedback.Trace(direction, message, color, elapsed < 0 ? null : elapsed);
+
 					break;
 				case Success:
 					return reader.ReadString();
@@ -63,12 +65,20 @@ internal static class DeviceSessionWire
 		}
 	}
 
-	public static async Task Serve(Stream stream, Func<Guid, byte, byte[], Action<string, string, string, long?>?, Task<string>> execute)
+	public static async Task Serve(Stream stream,
+		Func<Guid, byte, byte[], Action<string, string, string, long?>?, Task<string>> execute)
 	{
-		await stream.WriteAsync(new byte[] { Ready, });
+		await stream.WriteAsync(new byte[]
+		{
+			Ready,
+		});
 		await stream.FlushAsync();
-		var frames = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions { SingleReader = true, });
+		var frames = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions
+		{
+			SingleReader = true,
+		});
 		var sending = SendFrames(stream, frames.Reader);
+
 		try
 		{
 			using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
@@ -77,12 +87,14 @@ internal static class DeviceSessionWire
 			var operation = header[0];
 			var clientTrace = header[1] != 0;
 			var size = BinaryPrimitives.ReadInt32LittleEndian(header.AsSpan(2));
+
 			if (size is < 0 or > MaxPayload)
 				throw new IOException("Invalid local session payload size.");
 
 			var origin = new Guid(header.AsSpan(6, 16));
 			var payload = new byte[size];
 			await stream.ReadExactlyAsync(payload, timeout.Token);
+
 			void Emit(string direction, string message, string color, long? elapsed) =>
 				frames.Writer.TryWrite(Encode(writer =>
 				{
@@ -100,7 +112,9 @@ internal static class DeviceSessionWire
 				writer.Write(result);
 			}));
 		}
-		catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or TimeoutException or InvalidOperationException or ArgumentException or OperationCanceledException)
+		catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or TimeoutException
+			                                  or InvalidOperationException or ArgumentException
+			                                  or OperationCanceledException)
 		{
 			_ = frames.Writer.TryWrite(Encode(writer =>
 			{

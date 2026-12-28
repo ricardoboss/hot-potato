@@ -8,7 +8,11 @@ internal static class ParseCommand
 {
 	public static Command Create()
 	{
-		var file = new Argument<string>("file") { HelpName = "file", Description = "Source file", };
+		var file = new Argument<string>("file")
+		{
+			HelpName = "file",
+			Description = "Source file",
+		};
 		file.CompletionSources.Add(CompletionSources.SourcePaths);
 		var format = InspectionFormat.CreateOption();
 		var command = new Command("parse", "Inspect the grammar-level syntax tree");
@@ -17,24 +21,29 @@ internal static class ParseCommand
 		command.SetAction(result =>
 		{
 			var selected = result.GetValue(format);
+
 			if (!InspectionFormat.IsValid(selected))
 				return 1;
 
-			return InspectionCommand.Run(result.GetValue(file)!, source =>
-			{
-				switch (selected)
+			return InspectionCommand.Run(result.GetValue(file)!,
+				source =>
 				{
-					case "tree":
-						AnsiConsole.Write(SyntaxTreeRenderer.Render(source.Root));
-						break;
-					case "mermaid":
-						Console.Write(MermaidTreeWriter.Write(source.Root));
-						break;
-					case "mermaid-url":
-						Console.WriteLine(MermaidLiveUrl.Encode(MermaidTreeWriter.Write(source.Root)));
-						break;
-				}
-			});
+					switch (selected)
+					{
+						case "tree":
+							AnsiConsole.Write(SyntaxTreeRenderer.Render(source.Root));
+
+							break;
+						case "mermaid":
+							Console.Write(MermaidTreeWriter.Write(source.Root));
+
+							break;
+						case "mermaid-url":
+							Console.WriteLine(MermaidLiveUrl.Encode(MermaidTreeWriter.Write(source.Root)));
+
+							break;
+					}
+				});
 		});
 
 		return command;

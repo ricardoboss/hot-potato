@@ -7,7 +7,11 @@ internal static class HighlightCommand
 {
 	public static Command Create()
 	{
-		var file = new Argument<string>("file") { HelpName = "file", Description = "Source file", };
+		var file = new Argument<string>("file")
+		{
+			HelpName = "file",
+			Description = "Source file",
+		};
 		file.CompletionSources.Add(CompletionSources.SourcePaths);
 		var command = new Command("highlight", "Print syntax-highlighted source");
 		command.Arguments.Add(file);

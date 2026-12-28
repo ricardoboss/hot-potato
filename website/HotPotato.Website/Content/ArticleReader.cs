@@ -18,10 +18,12 @@ internal static class ArticleReader
 		var slug = Path.GetRelativePath(root, file).Replace('\\', '/')[..^3];
 		var raw = File.ReadAllText(file).Replace("\r\n", "\n");
 		var parts = raw.Split("---\n", 3);
+
 		if (parts.Length != 3 || parts[0].Length != 0)
 			throw new InvalidOperationException($"Missing front matter: {file}");
 
-		var fields = parts[1].Split('\n', StringSplitOptions.RemoveEmptyEntries)
+		var fields = parts[1]
+			.Split('\n', StringSplitOptions.RemoveEmptyEntries)
 			.Select(line => line.Split(':', 2))
 			.ToDictionary(pair => pair[0], pair => pair[1].Trim(), StringComparer.Ordinal);
 		var markdown = parts[2];
@@ -30,15 +32,23 @@ internal static class ArticleReader
 		var renderer = new HtmlRenderer(writer);
 		Pipeline.Setup(renderer);
 		var snippets = new Dictionary<string, string>(StringComparer.Ordinal);
-		foreach (var block in document.Descendants<FencedCodeBlock>().Where(block => block.Info is "hotpotato" or "hotpotato-run" or "hotpotato-error"))
+
+		foreach (var block in document.Descendants<FencedCodeBlock>()
+			         .Where(block => block.Info is "hotpotato" or "hotpotato-run" or "hotpotato-error"))
 		{
 			var source = block.Lines.ToString();
+
 			if (snippets.ContainsKey(source))
 				continue;
 
 			snippets[source] = await html.Dispatcher.InvokeAsync(async () =>
 			{
-				var component = await html.RenderComponentAsync<HighlightedCode>(ParameterView.FromDictionary(new Dictionary<string, object?> { [nameof(HighlightedCode.Source)] = source, }));
+				var component = await html.RenderComponentAsync<HighlightedCode>(
+					ParameterView.FromDictionary(new Dictionary<string, object?>
+					{
+						[nameof(HighlightedCode.Source)] = source,
+					}));
+
 				return component.ToHtmlString();
 			});
 		}
@@ -49,9 +59,17 @@ internal static class ArticleReader
 		writer.Flush();
 		var headings = document.Descendants<HeadingBlock>()
 			.Where(heading => heading.Level == 2 && heading.GetAttributes().Id is not null)
-			.Select(heading => new Heading(heading.GetAttributes().Id!, string.Concat(heading.Inline?.Descendants<LiteralInline>().Select(literal => literal.Content.ToString()) ?? [])))
+			.Select(heading => new Heading(heading.GetAttributes().Id!,
+				string.Concat(
+					heading.Inline?.Descendants<LiteralInline>().Select(literal => literal.Content.ToString()) ?? [])))
 			.ToArray();
 
-		return new(slug, fields["title"], fields.GetValueOrDefault("description") ?? "", markdown, writer.ToString(), headings, code.Samples);
+		return new(slug,
+			fields["title"],
+			fields.GetValueOrDefault("description") ?? "",
+			markdown,
+			writer.ToString(),
+			headings,
+			code.Samples);
 	}
 }

@@ -9,7 +9,11 @@ internal static class AstCommand
 {
 	public static Command Create()
 	{
-		var file = new Argument<string>("file") { HelpName = "file", Description = "Source file", };
+		var file = new Argument<string>("file")
+		{
+			HelpName = "file",
+			Description = "Source file",
+		};
 		file.CompletionSources.Add(CompletionSources.SourcePaths);
 		var format = InspectionFormat.CreateOption();
 		var command = new Command("ast", "Inspect the abstract syntax tree");
@@ -20,24 +24,28 @@ internal static class AstCommand
 			if (!InspectionFormat.IsValid(result.GetValue(format)))
 				return 1;
 
-			return InspectionCommand.Run(result.GetValue(file)!, source =>
-			{
-				if (AstBuilder.Build(source) is not { } ast)
-					return;
-
-				switch (result.GetValue(format))
+			return InspectionCommand.Run(result.GetValue(file)!,
+				source =>
 				{
-					case "tree":
-						AnsiConsole.Write(AstTreeRenderer.Render(ast));
-						break;
-					case "mermaid":
-						Console.Write(MermaidTreeWriter.Write(ast));
-						break;
-					case "mermaid-url":
-						Console.WriteLine(MermaidLiveUrl.Encode(MermaidTreeWriter.Write(ast)));
-						break;
-				}
-			});
+					if (AstBuilder.Build(source) is not { } ast)
+						return;
+
+					switch (result.GetValue(format))
+					{
+						case "tree":
+							AnsiConsole.Write(AstTreeRenderer.Render(ast));
+
+							break;
+						case "mermaid":
+							Console.Write(MermaidTreeWriter.Write(ast));
+
+							break;
+						case "mermaid-url":
+							Console.WriteLine(MermaidLiveUrl.Encode(MermaidTreeWriter.Write(ast)));
+
+							break;
+					}
+				});
 		});
 
 		return command;

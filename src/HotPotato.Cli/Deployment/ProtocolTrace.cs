@@ -8,22 +8,35 @@ internal static class ProtocolTrace
 {
 	public static void Request(byte command, byte[] payload, Action<string, string, string, long?>? emit = null)
 	{
-		var name = command switch { 1 => "Upload", 2 => "Invoke", 3 => "Ping", 4 => "Patch", _ => $"Unknown ({command})", };
+		var name = command switch
+		{
+			1 => "Upload", 2 => "Invoke", 3 => "Ping", 4 => "Patch", _ => $"Unknown ({command})",
+		};
 		var details = command switch
 		{
-			1 when payload.Length >= 6 => $"{payload.Length} bytes (bytecode v{BinaryPrimitives.ReadUInt16LittleEndian(payload.AsSpan(4))})",
+			1 when payload.Length >= 6 =>
+				$"{payload.Length} bytes (bytecode v{BinaryPrimitives.ReadUInt16LittleEndian(payload.AsSpan(4))})",
 			1 => $"{payload.Length} bytes",
 			2 => Invocation(payload),
-			4 when payload.Length >= ImageDelta.HeaderSize => $"{payload.Length} bytes → {BinaryPrimitives.ReadUInt16LittleEndian(payload.AsSpan(65))} bytes",
+			4 when payload.Length >= ImageDelta.HeaderSize =>
+				$"{payload.Length} bytes → {BinaryPrimitives.ReadUInt16LittleEndian(payload.AsSpan(65))} bytes",
 			_ => "",
 		};
 
 		(emit ?? CliFeedback.Trace)("→", Message(name, details), "aqua", null);
 	}
 
-	public static void Response(byte command, byte status, byte[] payload, long elapsed, Action<string, string, string, long?>? emit = null)
+	public static void Response(byte command,
+		byte status,
+		byte[] payload,
+		long elapsed,
+		Action<string, string, string, long?>? emit = null)
 	{
-		var name = status switch { 128 => "Success", 129 => "Base mismatch", 130 => "ApplicationChanged", 255 => "Error", _ => $"Unknown ({status})", };
+		var name = status switch
+		{
+			128 => "Success", 129 => "Base mismatch", 130 => "ApplicationChanged", 255 => "Error",
+			_ => $"Unknown ({status})",
+		};
 		var details = (command, status) switch
 		{
 			(1 or 4, 130) => Fingerprint(payload),
@@ -54,9 +67,13 @@ internal static class ProtocolTrace
 			var capabilities = RuntimeCapabilities.Decode(payload);
 			var versions = string.Join(", ", capabilities.BytecodeVersions.Select(version => $"v{version}"));
 
-			var patch = capabilities.PatchVersions.Count > 0 ? $"; patch {string.Join(", ", capabilities.PatchVersions.Select(version => $"v{version}"))}" : "";
+			var patch = capabilities.PatchVersions.Count > 0
+				? $"; patch {string.Join(", ", capabilities.PatchVersions.Select(version => $"v{version}"))}"
+				: "";
 
-			return $"Runtime {capabilities.ProductVersion}; bytecode {versions}{patch}; max image {capabilities.MaxImageBytes} bytes";
+			return
+				$"Runtime {capabilities.ProductVersion}; bytecode {versions}{patch}; " +
+				$"max image {capabilities.MaxImageBytes} bytes";
 		}
 		catch (IOException)
 		{

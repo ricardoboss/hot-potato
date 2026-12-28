@@ -11,13 +11,15 @@ public sealed class InterpolationTests
 		var source = "string F(string name) { return $\"Hello {name}! {{ok}}\"; }";
 		var result = new HotPotatoParserService().Parse(source);
 		Assert.That(result.Succeeded, Is.True, string.Join(Environment.NewLine, result.Diagnostics));
-		var interpolation = Descendants(AstBuilder.Build(result)!).Single(node => node.Kind == AstKind.InterpolatedString);
-		Assert.That(interpolation.Children.Select(part => (part.Kind, part.Value)), Is.EqualTo(
-		[
-			(AstKind.InterpolationText, "Hello "),
-			(AstKind.InterpolationVariable, "name"),
-			(AstKind.InterpolationText, "! {{ok}}"),
-		]));
+		var interpolation = Descendants(AstBuilder.Build(result)!)
+			.Single(node => node.Kind == AstKind.InterpolatedString);
+		Assert.That(interpolation.Children.Select(part => (part.Kind, part.Value)),
+			Is.EqualTo(
+			[
+				(AstKind.InterpolationText, "Hello "),
+				(AstKind.InterpolationVariable, "name"),
+				(AstKind.InterpolationText, "! {{ok}}"),
+			]));
 		var variable = interpolation.Children[1];
 		Assert.That(source.Substring(variable.Span.Start, variable.Span.Length), Is.EqualTo("{name}"));
 	}
@@ -41,8 +43,14 @@ public sealed class InterpolationTests
 
 	[Test]
 	public void ChecksOrdinaryEscapesInInterpolatedText() =>
-		Assert.That(new HotPotatoParserService().Parse("string F() { return $\"\\q{name}\"; }").Diagnostics.Single().Code, Is.EqualTo("HP1004"));
+		Assert.That(new HotPotatoParserService().Parse("string F() { return $\"\\q{name}\"; }")
+				.Diagnostics.Single()
+				.Code,
+			Is.EqualTo("HP1004"));
 
 	private static IEnumerable<AstNode> Descendants(AstNode node) =>
-		new[] { node, }.Concat(node.Children.SelectMany(Descendants));
+		new[]
+		{
+			node,
+		}.Concat(node.Children.SelectMany(Descendants));
 }

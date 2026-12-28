@@ -22,10 +22,16 @@ public static class MermaidTreeWriter
 		void Append(T node, int? parent)
 		{
 			var id = nextId++;
-			_ = builder.Append("    n").Append(id).Append("[\"")
-				.Append(Escape(label(node))).AppendLine("\"]");
+			_ = builder.Append("    n")
+				.Append(id)
+				.Append("[\"")
+				.Append(Escape(label(node)))
+				.AppendLine("\"]");
 			if (parent is { } parentId)
-				_ = builder.Append("    n").Append(parentId).Append(" --> n").AppendLine(id.ToString(CultureInfo.InvariantCulture));
+				_ = builder.Append("    n")
+					.Append(parentId)
+					.Append(" --> n")
+					.AppendLine(id.ToString(CultureInfo.InvariantCulture));
 
 			foreach (var child in children(node))
 				Append(child, id);

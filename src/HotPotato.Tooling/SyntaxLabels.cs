@@ -13,7 +13,8 @@ public static class SyntaxLabels
 
 	public static string Describe(SyntaxNode node) => node.Token is { } token
 		? $"{token.Kind.DisplayName()}: {DisplayText(token.Text)}"
-		: node.RuleKind?.DisplayName() ?? throw new InvalidOperationException("Syntax node has neither rule nor token.");
+		: node.RuleKind?.DisplayName() ??
+		  throw new InvalidOperationException("Syntax node has neither rule nor token.");
 
 	public static string Describe(AstNode node) => node.Value is { } value
 		? $"{node.Kind.DisplayName()}: {DisplayText(value)}"

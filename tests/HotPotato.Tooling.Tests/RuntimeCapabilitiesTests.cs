@@ -11,7 +11,8 @@ public sealed class RuntimeCapabilitiesTests
 		var capabilities = RuntimeCapabilities.Decode(Payload("0.1.0-alpha.1+deadbeef", [1], 1, 32768));
 
 		Assert.DoesNotThrow(() => capabilities.ValidateImage([72, 80, 66, 67, 1, 0, 0, 0]));
-		Assert.That(() => capabilities.ValidateImage([72, 80, 66, 67, 2, 0, 0, 0]), Throws.TypeOf<IOException>().With.Message.Contains("Bytecode format 2"));
+		Assert.That(() => capabilities.ValidateImage([72, 80, 66, 67, 2, 0, 0, 0]),
+			Throws.TypeOf<IOException>().With.Message.Contains("Bytecode format 2"));
 	}
 
 	[Test]
@@ -20,7 +21,11 @@ public sealed class RuntimeCapabilitiesTests
 		var capabilities = RuntimeCapabilities.Decode(Payload("0.3.0", [1, 2], 1, 16));
 
 		Assert.That(capabilities.ProductVersion, Is.EqualTo("0.3.0"));
-		Assert.That(capabilities.PatchVersions, Is.EqualTo(new byte[] { 1, }));
+		Assert.That(capabilities.PatchVersions,
+			Is.EqualTo(new byte[]
+			{
+				1,
+			}));
 		Assert.That(capabilities.MaxImageBytes, Is.EqualTo(16));
 		Assert.DoesNotThrow(() => capabilities.ValidateImage([72, 80, 66, 67, 1, 0, 0, 0]));
 		Assert.DoesNotThrow(() => capabilities.ValidateImage([72, 80, 66, 67, 2, 0, 0, 0]));
@@ -30,13 +35,15 @@ public sealed class RuntimeCapabilitiesTests
 	[Test]
 	public void RejectsUnstructuredOrIncompleteCapabilities()
 	{
-		Assert.That(() => RuntimeCapabilities.Decode([.."Hot Potato test; bytecode v1; patch v1; max image 32768 bytes"u8]), Throws.TypeOf<IOException>());
+		Assert.That(() =>
+				RuntimeCapabilities.Decode([.. "Hot Potato test; bytecode v1; patch v1; max image 32768 bytes"u8]),
+			Throws.TypeOf<IOException>());
 
 		var valid = Payload("test", [1], 1, 32768);
 		for (var length = 0; length < valid.Length; length++)
 			Assert.That(() => RuntimeCapabilities.Decode(valid[..length]), Throws.TypeOf<IOException>());
 
-		Assert.That(() => RuntimeCapabilities.Decode([..valid, 0]), Throws.TypeOf<IOException>());
+		Assert.That(() => RuntimeCapabilities.Decode([.. valid, 0]), Throws.TypeOf<IOException>());
 		Assert.That(() => RuntimeCapabilities.Decode(Payload("test", [], 1, 32768)), Throws.TypeOf<IOException>());
 		Assert.That(() => RuntimeCapabilities.Decode(Payload("test", [1], 0, 32768)), Throws.TypeOf<IOException>());
 	}
@@ -47,9 +54,17 @@ public sealed class RuntimeCapabilitiesTests
 		var old = RuntimeCapabilities.Decode(Payload("older", [1], null, 32768));
 		Assert.That(old.PatchVersions, Is.Empty);
 
-		var newer = RuntimeCapabilities.Decode([..Payload("newer", [1, 2], 1, 32768), 42, 3, 0, 7, 8, 9]);
-		Assert.That(newer.BytecodeVersions, Is.EqualTo(new ushort[] { 1, 2, }));
-		Assert.That(newer.PatchVersions, Is.EqualTo(new byte[] { 1, }));
+		var newer = RuntimeCapabilities.Decode([.. Payload("newer", [1, 2], 1, 32768), 42, 3, 0, 7, 8, 9]);
+		Assert.That(newer.BytecodeVersions,
+			Is.EqualTo(new ushort[]
+			{
+				1, 2,
+			}));
+		Assert.That(newer.PatchVersions,
+			Is.EqualTo(new byte[]
+			{
+				1,
+			}));
 	}
 
 	[Test]
@@ -74,7 +89,8 @@ public sealed class RuntimeCapabilitiesTests
 		var image = imageStream.ToArray();
 
 		var basePayload = Payload("test", [1], 1, 32768);
-		Assert.That(() => RuntimeCapabilities.Decode(basePayload).ValidateImage(image), Throws.TypeOf<IOException>().With.Message.Contains("Core.Bits.LeadingZeroCount"));
+		Assert.That(() => RuntimeCapabilities.Decode(basePayload).ValidateImage(image),
+			Throws.TypeOf<IOException>().With.Message.Contains("Core.Bits.LeadingZeroCount"));
 		using var signatureStream = new MemoryStream();
 		using var signatureWriter = new BinaryWriter(signatureStream);
 		signatureWriter.Write((ushort)name.Length);
@@ -84,10 +100,14 @@ public sealed class RuntimeCapabilitiesTests
 		signatureWriter.Write((byte)8);
 		signatureWriter.Write((byte)13);
 		var signature = signatureStream.ToArray();
-		var capabilities = (byte[])[.. basePayload, 5, (byte)(signature.Length + 2), 0, (byte)signature.Length, 0, .. signature];
+		var capabilities = (byte[])
+		[
+			.. basePayload, 5, (byte)(signature.Length + 2), 0, (byte)signature.Length, 0, .. signature
+		];
 		Assert.DoesNotThrow(() => RuntimeCapabilities.Decode(capabilities).ValidateImage(image));
 		capabilities[^1] = 9;
-		Assert.That(() => RuntimeCapabilities.Decode(capabilities).ValidateImage(image), Throws.TypeOf<IOException>().With.Message.Contains("incompatible"));
+		Assert.That(() => RuntimeCapabilities.Decode(capabilities).ValidateImage(image),
+			Throws.TypeOf<IOException>().With.Message.Contains("incompatible"));
 		Assert.That(() => RuntimeCapabilities.Decode(capabilities[..^1]), Throws.TypeOf<IOException>());
 	}
 

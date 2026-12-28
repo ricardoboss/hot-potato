@@ -6,7 +6,9 @@ namespace HotPotato.Syntax.Tests;
 public sealed class FailureFixtureTests
 {
 	private static IEnumerable<string> Failures() =>
-		Directory.EnumerateFiles(Path.Combine(TestContext.CurrentContext.TestDirectory, "Failures"), "*.hp", SearchOption.AllDirectories)
+		Directory.EnumerateFiles(Path.Combine(TestContext.CurrentContext.TestDirectory, "Failures"),
+				"*.hp",
+				SearchOption.AllDirectories)
 			.OrderBy(path => path, StringComparer.Ordinal);
 
 	[TestCaseSource(nameof(Failures))]
@@ -19,10 +21,17 @@ public sealed class FailureFixtureTests
 
 		var result = new HotPotatoParserService().Parse(File.ReadAllText(path), path);
 		var actual = result.Diagnostics.Select(diagnostic => new ExpectedDiagnostic(
-			diagnostic.Code, diagnostic.Message, diagnostic.Span.Line, diagnostic.Span.Column, diagnostic.Span.Length)).ToArray();
+				diagnostic.Code,
+				diagnostic.Message,
+				diagnostic.Span.Line,
+				diagnostic.Span.Column,
+				diagnostic.Span.Length))
+			.ToArray();
 
 		Assert.That(result.Succeeded, Is.False);
-		Assert.That(actual, Is.EqualTo(expected), "Diagnostic count, order, message, code, line, column and span length must match exactly.");
+		Assert.That(actual,
+			Is.EqualTo(expected),
+			"Diagnostic count, order, message, code, line, column and span length must match exactly.");
 	}
 
 	private sealed record ExpectedDiagnostic(string Code, string Message, int Line, int Column, int Length);

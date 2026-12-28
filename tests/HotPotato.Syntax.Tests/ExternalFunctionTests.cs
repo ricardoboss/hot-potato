@@ -13,7 +13,8 @@ public sealed class ExternalFunctionTests
 		var function = AstBuilder.Build(result)!.Children.Single();
 		Assert.That(function.Kind, Is.EqualTo(AstKind.Function));
 		Assert.That(function.Value, Is.EqualTo("Now"));
-		Assert.That(function.Children.Any(child => child.Kind == AstKind.Modifier && child.Value == "external"), Is.True);
+		Assert.That(function.Children.Any(child => child.Kind == AstKind.Modifier && child.Value == "external"),
+			Is.True);
 		Assert.That(function.Children.Any(child => child.Kind == AstKind.Block), Is.False);
 	}
 

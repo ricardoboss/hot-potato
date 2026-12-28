@@ -26,7 +26,10 @@ public static partial class AstBuilder
 		{
 			var op = Text(node.Children[index]);
 			var right = Lower(node.Children[index + 1]);
-			left = new AstNode(AstKind.Binary, Cover(node.Children[0].Span, node.Children[index + 1].Span), op, [left, right]);
+			left = new AstNode(AstKind.Binary,
+				Cover(node.Children[0].Span, node.Children[index + 1].Span),
+				op,
+				[left, right]);
 		}
 
 		return left;
@@ -35,12 +38,17 @@ public static partial class AstBuilder
 	private static AstNode Unary(SyntaxNode node)
 	{
 		var rules = Rules(node).ToArray();
-		if (rules.Length == 1 && rules[0].RuleKind == SyntaxRuleKind.PostfixExpression)
-			return Lower(rules[0]);
-		if (rules.Length == 2 && rules[0].RuleKind == SyntaxRuleKind.CastType)
-			return Make(node, AstKind.Cast, Text(rules[0]), [Lower(rules[1])]);
 
-		return Make(node, AstKind.Unary, string.Join(" ", Tokens(node).Select(token => token.Token!.Text)), rules.Select(Lower));
+		if (rules is [{ RuleKind: SyntaxRuleKind.PostfixExpression, } postfix])
+			return Lower(postfix);
+
+		if (rules is [{ RuleKind: SyntaxRuleKind.CastType, } cast, var operand])
+			return Make(node, AstKind.Cast, Text(cast), [Lower(operand)]);
+
+		return Make(node,
+			AstKind.Unary,
+			string.Join(" ", Tokens(node).Select(token => token.Token!.Text)),
+			rules.Select(Lower));
 	}
 
 	private static AstNode Postfix(SyntaxNode node)
@@ -51,7 +59,10 @@ public static partial class AstBuilder
 		foreach (var part in parts.Skip(1))
 		{
 			var prefix = FirstToken(part);
-			var children = new[] { result, }.Concat(Rules(part).Select(Lower));
+			var children = new[]
+			{
+				result,
+			}.Concat(Rules(part).Select(Lower));
 			result = prefix switch
 			{
 				"." => Make(part, AstKind.MemberAccess, TokenText(part, SyntaxTokenKind.Identifier), children),
@@ -71,8 +82,10 @@ public static partial class AstBuilder
 	private static AstNode Primary(SyntaxNode node)
 	{
 		var rules = Rules(node).ToArray();
-		if (rules.Length == 1 && rules[0].RuleKind is SyntaxRuleKind.TypedNumericLiteral or SyntaxRuleKind.MatchExpression)
-			return Lower(rules[0]);
+
+		if (rules is [{ RuleKind: SyntaxRuleKind.TypedNumericLiteral or SyntaxRuleKind.MatchExpression, } literal])
+			return Lower(literal);
+
 		var first = Tokens(node).First();
 
 		return first.Token!.Text switch
@@ -81,7 +94,10 @@ public static partial class AstBuilder
 			"[" => Make(node, AstKind.Array, children: rules.Select(Lower)),
 			"new" => Make(node, AstKind.New, children: rules.Select(Lower)),
 			"_" => Make(node, AstKind.Discard),
-			_ when first.Token.Kind == SyntaxTokenKind.InterpolatedString => Make(node, AstKind.InterpolatedString, children: InterpolationParser.Parse(first.Token, []).Select(part => new AstNode(part.Kind, part.Span, part.Value, []))),
+			_ when first.Token.Kind == SyntaxTokenKind.InterpolatedString => Make(node,
+				AstKind.InterpolatedString,
+				children: InterpolationParser.Parse(first.Token, [])
+					.Select(part => new AstNode(part.Kind, part.Span, part.Value, []))),
 			_ when first.Token.Kind == SyntaxTokenKind.Identifier => Make(node, AstKind.Identifier, first.Token.Text),
 			_ => Make(node, AstKind.Literal, first.Token.Text),
 		};

@@ -32,6 +32,7 @@ public sealed class MermaidTests
 		using var decoded = new ZLibStream(bytes, CompressionMode.Decompress);
 		using var json = JsonDocument.Parse(decoded);
 		Assert.That(json.RootElement.GetProperty("code").GetString(), Is.EqualTo(diagram));
-		Assert.That(json.RootElement.GetProperty("mermaid").GetProperty("securityLevel").GetString(), Is.EqualTo("strict"));
+		Assert.That(json.RootElement.GetProperty("mermaid").GetProperty("securityLevel").GetString(),
+			Is.EqualTo("strict"));
 	}
 }

@@ -15,16 +15,30 @@ internal static class SiteBuilder
 		var client = Path.Combine(website, "HotPotato.Playground");
 		var output = Path.Combine(website, "HotPotato.Website", "bin", "site");
 		var runtime = Path.Combine(repository, "runtime", "web");
-		await ProcessRunner.Run(runtime, "cargo", "build", "--locked", "--release", "--target", "wasm32-unknown-unknown");
+		await ProcessRunner.Run(runtime,
+			"cargo",
+			"build",
+			"--locked",
+			"--release",
+			"--target",
+			"wasm32-unknown-unknown");
 		await ProcessRunner.Run(client, "dotnet", "publish", "-c", "Release");
 		var published = Path.Combine(client, "bin", "Release", "net11.0", "publish", "wwwroot");
 		PrepareOutput(output);
 		CopyTree(published, output, true);
 		CopyTree(Path.Combine(website, "assets"), output);
-		await ProcessRunner.Run(runtime, "wasm-bindgen", "--target", "web", "--no-typescript", "--out-dir", Path.Combine(output, "vm"), Path.Combine(runtime, "target", "wasm32-unknown-unknown", "release", "hotpotato_web.wasm"));
+		await ProcessRunner.Run(runtime,
+			"wasm-bindgen",
+			"--target",
+			"web",
+			"--no-typescript",
+			"--out-dir",
+			Path.Combine(output, "vm"),
+			Path.Combine(runtime, "target", "wasm32-unknown-unknown", "release", "hotpotato_web.wasm"));
 
 		var index = await File.ReadAllTextAsync(Path.Combine(published, "index.html"));
 		var script = Regex.Match(index, "src=\"([^\"]*blazor\\.webassembly[^\"]*\\.js)\"").Groups[1].Value;
+
 		if (script.Length == 0)
 			throw new InvalidOperationException("Published Blazor bootstrap script not found.");
 
@@ -33,12 +47,15 @@ internal static class SiteBuilder
 
 		var content = Path.Combine(website, "content");
 		var articles = new Dictionary<string, Article>(StringComparer.Ordinal);
+
 		foreach (var file in Directory.GetFiles(content, "*.md", SearchOption.AllDirectories))
 		{
 			var article = await ArticleReader.Read(content, file, html);
 			articles.Add(article.Slug, article);
 		}
+
 		var slugs = Navigation.Sections.SelectMany(section => section.Slugs).ToHashSet(StringComparer.Ordinal);
+
 		if (!slugs.SetEquals(articles.Keys))
 			throw new InvalidOperationException("Navigation must contain each article exactly once.");
 
@@ -65,19 +82,22 @@ internal static class SiteBuilder
 			await File.WriteAllTextAsync(Path.Combine(target, "index.html"), rendered);
 		}
 
-		await File.WriteAllTextAsync(Path.Combine(output, "search.json"), JsonSerializer.Serialize(articles.Values.Where(article => article.Slug == "reference/errors").SelectMany(article => article.Headings.Select(heading => new
-		{
-			title = heading.Title,
-			description = article.Title,
-			url = "/" + article.Slug + "/#" + heading.Id,
-			text = heading.Title,
-		})).Concat(articles.Values.Select(article => new
-		{
-			title = article.Title,
-			description = article.Description,
-			url = "/" + article.Slug + "/",
-			text = article.Markdown,
-		}))));
+		await File.WriteAllTextAsync(Path.Combine(output, "search.json"),
+			JsonSerializer.Serialize(articles.Values.Where(article => article.Slug == "reference/errors")
+				.SelectMany(article => article.Headings.Select(heading => new
+				{
+					title = heading.Title,
+					description = article.Title,
+					url = "/" + article.Slug + "/#" + heading.Id,
+					text = heading.Title,
+				}))
+				.Concat(articles.Values.Select(article => new
+				{
+					title = article.Title,
+					description = article.Description,
+					url = "/" + article.Slug + "/",
+					text = article.Markdown,
+				}))));
 
 		return output;
 	}
@@ -85,10 +105,12 @@ internal static class SiteBuilder
 	private static void PrepareOutput(string directory)
 	{
 		var marker = Path.Combine(directory, ".hotpotato-site");
+
 		if (Directory.Exists(directory))
 		{
 			if (!File.Exists(marker))
-				throw new InvalidOperationException($"Refusing to overwrite an unrecognized output directory: {directory}");
+				throw new InvalidOperationException(
+					$"Refusing to overwrite an unrecognized output directory: {directory}");
 
 			Directory.Delete(directory, recursive: true);
 		}
@@ -100,9 +122,11 @@ internal static class SiteBuilder
 	private static void CopyTree(string source, string destination, bool skipIndex = false)
 	{
 		Directory.CreateDirectory(destination);
+
 		foreach (var file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
 		{
 			var relative = Path.GetRelativePath(source, file);
+
 			if (skipIndex && relative is "index.html" or "index.html.br" or "index.html.gz")
 				continue;
 

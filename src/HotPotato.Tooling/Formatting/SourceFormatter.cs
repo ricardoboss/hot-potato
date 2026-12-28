@@ -5,7 +5,9 @@ using HotPotato.Syntax;
 
 namespace HotPotato.Tooling.Formatting;
 
-/// <summary>Normalize horizontal whitespace and indentation without rewriting tokens, comments or line breaks.</summary>
+/// <summary>
+/// Normalize horizontal whitespace and indentation without rewriting tokens, comments or line breaks.
+/// </summary>
 public static partial class SourceFormatter
 {
 	[GeneratedRegex("\r\n|\r|\n")]
@@ -58,7 +60,9 @@ public static partial class SourceFormatter
 		var formatted = output.ToString();
 		var check = new HotPotatoParserService().Tokenize(formatted);
 
-		return check.Succeeded && Significant(result.Tokens).SequenceEqual(Significant(check.Tokens)) ? formatted : null;
+		return check.Succeeded && Significant(result.Tokens).SequenceEqual(Significant(check.Tokens))
+			? formatted
+			: null;
 	}
 
 	private static IEnumerable<(SyntaxTokenKind Kind, string Text)> Significant(IReadOnlyList<SyntaxToken> tokens) =>

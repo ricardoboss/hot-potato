@@ -65,7 +65,8 @@ public sealed class FormattingTests
 	public void RefusesInvalidSyntax() =>
 		Assert.That(SourceFormatter.Format(new HotPotatoParserService().Parse("i32 F(){ return 1 }")), Is.Null);
 
-	private static IEnumerable<TestCaseData> Examples() => ExampleFixtures.Cases(nameof(EveryExampleFormatsIdempotently));
+	private static IEnumerable<TestCaseData> Examples() =>
+		ExampleFixtures.Cases(nameof(EveryExampleFormatsIdempotently));
 
 	[TestCaseSource(nameof(Examples))]
 	public void EveryExampleFormatsIdempotently(string path)

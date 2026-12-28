@@ -15,6 +15,7 @@ internal sealed class LocalBinding(IrSlot slot, AstNode declaration, bool immuta
 
 	public bool Read
 	{
-		get; set;
+		get;
+		set;
 	}
 }

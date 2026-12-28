@@ -22,7 +22,12 @@ public static partial class AstBuilder
 	private static AstNode Declared(SyntaxNode node, AstKind kind)
 	{
 		var name = kind == AstKind.Accessor
-			? Tokens(node).Select(token => token.Token!).First(token => token.Kind is SyntaxTokenKind.KeywordGet or SyntaxTokenKind.KeywordSet or SyntaxTokenKind.KeywordInit).Text
+			? Tokens(node)
+				.Select(token => token.Token!)
+				.First(token =>
+					token.Kind is SyntaxTokenKind.KeywordGet or SyntaxTokenKind.KeywordSet
+						or SyntaxTokenKind.KeywordInit)
+				.Text
 			: TokenText(node, SyntaxTokenKind.Identifier);
 
 		var children = Rules(node).Select(Lower).ToList();
@@ -45,11 +50,19 @@ public static partial class AstBuilder
 	private static AstNode Type(SyntaxNode node)
 	{
 		var rules = Rules(node).ToArray();
-		var baseRule = rules.FirstOrDefault(rule => rule.RuleKind is SyntaxRuleKind.NumericType or SyntaxRuleKind.QualifiedName);
-		var type = Make(node, AstKind.Type, baseRule is null ? FirstToken(node) : Text(baseRule),
+		var baseRule = rules.FirstOrDefault(rule =>
+			rule.RuleKind is SyntaxRuleKind.NumericType or SyntaxRuleKind.QualifiedName);
+		var type = Make(node,
+			AstKind.Type,
+			baseRule is null ? FirstToken(node) : Text(baseRule),
 			rules.Where(rule => rule.RuleKind == SyntaxRuleKind.GenericArguments).Select(Lower));
 		foreach (var suffix in rules.Where(rule => rule.RuleKind == SyntaxRuleKind.TypeSuffix))
-			type = Make(node, Has(suffix, "?") ? AstKind.NullableType : AstKind.ArrayType, children: new[] { type, }.Concat(Rules(suffix).Select(Lower)));
+			type = Make(node,
+				Has(suffix, "?") ? AstKind.NullableType : AstKind.ArrayType,
+				children: new[]
+				{
+					type,
+				}.Concat(Rules(suffix).Select(Lower)));
 
 		return type;
 	}
@@ -64,12 +77,20 @@ public static partial class AstBuilder
 		{
 			if (suffix.RuleKind == SyntaxRuleKind.CallableSuffix)
 			{
-				var children = new[] { type, }.Concat(Rules(suffix).Select(Lower));
+				var children = new[]
+				{
+					type,
+				}.Concat(Rules(suffix).Select(Lower));
 				type = Make(node, AstKind.CallableType, children: modifiers.Concat(children));
 				modifiers = [];
 			}
 			else
-				type = Make(node, Has(suffix, "?") ? AstKind.NullableType : AstKind.ArrayType, children: new[] { type, }.Concat(Rules(suffix).Select(Lower)));
+				type = Make(node,
+					Has(suffix, "?") ? AstKind.NullableType : AstKind.ArrayType,
+					children: new[]
+					{
+						type,
+					}.Concat(Rules(suffix).Select(Lower)));
 		}
 
 		return type;

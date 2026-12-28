@@ -31,8 +31,11 @@ public sealed class IrTests
 			Assert.That(result.Error, Does.Contain(range));
 			Assert.That(result.Error, Does.Contain("├"));
 			Assert.That(result.Error, Does.Contain(Path.GetFileName(path) + " ─╯"));
-			var lines = result.Error.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => line.TrimEnd('\r')).ToArray();
+			var lines = result.Error.Split('\n', StringSplitOptions.RemoveEmptyEntries)
+				.Select(line => line.TrimEnd('\r'))
+				.ToArray();
 			Assert.That(lines.Select(line => line.Length).Distinct().Count(), Is.EqualTo(1));
+
 			if (source.Contains('\n'))
 			{
 				Assert.That(result.Error, Does.Contain("╭ 1 │"));
@@ -60,7 +63,9 @@ public sealed class IrTests
 			Assert.That(result.ExitCode, Is.EqualTo(1));
 			Assert.That(result.Error, Does.Contain("╰────"));
 			Assert.That(result.Error, Does.Contain("────╯"));
-			var lines = result.Error.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => line.TrimEnd('\r')).ToArray();
+			var lines = result.Error.Split('\n', StringSplitOptions.RemoveEmptyEntries)
+				.Select(line => line.TrimEnd('\r'))
+				.ToArray();
 			Assert.That(lines.Select(line => line.Length).Distinct().Count(), Is.EqualTo(1));
 		}
 		finally

@@ -10,9 +10,11 @@ internal sealed class BlockBuilder(int id)
 
 	public IrTerminator? Terminator
 	{
-		get; set;
+		get;
+		set;
 	}
 
-	public IrBlock Build() => new(Id, [.. Instructions],
+	public IrBlock Build() => new(Id,
+		[.. Instructions],
 		Terminator ?? throw new InvalidOperationException("IR block is missing a terminator."));
 }

@@ -12,12 +12,14 @@ internal static class TokenSpacing
 
 	public static bool NeedsSpace(SyntaxToken previous, SyntaxToken next, FormattingHints hints)
 	{
-		if (previous.Kind is SyntaxTokenKind.LineComment or SyntaxTokenKind.BlockComment || next.Kind is SyntaxTokenKind.LineComment or SyntaxTokenKind.BlockComment)
+		if (previous.Kind is SyntaxTokenKind.LineComment or SyntaxTokenKind.BlockComment ||
+		    next.Kind is SyntaxTokenKind.LineComment or SyntaxTokenKind.BlockComment)
 			return true;
 
 		// Never introduce a different token by joining distinct operators.
-		if (previous.Text.Length > 0 && next.Text.Length > 0 &&
-			JoinedOperators.Contains($"{previous.Text[^1]}{next.Text[0]}"))
+		if (previous.Text.Length > 0 &&
+		    next.Text.Length > 0 &&
+		    JoinedOperators.Contains($"{previous.Text[^1]}{next.Text[0]}"))
 			return true;
 
 		if (hints.TightBefore(next) || hints.TightAfter(previous))
@@ -29,7 +31,7 @@ internal static class TokenSpacing
 		if (previous.Text == "{" && next.Text == "}")
 			return false;
 
-		if (next.Text == "(" && (previous.Kind == SyntaxTokenKind.Identifier || previous.Text is ")" or "]" or ">"))
+		if (next.Text == "(" && previous is { Kind: SyntaxTokenKind.Identifier, } or { Text: ")" or "]" or ">", })
 			return false;
 
 		return true;

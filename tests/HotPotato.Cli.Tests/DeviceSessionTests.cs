@@ -11,9 +11,11 @@ public sealed class DeviceSessionTests
 	public void ExclusiveReservationRejectsAnotherOwnerAndReleasesOnDispose()
 	{
 		var port = $"test-{Guid.NewGuid():N}";
+
 		using (DeviceSession.ReserveExclusive(port))
 		{
-			Assert.That(() => DeviceSession.ReserveExclusive(port), Throws.TypeOf<IOException>().With.Message.Contains("already in use"));
+			Assert.That(() => DeviceSession.ReserveExclusive(port),
+				Throws.TypeOf<IOException>().With.Message.Contains("already in use"));
 		}
 
 		using var next = DeviceSession.ReserveExclusive(port);
@@ -24,30 +26,39 @@ public sealed class DeviceSessionTests
 	public async Task LocalWireForwardsResultOrError(bool fail)
 	{
 		var name = $"hotpotato-test-{Guid.NewGuid():N}";
-		using var server = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
-		using var client = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+		using var server = new NamedPipeServerStream(name,
+			PipeDirection.InOut,
+			1,
+			PipeTransmissionMode.Byte,
+			PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+		using var client = new NamedPipeClientStream(".",
+			name,
+			PipeDirection.InOut,
+			PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
 		using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
 		var serve = Task.Run(async () =>
 		{
 			await server.WaitForConnectionAsync(timeout.Token);
-			await DeviceSessionWire.Serve(server, (_, operation, payload, _) =>
-			{
-				Assert.That(operation, Is.EqualTo(2));
-				Assert.That(Encoding.UTF8.GetString(payload), Is.EqualTo("Answer"));
+			await DeviceSessionWire.Serve(server,
+				(_, operation, payload, _) =>
+				{
+					Assert.That(operation, Is.EqualTo(2));
+					Assert.That(Encoding.UTF8.GetString(payload), Is.EqualTo("Answer"));
 
-				if (fail)
-					throw new IOException("Unknown function");
+					if (fail)
+						throw new IOException("Unknown function");
 
-				return Task.FromResult("42");
-			});
+					return Task.FromResult("42");
+				});
 		});
 		await client.ConnectAsync(timeout.Token);
 		Assert.That(DeviceSessionWire.WaitReady(client), Is.True);
 
 		if (fail)
-			Assert.That(() => DeviceSessionWire.Call(client, 2, [.."Answer"u8], false), Throws.TypeOf<IOException>().With.Message.EqualTo("Unknown function"));
+			Assert.That(() => DeviceSessionWire.Call(client, 2, [.. "Answer"u8], false),
+				Throws.TypeOf<IOException>().With.Message.EqualTo("Unknown function"));
 		else
-			Assert.That(DeviceSessionWire.Call(client, 2, [.."Answer"u8], false), Is.EqualTo("42"));
+			Assert.That(DeviceSessionWire.Call(client, 2, [.. "Answer"u8], false), Is.EqualTo("42"));
 
 		await serve.WaitAsync(timeout.Token);
 	}
@@ -64,8 +75,17 @@ public sealed class DeviceSessionTests
 		var messagesB = System.Threading.Channels.Channel.CreateUnbounded<DeviceNotice>();
 		var readyA = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 		var readyB = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-		var taskA = DeviceNotifications.Subscribe(name, a, value => messagesA.Writer.TryWrite(value), stop.Token, () => readyA.TrySetResult());
-		var taskB = DeviceNotifications.Subscribe(name, b, value => messagesB.Writer.TryWrite(value), stop.Token, () => readyB.TrySetResult());
+		var taskA = DeviceNotifications.Subscribe(name,
+			a,
+			value => messagesA.Writer.TryWrite(value),
+			stop.Token,
+			() => readyA.TrySetResult());
+		var taskB = DeviceNotifications.Subscribe(name,
+			b,
+			value => messagesB.Writer.TryWrite(value),
+			stop.Token,
+			() => readyB.TrySetResult());
+
 		try
 		{
 			await Task.WhenAll(readyA.Task, readyB.Task).WaitAsync(stop.Token);
@@ -74,13 +94,18 @@ public sealed class DeviceSessionTests
 			hub.Publish(ProtocolTrace.Notification(new(134, 0, [])));
 			await hub.PublishDisconnect("DeviceDisconnected: test");
 
-			Assert.That(await messagesA.Reader.ReadAsync(stop.Token), Is.EqualTo(new DeviceNotice("RuntimeFault: test")));
-			Assert.That(await messagesB.Reader.ReadAsync(stop.Token), Is.EqualTo(new DeviceNotice("ApplicationChanged: deadbeef")));
-			Assert.That(await messagesB.Reader.ReadAsync(stop.Token), Is.EqualTo(new DeviceNotice("RuntimeFault: test")));
+			Assert.That(await messagesA.Reader.ReadAsync(stop.Token),
+				Is.EqualTo(new DeviceNotice("RuntimeFault: test")));
+			Assert.That(await messagesB.Reader.ReadAsync(stop.Token),
+				Is.EqualTo(new DeviceNotice("ApplicationChanged: deadbeef")));
+			Assert.That(await messagesB.Reader.ReadAsync(stop.Token),
+				Is.EqualTo(new DeviceNotice("RuntimeFault: test")));
 			Assert.That(await messagesA.Reader.ReadAsync(stop.Token), Is.EqualTo(new DeviceNotice("RuntimeStarted")));
 			Assert.That(await messagesB.Reader.ReadAsync(stop.Token), Is.EqualTo(new DeviceNotice("RuntimeStarted")));
-			Assert.That(await messagesA.Reader.ReadAsync(stop.Token), Is.EqualTo(new DeviceNotice("DeviceDisconnected: test", true)));
-			Assert.That(await messagesB.Reader.ReadAsync(stop.Token), Is.EqualTo(new DeviceNotice("DeviceDisconnected: test", true)));
+			Assert.That(await messagesA.Reader.ReadAsync(stop.Token),
+				Is.EqualTo(new DeviceNotice("DeviceDisconnected: test", true)));
+			Assert.That(await messagesB.Reader.ReadAsync(stop.Token),
+				Is.EqualTo(new DeviceNotice("DeviceDisconnected: test", true)));
 		}
 		finally
 		{
@@ -95,6 +120,8 @@ public sealed class DeviceSessionTests
 	[TestCase(false, 2, true)]
 	[TestCase(true, null, true)]
 	[TestCase(true, 3, true)]
-	public void RuntimeStartInvalidatesEstablishedOrMutatingRequests(bool established, byte? pendingCommand, bool expected) =>
+	public void RuntimeStartInvalidatesEstablishedOrMutatingRequests(bool established,
+		byte? pendingCommand,
+		bool expected) =>
 		Assert.That(SerialDeployment.ShouldInvalidateOnStart(established, pendingCommand), Is.EqualTo(expected));
 }

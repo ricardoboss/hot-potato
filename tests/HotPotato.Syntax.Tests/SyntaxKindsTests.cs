@@ -39,5 +39,7 @@ public sealed class SyntaxKindsTests
 	}
 
 	private static IEnumerable<SyntaxNode> Descendants(SyntaxNode node) =>
-		[node, .. node.Children.SelectMany(Descendants)];
+	[
+		node, .. node.Children.SelectMany(Descendants)
+	];
 }

@@ -21,14 +21,17 @@ public sealed class CompilerTests
 		Assert.That(function.Parameters.Single().Type, Is.EqualTo(PrimitiveType.U32));
 		Assert.That(function.Blocks.Count, Is.GreaterThanOrEqualTo(5));
 		Assert.That(function.Blocks.Any(block => block.Terminator is IrTerminator.Branch), Is.True);
-		Assert.That(function.Blocks.Any(block => block.Terminator is IrTerminator.Jump jump && jump.Target < block.Id), Is.True);
+		Assert.That(function.Blocks.Any(block => block.Terminator is IrTerminator.Jump jump && jump.Target < block.Id),
+			Is.True);
 		Assert.That(program.Globals.Single(), Is.EqualTo(new IrGlobal("TenthFibonacci", PrimitiveType.U64, 55)));
 	}
 
 	[Test]
 	public void ResolvesFunctionAndConstantDeclarationsBeforeTheirBodies()
 	{
-		var result = new CompilerService().Compile("const u64 Answer = Get(); u64 Get() { return Base + 2; } const u64 Base = 40;");
+		var result =
+			new CompilerService().Compile(
+				"const u64 Answer = Get(); u64 Get() { return Base + 2; } const u64 Base = 40;");
 		Assert.That(result.Diagnostics, Is.Empty, string.Join(Environment.NewLine, result.Diagnostics));
 		Assert.That(result.Program!.Globals.Single(global => global.Name == "Answer").Bits, Is.EqualTo(42UL));
 	}
@@ -55,7 +58,9 @@ public sealed class CompilerTests
 		var result = new CompilerService().Compile(source);
 		Assert.That(result.Succeeded, Is.False);
 		Assert.That(result.Program, Is.Null);
-		Assert.That(result.Diagnostics.Select(d => d.Code), Does.Contain(code), string.Join(Environment.NewLine, result.Diagnostics));
+		Assert.That(result.Diagnostics.Select(d => d.Code),
+			Does.Contain(code),
+			string.Join(Environment.NewLine, result.Diagnostics));
 	}
 
 	[Test]
@@ -77,7 +82,9 @@ public sealed class CompilerTests
 	{
 		var stateless = new CompilerService().Compile("[Stateless] class Bad { i32 count; }");
 		Assert.That(stateless.Diagnostics.Single().Code, Is.EqualTo("HP2002"));
-		var external = new CompilerService().Compile("[Stateful] class Test { i32 Read() { return 1; } } i32 Answer() { return Test.Read(); }");
+		var external =
+			new CompilerService().Compile(
+				"[Stateful] class Test { i32 Read() { return 1; } } i32 Answer() { return Test.Read(); }");
 		Assert.That(external.Diagnostics.Single().Code, Is.EqualTo("HP2004"));
 	}
 
@@ -93,6 +100,7 @@ public sealed class CompilerTests
 				i32 Tick() { count = Twice(count) + Step; return count; }
 			}
 			""";
+
 		byte[] Fingerprint(string text)
 		{
 			var result = new CompilerService().Compile(text);

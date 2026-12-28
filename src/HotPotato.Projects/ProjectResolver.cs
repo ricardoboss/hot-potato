@@ -6,9 +6,21 @@ namespace HotPotato.Projects;
 
 public sealed class ProjectResolver(string? cacheDirectory = null, string? sdkVersion = null)
 {
-	private static readonly StringComparer PathComparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
-	private readonly SemVersion activeSdk = SemVersion.Parse(sdkVersion ?? typeof(ProjectResolver).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? throw new InvalidOperationException("SDK version unavailable."), SemVersionStyles.Strict);
-	private readonly GitDependencyCache cache = new(cacheDirectory ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HotPotato", "cache", "git"));
+	private static readonly StringComparer PathComparer =
+		OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+	private readonly SemVersion activeSdk = SemVersion.Parse(
+		sdkVersion ??
+		typeof(ProjectResolver).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()
+			?.InformationalVersion ??
+		throw new InvalidOperationException("SDK version unavailable."),
+		SemVersionStyles.Strict);
+	private readonly GitDependencyCache cache = new(cacheDirectory ??
+	                                                Path.Combine(
+		                                                Environment.GetFolderPath(Environment.SpecialFolder
+			                                                .LocalApplicationData),
+		                                                "HotPotato",
+		                                                "cache",
+		                                                "git"));
 
 	public ProjectGraph Restore(string path, bool update = false)
 	{
@@ -28,8 +40,13 @@ public sealed class ProjectResolver(string? cacheDirectory = null, string? sdkVe
 		Visit(root, root.Name, null);
 		var current = new LockDocument
 		{
-			Git = [.. used.Values.OrderBy(entry => entry.Repository, StringComparer.Ordinal).ThenBy(entry => entry.Reference, StringComparer.Ordinal)],
+			Git =
+			[
+				.. used.Values.OrderBy(entry => entry.Repository, StringComparer.Ordinal)
+					.ThenBy(entry => entry.Reference, StringComparer.Ordinal)
+			],
 		};
+
 		if (overrides.Count != 0)
 		{
 			var directory = Path.Combine(root.Directory, "build");
@@ -44,7 +61,9 @@ public sealed class ProjectResolver(string? cacheDirectory = null, string? sdkVe
 		void Visit(ProjectManifest manifest, string chain, string? cachedRoot)
 		{
 			if (!manifest.SdkRange.Contains(activeSdk))
-				throw new ProjectException($"{manifest.File}: project '{manifest.Name}' requires Hot Potato SDK {manifest.Sdk}, but the active SDK is {activeSdk}. ({chain})");
+				throw new ProjectException(
+					$"{manifest.File}: project '{manifest.Name}' requires Hot Potato SDK {manifest.Sdk}, " +
+					$"but the active SDK is {activeSdk}. ({chain})");
 
 			if (visiting.Contains(manifest.Name))
 				throw new ProjectException($"Cyclic project dependency: {chain}");
@@ -52,13 +71,16 @@ public sealed class ProjectResolver(string? cacheDirectory = null, string? sdkVe
 			if (projects.TryGetValue(manifest.Name, out var existing))
 			{
 				if (!PathComparer.Equals(existing.Project.Manifest.File, manifest.File))
-					throw new ProjectException($"Conflicting dependency '{manifest.Name}': {existing.Chain} ({existing.Project.Manifest.File}) and {chain} ({manifest.File}).");
+					throw new ProjectException(
+						$"Conflicting dependency '{manifest.Name}': {existing.Chain} " +
+						$"({existing.Project.Manifest.File}) and {chain} ({manifest.File}).");
 
 				return;
 			}
 
 			visiting.Add(manifest.Name);
 			var names = new HashSet<string>(StringComparer.Ordinal);
+
 			foreach (var (name, original) in manifest.Dependencies.OrderBy(pair => pair.Key, StringComparer.Ordinal))
 			{
 				var overridden = overrides.TryGetValue(name, out var replacement);
@@ -66,9 +88,11 @@ public sealed class ProjectResolver(string? cacheDirectory = null, string? sdkVe
 				var referencingDirectory = overridden ? root.Directory : manifest.Directory;
 				string directory;
 				string? dependencyCache = null;
+
 				if (dependency.Path is { } local)
 				{
 					directory = Path.GetFullPath(local, referencingDirectory);
+
 					if (cachedRoot is not null && !overridden)
 					{
 						_ = ProjectManifest.ResolveInside(cachedRoot, directory);
@@ -90,6 +114,7 @@ public sealed class ProjectResolver(string? cacheDirectory = null, string? sdkVe
 				}
 
 				var child = ProjectManifest.Load(directory);
+
 				if (child.Name != name)
 					throw new ProjectException($"{manifest.File}: dependency '{name}' names project '{child.Name}'.");
 				if (child.IsApplication)
@@ -113,9 +138,11 @@ public sealed class ProjectResolver(string? cacheDirectory = null, string? sdkVe
 
 		try
 		{
-			var result = TomlSerializer.Deserialize(File.ReadAllText(path), ProjectTomlContext.Default.LockDocument) ?? new();
+			var result = TomlSerializer.Deserialize(File.ReadAllText(path), ProjectTomlContext.Default.LockDocument) ??
+			             new();
+
 			if (result.Git.Any(entry => entry.Commit.Length is not (40 or 64) || !entry.Commit.All(Uri.IsHexDigit)) ||
-				result.Git.Select(entry => (entry.Repository, entry.Reference)).Distinct().Count() != result.Git.Count)
+			    result.Git.Select(entry => (entry.Repository, entry.Reference)).Distinct().Count() != result.Git.Count)
 				throw new ProjectException($"{path}: invalid Git lock entries.");
 
 			return result;
@@ -129,6 +156,7 @@ public sealed class ProjectResolver(string? cacheDirectory = null, string? sdkVe
 	private static void WriteLock(string path, LockDocument current)
 	{
 		var temporary = $"{path}.{Guid.NewGuid():N}.tmp";
+
 		try
 		{
 			File.WriteAllText(temporary, TomlSerializer.Serialize(current, ProjectTomlContext.Default.LockDocument));

@@ -11,9 +11,16 @@ if (args.Contains("--serve", StringComparer.Ordinal))
 	var builder = WebApplication.CreateBuilder();
 	var app = builder.Build();
 	var files = new PhysicalFileProvider(output);
-	app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = files, });
+	app.UseDefaultFiles(new DefaultFilesOptions
+	{
+		FileProvider = files,
+	});
 	var types = new FileExtensionContentTypeProvider();
 	types.Mappings[".dat"] = "application/octet-stream";
-	app.UseStaticFiles(new StaticFileOptions { FileProvider = files, ContentTypeProvider = types, });
+	app.UseStaticFiles(new StaticFileOptions
+	{
+		FileProvider = files,
+		ContentTypeProvider = types,
+	});
 	await app.RunAsync("http://127.0.0.1:4322");
 }

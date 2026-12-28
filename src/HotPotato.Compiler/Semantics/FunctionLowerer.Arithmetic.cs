@@ -31,8 +31,11 @@ internal sealed partial class FunctionLowerer
 		if (value.Type == target)
 			return value;
 
-		if (!value.Type.CanConvertImplicitlyTo(target) && !(explicitCast && value.Type.IsInteger() && target.IsInteger()))
-			Fail(node, "HP2002", $"Cannot convert {value.Type.DisplayName()} to {target.DisplayName()} without a checked cast.");
+		if (!value.Type.CanConvertImplicitlyTo(target) &&
+		    !(explicitCast && value.Type.IsInteger() && target.IsInteger()))
+			Fail(node,
+				"HP2002",
+				$"Cannot convert {value.Type.DisplayName()} to {target.DisplayName()} without a checked cast.");
 
 		if (known.TryGetValue(value.Index, out var constant))
 			return EmitConstant(target, constant, node);
@@ -56,12 +59,16 @@ internal sealed partial class FunctionLowerer
 		}
 
 		var comparison = IntegerValue.IsComparison(op);
-		if (!left.Type.IsInteger() && !(left.Type == PrimitiveType.Bool && op is BinaryOperator.Equal or BinaryOperator.NotEqual))
+		if (!left.Type.IsInteger() &&
+		    !(left.Type == PrimitiveType.Bool && op is BinaryOperator.Equal or BinaryOperator.NotEqual))
 			Fail(node, "HP2002", "Operator requires compatible integer operands.");
 
 		var type = comparison ? PrimitiveType.Bool : left.Type;
-		if (op is BinaryOperator.Divide or BinaryOperator.Remainder && known.TryGetValue(right.Index, out var divisor) && divisor.IsZero)
+		if (op is BinaryOperator.Divide or BinaryOperator.Remainder &&
+		    known.TryGetValue(right.Index, out var divisor) &&
+		    divisor.IsZero)
 			Fail(node, "HP2010", "Division by zero in a compile-time expression.");
+
 		if (known.TryGetValue(left.Index, out var a) && known.TryGetValue(right.Index, out var b))
 		{
 			try

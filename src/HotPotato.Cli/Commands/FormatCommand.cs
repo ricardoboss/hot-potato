@@ -7,10 +7,20 @@ internal static class FormatCommand
 {
 	public static Command Create()
 	{
-		var file = new Argument<string>("file") { HelpName = "file", Description = "Source file", };
+		var file = new Argument<string>("file")
+		{
+			HelpName = "file",
+			Description = "Source file",
+		};
 		file.CompletionSources.Add(CompletionSources.SourcePaths);
-		var write = new Option<bool>("--write") { Description = "Write formatted source back to the file", };
-		var check = new Option<bool>("--check") { Description = "Fail unless source is already formatted", };
+		var write = new Option<bool>("--write")
+		{
+			Description = "Write formatted source back to the file",
+		};
+		var check = new Option<bool>("--check")
+		{
+			Description = "Fail unless source is already formatted",
+		};
 		var command = new Command("format", "Normalize source whitespace and indentation");
 		command.Arguments.Add(file);
 		command.Options.Add(write);
@@ -29,40 +39,41 @@ internal static class FormatCommand
 			}
 
 			var exitCode = 0;
-			var parseExit = InspectionCommand.Run(path, source =>
-			{
-				if (!source.Succeeded)
-					return;
-
-				if (SourceFormatter.Format(source) is not { } formatted)
+			var parseExit = InspectionCommand.Run(path,
+				source =>
 				{
-					CliFeedback.Error("Formatting would change source tokens; no changes made.");
-					exitCode = 1;
+					if (!source.Succeeded)
+						return;
 
-					return;
-				}
-
-				if (shouldCheck)
-				{
-					if (formatted != source.Source.Text)
+					if (SourceFormatter.Format(source) is not { } formatted)
 					{
-						CliFeedback.Error($"Needs formatting: {path}");
+						CliFeedback.Error("Formatting would change source tokens; no changes made.");
 						exitCode = 1;
+
+						return;
 					}
 
-					return;
-				}
+					if (shouldCheck)
+					{
+						if (formatted != source.Source.Text)
+						{
+							CliFeedback.Error($"Needs formatting: {path}");
+							exitCode = 1;
+						}
 
-				if (shouldWrite)
-				{
-					if (formatted != source.Source.Text)
-						File.WriteAllText(path, formatted);
+						return;
+					}
 
-					return;
-				}
+					if (shouldWrite)
+					{
+						if (formatted != source.Source.Text)
+							File.WriteAllText(path, formatted);
 
-				Console.Write(formatted);
-			});
+						return;
+					}
+
+					Console.Write(formatted);
+				});
 
 			return parseExit != 0 ? parseExit : exitCode;
 		});

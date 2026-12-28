@@ -18,9 +18,11 @@ internal static class IntegerValue
 
 	public static bool TryParse(string text, out BigInteger value)
 	{
-		var radix = text.StartsWith("0x", StringComparison.Ordinal) ? 16 : text.StartsWith("0b", StringComparison.Ordinal) ? 2 : 10;
+		var radix = text.StartsWith("0x", StringComparison.Ordinal) ? 16 :
+			text.StartsWith("0b", StringComparison.Ordinal) ? 2 : 10;
 		var digits = radix == 10 ? text.AsSpan() : text.AsSpan(2);
 		value = 0;
+
 		foreach (var ch in digits)
 		{
 			var digit = ch switch
@@ -30,6 +32,7 @@ internal static class IntegerValue
 				>= 'A' and <= 'F' => ch - 'A' + 10,
 				_ => -1,
 			};
+
 			if (digit < 0 || digit >= radix)
 				return false;
 
@@ -39,7 +42,8 @@ internal static class IntegerValue
 		return !digits.IsEmpty;
 	}
 
-	public static bool IsComparison(BinaryOperator op) => op is >= BinaryOperator.Equal and <= BinaryOperator.GreaterOrEqual;
+	public static bool IsComparison(BinaryOperator op) =>
+		op is >= BinaryOperator.Equal and <= BinaryOperator.GreaterOrEqual;
 
 	public static BigInteger Calculate(BinaryOperator op, BigInteger left, BigInteger right) => op switch
 	{

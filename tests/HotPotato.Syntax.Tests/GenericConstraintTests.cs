@@ -8,7 +8,8 @@ public sealed class GenericConstraintTests
 	[Test]
 	public void MultipleConstraintsAndValueParametersLowerSeparately()
 	{
-		const string source = "struct Buffer<T, N, U> where T: struct, defaultable, where N: const u32 where U: class { T[N] Data; }";
+		const string source =
+			"struct Buffer<T, N, U> where T: struct, defaultable, where N: const u32 where U: class { T[N] Data; }";
 		var parsed = new HotPotatoParserService().Parse(source);
 		Assert.That(parsed.Diagnostics, Is.Empty, string.Join(Environment.NewLine, parsed.Diagnostics));
 		var declaration = AstBuilder.Build(parsed)!.Children.Single();
@@ -22,9 +23,13 @@ public sealed class GenericConstraintTests
 	[Test]
 	public void FunctionConstraintFollowsSignature()
 	{
-		var result = new HotPotatoParserService().Parse("T F<T>(T value) where T: copyable, defaultable { return value; }");
+		var result =
+			new HotPotatoParserService().Parse("T F<T>(T value) where T: copyable, defaultable { return value; }");
 		Assert.That(result.Succeeded, Is.True);
-		Assert.That(AstBuilder.Build(result)!.Children.Single().Children.Single(node => node.Kind == AstKind.GenericConstraintClause).Value, Is.EqualTo("T"));
+		Assert.That(AstBuilder.Build(result)!.Children.Single()
+				.Children.Single(node => node.Kind == AstKind.GenericConstraintClause)
+				.Value,
+			Is.EqualTo("T"));
 	}
 
 	[TestCase("struct F<T: copyable> { }")]

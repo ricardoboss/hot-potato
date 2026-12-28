@@ -10,6 +10,20 @@ indent_size = 4
 tab_width = 4
 
 [*.cs]
+max_line_length = 120
+resharper_csharp_indent_raw_literal_string = do_not_change
+resharper_csharp_wrap_arguments_style = chop_if_long
+resharper_csharp_wrap_parameters_style = chop_if_long
+resharper_csharp_wrap_object_and_collection_initializer_style = chop_always
+resharper_csharp_max_initializer_elements_on_line = 1
+resharper_csharp_place_simple_initializer_on_single_line = false
+resharper_csharp_keep_existing_initializer_arrangement = false
+resharper_csharp_keep_existing_property_patterns_arrangement = false
+resharper_csharp_keep_existing_list_patterns_arrangement = false
+resharper_csharp_wrap_list_pattern = chop_if_long
+resharper_csharp_wrap_property_pattern = chop_if_long
+resharper_csharp_wrap_chained_method_calls = chop_if_long
+resharper_csharp_wrap_chained_binary_expressions = chop_if_long
 csharp_style_namespace_declarations = file_scoped:suggestion
 csharp_style_var_for_built_in_types = true:suggestion
 csharp_style_var_when_type_is_apparent = true:suggestion

@@ -15,7 +15,10 @@ internal static class DeviceCommand
 		command.Subcommands.Add(list);
 
 		var port = DeviceDiscovery.PortOption();
-		var yes = new Option<bool>("--yes") { Description = "Confirm replacing the selected device firmware", };
+		var yes = new Option<bool>("--yes")
+		{
+			Description = "Confirm replacing the selected device firmware",
+		};
 		var setup = new Command("setup", "Install the resident runtime on a device");
 		setup.Options.Add(port);
 		setup.Options.Add(yes);
@@ -31,7 +34,8 @@ internal static class DeviceCommand
 		{
 			return action();
 		}
-		catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException or JsonException)
+		catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
+			                                  or InvalidOperationException or JsonException)
 		{
 			CliFeedback.Error(exception.Message);
 
@@ -45,12 +49,16 @@ internal static class DeviceCommand
 		using var exclusive = DeviceSession.ReserveExclusive(port);
 		var tool = BundledTool.Find("hotpotato-flasher", "runtime/flasher/target/release");
 		var target = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "targets", "esp32"));
+
 		if (!Directory.Exists(target))
-			throw new IOException("The installed ESP32 runtime image was not found. Use an installed toolchain bundle.");
+			throw new IOException(
+				"The installed ESP32 runtime image was not found. Use an installed toolchain bundle.");
 
 		if (!yes)
 		{
-			if (Console.IsInputRedirected || !AnsiConsole.Confirm($"Replace firmware on {Markup.Escape(port)}? Back up any existing firmware first.", false))
+			if (Console.IsInputRedirected ||
+			    !AnsiConsole.Confirm($"Replace firmware on {Markup.Escape(port)}? Back up any existing firmware first.",
+				    false))
 				return 1;
 		}
 
@@ -62,10 +70,19 @@ internal static class DeviceCommand
 
 	private static int List()
 	{
-		var table = new Table().AddColumns("[bold]Port[/]", "[bold]VID[/]", "[bold]PID[/]", "[bold]USB device[/]", "[bold]ESP candidate[/]");
+		var table = new Table().AddColumns("[bold]Port[/]",
+			"[bold]VID[/]",
+			"[bold]PID[/]",
+			"[bold]USB device[/]",
+			"[bold]ESP candidate[/]");
+
 		foreach (var device in DeviceDiscovery.Discover())
 		{
-			table.AddRow($"[aqua]{Markup.Escape(device.Port)}[/]", $"{device.VendorId:X4}", $"{device.ProductId:X4}", Markup.Escape(device.Name), device.Recognized ? "[green]yes[/]" : "[grey]unknown[/]");
+			table.AddRow($"[aqua]{Markup.Escape(device.Port)}[/]",
+				$"{device.VendorId:X4}",
+				$"{device.ProductId:X4}",
+				Markup.Escape(device.Name),
+				device.Recognized ? "[green]yes[/]" : "[grey]unknown[/]");
 		}
 
 		AnsiConsole.Write(table);

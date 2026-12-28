@@ -13,7 +13,11 @@ internal sealed class DeviceSession : IDisposable
 	private readonly string pipeName;
 	private readonly bool trace;
 	private readonly Guid origin = Guid.NewGuid();
-	private readonly Channel<SessionRequest> queue = Channel.CreateUnbounded<SessionRequest>(new UnboundedChannelOptions { SingleReader = true, });
+	private readonly Channel<SessionRequest> queue =
+		Channel.CreateUnbounded<SessionRequest>(new UnboundedChannelOptions
+		{
+			SingleReader = true,
+		});
 	private readonly CancellationTokenSource stop = new();
 	private NamedPipeServerStream? server;
 	private SerialDeployment? serial;
@@ -31,12 +35,15 @@ internal sealed class DeviceSession : IDisposable
 		pipeName = PipeName(port);
 		_ = TryOwn();
 		if (watch)
-			subscription = DeviceNotifications.Subscribe(pipeName + ".events", origin, notice =>
-			{
-				CliFeedback.Trace("←", notice.Message, "yellow");
-				if (notice.Disconnected)
-					onDisconnect?.Invoke();
-			}, stop.Token);
+			subscription = DeviceNotifications.Subscribe(pipeName + ".events",
+				origin,
+				notice =>
+				{
+					CliFeedback.Trace("←", notice.Message, "yellow");
+					if (notice.Disconnected)
+						onDisconnect?.Invoke();
+				},
+				stop.Token);
 	}
 
 	public static NamedPipeServerStream ReserveExclusive(string port)
@@ -47,7 +54,8 @@ internal sealed class DeviceSession : IDisposable
 		}
 		catch (IOException exception)
 		{
-			throw new IOException($"Device {port} is already in use. Stop the active Hot Potato session before setup.", exception);
+			throw new IOException($"Device {port} is already in use. Stop the active Hot Potato session before setup.",
+				exception);
 		}
 	}
 
@@ -58,12 +66,18 @@ internal sealed class DeviceSession : IDisposable
 	private string Execute(byte operation, byte[] payload)
 	{
 		var timeout = Stopwatch.StartNew();
+
 		while (serial is null)
 		{
-			using var client = new NamedPipeClientStream(".", pipeName + ".requests", PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+			using var client = new NamedPipeClientStream(".",
+				pipeName + ".requests",
+				PipeDirection.InOut,
+				PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+
 			try
 			{
 				client.Connect(100);
+
 				if (DeviceSessionWire.WaitReady(client))
 					return DeviceSessionWire.Call(client, operation, payload, trace, origin);
 			}
@@ -85,6 +99,7 @@ internal sealed class DeviceSession : IDisposable
 	private bool TryOwn()
 	{
 		NamedPipeServerStream reservation;
+
 		try
 		{
 			reservation = Reserve(pipeName);
@@ -108,6 +123,7 @@ internal sealed class DeviceSession : IDisposable
 		catch
 		{
 			reservation.Dispose();
+
 			throw;
 		}
 	}
@@ -115,11 +131,17 @@ internal sealed class DeviceSession : IDisposable
 	private async Task Listen()
 	{
 		var sessions = new List<Task>();
+
 		try
 		{
 			while (!stop.IsCancellationRequested)
 			{
-				var pipe = new NamedPipeServerStream(pipeName + ".requests", PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+				var pipe = new NamedPipeServerStream(pipeName + ".requests",
+					PipeDirection.InOut,
+					NamedPipeServerStream.MaxAllowedServerInstances,
+					PipeTransmissionMode.Byte,
+					PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+
 				try
 				{
 					await pipe.WaitForConnectionAsync(stop.Token);
@@ -127,6 +149,7 @@ internal sealed class DeviceSession : IDisposable
 				catch
 				{
 					await pipe.DisposeAsync();
+
 					throw;
 				}
 
@@ -157,12 +180,16 @@ internal sealed class DeviceSession : IDisposable
 		}
 	}
 
-	private Task<string> ExecuteOwned(Guid sender, byte operation, byte[] payload, Action<string, string, string, long?>? emit)
+	private Task<string> ExecuteOwned(Guid sender,
+		byte operation,
+		byte[] payload,
+		Action<string, string, string, long?>? emit)
 	{
 		if (disconnected)
 			throw new IOException($"Device {port} disconnected.");
 
 		var completion = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+
 		if (!queue.Writer.TryWrite(new(sender, operation, payload, emit, completion)))
 			throw new IOException("Device connection is closed.");
 
@@ -186,7 +213,11 @@ internal sealed class DeviceSession : IDisposable
 
 				var result = request.Operation switch
 				{
-					1 or 3 => serial.Upload(request.Payload, request.Operation == 3, request.Trace, hash => notifications?.Publish($"ApplicationChanged: {ProtocolTrace.Fingerprint(hash)}", request.Origin)),
+					1 or 3 => serial.Upload(request.Payload,
+						request.Operation == 3,
+						request.Trace,
+						hash => notifications?.Publish($"ApplicationChanged: {ProtocolTrace.Fingerprint(hash)}",
+							request.Origin)),
 					2 => serial.Request(2, request.Payload, request.Trace),
 					_ => throw new IOException("Unknown session operation."),
 				};
@@ -202,11 +233,14 @@ internal sealed class DeviceSession : IDisposable
 	private async Task MonitorPort()
 	{
 		using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+
 		try
 		{
 			while (await timer.WaitForNextTickAsync(stop.Token))
 			{
-				if (SerialPort.GetPortNames().Contains(port, OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal))
+				if (SerialPort.GetPortNames()
+				    .Contains(port,
+					    OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal))
 					continue;
 
 				disconnected = true;
@@ -232,11 +266,16 @@ internal sealed class DeviceSession : IDisposable
 	}
 
 	private static NamedPipeServerStream Reserve(string name) =>
-		new(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+		new(name,
+			PipeDirection.InOut,
+			1,
+			PipeTransmissionMode.Byte,
+			PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
 
 	public void Dispose()
 	{
 		stop.Cancel();
+
 		try
 		{
 			listener?.GetAwaiter().GetResult();

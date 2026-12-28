@@ -17,7 +17,7 @@ public sealed class BytecodeTests
 		var image = BytecodeEmitter.Emit(program);
 		Assert.That(image.Bytes, Is.EqualTo(BytecodeEmitter.Emit(program).Bytes));
 		using var reader = new BinaryReader(new MemoryStream(image.Bytes), Encoding.UTF8);
-		Assert.That(reader.ReadBytes(4), Is.EqualTo((byte[])[.."HPBC"u8]));
+		Assert.That(reader.ReadBytes(4), Is.EqualTo((byte[])[.. "HPBC"u8]));
 		Assert.That(reader.ReadUInt16(), Is.EqualTo(BytecodeFormat.Version));
 		Assert.That(reader.ReadUInt16(), Is.EqualTo(1));
 		Assert.That(Encoding.UTF8.GetString(reader.ReadBytes(reader.ReadUInt16())), Is.EqualTo("Fibonacci"));
@@ -37,30 +37,36 @@ public sealed class BytecodeTests
 		{
 			boundaries.Add(instructions.BaseStream.Position);
 			var op = (Opcode)instructions.ReadByte();
+
 			switch (op)
 			{
 				case Opcode.PushConstant:
 					_ = instructions.ReadByte();
 					_ = instructions.ReadUInt64();
+
 					break;
 				case Opcode.LoadLocal:
 				case Opcode.StoreLocal:
 					Assert.That(instructions.ReadUInt16(), Is.LessThan(slotCount));
+
 					break;
 				case Opcode.Convert:
 				case Opcode.Binary:
 				case Opcode.Call:
 					_ = instructions.ReadUInt16();
+
 					break;
 				case Opcode.Jump:
 				case Opcode.BranchFalse:
 					jumps.Add(instructions.ReadUInt32());
+
 					break;
 				case Opcode.Return:
 				case Opcode.ReturnVoid:
 					break;
 				default:
 					Assert.Fail($"Invalid opcode {op}");
+
 					break;
 			}
 		}
@@ -68,6 +74,8 @@ public sealed class BytecodeTests
 		Assert.That(jumps, Is.Not.Empty);
 		Assert.That(jumps.All(target => boundaries.Contains(target)), Is.True);
 		Assert.That(image.SourceMap, Is.Not.Empty);
-		Assert.That(image.SourceMap.All(location => location.FunctionIndex == 0 && boundaries.Contains(location.Offset)), Is.True);
+		Assert.That(
+			image.SourceMap.All(location => location.FunctionIndex == 0 && boundaries.Contains(location.Offset)),
+			Is.True);
 	}
 }

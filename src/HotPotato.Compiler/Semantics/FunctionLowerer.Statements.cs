@@ -18,35 +18,45 @@ internal sealed partial class FunctionLowerer
 				foreach (var child in node.Children)
 					LowerStatement(child);
 				LeaveScope();
+
 				break;
 			case AstKind.Variable:
 				LowerVariable(node);
+
 				break;
 			case AstKind.Assignment:
 				LowerAssignment(node);
+
 				break;
 			case AstKind.Increment:
 				LowerIncrement(node);
+
 				break;
 			case AstKind.ExpressionStatement:
 				LowerStatement(node.Children.Single());
+
 				break;
 			case AstKind.Call:
 				var result = LowerCall(node);
 				if (result is not null)
 					Fail(node, "HP2008", "A non-void result must be used or explicitly discarded.");
+
 				break;
 			case AstKind.Return:
 				LowerReturn(node);
+
 				break;
 			case AstKind.If:
 				LowerIf(node);
+
 				break;
 			case AstKind.For:
 				LowerFor(node);
+
 				break;
 			default:
 				Unsupported(node, $"Statement '{node.Kind.DisplayName()}'");
+
 				break;
 		}
 	}
@@ -70,7 +80,8 @@ internal sealed partial class FunctionLowerer
 			value = Convert(value, target, initializer);
 
 		var local = NewSlot(value.Type, node.Value);
-		Declare(new(local, node, node.Children.Any(child => child.Kind == AstKind.Modifier && child.Value == "const")), node);
+		Declare(new(local, node, node.Children.Any(child => child is { Kind: AstKind.Modifier, Value: "const", })),
+			node);
 		Emit(new IrInstruction.Copy(local, value, node.Span));
 	}
 
@@ -78,6 +89,7 @@ internal sealed partial class FunctionLowerer
 	{
 		var left = node.Children[0];
 		var right = node.Children[1];
+
 		if (left.Kind == AstKind.Discard && node.Value == "=")
 		{
 			_ = LowerExpression(right);
@@ -106,6 +118,7 @@ internal sealed partial class FunctionLowerer
 	private void LowerIncrement(AstNode node)
 	{
 		var target = node.Children.Single();
+
 		if (target.Kind == AstKind.Identifier && Find(target.Value) is null && FindField(target.Value) is { } field)
 		{
 			if (!field.Field.Type.IsInteger())
@@ -113,7 +126,11 @@ internal sealed partial class FunctionLowerer
 			var original = LowerIdentifier(target);
 			var delta = EmitConstant(field.Field.Type, 1, node);
 			var updated = NewSlot(field.Field.Type);
-			Emit(new IrInstruction.Binary(updated, node.Value == "++" ? BinaryOperator.Add : BinaryOperator.Subtract, original, delta, node.Span));
+			Emit(new IrInstruction.Binary(updated,
+				node.Value == "++" ? BinaryOperator.Add : BinaryOperator.Subtract,
+				original,
+				delta,
+				node.Span));
 			Emit(new IrInstruction.StoreField(field.Field, updated, node.Span));
 
 			return;
@@ -168,7 +185,9 @@ internal sealed partial class FunctionLowerer
 
 	private void LowerIf(AstNode node)
 	{
-		var condition = Convert(LowerExpression(node.Children[0], PrimitiveType.Bool), PrimitiveType.Bool, node.Children[0]);
+		var condition = Convert(LowerExpression(node.Children[0], PrimitiveType.Bool),
+			PrimitiveType.Bool,
+			node.Children[0]);
 		var whenTrue = NewBlock();
 		var whenFalse = NewBlock();
 		Terminate(new IrTerminator.Branch(condition, whenTrue.Id, whenFalse.Id, node.Span));

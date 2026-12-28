@@ -32,5 +32,8 @@ public sealed class AstTests
 		Assert.That(AstBuilder.Build(new HotPotatoParserService().Parse("i32 F() { return ;")), Is.Null);
 
 	private static IEnumerable<AstNode> Descendants(AstNode node) =>
-		new[] { node, }.Concat(node.Children.SelectMany(Descendants));
+		new[]
+		{
+			node,
+		}.Concat(node.Children.SelectMany(Descendants));
 }

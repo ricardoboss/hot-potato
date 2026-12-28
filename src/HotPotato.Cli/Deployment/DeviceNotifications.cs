@@ -31,6 +31,7 @@ internal sealed class DeviceNotifications : IDisposable
 	public async Task PublishDisconnect(string message)
 	{
 		var pending = new List<Task>();
+
 		foreach (var queue in subscribers.Values)
 		{
 			var sent = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -52,11 +53,17 @@ internal sealed class DeviceNotifications : IDisposable
 	private async Task Listen()
 	{
 		var sessions = new List<Task>();
+
 		try
 		{
 			while (!stop.IsCancellationRequested)
 			{
-				var pipe = new NamedPipeServerStream(name, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+				var pipe = new NamedPipeServerStream(name,
+					PipeDirection.InOut,
+					NamedPipeServerStream.MaxAllowedServerInstances,
+					PipeTransmissionMode.Byte,
+					PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+
 				try
 				{
 					await pipe.WaitForConnectionAsync(stop.Token);
@@ -64,6 +71,7 @@ internal sealed class DeviceNotifications : IDisposable
 				catch
 				{
 					await pipe.DisposeAsync();
+
 					throw;
 				}
 
@@ -87,9 +95,11 @@ internal sealed class DeviceNotifications : IDisposable
 			var id = Guid.Empty;
 			var queue = Channel.CreateBounded<DeviceNotice>(32);
 			using var disconnected = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
+
 			try
 			{
 				var bytes = new byte[16];
+
 				using (var handshake = CancellationTokenSource.CreateLinkedTokenSource(stop.Token))
 				{
 					handshake.CancelAfter(TimeSpan.FromSeconds(5));
@@ -97,11 +107,17 @@ internal sealed class DeviceNotifications : IDisposable
 				}
 
 				id = new(bytes);
+
 				if (!subscribers.TryAdd(id, queue))
 					return;
 
-				await pipe.WriteAsync(new byte[] { 0, }, disconnected.Token);
+				await pipe.WriteAsync(new byte[]
+					{
+						0,
+					},
+					disconnected.Token);
 				var monitor = MonitorDisconnect(pipe, disconnected);
+
 				try
 				{
 					await foreach (var message in queue.Reader.ReadAllAsync(disconnected.Token))
@@ -122,7 +138,8 @@ internal sealed class DeviceNotifications : IDisposable
 					await monitor;
 				}
 			}
-			catch (Exception exception) when (exception is IOException or OperationCanceledException or ObjectDisposedException)
+			catch (Exception exception) when (exception is IOException or OperationCanceledException
+				                                  or ObjectDisposedException)
 			{
 			}
 			finally
@@ -139,7 +156,8 @@ internal sealed class DeviceNotifications : IDisposable
 		{
 			_ = await pipe.ReadAsync(new byte[1], disconnected.Token);
 		}
-		catch (Exception exception) when (exception is IOException or OperationCanceledException or ObjectDisposedException)
+		catch (Exception exception) when (exception is IOException or OperationCanceledException
+			                                  or ObjectDisposedException)
 		{
 		}
 		finally
@@ -148,22 +166,32 @@ internal sealed class DeviceNotifications : IDisposable
 		}
 	}
 
-	public static async Task Subscribe(string name, Guid id, Action<DeviceNotice> receive, CancellationToken stop, Action? ready = null)
+	public static async Task Subscribe(string name,
+		Guid id,
+		Action<DeviceNotice> receive,
+		CancellationToken stop,
+		Action? ready = null)
 	{
 		while (!stop.IsCancellationRequested)
 		{
-			await using var client = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+			await using var client = new NamedPipeClientStream(".",
+				name,
+				PipeDirection.InOut,
+				PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+
 			try
 			{
 				await client.ConnectAsync(250, stop);
 				await client.WriteAsync(id.ToByteArray(), stop);
 				await client.ReadExactlyAsync(new byte[1], stop);
 				ready?.Invoke();
+
 				while (!stop.IsCancellationRequested)
 				{
 					var header = new byte[5];
 					await client.ReadExactlyAsync(header, stop);
 					var length = BinaryPrimitives.ReadInt32LittleEndian(header.AsSpan(1));
+
 					if (length is < 0 or > 65536)
 						throw new IOException("Invalid notification size.");
 
@@ -172,7 +200,8 @@ internal sealed class DeviceNotifications : IDisposable
 					receive(new(Encoding.UTF8.GetString(payload), header[0] != 0));
 				}
 			}
-			catch (Exception exception) when (exception is IOException or TimeoutException or OperationCanceledException)
+			catch (Exception exception) when
+				(exception is IOException or TimeoutException or OperationCanceledException)
 			{
 			}
 		}

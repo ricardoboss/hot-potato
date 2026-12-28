@@ -11,13 +11,14 @@ public static partial class AstBuilder
 	{
 		SyntaxRuleKind.CompilationUnit => Children(node, AstKind.Program),
 		SyntaxRuleKind.TopLevelDeclaration or SyntaxRuleKind.MemberDeclaration => Declaration(node),
-		SyntaxRuleKind.TypeDeclaration => Declared(node, FirstTokenKind(node) switch
-		{
-			SyntaxTokenKind.KeywordClass => AstKind.Class,
-			SyntaxTokenKind.KeywordStruct => AstKind.Struct,
-			SyntaxTokenKind.KeywordEnum => AstKind.Enum,
-			_ => throw new InvalidOperationException("Unknown type declaration."),
-		}),
+		SyntaxRuleKind.TypeDeclaration => Declared(node,
+			FirstTokenKind(node) switch
+			{
+				SyntaxTokenKind.KeywordClass => AstKind.Class,
+				SyntaxTokenKind.KeywordStruct => AstKind.Struct,
+				SyntaxTokenKind.KeywordEnum => AstKind.Enum,
+				_ => throw new InvalidOperationException("Unknown type declaration."),
+			}),
 		SyntaxRuleKind.FunctionDeclaration => Declared(node, AstKind.Function),
 		SyntaxRuleKind.ConstructorDeclaration => Declared(node, AstKind.Constructor),
 		SyntaxRuleKind.ConstantDeclaration => Declared(node, AstKind.Constant),
@@ -56,32 +57,48 @@ public static partial class AstBuilder
 		SyntaxRuleKind.Statement => Statement(node),
 		SyntaxRuleKind.Block => Children(node, AstKind.Block),
 		SyntaxRuleKind.SimpleStatement or SyntaxRuleKind.Expression => Lower(Rules(node).Single()),
-		SyntaxRuleKind.GenericArgument => Rules(node).SingleOrDefault() is { } argument ? Lower(argument) : Make(node, AstKind.Literal, FirstToken(node)),
+		SyntaxRuleKind.GenericArgument => Rules(node).SingleOrDefault() is { } argument
+			? Lower(argument)
+			: Make(node, AstKind.Literal, FirstToken(node)),
 		SyntaxRuleKind.AssignmentStatement => Assignment(node),
 		SyntaxRuleKind.IncrementStatement => Make(node, AstKind.Increment, FirstToken(node), Rules(node).Select(Lower)),
 		SyntaxRuleKind.ConditionalExpression => Conditional(node),
-		SyntaxRuleKind.LogicalOrExpression or SyntaxRuleKind.LogicalAndExpression or SyntaxRuleKind.BitwiseOrExpression or SyntaxRuleKind.BitwiseXorExpression or SyntaxRuleKind.BitwiseAndExpression or
-		SyntaxRuleKind.EqualityExpression or SyntaxRuleKind.ComparisonExpression or SyntaxRuleKind.ShiftExpression or SyntaxRuleKind.AdditiveExpression or SyntaxRuleKind.MultiplicativeExpression => Binary(node),
+		SyntaxRuleKind.LogicalOrExpression or SyntaxRuleKind.LogicalAndExpression or SyntaxRuleKind.BitwiseOrExpression
+			or SyntaxRuleKind.BitwiseXorExpression or SyntaxRuleKind.BitwiseAndExpression or
+			SyntaxRuleKind.EqualityExpression or SyntaxRuleKind.ComparisonExpression or SyntaxRuleKind.ShiftExpression
+			or SyntaxRuleKind.AdditiveExpression or SyntaxRuleKind.MultiplicativeExpression => Binary(node),
 		SyntaxRuleKind.UnaryExpression => Unary(node),
 		SyntaxRuleKind.PostfixExpression => Postfix(node),
 		SyntaxRuleKind.PrimaryExpression => Primary(node),
-		SyntaxRuleKind.TypedNumericLiteral => Make(node, AstKind.Literal, TokenText(node, SyntaxTokenKind.Number), Rules(node).Select(Lower)),
+		SyntaxRuleKind.TypedNumericLiteral => Make(node,
+			AstKind.Literal,
+			TokenText(node, SyntaxTokenKind.Number),
+			Rules(node).Select(Lower)),
 		SyntaxRuleKind.LambdaExpression => Children(node, AstKind.Lambda),
 		SyntaxRuleKind.MatchExpression => Children(node, AstKind.Match),
 		SyntaxRuleKind.MatchArm => MatchArm(node),
 		SyntaxRuleKind.Pattern => Pattern(node),
-		SyntaxRuleKind.Argument => Make(node, AstKind.Argument, TokenText(node, SyntaxTokenKind.Identifier), Rules(node).Select(Lower)),
-		SyntaxRuleKind.Initializer => Make(node, AstKind.Initializer, TokenText(node, SyntaxTokenKind.Identifier), Rules(node).Select(Lower)),
+		SyntaxRuleKind.Argument => Make(node,
+			AstKind.Argument,
+			TokenText(node, SyntaxTokenKind.Identifier),
+			Rules(node).Select(Lower)),
+		SyntaxRuleKind.Initializer => Make(node,
+			AstKind.Initializer,
+			TokenText(node, SyntaxTokenKind.Identifier),
+			Rules(node).Select(Lower)),
 		SyntaxRuleKind.AttributeList => Children(node, AstKind.Attributes),
 		_ when node.Token is not null => Make(node, AstKind.Token, node.Token.Text),
 		_ => throw new InvalidOperationException($"No AST lowering for {node.RuleKind}"),
 	};
 
-	private static IEnumerable<SyntaxNode> Rules(SyntaxNode node) => node.Children.Where(child => child.RuleKind is not null);
+	private static IEnumerable<SyntaxNode> Rules(SyntaxNode node) =>
+		node.Children.Where(child => child.RuleKind is not null);
 
-	private static IEnumerable<SyntaxNode> Tokens(SyntaxNode node) => node.Children.Where(child => child.Token is not null);
+	private static IEnumerable<SyntaxNode> Tokens(SyntaxNode node) =>
+		node.Children.Where(child => child.Token is not null);
 
-	private static string? TokenText(SyntaxNode node, SyntaxTokenKind kind) => Tokens(node).FirstOrDefault(token => token.Token?.Kind == kind)?.Token?.Text;
+	private static string? TokenText(SyntaxNode node, SyntaxTokenKind kind) =>
+		Tokens(node).FirstOrDefault(token => token.Token?.Kind == kind)?.Token?.Text;
 
 	private static string? FirstToken(SyntaxNode node) => Tokens(node).FirstOrDefault()?.Token?.Text;
 
@@ -91,7 +108,8 @@ public static partial class AstBuilder
 
 	private static bool Has(SyntaxNode node, string text) => Tokens(node).Any(token => token.Token?.Text == text);
 
-	private static bool Has(SyntaxNode node, SyntaxTokenKind kind) => Tokens(node).Any(token => token.Token?.Kind == kind);
+	private static bool Has(SyntaxNode node, SyntaxTokenKind kind) =>
+		Tokens(node).Any(token => token.Token?.Kind == kind);
 
 	private static SourceSpan Cover(SourceSpan start, SourceSpan end) =>
 		start with
@@ -99,8 +117,12 @@ public static partial class AstBuilder
 			Length = end.Start + end.Length - start.Start,
 		};
 
-	private static AstNode Children(SyntaxNode node, AstKind kind) => Make(node, kind, children: Rules(node).Select(Lower));
+	private static AstNode Children(SyntaxNode node, AstKind kind) =>
+		Make(node, kind, children: Rules(node).Select(Lower));
 
-	private static AstNode Make(SyntaxNode source, AstKind kind, string? value = null, IEnumerable<AstNode>? children = null) =>
+	private static AstNode Make(SyntaxNode source,
+		AstKind kind,
+		string? value = null,
+		IEnumerable<AstNode>? children = null) =>
 		new(kind, source.Span, value, children is null ? [] : [.. children]);
 }

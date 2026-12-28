@@ -23,31 +23,49 @@ public sealed partial class ProjectManifest
 	}
 
 	public string File { get; }
+
 	public string Directory => Path.GetDirectoryName(File)!;
+
 	public string Name => document.Project!.Name!;
+
 	public string Version => document.Project!.Version!;
+
 	public string Sdk => document.Project!.Sdk!;
+
 	internal SemVersionRange SdkRange { get; }
+
 	public string Namespace => document.Project!.Namespace!;
+
 	public bool IsApplication => document.Project!.Type == "application";
+
 	public string SourceRoot => ResolveInside(Directory, document.Sources?.Root ?? "src");
+
 	internal IReadOnlyDictionary<string, DependencySpec> Dependencies => document.Dependencies;
 
-	public static bool IsProjectInput(string path) => System.IO.Directory.Exists(path) || Path.GetFileName(path).Equals(FileName, StringComparison.OrdinalIgnoreCase);
+	public static bool IsProjectInput(string path) => System.IO.Directory.Exists(path) ||
+	                                                  Path.GetFileName(path)
+		                                                  .Equals(FileName, StringComparison.OrdinalIgnoreCase);
 
 	public static ProjectManifest Load(string path)
 	{
 		var file = Path.GetFullPath(System.IO.Directory.Exists(path) ? Path.Combine(path, FileName) : path);
+
 		if (!System.IO.File.Exists(file))
 			throw new ProjectException($"Project manifest not found: {file}");
 
 		var data = Read(file);
 		var project = data.Project;
-		if (project is null || string.IsNullOrWhiteSpace(project.Name) || !PackageName().IsMatch(project.Name) ||
-			string.IsNullOrWhiteSpace(project.Version) || !SemVersion.TryParse(project.Version, SemVersionStyles.Strict, out _) ||
-			project.Type is not ("application" or "library") || string.IsNullOrWhiteSpace(project.Namespace) ||
-			!project.Namespace.Split('.').All(segment => Identifier().IsMatch(segment)))
-			throw new ProjectException($"{file}: expected [project] name, semantic version, type (application or library), and namespace.");
+
+		if (project is null ||
+		    string.IsNullOrWhiteSpace(project.Name) ||
+		    !PackageName().IsMatch(project.Name) ||
+		    string.IsNullOrWhiteSpace(project.Version) ||
+		    !SemVersion.TryParse(project.Version, SemVersionStyles.Strict, out _) ||
+		    project.Type is not ("application" or "library") ||
+		    string.IsNullOrWhiteSpace(project.Namespace) ||
+		    !project.Namespace.Split('.').All(segment => Identifier().IsMatch(segment)))
+			throw new ProjectException(
+				$"{file}: expected [project] name, semantic version, type (application or library), and namespace.");
 
 		if (string.IsNullOrWhiteSpace(project.Sdk) || !SemVersionRange.TryParse(project.Sdk, out var sdkRange))
 			throw new ProjectException($"{file}: [project].sdk must be a valid semantic version range.");
@@ -67,9 +85,11 @@ public sealed partial class ProjectManifest
 			return new Dictionary<string, DependencySpec>(StringComparer.Ordinal);
 
 		var overrides = Read(file).Dependencies;
+
 		foreach (var (name, spec) in overrides)
 		{
 			ValidateDependency(file, name, spec);
+
 			if (spec.Path is null)
 				throw new ProjectException($"{file}: override '{name}' must use a local path.");
 		}
@@ -81,8 +101,9 @@ public sealed partial class ProjectManifest
 	{
 		try
 		{
-			return TomlSerializer.Deserialize(System.IO.File.ReadAllText(file), ProjectTomlContext.Default.ManifestDocument)
-				?? throw new ProjectException($"{file}: empty manifest.");
+			return TomlSerializer.Deserialize(System.IO.File.ReadAllText(file),
+				       ProjectTomlContext.Default.ManifestDocument) ??
+			       throw new ProjectException($"{file}: empty manifest.");
 		}
 		catch (TomlException exception)
 		{
@@ -92,16 +113,35 @@ public sealed partial class ProjectManifest
 
 	private static void ValidateDependency(string file, string name, DependencySpec spec)
 	{
-		if (!PackageName().IsMatch(name) || (spec.Path is null) == (spec.Git is null) ||
-			spec.Path is not null && (string.IsNullOrWhiteSpace(spec.Path) || spec.Branch is not null || spec.Tag is not null || spec.Rev is not null || spec.Subdir is not null) ||
-			spec.Git is not null && (string.IsNullOrWhiteSpace(spec.Git) || new[] { spec.Branch, spec.Tag, spec.Rev }.Count(value => value is not null) > 1 ||
-				new[] { spec.Branch, spec.Tag, spec.Rev }.Any(value => value is not null && (value.Length == 0 || value.StartsWith('-') || value.Any(char.IsWhiteSpace)))))
-			throw new ProjectException($"{file}: invalid dependency '{name}'. Specify a path or Git repository, with at most one Git reference.");
+		if (!PackageName().IsMatch(name) ||
+		    (spec.Path is null) == (spec.Git is null) ||
+		    spec.Path is not null &&
+		    (string.IsNullOrWhiteSpace(spec.Path) ||
+		     spec.Branch is not null ||
+		     spec.Tag is not null ||
+		     spec.Rev is not null ||
+		     spec.Subdir is not null) ||
+		    spec.Git is not null &&
+		    (string.IsNullOrWhiteSpace(spec.Git) ||
+		     new[]
+		     {
+			     spec.Branch, spec.Tag, spec.Rev
+		     }.Count(value => value is not null) >
+		     1 ||
+		     new[]
+		     {
+			     spec.Branch, spec.Tag, spec.Rev
+		     }.Any(value =>
+			     value is not null && (value.Length == 0 || value.StartsWith('-') || value.Any(char.IsWhiteSpace)))))
+			throw new ProjectException(
+				$"{file}: invalid dependency '{name}'. " +
+				"Specify a path or Git repository, with at most one Git reference.");
 	}
 
 	public IReadOnlyList<ProjectSource> ReadSources(IReadOnlySet<string> dependencies)
 	{
 		var root = SourceRoot;
+
 		if (!System.IO.Directory.Exists(root))
 			throw new ProjectException($"Source directory not found: {root}");
 
@@ -112,12 +152,16 @@ public sealed partial class ProjectManifest
 		foreach (var exclude in settings.Exclude)
 			matcher.AddExclude(exclude);
 
-		var paths = matcher.GetResultsInFullPath(root).Where(path => Path.GetExtension(path) == ".hp").Order(StringComparer.Ordinal);
+		var paths = matcher.GetResultsInFullPath(root)
+			.Where(path => Path.GetExtension(path) == ".hp")
+			.Order(StringComparer.Ordinal);
 		var sources = new List<ProjectSource>();
+
 		foreach (var path in paths)
 		{
 			var relative = Path.GetRelativePath(root, path).Replace('\\', '/');
 			var segments = relative.Split('/')[..^1];
+
 			if (!segments.All(segment => Identifier().IsMatch(segment)))
 				throw new ProjectException($"{path}: source directory names must be valid namespace identifiers.");
 
@@ -132,7 +176,10 @@ public sealed partial class ProjectManifest
 	{
 		var full = Path.GetFullPath(relative, root);
 		var fromRoot = Path.GetRelativePath(root, full);
-		if (Path.IsPathRooted(fromRoot) || fromRoot == ".." || fromRoot.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+
+		if (Path.IsPathRooted(fromRoot) ||
+		    fromRoot == ".." ||
+		    fromRoot.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
 			throw new ProjectException($"Path must remain within {root}: {relative}");
 
 		return full;

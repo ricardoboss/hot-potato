@@ -12,6 +12,7 @@ internal static class ExampleFixtures
 		foreach (var relativePath in paths)
 		{
 			var fullPath = Path.Combine(root, relativePath);
+
 			yield return new TestCaseData(fullPath)
 				.SetName($"{testName}({relativePath.Replace(Path.DirectorySeparatorChar, '/')})");
 		}

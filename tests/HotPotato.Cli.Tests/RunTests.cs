@@ -8,6 +8,7 @@ public sealed class RunTests
 	public async Task InvalidSourceReportsCompilerErrorBeforeStartingVm()
 	{
 		var source = Path.GetTempFileName();
+
 		try
 		{
 			await File.WriteAllTextAsync(source, "public u32 Answer() { return 42 }");

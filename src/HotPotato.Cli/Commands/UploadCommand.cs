@@ -10,17 +10,32 @@ internal static class UploadCommand
 {
 	public static Command Create()
 	{
-		var file = new Argument<string>("file") { HelpName = "file", Description = "Source, bytecode file or project", Arity = ArgumentArity.ZeroOrOne, DefaultValueFactory = _ => ".", };
+		var file = new Argument<string>("file")
+		{
+			HelpName = "file",
+			Description = "Source, bytecode file or project",
+			Arity = ArgumentArity.ZeroOrOne,
+			DefaultValueFactory = _ => ".",
+		};
 		file.CompletionSources.Add(CompletionSources.ProgramPaths);
 		var port = DeviceDiscovery.PortOption();
-		var full = new Option<bool>("--full") { Description = "Send the complete image", };
-		var trace = new Option<bool>("--trace-protocol") { Description = "Print decoded protocol requests and responses", };
+		var full = new Option<bool>("--full")
+		{
+			Description = "Send the complete image",
+		};
+		var trace = new Option<bool>("--trace-protocol")
+		{
+			Description = "Print decoded protocol requests and responses",
+		};
 		var command = new Command("upload", "Validate and replace the device application in RAM");
 		command.Arguments.Add(file);
 		command.Options.Add(port);
 		command.Options.Add(trace);
 		command.Options.Add(full);
-		command.SetAction(result => Upload(result.GetValue(file)!, result.GetValue(port), result.GetValue(trace), result.GetValue(full)));
+		command.SetAction(result => Upload(result.GetValue(file)!,
+			result.GetValue(port),
+			result.GetValue(trace),
+			result.GetValue(full)));
 
 		return command;
 	}
@@ -36,9 +51,15 @@ internal static class UploadCommand
 				return 0;
 			}
 
-			return InspectionCommand.RunProgram(file, program => Send(DeviceDiscovery.SelectPort(requestedPort), BytecodeEmitter.Emit(program).Bytes, trace, full));
+			return InspectionCommand.RunProgram(file,
+				program => Send(DeviceDiscovery.SelectPort(requestedPort),
+					BytecodeEmitter.Emit(program).Bytes,
+					trace,
+					full));
 		}
-		catch (Exception exception) when (exception is ProjectException or IOException or UnauthorizedAccessException or TimeoutException or InvalidOperationException or ArgumentException or JsonException)
+		catch (Exception exception) when (exception is ProjectException or IOException or UnauthorizedAccessException
+			                                  or TimeoutException or InvalidOperationException or ArgumentException
+			                                  or JsonException)
 		{
 			CliFeedback.Error(exception.Message);
 

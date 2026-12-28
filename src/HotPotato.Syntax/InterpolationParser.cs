@@ -85,7 +85,9 @@ internal static class InterpolationParser
 		void AddText(int start, int end)
 		{
 			if (start < end)
-				parts.Add(new Part(AstKind.InterpolationText, token.Text.Substring(2 + start, end - start), Span(start, end - start)));
+				parts.Add(new Part(AstKind.InterpolationText,
+					token.Text.Substring(2 + start, end - start),
+					Span(start, end - start)));
 		}
 
 		SourceSpan Span(int start, int length) =>
@@ -103,6 +105,8 @@ internal static class InterpolationParser
 		lexer.RemoveErrorListeners();
 		var token = lexer.NextToken();
 
-		return token.Type == HotPotatoLexer.Identifier && token.Text == name && lexer.NextToken().Type == TokenConstants.EOF;
+		return token.Type == HotPotatoLexer.Identifier &&
+		       token.Text == name &&
+		       lexer.NextToken().Type == TokenConstants.EOF;
 	}
 }

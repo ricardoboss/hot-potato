@@ -67,8 +67,14 @@ public sealed partial class Editor
 			var keywords = Enumerable.Range(1, (int)SyntaxTokenKind.Whitespace)
 				.Select(HotPotatoLexer.DefaultVocabulary.GetLiteralName)
 				.Where(name => name is { Length: > 2 } && char.IsLetter(name[1]))
-				.Select(name => name![1..^1]).ToArray();
-			monacoActive = await editorModule.InvokeAsync<bool>("create", editorHost, editorReference, source, keywords, ShowControlsByDefault);
+				.Select(name => name![1..^1])
+				.ToArray();
+			monacoActive = await editorModule.InvokeAsync<bool>("create",
+				editorHost,
+				editorReference,
+				source,
+				keywords,
+				ShowControlsByDefault);
 		}
 		catch (JSException)
 		{
@@ -113,9 +119,15 @@ public sealed partial class Editor
 		if (!monacoActive || editorModule is null || source.Length > 32 * 1024)
 			return;
 
-		var tokens = new HotPotatoParserService().Tokenize(source).Tokens
-				.Where(token => token.Span.Length > 0 && token.Kind != SyntaxTokenKind.Eof)
-				.Select(token => new[] { token.Span.Start.ToString(), token.Span.Length.ToString(), SyntaxHighlighting.Classify(token).ToString().ToLowerInvariant(), }).ToArray();
+		var tokens = new HotPotatoParserService().Tokenize(source)
+			.Tokens
+			.Where(token => token.Span.Length > 0 && token.Kind != SyntaxTokenKind.Eof)
+			.Select(token => new[]
+			{
+				token.Span.Start.ToString(), token.Span.Length.ToString(),
+				SyntaxHighlighting.Classify(token).ToString().ToLowerInvariant(),
+			})
+			.ToArray();
 		await SyncEditor("highlight", editorHost, source, tokens);
 	}
 
@@ -124,13 +136,18 @@ public sealed partial class Editor
 		if (!monacoActive || editorModule is null || source.Length > 32 * 1024)
 			return;
 
-		var markers = compilation.Diagnostics.Select(item => new[] { item.Span.Start.ToString(), item.Span.Length.ToString(), item.Code, item.Message, }).ToArray();
+		var markers = compilation.Diagnostics.Select(item => new[]
+			{
+				item.Span.Start.ToString(), item.Span.Length.ToString(), item.Code, item.Message,
+			})
+			.ToArray();
 		await SyncEditor("markers", editorHost, source, markers);
 	}
 
 	private async Task Reset()
 	{
 		ResetSource();
+
 		if (monacoActive && editorModule is not null)
 		{
 			await SyncEditor("reset", editorHost, source);
@@ -175,6 +192,7 @@ public sealed partial class Editor
 		try
 		{
 			await Task.Delay(350, token);
+
 			if (source.Length > 32 * 1024)
 				throw new InvalidOperationException("Source is too large for the playground.");
 
@@ -211,6 +229,7 @@ public sealed partial class Editor
 
 			var compilation = new CompilerService().Compile(source, "Program.hp");
 			await UpdateMarkers(compilation);
+
 			if (compilation.Program is not { } program)
 			{
 				failed = true;
@@ -222,7 +241,7 @@ public sealed partial class Editor
 			var image = BytecodeEmitter.Emit(program).Bytes;
 			var fields = arguments.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 			module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./vm-bridge.js");
-			var value = await module.InvokeAsync<string>("run", image, string.Join('\0', [function.Trim(), ..fields]));
+			var value = await module.InvokeAsync<string>("run", image, string.Join('\0', [function.Trim(), .. fields]));
 			output = value.Length == 0 ? "(void)" : value;
 		}
 		catch (Exception exception) when (exception is JSException or InvalidOperationException or OverflowException)
@@ -237,12 +256,14 @@ public sealed partial class Editor
 		}
 	}
 
-	private static string Diagnostics(CompilationResult compilation) => string.Join('\n', compilation.Diagnostics.Select(item =>
-		$"{item.Code} ({item.Span.Line}:{item.Span.Column}): {item.Message}"));
+	private static string Diagnostics(CompilationResult compilation) => string.Join('\n',
+		compilation.Diagnostics.Select(item =>
+			$"{item.Code} ({item.Span.Line}:{item.Span.Column}): {item.Message}"));
 
 	public async ValueTask DisposeAsync()
 	{
 		CancelValidation();
+
 		if (editorModule is not null)
 		{
 			await SyncEditor("dispose", editorHost);

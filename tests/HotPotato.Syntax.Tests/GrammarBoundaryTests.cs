@@ -34,7 +34,9 @@ public sealed class GrammarBoundaryTests
 		var result = new HotPotatoParserService().Parse("u8 F() { return G<u8, 4>(<u8>1); }");
 		Assert.That(result.Succeeded, Is.True, string.Join(Environment.NewLine, result.Diagnostics));
 		var call = Descendants(AstBuilder.Build(result)!).Single(node => node.Kind == AstKind.Call);
-		Assert.That(call.Children.Single(node => node.Kind == AstKind.GenericArguments).Children.Select(node => node.Value), Is.EqualTo(["u8", "4"]));
+		Assert.That(call.Children.Single(node => node.Kind == AstKind.GenericArguments)
+				.Children.Select(node => node.Value),
+			Is.EqualTo(["u8", "4"]));
 	}
 
 	[TestCase("' '")]
@@ -69,11 +71,16 @@ public sealed class GrammarBoundaryTests
 	{
 		var result = new HotPotatoParserService().Parse("bool F() { return (a < b) > (c); }");
 		Assert.That(result.Succeeded, Is.True, string.Join(Environment.NewLine, result.Diagnostics));
-		var comparison = Descendants(AstBuilder.Build(result)!).Single(node => node.Kind == AstKind.Return).Children.Single();
+		var comparison = Descendants(AstBuilder.Build(result)!)
+			.Single(node => node.Kind == AstKind.Return)
+			.Children.Single();
 		Assert.That(comparison.Value, Is.EqualTo(">"));
 		Assert.That(comparison.Children[0].Value, Is.EqualTo("<"));
 	}
 
 	private static IEnumerable<AstNode> Descendants(AstNode node) =>
-		new[] { node, }.Concat(node.Children.SelectMany(Descendants));
+		new[]
+		{
+			node,
+		}.Concat(node.Children.SelectMany(Descendants));
 }

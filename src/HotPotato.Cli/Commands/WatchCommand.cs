@@ -15,13 +15,32 @@ internal static class WatchCommand
 {
 	public static Command Create()
 	{
-		var file = new Argument<string>("file") { HelpName = "file", Description = "Source file or project to watch", Arity = ArgumentArity.ZeroOrOne, DefaultValueFactory = _ => ".", };
+		var file = new Argument<string>("file")
+		{
+			HelpName = "file",
+			Description = "Source file or project to watch",
+			Arity = ArgumentArity.ZeroOrOne,
+			DefaultValueFactory = _ => ".",
+		};
 		file.CompletionSources.Add(CompletionSources.WatchPaths);
 		var port = DeviceDiscovery.PortOption();
-		var function = new Option<string?>("--invoke") { Description = "Function to invoke after a successful upload", };
-		var arguments = new Option<string[]>("--arg") { Description = "Arguments for the function (repeat for multiple values)", Arity = ArgumentArity.ZeroOrMore, };
-		var full = new Option<bool>("--full") { Description = "Send the complete image on each successful build", };
-		var trace = new Option<bool>("--trace-protocol") { Description = "Print decoded protocol requests and responses", };
+		var function = new Option<string?>("--invoke")
+		{
+			Description = "Function to invoke after a successful upload",
+		};
+		var arguments = new Option<string[]>("--arg")
+		{
+			Description = "Arguments for the function (repeat for multiple values)",
+			Arity = ArgumentArity.ZeroOrMore,
+		};
+		var full = new Option<bool>("--full")
+		{
+			Description = "Send the complete image on each successful build",
+		};
+		var trace = new Option<bool>("--trace-protocol")
+		{
+			Description = "Print decoded protocol requests and responses",
+		};
 		var command = new Command("watch", "Compile and safely replace a device application on save");
 		command.Arguments.Add(file);
 		command.Options.Add(port);
@@ -29,45 +48,66 @@ internal static class WatchCommand
 		command.Options.Add(full);
 		command.Options.Add(function);
 		command.Options.Add(arguments);
-		command.SetAction((result, cancellationToken) => Watch(result.GetValue(file)!, result.GetValue(port), result.GetValue(function), result.GetValue(arguments) ?? [], result.GetValue(trace), result.GetValue(full), cancellationToken));
+		command.SetAction((result, cancellationToken) => Watch(result.GetValue(file)!,
+			result.GetValue(port),
+			result.GetValue(function),
+			result.GetValue(arguments) ?? [],
+			result.GetValue(trace),
+			result.GetValue(full),
+			cancellationToken));
 
 		return command;
 	}
 
 	private static bool SameSources(IReadOnlyList<ProjectSource> previous, IReadOnlyList<ProjectSource> current) =>
-		previous.Count == current.Count && previous.Zip(current).All(pair =>
-			pair.First.Source.Path == pair.Second.Source.Path &&
-			pair.First.Source.Text == pair.Second.Source.Text &&
-			pair.First.Package == pair.Second.Package &&
-			pair.First.Namespace == pair.Second.Namespace &&
-			pair.First.RelativePath == pair.Second.RelativePath &&
-			pair.First.Dependencies.SetEquals(pair.Second.Dependencies));
+		previous.Count == current.Count &&
+		previous.Zip(current)
+			.All(pair =>
+				pair.First.Source.Path == pair.Second.Source.Path &&
+				pair.First.Source.Text == pair.Second.Source.Text &&
+				pair.First.Package == pair.Second.Package &&
+				pair.First.Namespace == pair.Second.Namespace &&
+				pair.First.RelativePath == pair.Second.RelativePath &&
+				pair.First.Dependencies.SetEquals(pair.Second.Dependencies));
 
-	private static async Task<int> Watch(string file, string? requestedPort, string? function, string[] arguments, bool trace, bool full, CancellationToken cancellationToken)
+	private static async Task<int> Watch(string file,
+		string? requestedPort,
+		string? function,
+		string[] arguments,
+		bool trace,
+		bool full,
+		CancellationToken cancellationToken)
 	{
 		var project = ProjectManifest.IsProjectInput(file);
-		if (!project && (!File.Exists(file) || !Path.GetExtension(file).Equals(".hp", StringComparison.OrdinalIgnoreCase)))
+
+		if (!project &&
+		    (!File.Exists(file) || !Path.GetExtension(file).Equals(".hp", StringComparison.OrdinalIgnoreCase)))
 		{
 			CliFeedback.Error("Watch requires a source file or project.");
+
 			return 1;
 		}
 
 		if (function is null && arguments.Length > 0)
 		{
 			CliFeedback.Error("--arg requires --invoke.");
+
 			return 1;
 		}
 
 		string port;
+
 		try
 		{
 			if (project && !ProjectManifest.Load(file).IsApplication)
 				throw new ProjectException("Only application projects can be uploaded.");
 			port = DeviceDiscovery.SelectPort(requestedPort);
 		}
-		catch (Exception exception) when (exception is ProjectException or IOException or UnauthorizedAccessException or InvalidOperationException or JsonException)
+		catch (Exception exception) when (exception is ProjectException or IOException or UnauthorizedAccessException
+			                                  or InvalidOperationException or JsonException)
 		{
 			CliFeedback.Error(exception.Message);
+
 			return 1;
 		}
 
@@ -75,6 +115,7 @@ internal static class WatchCommand
 		var disconnected = false;
 		using var watchStop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
 		CliFeedback.Watching(file, port);
+
 		try
 		{
 			if (project)
@@ -86,13 +127,16 @@ internal static class WatchCommand
 					{
 						var graph = new ProjectResolver().Restore(file);
 						watcher.Update(graph);
+
 						if (!graph.Root.IsApplication)
 							throw new ProjectException("Only application projects can be uploaded.");
 						var sources = graph.ReadSources();
+
 						if (previous is not null && SameSources(previous, sources))
 							return 0;
 
 						previous = sources;
+
 						return InspectionCommand.RunProject(sources, action);
 					});
 			}
@@ -119,15 +163,21 @@ internal static class WatchCommand
 				var status = compile(program =>
 				{
 					var bytes = BytecodeEmitter.Emit(program).Bytes;
-					deployment ??= new(port, trace, watch: true, onDisconnect: () =>
-					{
-						disconnected = true;
-						watchStop.Cancel();
-					});
-					CliFeedback.Success($"{deployment.Upload(bytes, full)} ({stopwatch.ElapsedMilliseconds} ms compile + upload)");
+					deployment ??= new(port,
+						trace,
+						watch: true,
+						onDisconnect: () =>
+						{
+							disconnected = true;
+							watchStop.Cancel();
+						});
+					CliFeedback.Success(
+						$"{deployment.Upload(bytes, full)} ({stopwatch.ElapsedMilliseconds} ms compile + upload)");
+
 					if (function is not null)
 					{
-						var result = deployment.Invoke(Encoding.UTF8.GetBytes(string.Join('\0', [function, ..arguments])));
+						var result =
+							deployment.Invoke(Encoding.UTF8.GetBytes(string.Join('\0', [function, .. arguments])));
 						if (result.Length > 0)
 							Console.WriteLine(result);
 					}
@@ -139,7 +189,9 @@ internal static class WatchCommand
 			{
 				CliFeedback.Error(exception.Message);
 			}
-			catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or TimeoutException or InvalidOperationException or ArgumentException or OverflowException)
+			catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
+				                                  or TimeoutException or InvalidOperationException or ArgumentException
+				                                  or OverflowException)
 			{
 				CliFeedback.Error(exception.Message);
 				deployment?.Dispose();

@@ -11,10 +11,12 @@ public sealed class SourceWatcherTests
 		var directory = Directory.CreateTempSubdirectory("hotpotato-watch-");
 		var file = Path.Combine(directory.FullName, "Program.hp");
 		using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+
 		try
 		{
 			await File.WriteAllTextAsync(file, "first", cancellation.Token);
-			await using var changes = SourceWatcher.Watch(file, TimeSpan.FromMilliseconds(30), cancellation.Token).GetAsyncEnumerator(cancellation.Token);
+			await using var changes = SourceWatcher.Watch(file, TimeSpan.FromMilliseconds(30), cancellation.Token)
+				.GetAsyncEnumerator(cancellation.Token);
 			Assert.That(await changes.MoveNextAsync(), Is.True);
 			Assert.That(changes.Current, Is.EqualTo("first"));
 

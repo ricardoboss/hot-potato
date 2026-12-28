@@ -5,7 +5,8 @@ namespace HotPotato.Website.Content;
 
 internal sealed class HotPotatoBlismTheme : ITheme, ITokenStyleRenderer
 {
-	private readonly Dictionary<StyleTokenType, TokenStyle> styles = Enum.GetValues<StyleTokenType>().ToDictionary(type => type, _ => new TokenStyle());
+	private readonly Dictionary<StyleTokenType, TokenStyle> styles =
+		Enum.GetValues<StyleTokenType>().ToDictionary(type => type, _ => new TokenStyle());
 	private readonly TokenStyle defaultStyle = new();
 
 	public TokenStyle GetDefaultStyle() => defaultStyle;

@@ -31,16 +31,21 @@ public static class ImageDelta
 		while (position + MatchSize <= current.Length)
 		{
 			var key = BinaryPrimitives.ReadUInt64LittleEndian(current[position..]);
+
 			if (!offsets.TryGetValue(key, out var offset))
 			{
 				position++;
+
 				continue;
 			}
 
 			var length = Match(previous, current, offset, position);
-			if (position + MatchSize <= previous.Length && BinaryPrimitives.ReadUInt64LittleEndian(previous[position..]) == key)
+
+			if (position + MatchSize <= previous.Length &&
+			    BinaryPrimitives.ReadUInt64LittleEndian(previous[position..]) == key)
 			{
 				var alignedLength = Match(previous, current, position, position);
+
 				if (alignedLength > length)
 				{
 					offset = position;

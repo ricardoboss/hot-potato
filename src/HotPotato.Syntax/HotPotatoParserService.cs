@@ -32,7 +32,8 @@ public sealed class HotPotatoParserService
 		return new ParseResult(source, tree, tokens, [.. diagnostics]);
 	}
 
-	private static (CommonTokenStream Stream, SyntaxToken[] Tokens) Lex(SourceText source, List<SyntaxDiagnostic> diagnostics)
+	private static (CommonTokenStream Stream, SyntaxToken[] Tokens) Lex(SourceText source,
+		List<SyntaxDiagnostic> diagnostics)
 	{
 		var lexer = new HotPotatoLexer(new AntlrInputStream(source.Text));
 		lexer.RemoveErrorListeners();

@@ -16,7 +16,9 @@ internal static class SourceHighlighter
 		foreach (var token in source.Tokens.Where(token => token.Kind != SyntaxTokenKind.Eof))
 		{
 			if (token.Span.Start > offset)
-				_ = builder.Append("[red]").Append(Markup.Escape(source.Source.Text[offset..token.Span.Start])).Append("[/]");
+				_ = builder.Append("[red]")
+					.Append(Markup.Escape(source.Source.Text[offset..token.Span.Start]))
+					.Append("[/]");
 			var text = Markup.Escape(source.Source.Text.Substring(token.Span.Start, token.Span.Length));
 			var color = Color(token);
 			_ = builder.Append(color is null ? text : $"[{color}]{text}[/]");
@@ -34,12 +36,15 @@ internal static class SourceHighlighter
 		var end = start + length;
 		var offset = start;
 		var builder = new StringBuilder();
-		foreach (var token in source.Tokens.Where(token => token.Span.Start < end && token.Span.Start + token.Span.Length > start))
+
+		foreach (var token in source.Tokens.Where(token =>
+			         token.Span.Start < end && token.Span.Start + token.Span.Length > start))
 		{
 			var tokenStart = Math.Max(start, token.Span.Start);
 			var tokenEnd = Math.Min(end, token.Span.Start + token.Span.Length);
 			if (tokenStart > offset)
-				_ = builder.Append(Markup.Escape(DiagnosticRenderer.ExpandTabs(source.Source.Text[offset..tokenStart])));
+				_ = builder.Append(
+					Markup.Escape(DiagnosticRenderer.ExpandTabs(source.Source.Text[offset..tokenStart])));
 			var text = Markup.Escape(DiagnosticRenderer.ExpandTabs(source.Source.Text[tokenStart..tokenEnd]));
 			var color = Color(token);
 			_ = builder.Append(color is null ? text : $"[{color}]{text}[/]");

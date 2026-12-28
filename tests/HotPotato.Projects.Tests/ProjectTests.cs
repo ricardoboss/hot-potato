@@ -11,9 +11,14 @@ public sealed class ProjectTests
 	public async Task CompilesLocalDependenciesAndWatchesLibraryChanges()
 	{
 		var fixture = Directory.CreateTempSubdirectory("hp-project-");
+
 		try
 		{
-			var app = Create(fixture.FullName, "app", "App", "application", "[dependencies]\nlib = { path = \"../lib\" }");
+			var app = Create(fixture.FullName,
+				"app",
+				"App",
+				"application",
+				"[dependencies]\nlib = { path = \"../lib\" }");
 			var lib = Create(fixture.FullName, "lib", "Lib", "library");
 			Write(app, "main.hp", "import Lib.Math; public i32 Answer() { return Twice(Value()); }");
 			Write(app, "value.hp", "internal i32 Value() { return 21; }");
@@ -23,13 +28,17 @@ public sealed class ProjectTests
 			var graph = resolver.Restore(app);
 			var compilation = new CompilerService().Compile(graph.ReadSources());
 			Assert.That(compilation.Diagnostics, Is.Empty, string.Join(Environment.NewLine, compilation.Diagnostics));
-			var calls = compilation.Program!.Functions.Single(function => function.Name == "App.Answer").Blocks.SelectMany(block => block.Instructions).OfType<IrInstruction.Call>().ToArray();
+			var calls = compilation.Program!.Functions.Single(function => function.Name == "App.Answer")
+				.Blocks.SelectMany(block => block.Instructions)
+				.OfType<IrInstruction.Call>()
+				.ToArray();
 			Assert.That(calls.Select(call => call.Function), Does.Contain("Lib.Math.Twice"));
 
 			using var watcher = new ProjectWatcher(app);
 			watcher.Update(graph);
 			using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-			await using var changes = watcher.Watch(TimeSpan.FromMilliseconds(30), cancellation.Token).GetAsyncEnumerator();
+			await using var changes =
+				watcher.Watch(TimeSpan.FromMilliseconds(30), cancellation.Token).GetAsyncEnumerator();
 			Assert.That(await changes.MoveNextAsync(), Is.True);
 			var pending = changes.MoveNextAsync().AsTask();
 			Write(lib, "Math/twice.hp", "public i32 Twice(i32 value) { return value * 3; }");
@@ -50,6 +59,7 @@ public sealed class ProjectTests
 	public void GitDependenciesRemainPinnedUntilExplicitUpdate()
 	{
 		var fixture = Directory.CreateTempSubdirectory("hp-git-");
+
 		try
 		{
 			var lib = Create(fixture.FullName, "lib", "Lib", "library");
@@ -61,7 +71,11 @@ public sealed class ProjectTests
 			Git(lib, "add", ".");
 			Git(lib, "commit", "-m", "Initial fixture");
 			var first = Git(lib, "rev-parse", "HEAD");
-			var app = Create(fixture.FullName, "app", "App", "application", "[dependencies]\nlib = { git = \"../lib\", branch = \"main\" }");
+			var app = Create(fixture.FullName,
+				"app",
+				"App",
+				"application",
+				"[dependencies]\nlib = { git = \"../lib\", branch = \"main\" }");
 			Write(app, "main.hp", "import Lib; public i32 Answer() { return Value(); }");
 			var resolver = new ProjectResolver(Path.Combine(fixture.FullName, "cache"), sdkVersion: "1.2.3");
 			var graph = resolver.Restore(app);
@@ -74,25 +88,33 @@ public sealed class ProjectTests
 			Git(lib, "add", ".");
 			Git(lib, "commit", "-m", "Update fixture");
 			var second = Git(lib, "rev-parse", "HEAD");
-			Assert.That(resolver.Restore(app).ReadSources().Single(source => source.Package == "lib").Source.Text, Does.Contain("42"));
+			Assert.That(resolver.Restore(app).ReadSources().Single(source => source.Package == "lib").Source.Text,
+				Does.Contain("42"));
 			Assert.That(File.ReadAllText(lockPath), Does.Contain(first).And.Not.Contain(second));
 
-			File.WriteAllText(Path.Combine(app, ProjectManifest.OverrideFileName), "[dependencies]\nlib = { path = \"../lib\" }");
-			Assert.That(resolver.Restore(app).ReadSources().Single(source => source.Package == "lib").Source.Text, Does.Contain("43"));
+			File.WriteAllText(Path.Combine(app, ProjectManifest.OverrideFileName),
+				"[dependencies]\nlib = { path = \"../lib\" }");
+			Assert.That(resolver.Restore(app).ReadSources().Single(source => source.Package == "lib").Source.Text,
+				Does.Contain("43"));
 			Assert.That(File.ReadAllText(lockPath), Does.Contain(first).And.Not.Contain(second));
 			File.Delete(Path.Combine(app, ProjectManifest.OverrideFileName));
 
 			var updated = resolver.Restore(app, update: true);
-			Assert.That(updated.ReadSources().Single(source => source.Package == "lib").Source.Text, Does.Contain("43"));
+			Assert.That(updated.ReadSources().Single(source => source.Package == "lib").Source.Text,
+				Does.Contain("43"));
 			Assert.That(File.ReadAllText(lockPath), Does.Contain(second).And.Not.Contain(first));
 
 			var snapshot = updated.Projects.Single(project => project.Manifest.Name == "lib").Manifest.Directory;
 			var locked = File.ReadAllText(lockPath);
 			Write(snapshot, "value.hp", "public i32 Value() { return 99; }");
-			Assert.That(() => resolver.Restore(app), Throws.TypeOf<ProjectException>().With.Message.Contains(snapshot).And.Message.Contains("hotpotato restore"));
+			Assert.That(() => resolver.Restore(app),
+				Throws.TypeOf<ProjectException>()
+					.With.Message.Contains(snapshot)
+					.And.Message.Contains("hotpotato restore"));
 			Assert.That(File.ReadAllText(lockPath), Is.EqualTo(locked));
 			Directory.Move(snapshot, Path.Combine(fixture.FullName, "damaged"));
-			Assert.That(resolver.Restore(app).ReadSources().Single(source => source.Package == "lib").Source.Text, Does.Contain("43"));
+			Assert.That(resolver.Restore(app).ReadSources().Single(source => source.Package == "lib").Source.Text,
+				Does.Contain("43"));
 			Assert.That(File.ReadAllText(lockPath), Is.EqualTo(locked));
 		}
 		finally
@@ -105,17 +127,37 @@ public sealed class ProjectTests
 	public void RejectsUnknownAndIndirectNamespaceImportsEvenWhenUnused()
 	{
 		var fixture = Directory.CreateTempSubdirectory("hp-import-");
+
 		try
 		{
-			var app = Create(fixture.FullName, "app", "App", "application", "[dependencies]\nlib = { path = \"../lib\" }");
-			var lib = Create(fixture.FullName, "lib", "Lib", "library", "[dependencies]\nother = { path = \"../other\" }");
+			var app = Create(fixture.FullName,
+				"app",
+				"App",
+				"application",
+				"[dependencies]\nlib = { path = \"../lib\" }");
+			var lib = Create(fixture.FullName,
+				"lib",
+				"Lib",
+				"library",
+				"[dependencies]\nother = { path = \"../other\" }");
 			var other = Create(fixture.FullName, "other", "Other", "library");
 			Write(lib, "Math/value.hp", "public i32 Value() { return 42; }");
 			Write(other, "value.hp", "public i32 Value() { return 99; }");
-			Write(app, "main.hp", "import Lib; import Does.Not.Exist; import Other; public i32 Answer() { return 42; }");
-			var result = new CompilerService().Compile(new ProjectResolver(sdkVersion: "1.2.3").Restore(app).ReadSources());
-			Assert.That(result.Diagnostics.Select(diagnostic => diagnostic.Code), Is.EqualTo(new[] { "HP2004", "HP2004" }));
-			Assert.That(result.Diagnostics.Select(diagnostic => diagnostic.Message), Is.EqualTo(new[] { "Unknown or inaccessible namespace 'Does.Not.Exist'.", "Unknown or inaccessible namespace 'Other'." }));
+			Write(app,
+				"main.hp",
+				"import Lib; import Does.Not.Exist; import Other; public i32 Answer() { return 42; }");
+			var result =
+				new CompilerService().Compile(new ProjectResolver(sdkVersion: "1.2.3").Restore(app).ReadSources());
+			Assert.That(result.Diagnostics.Select(diagnostic => diagnostic.Code),
+				Is.EqualTo(new[]
+				{
+					"HP2004", "HP2004"
+				}));
+			Assert.That(result.Diagnostics.Select(diagnostic => diagnostic.Message),
+				Is.EqualTo(new[]
+				{
+					"Unknown or inaccessible namespace 'Does.Not.Exist'.", "Unknown or inaccessible namespace 'Other'."
+				}));
 		}
 		finally
 		{
@@ -127,11 +169,13 @@ public sealed class ProjectTests
 	public void ReportsCyclesWithDependencyChain()
 	{
 		var fixture = Directory.CreateTempSubdirectory("hp-cycle-");
+
 		try
 		{
 			var app = Create(fixture.FullName, "a", "A", "library", "[dependencies]\nb = { path = \"../b\" }");
 			_ = Create(fixture.FullName, "b", "B", "library", "[dependencies]\na = { path = \"../a\" }");
-			Assert.That(() => new ProjectResolver(sdkVersion: "1.2.3").Restore(app), Throws.TypeOf<ProjectException>().With.Message.Contains("a -> b -> a"));
+			Assert.That(() => new ProjectResolver(sdkVersion: "1.2.3").Restore(app),
+				Throws.TypeOf<ProjectException>().With.Message.Contains("a -> b -> a"));
 		}
 		finally
 		{
@@ -143,9 +187,14 @@ public sealed class ProjectTests
 	public void SourceRulesExcludeFilesAndDeriveNamespaces()
 	{
 		var fixture = Directory.CreateTempSubdirectory("hp-glob-");
+
 		try
 		{
-			var app = Create(fixture.FullName, "app", "App", "application", "[sources]\nroot = \"code\"\nexclude = [\"Ignore/**\"]");
+			var app = Create(fixture.FullName,
+				"app",
+				"App",
+				"application",
+				"[sources]\nroot = \"code\"\nexclude = [\"Ignore/**\"]");
 			Directory.CreateDirectory(Path.Combine(app, "code", "Math"));
 			Directory.CreateDirectory(Path.Combine(app, "code", "Ignore"));
 			File.WriteAllText(Path.Combine(app, "code", "Math", "Value.hp"), "public i32 Value() { return 42; }");
@@ -167,6 +216,7 @@ public sealed class ProjectTests
 	public void EnforcesSdkRangeIgnoringBuildMetadata(string requirement, string sdkVersion, bool compatible)
 	{
 		var fixture = Directory.CreateTempSubdirectory("hp-sdk-");
+
 		try
 		{
 			var app = Create(fixture.FullName, "app", "App", "application", sdk: requirement);
@@ -175,7 +225,10 @@ public sealed class ProjectTests
 			if (compatible)
 				Assert.That(resolver.Restore(app).Root.Name, Is.EqualTo("app"));
 			else
-				Assert.That(() => resolver.Restore(app), Throws.TypeOf<ProjectException>().With.Message.Contains(requirement).And.Message.Contains(sdkVersion));
+				Assert.That(() => resolver.Restore(app),
+					Throws.TypeOf<ProjectException>()
+						.With.Message.Contains(requirement)
+						.And.Message.Contains(sdkVersion));
 		}
 		finally
 		{
@@ -187,13 +240,21 @@ public sealed class ProjectTests
 	public void RejectsTransitiveLibraryIncompatibleWithActiveSdk()
 	{
 		var fixture = Directory.CreateTempSubdirectory("hp-sdk-dependency-");
+
 		try
 		{
-			var app = Create(fixture.FullName, "app", "App", "application", "[dependencies]\nlib = { path = \"../lib\" }");
+			var app = Create(fixture.FullName,
+				"app",
+				"App",
+				"application",
+				"[dependencies]\nlib = { path = \"../lib\" }");
 			_ = Create(fixture.FullName, "lib", "Lib", "library", sdk: "^2.0.0");
 
 			Assert.That(() => new ProjectResolver(sdkVersion: "1.2.3").Restore(app),
-				Throws.TypeOf<ProjectException>().With.Message.Contains("app -> lib").And.Message.Contains("^2.0.0").And.Message.Contains("1.2.3"));
+				Throws.TypeOf<ProjectException>()
+					.With.Message.Contains("app -> lib")
+					.And.Message.Contains("^2.0.0")
+					.And.Message.Contains("1.2.3"));
 		}
 		finally
 		{
@@ -205,13 +266,17 @@ public sealed class ProjectTests
 	public void RequiresExplicitSdkRange()
 	{
 		var fixture = Directory.CreateTempSubdirectory("hp-sdk-missing-");
+
 		try
 		{
 			var app = Create(fixture.FullName, "app", "App", "application");
 			var path = Path.Combine(app, ProjectManifest.FileName);
-			File.WriteAllText(path, string.Join('\n', File.ReadLines(path).Where(line => !line.StartsWith("sdk", StringComparison.Ordinal))));
+			File.WriteAllText(path,
+				string.Join('\n',
+					File.ReadLines(path).Where(line => !line.StartsWith("sdk", StringComparison.Ordinal))));
 
-			Assert.That(() => ProjectManifest.Load(app), Throws.TypeOf<ProjectException>().With.Message.Contains("[project].sdk"));
+			Assert.That(() => ProjectManifest.Load(app),
+				Throws.TypeOf<ProjectException>().With.Message.Contains("[project].sdk"));
 		}
 		finally
 		{
@@ -226,11 +291,20 @@ public sealed class ProjectTests
 				file.IsReadOnly = false;
 		fixture.Delete(true);
 	}
-	private static string Create(string root, string name, string ns, string type, string extra = "", string sdk = ">=1.0.0 <2.0.0")
+
+	private static string Create(string root,
+		string name,
+		string ns,
+		string type,
+		string extra = "",
+		string sdk = ">=1.0.0 <2.0.0")
 	{
 		var directory = Path.Combine(root, name);
 		Directory.CreateDirectory(Path.Combine(directory, "src"));
-		File.WriteAllText(Path.Combine(directory, ProjectManifest.FileName), $"[project]\nname = \"{name}\"\nversion = \"0.1.0\"\nsdk = \"{sdk}\"\ntype = \"{type}\"\nnamespace = \"{ns}\"\n{extra}");
+		File.WriteAllText(Path.Combine(directory, ProjectManifest.FileName),
+			$"[project]\nname = \"{name}\"\nversion = \"0.1.0\"\n" +
+			$"sdk = \"{sdk}\"\ntype = \"{type}\"\nnamespace = \"{ns}\"\n{extra}");
+
 		return directory;
 	}
 
@@ -243,7 +317,13 @@ public sealed class ProjectTests
 
 	private static string Git(string directory, params string[] arguments)
 	{
-		var start = new ProcessStartInfo("git") { WorkingDirectory = directory, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, };
+		var start = new ProcessStartInfo("git")
+		{
+			WorkingDirectory = directory,
+			UseShellExecute = false,
+			RedirectStandardOutput = true,
+			RedirectStandardError = true,
+		};
 		foreach (var argument in arguments)
 			start.ArgumentList.Add(argument);
 		using var process = Process.Start(start)!;
@@ -251,6 +331,7 @@ public sealed class ProjectTests
 		var error = process.StandardError.ReadToEndAsync();
 		process.WaitForExit();
 		Assert.That(process.ExitCode, Is.Zero, error.GetAwaiter().GetResult());
+
 		return output.GetAwaiter().GetResult().Trim();
 	}
 }

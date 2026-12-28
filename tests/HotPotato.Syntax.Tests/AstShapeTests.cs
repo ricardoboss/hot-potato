@@ -14,8 +14,10 @@ public sealed class AstShapeTests
 		var root = Body($"void F() {{ {statement} }}");
 		var loop = root.Children.Single();
 		Assert.That(loop.Kind, Is.EqualTo(AstKind.For));
-		Assert.That(loop.Children.Select(node => node.Kind), Is.EqualTo([AstKind.ForInitializer, AstKind.ForCondition, AstKind.ForUpdate, AstKind.Block]));
-		Assert.That(loop.Children.Take(3).Select(node => node.Children.Count != 0), Is.EqualTo([initializer, condition, update]));
+		Assert.That(loop.Children.Select(node => node.Kind),
+			Is.EqualTo([AstKind.ForInitializer, AstKind.ForCondition, AstKind.ForUpdate, AstKind.Block]));
+		Assert.That(loop.Children.Take(3).Select(node => node.Children.Count != 0),
+			Is.EqualTo([initializer, condition, update]));
 	}
 
 	[TestCase("var")]

@@ -11,6 +11,8 @@ public static class SyntaxKindNames
 
 	extension(SyntaxTokenKind kind)
 	{
-		public string DisplayName() => kind == SyntaxTokenKind.Eof ? "EOF" : HotPotatoLexer.DefaultVocabulary.GetDisplayName((int)kind);
+		public string DisplayName() => kind == SyntaxTokenKind.Eof
+			? "EOF"
+			: HotPotatoLexer.DefaultVocabulary.GetDisplayName((int)kind);
 	}
 }

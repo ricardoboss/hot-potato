@@ -14,7 +14,7 @@ public sealed class CompileTests
 		{
 			var result = await CliProcess.Run("compile", source, "--output", output);
 			Assert.That(result.ExitCode, Is.Zero, result.Error);
-			Assert.That(File.ReadAllBytes(output)[..4], Is.EqualTo((byte[])[.."HPBC"u8]));
+			Assert.That(File.ReadAllBytes(output)[..4], Is.EqualTo((byte[])[.. "HPBC"u8]));
 		}
 		finally
 		{

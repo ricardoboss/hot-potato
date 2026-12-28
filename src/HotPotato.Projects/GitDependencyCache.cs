@@ -13,6 +13,7 @@ internal sealed class GitDependencyCache(string cacheRoot)
 		var root = Path.Combine(cacheRoot, key);
 		Directory.CreateDirectory(root);
 		using var mutex = new Mutex(false, $"HotPotato.Git.{key}");
+
 		try
 		{
 			try { _ = mutex.WaitOne(); }
@@ -21,6 +22,7 @@ internal sealed class GitDependencyCache(string cacheRoot)
 			if (commit is not null && Directory.Exists(Path.Combine(root, commit)))
 			{
 				resolvedCommit = commit;
+
 				return ValidateSnapshot(Path.Combine(root, commit));
 			}
 
@@ -30,15 +32,18 @@ internal sealed class GitDependencyCache(string cacheRoot)
 
 			Run(mirror, "fetch", "--no-tags", "--", repository, commit ?? reference);
 			resolvedCommit = Run(mirror, "rev-parse", "FETCH_HEAD^{commit}").Trim();
+
 			if (commit is not null && !string.Equals(commit, resolvedCommit, StringComparison.Ordinal))
 				throw new ProjectException($"Git dependency {repository} did not resolve to locked commit {commit}.");
 
 			var destination = Path.Combine(root, resolvedCommit);
+
 			if (Directory.Exists(destination))
 				return ValidateSnapshot(destination);
 
 			var staging = Path.Combine(root, $".restore-{Guid.NewGuid():N}");
 			var archive = staging + ".zip";
+
 			try
 			{
 				Run(mirror, "archive", "--format=zip", $"--output={archive}", resolvedCommit);
@@ -65,6 +70,7 @@ internal sealed class GitDependencyCache(string cacheRoot)
 	private static string ValidateSnapshot(string directory)
 	{
 		var fingerprint = directory + ".sha256";
+
 		try
 		{
 			if (File.Exists(fingerprint) && File.ReadAllText(fingerprint) == Fingerprint(directory))
@@ -73,24 +79,30 @@ internal sealed class GitDependencyCache(string cacheRoot)
 		catch (IOException) { }
 		catch (UnauthorizedAccessException) { }
 
-		throw new ProjectException($"Git dependency snapshot is damaged or unverifiable: {directory}. Remove that snapshot directory and run hotpotato restore to restore the locked commit.");
+		throw new ProjectException(
+			$"Git dependency snapshot is damaged or unverifiable: {directory}. " +
+			"Remove that snapshot directory and run hotpotato restore to restore the locked commit.");
 	}
 
 	private static string Fingerprint(string directory)
 	{
 		using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
 		Visit(directory);
+
 		return Convert.ToHexString(hash.GetHashAndReset());
 
 		void Visit(string parent)
 		{
-			foreach (var entry in new DirectoryInfo(parent).EnumerateFileSystemInfos().OrderBy(entry => entry.Name, StringComparer.Ordinal))
+			foreach (var entry in new DirectoryInfo(parent).EnumerateFileSystemInfos()
+				         .OrderBy(entry => entry.Name, StringComparer.Ordinal))
 			{
 				if ((entry.Attributes & FileAttributes.ReparsePoint) != 0)
 					throw new IOException("Unexpected link in Git snapshot.");
 
-				var relative = Path.GetRelativePath(directory, entry.FullName).Replace(Path.DirectorySeparatorChar, '/');
+				var relative = Path.GetRelativePath(directory, entry.FullName)
+					.Replace(Path.DirectorySeparatorChar, '/');
 				hash.AppendData(Encoding.UTF8.GetBytes(relative + "\0"));
+
 				if (entry is DirectoryInfo)
 				{
 					hash.AppendData([0]);
@@ -118,7 +130,11 @@ internal sealed class GitDependencyCache(string cacheRoot)
 		foreach (var argument in arguments)
 			start.ArgumentList.Add(argument);
 
-		using var process = new Process { StartInfo = start, };
+		using var process = new Process
+		{
+			StartInfo = start,
+		};
+
 		try
 		{
 			_ = process.Start();
@@ -131,6 +147,7 @@ internal sealed class GitDependencyCache(string cacheRoot)
 		var output = process.StandardOutput.ReadToEndAsync();
 		var error = process.StandardError.ReadToEndAsync();
 		process.WaitForExit();
+
 		if (process.ExitCode != 0)
 			throw new ProjectException($"Git restore failed: {error.GetAwaiter().GetResult().Trim()}");
 

@@ -27,6 +27,7 @@ public sealed class ImageDeltaTests
 		Assert.That(reader.ReadBytes(32), Is.EqualTo(SHA256.HashData(target)));
 		Assert.That(reader.ReadUInt16(), Is.EqualTo(target.Length));
 		List<byte> reconstructed = [];
+
 		while (reader.BaseStream.Position < reader.BaseStream.Length)
 		{
 			switch (reader.ReadByte())
@@ -35,12 +36,15 @@ public sealed class ImageDeltaTests
 					var offset = reader.ReadUInt16();
 					var length = reader.ReadUInt16();
 					reconstructed.AddRange(previous.AsSpan(offset, length));
+
 					break;
 				case 1:
 					reconstructed.AddRange(reader.ReadBytes(reader.ReadUInt16()));
+
 					break;
 				default:
 					Assert.Fail("Invalid patch operation.");
+
 					break;
 			}
 		}

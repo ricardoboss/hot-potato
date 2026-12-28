@@ -39,7 +39,7 @@ internal static class InspectionCommand
 	public static int RunCompilation(string file, string text, Action<IrProgram> inspect)
 	{
 		var result = new CompilerService().Compile(text, file);
-		if (result.Succeeded && result.Program is { } program)
+		if (result is { Succeeded: true, Program: { } program, })
 			inspect(program);
 
 		return Report(result.Source, result.Diagnostics);
@@ -51,6 +51,7 @@ internal static class InspectionCommand
 			return RunCompilation(input, inspect);
 
 		var graph = new ProjectResolver().Restore(input);
+
 		if (!graph.Root.IsApplication)
 			throw new ProjectException("Only application projects can be run or uploaded.");
 
@@ -65,13 +66,18 @@ internal static class InspectionCommand
 	public static int RunProject(IReadOnlyList<ProjectSource> sources, Action<IrProgram> inspect)
 	{
 		var result = new CompilerService().Compile(sources);
-		if (result.Succeeded && result.Program is { } program)
+		if (result is { Succeeded: true, Program: { } program, })
 			inspect(program);
 
-		var console = AnsiConsole.Create(new AnsiConsoleSettings { Out = new AnsiConsoleOutput(Console.Error), });
+		var console = AnsiConsole.Create(new AnsiConsoleSettings
+		{
+			Out = new AnsiConsoleOutput(Console.Error),
+		});
+
 		foreach (var diagnostic in result.Diagnostics)
 		{
-			var source = sources.FirstOrDefault(unit => unit.Source.Path == diagnostic.Span.Path)?.Source ?? result.Source;
+			var source = sources.FirstOrDefault(unit => unit.Source.Path == diagnostic.Span.Path)?.Source ??
+			             result.Source;
 			DiagnosticRenderer.Write(console, source, diagnostic);
 		}
 
@@ -94,7 +100,10 @@ internal static class InspectionCommand
 
 	private static int Report(SourceText source, IReadOnlyList<SyntaxDiagnostic> diagnostics)
 	{
-		var console = AnsiConsole.Create(new AnsiConsoleSettings { Out = new AnsiConsoleOutput(Console.Error), });
+		var console = AnsiConsole.Create(new AnsiConsoleSettings
+		{
+			Out = new AnsiConsoleOutput(Console.Error),
+		});
 		foreach (var diagnostic in diagnostics)
 			DiagnosticRenderer.Write(console, source, diagnostic);
 
