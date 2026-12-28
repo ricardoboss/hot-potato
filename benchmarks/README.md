@@ -37,3 +37,7 @@ Linear extrapolation of measured full-transfer rate and host build cost reaches 
 ## Alpha.15 verifier regression check
 
 One near-limit sample (32,705 bytes): full save-to-upload 2,957 ms, 81-byte patch 115 ms, distributed 1,942-byte patch 291 ms. The firmware accepted the largest image after stack verification was added.
+
+## Alpha.16 entry-point regression check
+
+With a real application root (187 generated functions, 32,646 bytes): full save-to-upload 2,971 ms, 81-byte patch 135 ms, distributed 1,932-byte patch 313 ms. The 1,152-byte application uploaded in 123 ms, and its 81-byte patch took 29 ms. The 65,532-byte host-only build took 124 ms. Single samples; the 32 KiB device limit is unchanged.
