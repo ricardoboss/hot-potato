@@ -15,20 +15,21 @@ internal sealed partial class FunctionLowerer
 
 		foreach (var property in component.Configuration.Values)
 		{
-			var slot = NewSlot(property.Field.Type);
-			constructorStorage.Add(slot);
+			var value = NewValue(property.Type);
+			constructorStorage.AddRange(value.Slots);
 			if (property.Initializer is not null)
 			{
-				Emit(new IrInstruction.LoadGlobal(
-					slot,
-					component.ConfigurationDefault(property),
-					property.Declaration.Span));
-				_ = initializedConfiguration.Add(property.Field.Index);
+				for (var word = 0; word < value.Slots.Count; word++)
+					Emit(new IrInstruction.LoadGlobal(
+						value.Slots[word],
+						component.ConfigurationDefault(property, word),
+						property.Declaration.Span));
+				_ = initializedConfiguration.Add(property.Offset);
 			}
 		}
 	}
 
-	private ComponentFieldSymbol? FindConstructorProperty(AstNode node)
+	private ConfigurationPropertySymbol? FindConstructorProperty(AstNode node)
 	{
 		if (function.ConfigurationConstructor is not { } constructor)
 			return null;
@@ -39,18 +40,21 @@ internal sealed partial class FunctionLowerer
 		return name is null ? null : constructor.Configuration.GetValueOrDefault(name);
 	}
 
-	private IrSlot ReadConstructorProperty(ComponentFieldSymbol property, AstNode node)
-	{
-		if (!initializedConfiguration.Contains(property.Field.Index))
-			Fail(node, "HP2002", $"Configuration property '{property.Field.Name}' is not initialized.");
+	private static BoundValue ConfigurationValue(IReadOnlyList<IrSlot> slots, ConfigurationPropertySymbol property) =>
+		new(property.Type, [.. slots.Skip(property.Offset).Take(property.Type.Layout.Count)]);
 
-		return constructorStorage[property.Field.Index];
+	private BoundValue ReadConstructorProperty(ConfigurationPropertySymbol property, AstNode node)
+	{
+		if (!initializedConfiguration.Contains(property.Offset))
+			Fail(node, "HP2002", $"Configuration property '{property.Name}' is not initialized.");
+
+		return ConfigurationValue(constructorStorage, property);
 	}
 
-	private void WriteConstructorProperty(ComponentFieldSymbol property, IrSlot value, AstNode node)
+	private void WriteConstructorProperty(ConfigurationPropertySymbol property, BoundValue value, AstNode node)
 	{
-		Emit(new IrInstruction.Copy(constructorStorage[property.Field.Index], value, node.Span));
-		_ = initializedConfiguration.Add(property.Field.Index);
+		CopyValue(ConfigurationValue(constructorStorage, property), value, node);
+		_ = initializedConfiguration.Add(property.Offset);
 	}
 
 	private void FinishConstructor(AstNode node)

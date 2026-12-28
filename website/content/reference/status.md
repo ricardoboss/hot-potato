@@ -31,7 +31,7 @@ Hot Potato is an experimental toolchain. The syntax baseline is broader than the
 | Offline target capability manifests | Planned |
 | Portable ranked scheduler, timer queue and application fault boundary | Implemented and tested on the host; checked object storage preserves live-owner allocations and cleans up removed owners |
 | Source entry point, root activation, state preservation and Debug invocation | Implemented and tested on the host |
-| Immutable scalar component configuration | Init-only properties, defaults, constructors and `Description.Property` execute on the host |
+| Immutable copyable component configuration | Scalar, struct and enum init-only properties, defaults, constructors and `Description.Property` execute on the host |
 | Typed TimerTick dispatch, retained callback rebinding, incremental UART receive | Portable tests and ESP32 cross-build pass |
 | Component initialization hooks with typed error reporting | Implemented and tested on the host |
 | Source-level timer creation, typed subscriptions, one-shot and periodic operation | Implemented and verified on ESP32, including hot reload and failure recovery |

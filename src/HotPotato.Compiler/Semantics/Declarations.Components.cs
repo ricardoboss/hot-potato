@@ -134,19 +134,21 @@ internal sealed partial class Declarations
 			}
 
 			var typeNode = property.Children.FirstOrDefault(child => child.Kind == AstKind.Type);
-			if (!TryType(typeNode, property, out var type, component.Scope))
+			if (!TryValueType(typeNode, property, out var type, component.Scope))
 				continue;
 
-			if (!type.IsInteger() && type != PrimitiveType.Bool)
+			if (type.IsOwned || type.Layout.Count == 0 ||
+			    type.Layout.Any(word => !word.IsInteger() && word != PrimitiveType.Bool))
 			{
-				Unsupported(property, "Non-scalar component configuration");
+				Unsupported(property, "Configuration requiring owned or native resource values");
 				continue;
 			}
 
 			var initializer = property.Children.LastOrDefault(child => child.Kind is not
 				(AstKind.Type or AstKind.Visibility or AstKind.Accessor));
 			if (!component.Configuration.TryAdd(property.Value!,
-				new(new(component.Configuration.Count, property.Value!, type), property, initializer)))
+				new(property.Value!, component.Configuration.Values.Sum(field => field.Type.Layout.Count),
+					    type, property, initializer)))
 				Report(property, "HP2003", $"Duplicate configuration property '{property.Value}'.");
 		}
 	}

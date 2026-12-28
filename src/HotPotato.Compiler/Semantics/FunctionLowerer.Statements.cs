@@ -106,8 +106,8 @@ internal sealed partial class FunctionLowerer
 			if (node.Value != "=")
 				Unsupported(node, $"Assignment operator '{node.Value}'");
 
-			var assigned = ConvertValue(LowerExpression(right, property.Field.Type), property.Field.Type, right);
-			WriteConstructorProperty(property, Scalar(assigned, right), node);
+			var assigned = ConvertValue(LowerExpression(right, property.Type), property.Type, right);
+			WriteConstructorProperty(property, assigned, node);
 			return;
 		}
 

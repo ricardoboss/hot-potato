@@ -1537,3 +1537,74 @@ public u32 Run() {
 		Ok(Some(100))
 	);
 }
+
+#[test]
+fn composite_configuration_defaults_and_constructor_arguments_preserve_structural_identity() {
+	use hotpotato_vm::deployment::{Deployment, INVOKE, UPLOAD};
+	let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+	let directory = FixtureDirectory::new();
+	let source = directory.0.join("CompositeConfig.hp");
+	let image = directory.0.join("CompositeConfig.hpbc");
+	let original = r#"
+import Core.Components;
+
+struct Rate { public u16 Interval; public u8 Step; }
+enum Mode { Idle, Active(u8 offset) }
+class Root : StatelessComponent {
+    public Rate Settings { get; init; } = new Rate { Interval = 10, Step = 2 };
+    public Mode Policy { get; init; } = Mode.Active(3);
+    public override List<ComponentDescription> DescribeChildren() {
+        return [new Child(Settings, Policy)];
+    }
+}
+class Child : StatefulComponent<State> {
+    public Rate Settings { get; init; }
+    public Mode Policy { get; init; }
+    public Child(Rate settings, Mode policy) {
+        Settings = settings;
+        Policy = policy;
+    }
+}
+class State : ComponentState<Child, void> {
+    u32 count = 0;
+    public override Result<void, void> Initialize() {
+        var additional = match Description.Policy { Idle => <u8>0, Active(offset) => offset };
+        count = (u32)Description.Settings.Interval + Description.Settings.Step + additional;
+        return Ok();
+    }
+    public override List<ComponentDescription> DescribeChildren() { return []; }
+    [NonBlocking]
+    public u32 Tick() { count++; return count; }
+}
+[EntryPoint, NonBlocking]
+public ComponentDescription Start() { return new Root(); }
+"#;
+	let mut deployment = Deployment::default();
+	let upload = |deployment: &mut Deployment, text: &str| {
+		fs::write(&source, text).unwrap();
+		compile(repository, &source, &image);
+		deployment
+			.handle(UPLOAD, fs::read(&image).unwrap())
+			.unwrap();
+	};
+	upload(&mut deployment, original);
+	assert_eq!(
+		deployment.handle(INVOKE, b"Child.Tick".to_vec()).unwrap(),
+		b"16"
+	);
+	let same = original.replace(
+		"new Root()",
+		"new Root { Settings = new Rate { Step = 2, Interval = 10 } }",
+	);
+	upload(&mut deployment, &same);
+	assert_eq!(
+		deployment.handle(INVOKE, b"Child.Tick".to_vec()).unwrap(),
+		b"17"
+	);
+	let changed = same.replace("Step = 2, Interval = 10", "Step = 9, Interval = 10");
+	upload(&mut deployment, &changed);
+	assert_eq!(
+		deployment.handle(INVOKE, b"Child.Tick".to_vec()).unwrap(),
+		b"23"
+	);
+}

@@ -82,12 +82,22 @@ public sealed class CompilerService
 					function.Scope)))
 			.ToDictionary(global => global.Name, StringComparer.Ordinal);
 
+		Dictionary<string, IReadOnlyList<string>> configurationDefaults = new(StringComparer.Ordinal);
 		foreach (var component in declarations.Components.Values)
 		foreach (var property in component.Configuration.Values)
-			if (property.Initializer is { } initializer)
-				defaults.Add(component.ConfigurationDefault(property),
-					new(component.ConfigurationDefault(property), property.Field.Type, property.Declaration,
-						initializer, component.Scope));
+			if (property.Initializer is { } expression)
+			{
+				var name = component.ConfigurationDefault(property);
+				var body = new AstNode(AstKind.Block, expression.Span, null,
+					[new(AstKind.Return, expression.Span, null, [expression])]);
+				var symbol = new FunctionSymbol(name, property.Type, [], property.Declaration, body, component.Scope);
+				if (new FunctionLowerer(symbol, declarations, diagnostics).Lower() is { } initializer)
+				{
+					initializers.Add(name, initializer);
+					configurationDefaults.Add(name, [.. Enumerable.Range(0, property.Type.Layout.Count)
+						.Select(word => component.ConfigurationDefault(property, word))]);
+				}
+			}
 
 		foreach (var global in declarations.Globals.Values.Concat(defaults.Values))
 		{
@@ -123,7 +133,7 @@ public sealed class CompilerService
 		if (diagnostics.Count != 0)
 			return new(source, null, diagnostics);
 
-		var evaluator = new ConstantEvaluator(functions, initializers);
+		var evaluator = new ConstantEvaluator(functions, initializers, configurationDefaults);
 		var evaluated = evaluator.Evaluate(diagnostics).ToDictionary(global => global.Name, StringComparer.Ordinal);
 
 		if (diagnostics.Count != 0)
@@ -143,7 +153,8 @@ public sealed class CompilerService
 
 				return new IrComponent(component.Name, fields, methods, identity)
 				{
-					Configuration = [.. component.Configuration.Values.Select(property => property.Field)],
+					Configuration = [.. component.Configuration.Values.SelectMany(property =>
+						Enumerable.Range(0, property.Type.Layout.Count).Select(property.Field))],
 				};
 			})
 			.ToList();
@@ -152,9 +163,12 @@ public sealed class CompilerService
 			.OfType<IrInstruction.LoadGlobal>()
 			.Select(load => load.Name)
 			.ToHashSet(StringComparer.Ordinal);
+		var configurationWords = configurationDefaults.Values.SelectMany(names => names)
+			.ToHashSet(StringComparer.Ordinal);
 		var globals = evaluated.Values.Where(global =>
 			declarations.Globals.ContainsKey(global.Name) ||
-			(defaults.ContainsKey(global.Name) && referencedDefaults.Contains(global.Name))).ToList();
+			((defaults.ContainsKey(global.Name) || configurationWords.Contains(global.Name)) &&
+			 referencedDefaults.Contains(global.Name))).ToList();
 
 		var referenced = functions.SelectMany(function => function.Blocks)
 			.SelectMany(block => block.Instructions)

@@ -117,7 +117,7 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 		if (configurationConstructor is { } constructor)
 		{
 			var layout = new StructSymbol($"$configuration:{constructor.Name}");
-			layout.Layout.AddRange(constructor.Configuration.Values.Select(property => property.Field.Type));
+			layout.Layout.AddRange(constructor.Configuration.Values.SelectMany(property => property.Type.Layout));
 			returnType = layout.Layout.Count == 0 ? PrimitiveType.Void : new ValueTypeSymbol(null, layout);
 		}
 		else if (!TryValueType(node.Children.FirstOrDefault(n => n.Kind == AstKind.Type),

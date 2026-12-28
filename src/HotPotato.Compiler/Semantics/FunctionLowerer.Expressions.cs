@@ -84,7 +84,7 @@ internal sealed partial class FunctionLowerer
 		}
 		else
 			foreach (var property in component.Configuration.Values)
-				values.Add(NewSlot(property.Field.Type));
+				values.AddRange(NewValue(property.Type).Slots);
 
 		foreach (var initializer in node.Children.FirstOrDefault(child => child.Kind == AstKind.ObjectInitializer)
 		         ?.Children ?? [])
@@ -93,25 +93,26 @@ internal sealed partial class FunctionLowerer
 			    !ConfigurationAccessible(component, property, "init"))
 				Fail(initializer, "HP2004", $"Unknown or inaccessible configuration property '{initializer.Value}'.");
 
-			if (!overrides.Add(property.Field.Name))
-				Fail(initializer, "HP2003", $"Duplicate initializer '{property.Field.Name}'.");
+			if (!overrides.Add(property.Name))
+				Fail(initializer, "HP2003", $"Duplicate initializer '{property.Name}'.");
 
-			_ = initialized.Add(property.Field.Name);
-			var value = ConvertValue(LowerExpression(initializer.Children.Single(), property.Field.Type),
-				property.Field.Type, initializer);
-			Emit(new IrInstruction.Copy(values[property.Field.Index], Scalar(value, initializer), initializer.Span));
+			_ = initialized.Add(property.Name);
+			var value = ConvertValue(LowerExpression(initializer.Children.Single(), property.Type),
+				property.Type, initializer);
+			CopyValue(ConfigurationValue(values, property), value, initializer);
 		}
 
 		foreach (var property in component.Configuration.Values
-		         .Where(property => !initialized.Contains(property.Field.Name)))
+		         .Where(property => !initialized.Contains(property.Name)))
 		{
 			if (property.Initializer is null)
-				Fail(node, "HP2002", $"Configuration property '{property.Field.Name}' requires an initializer.");
+				Fail(node, "HP2002", $"Configuration property '{property.Name}' requires an initializer.");
 
-			Emit(new IrInstruction.LoadGlobal(
-				values[property.Field.Index],
-				component.ConfigurationDefault(property),
-				node.Span));
+			for (var word = 0; word < property.Type.Layout.Count; word++)
+				Emit(new IrInstruction.LoadGlobal(
+					values[property.Offset + word],
+					component.ConfigurationDefault(property, word),
+					node.Span));
 		}
 
 		if (values.Count == 0)
@@ -132,7 +133,10 @@ internal sealed partial class FunctionLowerer
 		       function.Component?.Name == component.Name && component.StateTypeName == component.Name;
 	}
 
-	private bool ConfigurationAccessible(ComponentSymbol component, ComponentFieldSymbol property, string accessor)
+	private bool ConfigurationAccessible(
+		ComponentSymbol component,
+		ConfigurationPropertySymbol property,
+		string accessor)
 	{
 		var visibility = property.Declaration.Children.FirstOrDefault(child => child.Kind == AstKind.Visibility)?.Value;
 		var accessorVisibility = property.Declaration.Children.First(child => child.Kind == AstKind.Accessor &&
@@ -145,7 +149,7 @@ internal sealed partial class FunctionLowerer
 		    function.Component?.Name == component.Name && component.StateTypeName == component.Name;
 	}
 
-	private ComponentFieldSymbol? FindConfiguration(AstNode node)
+	private ConfigurationPropertySymbol? FindConfiguration(AstNode node)
 	{
 		if (function.Component is not { } component)
 			return null;
@@ -202,13 +206,15 @@ internal sealed partial class FunctionLowerer
 	private BoundValue LowerIdentifier(AstNode node)
 	{
 		if (FindConstructorProperty(node) is { } constructorProperty)
-			return BoundValue.Scalar(ReadConstructorProperty(constructorProperty, node));
+			return ReadConstructorProperty(constructorProperty, node);
 
 		if (FindConfiguration(node) is { } property)
 		{
-			var value = NewSlot(property.Field.Type);
-			Emit(new IrInstruction.LoadConfiguration(value, property.Field, node.Span));
-			return BoundValue.Scalar(value);
+			var value = NewValue(property.Type);
+			for (var word = 0; word < value.Slots.Count; word++)
+				Emit(new IrInstruction.LoadConfiguration(value.Slots[word], property.Field(word), node.Span));
+
+			return value;
 		}
 
 		if (node.Kind == AstKind.MemberAccess && node.Value == "Length" && NaturalType(node.Children[0])?.ListElement is not null)
@@ -493,10 +499,10 @@ internal sealed partial class FunctionLowerer
 	private ValueTypeSymbol? NaturalType(AstNode node)
 	{
 		if (FindConstructorProperty(node) is { } constructorProperty)
-			return constructorProperty.Field.Type;
+			return constructorProperty.Type;
 
 		if (FindConfiguration(node) is { } property)
-			return property.Field.Type;
+			return property.Type;
 
 		if (node.Kind == AstKind.New && declarations.IsListType(node.Children[0], function.Scope))
 			return TypeOf(node.Children[0]);

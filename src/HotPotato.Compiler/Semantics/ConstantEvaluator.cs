@@ -8,12 +8,17 @@ namespace HotPotato.Compiler.Semantics;
 /// <summary>Evaluate pure compile-time initializers in typed IR on the development host.</summary>
 internal sealed class ConstantEvaluator(
 	IReadOnlyList<IrFunction> functions,
-	IReadOnlyDictionary<string, IrFunction> initializers)
+	IReadOnlyDictionary<string, IrFunction> initializers,
+	IReadOnlyDictionary<string, IReadOnlyList<string>>? compositeOutputs = null)
 {
 	private const int InstructionBudget = 100_000;
 	private const int CallDepthLimit = 128;
 	private readonly Dictionary<string, IrFunction> callable =
 		functions.ToDictionary(f => f.Name, StringComparer.Ordinal);
+	private readonly Dictionary<string, string> initializerSources = initializers.Keys
+		.SelectMany(name => (compositeOutputs?.GetValueOrDefault(name) ?? [name])
+			.Select(output => (output, name)))
+		.ToDictionary(pair => pair.output, pair => pair.name, StringComparer.Ordinal);
 	private readonly Dictionary<string, IrGlobal> values = new(StringComparer.Ordinal);
 	private readonly HashSet<string> evaluating = new(StringComparer.Ordinal);
 	private int remaining;
@@ -26,7 +31,7 @@ internal sealed class ConstantEvaluator(
 
 			try
 			{
-				_ = GetGlobal(name, initializer.Span, 0);
+				EvaluateInitializer(name, initializer.Span, 0);
 			}
 			catch (ConstantEvaluationException exception)
 			{
@@ -42,6 +47,16 @@ internal sealed class ConstantEvaluator(
 		if (values.TryGetValue(name, out var value))
 			return value;
 
+		EvaluateInitializer(initializerSources[name], span, depth);
+		return values[name];
+	}
+
+	private void EvaluateInitializer(string name, SourceSpan span, int depth)
+	{
+		var names = compositeOutputs?.GetValueOrDefault(name) ?? [name];
+		if (names.All(values.ContainsKey))
+			return;
+
 		if (!evaluating.Add(name))
 			throw new ConstantEvaluationException($"Constant '{name}' has a cyclic initializer.", span);
 
@@ -49,12 +64,8 @@ internal sealed class ConstantEvaluator(
 		{
 			var initializer = initializers[name];
 			var bits = Execute(initializer, [], depth + 1);
-			var global = new IrGlobal(name,
-				initializer.ReturnLayout.Single(),
-				bits.Single());
-			values.Add(name, global);
-
-			return global;
+			for (var index = 0; index < names.Count; index++)
+				values.Add(names[index], new(names[index], initializer.ReturnLayout[index], bits[index]));
 		}
 		finally
 		{

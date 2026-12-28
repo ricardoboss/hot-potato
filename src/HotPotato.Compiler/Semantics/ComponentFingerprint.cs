@@ -45,11 +45,15 @@ internal static class ComponentFingerprint
 		writer.Write(component.Configuration.Count);
 		foreach (var property in component.Configuration.Values)
 		{
-			writer.Write(property.Field.Name);
-			writer.Write((byte)property.Field.Type);
+			writer.Write(property.Name);
+			writer.Write(property.Type.Name);
+			writer.Write(property.Type.Layout.Count);
+			foreach (var word in property.Type.Layout)
+				writer.Write((byte)word);
 			writer.Write(property.Initializer is not null);
 			if (property.Initializer is not null)
-				writer.Write(globals[component.ConfigurationDefault(property)].Bits);
+				for (var word = 0; word < property.Type.Layout.Count; word++)
+					writer.Write(globals[component.ConfigurationDefault(property, word)].Bits);
 		}
 
 		writer.Write(reachable.Count);
