@@ -1,6 +1,6 @@
 # ADR 0006 — Function effects and guarantees
 
-- **Status:** Accepted (provisional)
+- **Status:** Accepted
 - **Date:** 2026-12-26
 
 ## Context
@@ -45,14 +45,14 @@ Callable types can require the same effect guarantees as function declarations, 
 
 - **Compiler:** check typing, ownership, borrow lifetimes and transitive effects through calls, including implicit construction, property accessors, initialization, and deterministic destruction of owned values on every exit path. These operations cannot bypass a function effect contract. Fold constructor computations when compile-time inputs and evaluation safety are established; `const` alone does not establish compile-time knowledge. Combine guarantees by conjunction. Infer and fold compile-time expressions whenever safe; an immutable runtime value is not necessarily compile-time known. Preserve failure, termination and observable behavior when optimizing.
 - **Native bindings:** provide trusted version, capability, effect and lifetime contracts. Unknown native effects are conservative. Binding implementations must uphold the contracts; the compiler cannot prove arbitrary C/C++ code correct.
-- **Runtime:** validate incoming bytecode and enforce concrete memory and execution limits. Runtime checks complement source-level proofs. The V1 trust and validation boundary is defined in the [compiler and deployment ADR](0007-compiler-and-deployment.md); the [application lifecycle ADR](0002-application-lifecycle.md) defines nonblocking handlers, component descriptions, initialization, worker scheduling and native cancellation. Exact resource budgets and implementation remain open.
+- **Runtime:** validate incoming bytecode and enforce concrete memory and execution limits. Runtime checks complement source-level proofs. The V1 trust and validation boundary is defined in the [compiler and deployment ADR](0007-compiler-and-deployment.md); the [application lifecycle ADR](0002-application-lifecycle.md) defines nonblocking handlers, component descriptions, initialization, worker scheduling and native cancellation. Resource defaults and accounting are deferred to ADR 0011.
 - **Language semantics:** ownership, borrowing and typed error outcomes are required, not optional effect attributes. See [language and memory ADR](0004-language-memory.md).
 
 Do not add an explicit compile-time evaluation attribute until a demonstrated need for mandatory evaluation. Track allocation, blocking, hardware access, async lifetimes and other relevant facts internally; expose only useful, independently checkable contracts.
 
-## Open
+## Further decisions
 
-Attribute grammar and user-defined attribute support; effects of generics, indirect calls and recursion; treatment of deterministic failure and native effects; compiler proof strategy, bytecode verification details, allocation accounting, blocking/cancellation and behavior on budget exhaustion. Typed-result propagation and explicit discard semantics are defined in the language and memory ADR; detailed syntax remains to be specified. No implementation or measured performance guarantee is implied by this record.
+Further ownership/effect proof and fault-time cleanup decisions are tracked in [ADR 0015](provisional/0015-ownership-effects-and-fault-analysis.md). Resource defaults and accounting are tracked in [ADR 0011](provisional/0011-lifecycle-sdk-and-limits.md).
 
 ## Reference languages
 

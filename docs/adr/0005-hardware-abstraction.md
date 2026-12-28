@@ -1,6 +1,6 @@
 # ADR 0005 — Hardware abstraction and initial target
 
-- **Status:** Accepted (provisional)
+- **Status:** Accepted
 - **Date:** 2026-12-26
 
 ## Decision
@@ -17,6 +17,6 @@ Prefer safe Rust hardware APIs, including the ESP-IDF HAL at the pinned ESP-IDF 
 
 The initial implementation supports and tests one concrete board, not the entire ESP32 family. Board-specific pin mappings and drivers belong behind the HAL. Native capabilities discovered through the manifest may vary by target. Do not design untested adapters for unrelated MCU families in advance. ESP-IDF background tasks and native services consume RAM and flash; measure their resource cost.
 
-## Open
+## Further decisions
 
-HAL interfaces, board configurations, supported peripherals, SDK version/configuration, and additional board support criteria. Portable bytecode and native capability availability are distinct concerns.
+Further target-specific manifest and supported board/peripheral contracts are tracked in [ADR 0012](provisional/0012-native-abi-and-targets.md).

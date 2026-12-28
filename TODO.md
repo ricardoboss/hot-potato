@@ -22,7 +22,7 @@
 
 ## 3. First public prerelease candidate
 
-- [ ] Review and settle provisional [architecture decisions](docs/adr).
+- [ ] Review and settle [provisional architecture decisions](docs/adr/provisional).
 - [ ] Confirm the supported feature scope and known limitations.
 - [ ] Verify the installer, CLI, firmware, and website examples from a clean installation.
 - [ ] Verify lifecycle, timers, differential uploads, and incremental compilation end-to-end.
@@ -39,6 +39,8 @@
 
 ## 5. Developer tooling and deployment
 
+- [ ] Editor/IDE support: syntax highlighting, completion, diagnostics, symbol navigation, and manifest-based project/source/dependency model.
+- [ ] IDE tooling integration: build/run, discover devices, upload, watch, protocol diagnostics, and debug the running application, runtime and device.
 - [ ] Source debugger: breakpoints, stepping, stack and local inspection while the resident runtime remains responsive.
 - [ ] Flash application storage and automatic startup.
 - [ ] SDK/toolchain version selection and updates.

@@ -1,6 +1,6 @@
 # ADR 0001 — Resident bytecode runtime and custom toolchain
 
-- **Status:** Accepted (provisional)
+- **Status:** Accepted
 - **Date:** 2026-12-26
 
 ## Context
@@ -30,7 +30,7 @@ Organize implementation into focused projects/libraries with explicit responsibi
 
 ## Parser strategy
 
-Use [ANTLR 4](https://github.com/antlr/antlr4) with its C# target for the lexer and parser. Maintain a declarative grammar and generate C# parsing code automatically using MSBuild. Download the matching ANTLR JAR from the official distribution when absent; pin its version with the NuGet runtime version for reproducible builds. The build should detect changes to grammar inputs or generator settings and regenerate only when needed. Keep generated output separate from handwritten files and avoid requiring developers to manually invoke Java or download tools. Exact target and cache layout remain open. Translate the generated parse tree to a project-owned AST and source diagnostics; do not make generated parser types the compiler's semantic model. The first syntax-only AST and CLI tree/Mermaid exports cover the example programs. As agreed on 2026-12-27, AST node kinds form a closed enum. Generate distinct syntax-rule and token enums from ANTLR metadata as part of the incremental grammar build; retain ANTLR numeric identities, use typed syntax rules directly during AST lowering, and keep presentation labels separate. Semantic binding and richer node contracts still evolve. The grammar pass is driven by the existing examples and targeted invalid inputs before expanding into semantic analysis.
+Use [ANTLR 4](https://github.com/antlr/antlr4) with its C# target for the lexer and parser. Maintain a declarative grammar and generate C# parsing code automatically using MSBuild. Download the matching ANTLR JAR from the official distribution when absent; pin its version with the NuGet runtime version for reproducible builds. The build should detect changes to grammar inputs or generator settings and regenerate only when needed. Keep generated output separate from handwritten files and avoid requiring developers to manually invoke Java or download tools. Translate the generated parse tree to a project-owned AST and source diagnostics; do not make generated parser types the compiler's semantic model. The first syntax-only AST and CLI tree/Mermaid exports cover the example programs. As agreed on 2026-12-27, AST node kinds form a closed enum. Generate distinct syntax-rule and token enums from ANTLR metadata as part of the incremental grammar build; retain ANTLR numeric identities, use typed syntax rules directly during AST lowering, and keep presentation labels separate. Semantic binding and richer node contracts still evolve. The grammar pass is driven by the existing examples and targeted invalid inputs before expanding into semantic analysis.
 
 A limited comparison using ANTLR 4.13.1 and a handwritten C# parser verified Native AOT publishing on .NET 10 for Windows x64. Both parsed Fibonacci and a prefix-typed-literal variation; both rejected variants with one and two missing semicolons and identified the same error locations while continuing to the end of the source. This supports adopting ANTLR rather than maintaining a handwritten grammar implementation. It does not establish full-language support, comprehensive recovery, cross-platform AOT compatibility, or production performance. Confirm those incrementally as the grammar and tooling develop.
 
@@ -38,6 +38,6 @@ A limited comparison using ANTLR 4.13.1 and a handwritten C# parser verified Nat
 
 A stack VM has compact instructions and simpler compiler lowering than a register VM. Its additional dispatches and stack traffic may cost execution time and energy; a register VM was considered but is not selected for v1. Virtual registers do not automatically map to physical CPU registers. Bytecode interpretation consumes CPU time and RAM, but applications can be small and the runtime can handle expensive operations directly. Measure development latency, memory, and energy rather than assume the design meets its goals.
 
-## Open
+## Further decisions
 
-The [compiler and deployment ADR](0007-compiler-and-deployment.md) defines the typed IR, incremental compilation, static linking, USB deployment and Debug/Release behavior. The [application lifecycle ADR](0002-application-lifecycle.md) defines dispatch and scheduling. Instruction encoding, value representation, call frames, protocol framing, resource budgets and exact build system remain open. No custom bootloader, RTOS, or OS kernel has been selected.
+Implementation and compatibility contracts are described in [compiler and deployment](0007-compiler-and-deployment.md), [application lifecycle](0002-application-lifecycle.md), and [bytecode format](../bytecode.md). Further composite memory and call layout decisions are tracked in [ADR 0010](provisional/0010-value-layout-and-memory.md). No custom bootloader, RTOS, or OS kernel is required by this decision.

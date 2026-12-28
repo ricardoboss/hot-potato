@@ -1,6 +1,6 @@
 # ADR 0009 — Versioned toolchain distribution
 
-- **Status:** Accepted (provisional)
+- **Status:** Accepted
 - **Date:** 2026-12-27
 
 ## Decision
@@ -9,7 +9,7 @@ The first installable alpha is a Windows x64 ZIP bundle with a PowerShell instal
 
 Install per user without administrator access. The installer registers PowerShell completion and exposes run, device list, device setup, upload and watch through the main CLI. Device setup, upload, invoke and watch all use shared passive USB discovery. Select the sole recognized candidate automatically, prompt for a selection when several qualify, and allow explicit --port overrides. When multiple candidates qualify in a noninteractive session, require a port. Validate payload checksums and install into a version-specific directory, leaving earlier versions intact. A stable current junction and user PATH entry let future installers select a newer release without changes to the developer's projects.
 
-Include the short Git commit hash in the build version, archive filename, CLI informational/Product Version and installation directory. Record the full SHA in the release manifest and reject packaging from modified source. The owner also requested a future hotpotato update command that checks GitHub releases and offers to install a newer version. Defer that command until the release channel, integrity verification and update workflow are designed. The first bundle supports explicit upgrades with the installer.
+Include the short Git commit hash in the build version, archive filename, CLI informational/Product Version and installation directory. Record the full SHA in the release manifest and reject packaging from modified source. The owner also requested a future hotpotato update command that checks GitHub releases and offers to install a newer version. The release channel, integrity verification and update workflow are deferred to [ADR 0017](provisional/0017-toolchain-updates-and-release-channels.md). The first bundle supports explicit upgrades with the installer.
 
 ## Verification
 

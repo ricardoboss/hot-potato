@@ -1,6 +1,6 @@
 # ADR 0007 — Incremental compiler and application deployment
 
-- **Status:** Accepted (provisional)
+- **Status:** Accepted
 - **Date:** 2026-12-27
 
 ## Context
@@ -47,9 +47,9 @@ The active device program owns the verified immutable bytecode image and stores 
 
 Use the portable host VM for automated compiler-to-execution tests and native binding test doubles, and the actual ESP32 for deployment, timing and memory measurements. Inspect compilation stages and source-linked execution failures through the CLI. Benchmark cold build, incremental build, transfer, activation, total save-to-output latency and device overhead separately. Validate interrupted or rejected updates and verify normal application changes leave the native firmware intact.
 
-## Open
+## Further decisions
 
-IR instruction contracts, compilation artifact/cache format and invalidation implementation, linking and bytecode encodings, VM call frames and value layout, section layout/identity and relocation strategy, differential protocol framing and interruption recovery, flash allocation/commit mechanics, native ABI and manifest schemas, exact resource accounting and benchmark workloads. The first implementation milestone can use a small language subset; the full V1 language contract and component lifecycle still require implementation and tests.
+Remaining composite layout, ABI and resource decisions are tracked in [ADR 0010](provisional/0010-value-layout-and-memory.md) and [ADR 0012](provisional/0012-native-abi-and-targets.md). Independent compilation artifacts, cache invalidation and linking identity are tracked in [ADR 0013](provisional/0013-incremental-build-cache.md). Flash persistence and boot/recovery are tracked in [ADR 0016](provisional/0016-persistent-deployment-and-power.md). The accepted architecture does not imply full implementation of the language, compiler or lifecycle.
 
 ## Implementation evidence
 

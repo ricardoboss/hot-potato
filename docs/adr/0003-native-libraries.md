@@ -1,6 +1,6 @@
 # ADR 0003 — Native library capabilities
 
-- **Status:** Accepted (provisional)
+- **Status:** Accepted
 - **Date:** 2026-12-26
 
 ## Decision
@@ -23,6 +23,6 @@ Normal application reloads are separate from rare firmware updates when native c
 
 The compiler embeds generated bodyless SDK declarations, emits referenced scalar bindings by symbolic name and typed signature, and rejects declarations outside trusted SDK metadata. The runtime resolves registered bindings during activation, retains them across invocations, and advertises signatures in capability tag 5. The uploader checks these before transfer. `Core.Bits.LeadingZeroCount` runs through the portable VM. Resource handles, typed native errors, stateful runtime services, target-specific binding manifests and worker jobs remain implementation tasks.
 
-## Open
+## Further decisions
 
-Manifest schema and version compatibility, binding generation implementation, native ABI, handle lifetime/error semantics and dynamic native loading mechanism remain open. V1 blocking native jobs use the single-worker and completion contracts in the [application lifecycle ADR](0002-application-lifecycle.md). The runtime is Rust; C and C++ libraries can bind through a controlled C ABI (wrapping C++ implementation details). The host toolchain is C#.
+Further ABI, handle, error, target-manifest and device support decisions are tracked in [ADR 0012](provisional/0012-native-abi-and-targets.md). V1 blocking native jobs use the single-worker and completion contracts in [application lifecycle](0002-application-lifecycle.md). The runtime is Rust; C and C++ libraries can bind through a controlled C ABI (wrapping C++ implementation details). The host toolchain is C#.

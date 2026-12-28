@@ -1,6 +1,6 @@
 # ADR 0002 — Single event-driven application and component lifecycle
 
-- **Status:** Accepted (provisional)
+- **Status:** Accepted
 - **Date:** 2026-12-26
 - **Updated:** 2026-12-28
 
@@ -51,9 +51,9 @@ One active application lives on the chip in V1. The resident runtime owns event 
 
 The model is inspired by Flutter's declarative composition and instance identity, not a Flutter compatibility requirement. A single dispatcher avoids concurrent mutation of application state. Fine-grained reload and static component boundaries preserve unrelated state, while conservative replacement avoids reinterpreting arbitrary memory or invoking stale work. Compilation and native capabilities must be validated before activation.
 
-## Open
+## Further decisions
 
-Exact lifecycle attribute spellings (other than the entry-point/effect contracts), component descriptor and event subscription API signatures, code identity/dependency granularity, measured default resource limits, fault-time cleanup mechanics, deep sleep or persistent state, rendering and partial redraws. These are implementation design questions, not licenses to weaken the agreed guarantees.
+The remaining source-level SDK/API and resource-limit decisions are tracked in [ADR 0011](provisional/0011-lifecycle-sdk-and-limits.md). Persistence, sleep and startup details are tracked in [ADR 0016](provisional/0016-persistent-deployment-and-power.md).
 
 ## Implementation evidence
 
