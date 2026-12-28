@@ -98,6 +98,82 @@ impl<T: Eq, K: Eq, C: Eq, S> ComponentTree<T, K, C, S> {
 		}
 	}
 
+	/// Rebuild only the requested live component and its descendants at a boundary.
+	pub fn rebuild<P, L: ComponentLifecycle<T, K, C, S, P>>(
+		&mut self,
+		id: u64,
+		lifecycle: &mut L,
+		runtime: &mut ApplicationRuntime<P>,
+	) -> Outcome<T, K, C, bool, L::InitializationError, L::Fault>
+	where
+		T: Clone,
+		K: Clone,
+		C: Clone,
+	{
+		let Some(root) = self.root.take() else {
+			return Ok(false);
+		};
+		let available = self.max_components - Self::node_count(&root);
+		let mut root = Some(root);
+		let result = self.rebuild_node(&mut root, id, 0, available, lifecycle, runtime);
+		self.root = root;
+		if result.is_err() {
+			self.stop(lifecycle, runtime);
+		}
+
+		result
+	}
+
+	fn node_count(node: &Node<T, K, C, S>) -> usize {
+		1 + node.children.iter().map(Self::node_count).sum::<usize>()
+	}
+
+	fn rebuild_node<P, L: ComponentLifecycle<T, K, C, S, P>>(
+		&mut self,
+		node: &mut Option<Node<T, K, C, S>>,
+		id: u64,
+		depth: usize,
+		available: usize,
+		lifecycle: &mut L,
+		runtime: &mut ApplicationRuntime<P>,
+	) -> Outcome<T, K, C, bool, L::InitializationError, L::Fault>
+	where
+		T: Clone,
+		K: Clone,
+		C: Clone,
+	{
+		let current = node.as_mut().expect("live node");
+		if current.id == id {
+			let description = current.description.clone();
+			let position = current.position;
+			let mut remaining = available + Self::node_count(current);
+			let replacement = self.reconcile_node(
+				node.take(),
+				description,
+				(position, depth),
+				&mut remaining,
+				lifecycle,
+				runtime,
+			)?;
+			*node = Some(replacement);
+			return Ok(true);
+		}
+
+		for index in 0..current.children.len() {
+			let mut child = Some(current.children.remove(index));
+			let result =
+				self.rebuild_node(&mut child, id, depth + 1, available, lifecycle, runtime);
+			if let Some(child) = child {
+				current.children.insert(index, child);
+			}
+			if result? {
+				return Ok(true);
+			}
+		}
+
+		Ok(false)
+	}
+
 	pub fn dispatch_next<P, R, L: ComponentLifecycle<T, K, C, S, P>>(
 		&mut self,
 		runtime: &mut ApplicationRuntime<P>,

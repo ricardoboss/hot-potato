@@ -21,6 +21,7 @@ struct Fixture {
 	removed: Vec<(u64, Option<u32>)>,
 	initialized: Vec<u64>,
 	failed: Vec<&'static str>,
+	described: Vec<u64>,
 }
 
 impl ComponentLifecycle<u8, &'static str, u32, u32, u32> for Fixture {
@@ -43,11 +44,12 @@ impl ComponentLifecycle<u8, &'static str, u32, u32, u32> for Fixture {
 
 	fn describe_children(
 		&mut self,
-		_: u64,
+		id: u64,
 		_: &mut u32,
 		description: &Description,
 		_: &mut ApplicationRuntime<u32>,
 	) -> Result<Vec<Description>, Self::Fault> {
+		self.described.push(id);
 		Ok(if description.component_type == 0 {
 			self.desired.clone()
 		} else {
@@ -384,4 +386,32 @@ fn callback_fault_releases_component_tree_without_disabling_runtime() {
 		.unwrap();
 	assert_ne!(tree.root().unwrap().id, id);
 	assert_eq!(runtime.state(), ApplicationState::Running);
+}
+
+#[test]
+fn rebuild_reconciles_only_the_requested_subtree() {
+	let mut fixture = Fixture {
+		desired: vec![description(1, None, 10, 1), description(2, None, 20, 1)],
+		..Fixture::default()
+	};
+	let mut tree = ComponentTree::new(8, 4);
+	let mut runtime = ApplicationRuntime::<u32>::new(ApplicationLimits::default()).unwrap();
+	tree.reconcile(description(0, None, 0, 1), &mut fixture, &mut runtime)
+		.unwrap();
+	let root = tree.root().unwrap();
+	let root_id = root.id;
+	let first = root.children()[0].id;
+	let second = root.children()[1].id;
+	*tree.state_mut(first).unwrap() = 65;
+	fixture.described.clear();
+	assert!(tree.rebuild(first, &mut fixture, &mut runtime).unwrap());
+	assert_eq!(fixture.described, vec![first]);
+	assert_eq!(tree.root().unwrap().children()[0].state, 65);
+	assert_eq!(tree.root().unwrap().children()[1].id, second);
+	assert!(!tree.rebuild(u64::MAX, &mut fixture, &mut runtime).unwrap());
+	fixture.desired.truncate(1);
+	assert!(tree.rebuild(root_id, &mut fixture, &mut runtime).unwrap());
+	assert_eq!(tree.root().unwrap().children().len(), 1);
+	assert_eq!(tree.root().unwrap().children()[0].id, first);
+	assert!(fixture.removed.contains(&(second, Some(20))));
 }
