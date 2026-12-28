@@ -60,7 +60,15 @@ public sealed class CompilerService
 		ComponentEffects.Validate(functions, declarations, diagnostics);
 		var initializers = new Dictionary<string, IrFunction>(StringComparer.Ordinal);
 
-		foreach (var global in declarations.Globals.Values)
+		var defaults = declarations.Functions.Values
+			.SelectMany(function => function.Parameters.Where(parameter => parameter.DefaultValue is not null)
+				.Select(parameter => new GlobalSymbol(parameter.DefaultKey(function.Name),
+					parameter.Type,
+					parameter.Declaration,
+					parameter.DefaultValue!,
+					function.Scope)))
+			.ToDictionary(global => global.Name, StringComparer.Ordinal);
+		foreach (var global in declarations.Globals.Values.Concat(defaults.Values))
 		{
 			var expression = global.Initializer;
 			var body = new AstNode(AstKind.Block,
@@ -115,7 +123,9 @@ public sealed class CompilerService
 				return new IrComponent(component.Name, fields, methods, identity);
 			})
 			.ToList();
-		var globals = evaluated.Values.Where(global => declarations.Globals.ContainsKey(global.Name)).ToList();
+		var globals = evaluated.Values
+			.Where(global => declarations.Globals.ContainsKey(global.Name) || defaults.ContainsKey(global.Name))
+			.ToList();
 
 		var referenced = functions.SelectMany(function => function.Blocks)
 			.SelectMany(block => block.Instructions)

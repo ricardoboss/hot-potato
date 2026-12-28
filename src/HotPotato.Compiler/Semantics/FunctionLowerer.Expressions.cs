@@ -209,23 +209,43 @@ internal sealed partial class FunctionLowerer
 			Fail(callee, "HP2004", $"Unknown function '{QualifiedName(callee)}'.");
 
 		var arguments = node.Children.FirstOrDefault(child => child.Kind == AstKind.ArgumentList)?.Children ?? [];
-		if (arguments.Count != target.Parameters.Count)
-			Fail(node, "HP2005", $"Function '{target.Name}' expects {target.Parameters.Count} arguments.");
-
-		var values = new List<IrSlot>();
-
-		for (var i = 0; i < arguments.Count; i++)
+		var values = new IrSlot?[target.Parameters.Count];
+		var positional = 0;
+		foreach (var argument in arguments)
 		{
-			var argument = arguments[i];
-			if (argument.Value is not null)
-				Unsupported(argument, "Named arguments");
+			var index = argument.Value is { } name
+				? Enumerable.Range(0, target.Parameters.Count)
+					.FirstOrDefault(i => target.Parameters[i].Named && target.Parameters[i].Name == name, -1)
+				: positional++;
+			if (index < 0)
+				Fail(argument, "HP2005", $"Unknown named argument '{argument.Value}' for '{target.Name}'.");
 
-			var expected = target.Parameters[i].Type;
-			values.Add(Convert(LowerExpression(argument.Children.Single(), expected), expected, argument));
+			if (index >= target.Parameters.Count || (argument.Value is null && target.Parameters[index].Named))
+				Fail(argument, "HP2005", $"Too many positional arguments for '{target.Name}'.");
+
+			if (values[index] is not null)
+				Fail(argument, "HP2005", $"Argument '{target.Parameters[index].Name}' is supplied more than once.");
+
+			var expected = target.Parameters[index].Type;
+			values[index] = Convert(LowerExpression(argument.Children.Single(), expected), expected, argument);
+		}
+
+		for (var i = 0; i < values.Length; i++)
+		{
+			if (values[i] is not null)
+				continue;
+
+			var parameter = target.Parameters[i];
+			if (parameter.DefaultValue is null)
+				Fail(node, "HP2005", $"Missing required argument '{parameter.Name}' for '{target.Name}'.");
+
+			var value = NewSlot(parameter.Type);
+			Emit(new IrInstruction.LoadGlobal(value, parameter.DefaultKey(target.Name), node.Span));
+			values[i] = value;
 		}
 
 		var result = target.ReturnType == PrimitiveType.Void ? null : NewSlot(target.ReturnType);
-		Emit(new IrInstruction.Call(result, target.Name, values, node.Span));
+		Emit(new IrInstruction.Call(result, target.Name, [.. values.Select(value => value!)], node.Span));
 
 		return result;
 	}

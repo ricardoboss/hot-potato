@@ -29,7 +29,7 @@ The device receives a full bounded, checksummed image, validates it and atomical
 
 ## Component lifecycle
 
-An application will return a declarative tree of explicitly connected stateful or stateless components, inspired by Flutter. Each component owns its own state; no arbitrary shared global state. Rebuild requests are explicit. Stateless components can be optimized, and unchanged component instances may survive a Debug reload. If a component's behavior changes, replace the whole component and discard its old state.
+An application will return a declarative tree of explicitly connected stateful or stateless components, inspired by Flutter. Each component owns its own state; no arbitrary shared global state. Rebuild requests are explicit. Stateless components can be optimized, and unchanged component instances may survive a Debug reload. If a component's behavior changes, replace the whole component and discard its old state. Replaced instances release resources before initialization of their replacements. A root initialization failure stops the application and reports a diagnostic; the resident runtime remains available.
 
 Events carry typed data. Hot Potato handlers execute serially and must be nonblocking. Numeric rank expresses queue priority: smaller numbers run first, with stable ordering as the default. Blocking native functions can run in jobs; completion handlers can receive sequential borrows, with a single ownership-consuming handler at the end. Old jobs must not invoke handlers from newer code versions.
 

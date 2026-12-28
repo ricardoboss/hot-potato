@@ -108,34 +108,50 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 
 		var parameters = new List<ParameterSymbol>();
 		var parameterList = node.Children.FirstOrDefault(n => n.Kind == AstKind.ParameterList);
-
-		foreach (var parameter in parameterList?.Children ?? [])
+		var positionalDefault = false;
+		foreach (var group in parameterList?.Children ?? [])
 		{
-			if (parameter is not { Kind: AstKind.Parameter, Children.Count: 1, })
+			var named = group.Kind == AstKind.NamedParameters;
+			IEnumerable<AstNode> entries = named ? group.Children : [group];
+			foreach (var parameter in entries)
 			{
-				Unsupported(parameter, "Named, optional or ownership-qualified parameters");
+				if (parameter.Kind != AstKind.Parameter ||
+				    parameter.Children.Count is < 1 or > 2 ||
+				    parameter.Children[0].Kind != AstKind.Type)
+				{
+					Unsupported(parameter, "Ownership-qualified parameters");
 
-				return;
+					return;
+				}
+
+				if (!TryType(parameter.Children[0], parameter, out var type, scope, allowDescription: true))
+					return;
+
+				if (type == PrimitiveType.Void)
+				{
+					Report(parameter, "HP2002", "A parameter cannot have type void.");
+
+					return;
+				}
+
+				if (parameters.Any(p => p.Name == parameter.Value))
+				{
+					Report(parameter, "HP2003", $"Duplicate parameter '{parameter.Value}'.");
+
+					return;
+				}
+
+				var defaultValue = parameter.Children.Count == 2 ? parameter.Children[1] : null;
+				if (!named && defaultValue is null && positionalDefault)
+				{
+					Report(parameter, "HP2002", "A required positional parameter cannot follow an optional one.");
+
+					return;
+				}
+
+				positionalDefault |= !named && defaultValue is not null;
+				parameters.Add(new(parameter.Value!, type, parameter, named, defaultValue));
 			}
-
-			if (!TryType(parameter.Children[0], parameter, out var type, scope, allowDescription: true))
-				return;
-
-			if (type == PrimitiveType.Void)
-			{
-				Report(parameter, "HP2002", "A parameter cannot have type void.");
-
-				return;
-			}
-
-			if (parameters.Any(p => p.Name == parameter.Value))
-			{
-				Report(parameter, "HP2003", $"Duplicate parameter '{parameter.Value}'.");
-
-				return;
-			}
-
-			parameters.Add(new ParameterSymbol(parameter.Value!, type, parameter));
 		}
 
 		var name = component is null ? Key(node, scope) : $"{component.Name}.{node.Value}";

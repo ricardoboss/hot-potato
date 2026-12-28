@@ -16,6 +16,20 @@ public u32 Double(u32 value) {
 
 Variables are mutable by default; `var` infers a fixed type, not a dynamic type. Functions specify parameter and return types before their names. Both functions and local declarations execute in the scalar subset.
 
+## Named arguments and defaults
+
+```hotpotato-run Answer | 1243
+i32 Combine(i32 first = 1, { i32 a, i32 b = 4, i32 c }) {
+    return first * 1000 + a * 100 + b * 10 + c;
+}
+
+public i32 Answer() {
+    return Combine(c: 3, a: 2);
+}
+```
+
+Named parameters without defaults are required. Explicit arguments are evaluated in written order; defaults are evaluated at compile time in the declaration's scope.
+
 ## Conditions and loops
 
 ```hotpotato-run Sum 10 | 45

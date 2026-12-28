@@ -160,9 +160,9 @@ Declare the identifier or correct its name.
   }
 ```
 
-## HP2005 — Invalid argument count {#hp2005}
+## HP2005 — Invalid arguments {#hp2005}
 
-A function call does not provide the number of arguments its declaration requires.
+A call omits a required argument, supplies too many positional arguments, or uses an unknown or duplicate named argument.
 
 ```hotpotato-error HP2005
 i32 Double(i32 x) { return x * 2; }
