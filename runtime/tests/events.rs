@@ -161,7 +161,12 @@ fn application_owns_event_sources_and_remaps_retained_connections() {
 	application.activate();
 	let (events, _) = application.events().unwrap();
 	let source = events
-		.create(1, vec![handler(2, 0, 0, PayloadAccess::Read)], false)
+		.register(
+			1,
+			vec![handler(2, 0, 0, PayloadAccess::Read)],
+			false,
+			vec![hotpotato_vm::ScalarType::U32],
+		)
 		.unwrap();
 	application.remap_handlers(|_| Some(9));
 	let (events, queue) = application.events().unwrap();
@@ -187,4 +192,45 @@ fn application_owns_event_sources_and_remaps_retained_connections() {
 			payload: 42,
 		})
 	);
+}
+
+#[test]
+fn replacing_connections_retains_admitted_handlers_but_never_redirects_payloads() {
+	let mut events = EventRegistry::new(1, 2);
+	let mut queue = Scheduler::new(4, 0).unwrap();
+	let first = handler(2, 0, 0, PayloadAccess::Read);
+	let retained = handler(3, 1, 1, PayloadAccess::Read);
+	let replacement = handler(2, 2, 0, PayloadAccess::Read);
+	let source = events.create(1, vec![first, retained], false).unwrap();
+	assert_eq!(
+		events.emit(&mut queue, 1, source, 42),
+		Ok(Admission::Queued)
+	);
+	assert_eq!(
+		events.rebind(&mut queue, 1, source, vec![first, retained, replacement]),
+		Err(EventResourceError::SubscriptionLimit)
+	);
+	assert_eq!(queue.pending(), 2);
+
+	events
+		.rebind(&mut queue, 1, source, vec![replacement, retained])
+		.unwrap();
+	assert_eq!(queue.pending(), 1);
+	assert_eq!(
+		events.emit(&mut queue, 1, source, 43),
+		Ok(Admission::Queued)
+	);
+	let mut observed = Vec::new();
+	while queue
+		.dispatch_next(|_, handler, payload| {
+			let Delivery::Read(value) = payload else {
+				panic!("expected read")
+			};
+			observed.push((handler.function, *value));
+		})
+		.is_some()
+	{}
+
+	assert_eq!(observed, [(2, 43), (1, 42), (1, 43)]);
+	assert_eq!(queue.available(), 4);
 }

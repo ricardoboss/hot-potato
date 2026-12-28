@@ -4,7 +4,7 @@ mod application_state;
 mod rebuild_requests;
 
 pub use application_limits::ApplicationLimits;
-pub use application_runtime::ApplicationRuntime;
+pub use application_runtime::{ApplicationRuntime, InlineEventRegistry};
 pub use application_state::ApplicationState;
 pub use rebuild_requests::RebuildRequests;
 

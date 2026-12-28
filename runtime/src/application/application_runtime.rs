@@ -1,7 +1,7 @@
-use alloc::collections::TryReserveError;
+use alloc::{collections::TryReserveError, vec::Vec};
 
 use crate::{
-	ExecutionError, ExecutionLimits,
+	ExecutionError, ExecutionLimits, ScalarType,
 	memory::ObjectStore,
 	scheduler::{
 		Admission, Delivery, EventRegistry, Handler, JobId, Rejected, Scheduler, TimerExpiration,
@@ -11,13 +11,15 @@ use crate::{
 
 use super::{ApplicationLimits, ApplicationState, RebuildRequests};
 
+pub type InlineEventRegistry = EventRegistry<Vec<ScalarType>>;
+
 /// Owns application scheduling resources separately from the resident deployment runtime.
 pub struct ApplicationRuntime<T, J = ()> {
 	state: ApplicationState,
 	execution: ExecutionLimits,
 	scheduler: Scheduler<T, J>,
 	timers: TimerQueue,
-	events: EventRegistry,
+	events: InlineEventRegistry,
 	objects: ObjectStore,
 	rebuilds: RebuildRequests,
 }
@@ -95,7 +97,7 @@ impl<T, J> ApplicationRuntime<T, J> {
 		(self.state == ApplicationState::Running).then_some((&mut self.timers, &mut self.scheduler))
 	}
 
-	pub fn events(&mut self) -> Option<(&mut EventRegistry, &mut Scheduler<T, J>)> {
+	pub fn events(&mut self) -> Option<(&mut InlineEventRegistry, &mut Scheduler<T, J>)> {
 		(self.state == ApplicationState::Running).then_some((&mut self.events, &mut self.scheduler))
 	}
 

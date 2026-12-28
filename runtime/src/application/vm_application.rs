@@ -1,6 +1,6 @@
 use crate::scheduler::{
-	Admission, AdmissionError, Delivery, Handler, JobId, PayloadAccess, Rejected, TimerExpiration,
-	TimerId, TimerSpec,
+	Admission, AdmissionError, Delivery, EventResourceError, Handler, JobId, PayloadAccess,
+	Rejected, TimerExpiration, TimerId, TimerSpec,
 };
 use crate::{
 	ExecutionError, ExecutionLimits, NativeContext, Program, ScalarType,
@@ -140,6 +140,98 @@ impl VmApplication {
 		timers.schedule(scheduler, spec)
 	}
 
+	fn component_live(&self, id: u64) -> bool {
+		self.tree
+			.unique_instance(|node| node.id == id)
+			.ok()
+			.flatten()
+			.is_some()
+	}
+
+	fn valid_inline_handler(
+		&self,
+		program: &Program<'_>,
+		handler: Handler,
+		layout: &[ScalarType],
+	) -> bool {
+		handler.access != PayloadAccess::Mutable
+			&& program.function(handler.function).is_some_and(|function| {
+				function.is_nonblocking()
+					&& function.return_layout().is_empty()
+					&& function.parameter_count() == layout.len()
+					&& layout
+						.iter()
+						.enumerate()
+						.all(|(index, &ty)| function.slot_type(index) == Some(ty))
+					&& function
+						.component()
+						.and_then(|index| program.component(index))
+						.is_some_and(|component| {
+							self.tree
+								.unique_instance(|node| {
+									node.id == handler.component
+										&& node.description.component_type == component.name()
+										&& &node.description.code_identity
+											== component.code_identity()
+								})
+								.ok()
+								.flatten()
+								.is_some()
+						})
+			})
+	}
+
+	/// Bind an inline event to verified nonblocking callbacks on live components.
+	pub fn register_inline_event(
+		&mut self,
+		program: &Program<'_>,
+		owner: u64,
+		layout: Vec<ScalarType>,
+		handlers: Vec<Handler>,
+		coalescing: bool,
+	) -> Result<u64, EventResourceError> {
+		if !self.component_live(owner)
+			|| layout.len() > self.limits.stack_values
+			|| layout
+				.iter()
+				.any(|ty| !ty.is_integer() && *ty != ScalarType::Bool)
+			|| !handlers
+				.iter()
+				.all(|handler| self.valid_inline_handler(program, *handler, &layout))
+		{
+			return Err(EventResourceError::InvalidBinding);
+		}
+
+		let (events, _) = self
+			.runtime
+			.events()
+			.ok_or(EventResourceError::InvalidBinding)?;
+		events.register(owner, handlers, coalescing, layout)
+	}
+
+	pub fn emit_inline_event(
+		&mut self,
+		owner: u64,
+		handle: u64,
+		words: Vec<u64>,
+	) -> Result<Admission, Rejected<RuntimeEvent>> {
+		if let Some((events, scheduler)) = self.runtime.events()
+			&& events.data(owner, handle).is_some_and(|layout| {
+				layout.len() == words.len()
+					&& layout
+						.iter()
+						.zip(&words)
+						.all(|(&ty, &bits)| ty.valid_bits(bits))
+			}) {
+			return events.emit(scheduler, owner, handle, RuntimeEvent::Inline(words));
+		}
+
+		Err(Rejected {
+			reason: AdmissionError::InvalidReservation,
+			payload: RuntimeEvent::Inline(words),
+		})
+	}
+
 	/// Admit a verified blocking native call with typed completion handlers.
 	pub fn schedule_native_job(
 		&mut self,
@@ -149,40 +241,10 @@ impl VmApplication {
 		task: NativeJob,
 		handlers: Vec<Handler>,
 	) -> Result<JobId, Rejected<NativeJob>> {
-		let owner_live = self
-			.tree
-			.unique_instance(|node| node.id == owner)
-			.ok()
-			.flatten()
-			.is_some();
-		let handlers_valid = handlers.iter().all(|handler| {
-			handler.access != PayloadAccess::Mutable
-				&& program.function(handler.function).is_some_and(|function| {
-					function.is_nonblocking()
-						&& function.return_layout().is_empty()
-						&& function.parameter_count() == task.return_layout().len()
-						&& task
-							.return_layout()
-							.iter()
-							.enumerate()
-							.all(|(index, &ty)| function.slot_type(index) == Some(ty))
-						&& function
-							.component()
-							.and_then(|index| program.component(index))
-							.is_some_and(|component| {
-								self.tree
-									.unique_instance(|node| {
-										node.id == handler.component
-											&& node.description.component_type == component.name()
-											&& &node.description.code_identity
-												== component.code_identity()
-									})
-									.ok()
-									.flatten()
-									.is_some()
-							})
-				})
-		});
+		let owner_live = self.component_live(owner);
+		let handlers_valid = handlers
+			.iter()
+			.all(|handler| self.valid_inline_handler(program, *handler, task.return_layout()));
 		if !owner_live || !handlers_valid || !task.fits(self.limits.stack_values) {
 			return Err(Rejected {
 				reason: AdmissionError::InvalidReservation,
@@ -291,7 +353,9 @@ impl VmApplication {
 						timer_arguments = [tick.deadline];
 						(context.for_tick(*tick), &timer_arguments)
 					},
-					RuntimeEvent::NativeJob(Ok(words)) => (context, words),
+					RuntimeEvent::Inline(words) | RuntimeEvent::NativeJob(Ok(words)) => {
+						(context, words)
+					},
 					RuntimeEvent::NativeJob(Err(message)) => {
 						return Err(ExecutionError {
 							function_index: handler.function,

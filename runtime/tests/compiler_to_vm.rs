@@ -1707,3 +1707,128 @@ public ComponentDescription Start() { return new Root(); }
 	);
 	assert!(application.root().is_none());
 }
+
+#[test]
+fn inline_event_payload_dispatches_to_a_live_parent() {
+	use hotpotato_vm::{
+		Program, ScalarType,
+		application::{ApplicationLimits, RuntimeEvent, VmApplication},
+		scheduler::{Admission, AdmissionError, EventResourceError, Handler, PayloadAccess},
+	};
+
+	let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+	let directory = FixtureDirectory::new();
+	let source = directory.0.join("Events.hp");
+	let image = directory.0.join("Events.hpbc");
+	fs::write(
+		&source,
+		r#"
+import Core.Components;
+
+struct Sample { public u16 Value; public bool Alert; }
+class Sensor : StatelessComponent {
+    public override List<ComponentDescription> DescribeChildren() { return []; }
+}
+class Root : StatefulComponent<State> {}
+class State : ComponentState<Root, void> {
+    u16 last = 0;
+    bool alert = false;
+    public override List<ComponentDescription> DescribeChildren() { return [new Sensor()]; }
+    [NonBlocking]
+    void OnSample(Sample sample) { last = sample.Value; alert = sample.Alert; }
+    [NonBlocking]
+    public u16 Read() { return last; }
+    [NonBlocking]
+    public bool Alert() { return alert; }
+}
+[EntryPoint, NonBlocking]
+public ComponentDescription Start() { return new Root(); }
+"#,
+	)
+	.unwrap();
+	compile(repository, &source, &image);
+	let bytes = fs::read(&image).unwrap();
+	let program = Program::load(&bytes).unwrap();
+	let mut application = VmApplication::new(ApplicationLimits::default()).unwrap();
+	application.activate(&program).unwrap();
+	let root = application.root().unwrap();
+	let owner = root.children()[0].id;
+	let root_id = root.id;
+	let handler = Handler {
+		component: root_id,
+		function: program
+			.functions()
+			.position(|f| f.name() == "Root.OnSample")
+			.unwrap(),
+		rank: 0,
+		access: PayloadAccess::Read,
+	};
+	let layout = vec![ScalarType::U16, ScalarType::Bool];
+	assert_eq!(
+		application.register_inline_event(
+			&program,
+			owner,
+			vec![ScalarType::U32],
+			vec![handler],
+			false
+		),
+		Err(EventResourceError::InvalidBinding)
+	);
+	assert_eq!(
+		application.register_inline_event(
+			&program,
+			owner,
+			layout.clone(),
+			vec![Handler {
+				access: PayloadAccess::Mutable,
+				..handler
+			}],
+			false
+		),
+		Err(EventResourceError::InvalidBinding)
+	);
+	let event = application
+		.register_inline_event(&program, owner, layout, vec![handler], true)
+		.unwrap();
+	let rejected = application
+		.emit_inline_event(owner, event, vec![1, 2])
+		.unwrap_err();
+	assert_eq!(rejected.reason, AdmissionError::InvalidReservation);
+	assert!(matches!(rejected.payload, RuntimeEvent::Inline(words) if words == [1, 2]));
+	assert_eq!(
+		application
+			.emit_inline_event(root_id, event, vec![42, 0])
+			.unwrap_err()
+			.reason,
+		AdmissionError::InvalidReservation
+	);
+	assert_eq!(
+		application
+			.emit_inline_event(owner, event, vec![42, 0])
+			.unwrap(),
+		Admission::Queued
+	);
+	assert_eq!(
+		application
+			.emit_inline_event(owner, event, vec![43, 1])
+			.unwrap(),
+		Admission::Coalesced
+	);
+	assert!(application.service(&program, 0, |_| {}).unwrap());
+	let read = program
+		.functions()
+		.position(|f| f.name() == "Root.Read")
+		.unwrap();
+	let alert = program
+		.functions()
+		.position(|f| f.name() == "Root.Alert")
+		.unwrap();
+	assert_eq!(
+		application.invoke_component(&program, read, &[]).unwrap(),
+		Some(43)
+	);
+	assert_eq!(
+		application.invoke_component(&program, alert, &[]).unwrap(),
+		Some(1)
+	);
+}

@@ -326,6 +326,19 @@ impl<T, J> Scheduler<T, J> {
 		Some(result)
 	}
 
+	/// Retain only admitted deliveries whose exact connection is still present.
+	pub(super) fn retain_event_handlers(&mut self, source: EventKey, handlers: &[Handler]) {
+		self.events.retain_mut(|event| {
+			if event.source != source {
+				return true;
+			}
+
+			event.handlers.retain(|handler| handlers.contains(handler));
+			!event.handlers.is_empty()
+		});
+		self.recount();
+	}
+
 	/// Component identities represent live instances, not reusable type names.
 	pub fn invalidate_component(&mut self, component: u64) {
 		self.events.retain_mut(|event| {

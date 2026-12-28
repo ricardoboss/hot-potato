@@ -7,15 +7,26 @@ use super::{
 
 /// Persistent event sources owned by live component instances.
 /// The application controls the separate source and subscription budgets.
-pub struct EventRegistry {
-	resources: Vec<EventResource>,
+pub struct EventRegistry<D = ()> {
+	resources: Vec<EventResource<D>>,
 	source_capacity: usize,
 	subscription_capacity: usize,
 	generation: u32,
 	next_id: u32,
 }
 
-impl EventRegistry {
+impl EventRegistry<()> {
+	pub fn create(
+		&mut self,
+		owner: u64,
+		handlers: Vec<Handler>,
+		coalescing: bool,
+	) -> Result<u64, EventResourceError> {
+		self.register(owner, handlers, coalescing, ())
+	}
+}
+
+impl<D> EventRegistry<D> {
 	pub fn new(source_capacity: usize, subscription_capacity: usize) -> Self {
 		Self {
 			resources: Vec::new(),
@@ -26,11 +37,12 @@ impl EventRegistry {
 		}
 	}
 
-	pub fn create(
+	pub fn register(
 		&mut self,
 		owner: u64,
 		handlers: Vec<Handler>,
 		coalescing: bool,
+		data: D,
 	) -> Result<u64, EventResourceError> {
 		if self.resources.len() >= self.source_capacity {
 			return Err(EventResourceError::SourceLimit);
@@ -61,11 +73,23 @@ impl EventRegistry {
 				component: owner,
 				event: handle,
 			},
+			data,
 			handlers,
 			coalescing,
 		});
 
 		Ok(handle)
+	}
+
+	pub fn data(&self, owner: u64, handle: u64) -> Option<&D> {
+		let source = EventKey {
+			component: owner,
+			event: handle,
+		};
+		self.resources
+			.iter()
+			.find(|event| event.source == source)
+			.map(|event| &event.data)
 	}
 
 	pub fn emit<T, J>(
@@ -87,6 +111,41 @@ impl EventRegistry {
 		};
 
 		scheduler.emit(source, payload, event.handlers.as_slice(), event.coalescing)
+	}
+
+	/// Replace only the routing. Old queued deliveries can never acquire new subscribers.
+	pub fn rebind<T, J>(
+		&mut self,
+		scheduler: &mut Scheduler<T, J>,
+		owner: u64,
+		handle: u64,
+		handlers: Vec<Handler>,
+	) -> Result<(), EventResourceError> {
+		let source = EventKey {
+			component: owner,
+			event: handle,
+		};
+		let index = self
+			.resources
+			.iter()
+			.position(|event| event.source == source)
+			.ok_or(EventResourceError::InvalidHandle)?;
+		Scheduler::<T, J>::validate_handlers(&handlers)
+			.map_err(|_| EventResourceError::MultipleConsumers)?;
+		let occupied: usize = self
+			.resources
+			.iter()
+			.map(|event| event.handlers.len())
+			.sum();
+		let available =
+			self.subscription_capacity - occupied + self.resources[index].handlers.len();
+		if handlers.len() > available {
+			return Err(EventResourceError::SubscriptionLimit);
+		}
+
+		scheduler.retain_event_handlers(source, &handlers);
+		self.resources[index].handlers = handlers;
+		Ok(())
 	}
 
 	pub fn invalidate_component(&mut self, component: u64) {
