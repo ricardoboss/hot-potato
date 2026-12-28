@@ -219,7 +219,7 @@ Use the variable or remove its declaration.
 
 ## HP2008 — Unused result {#hp2008}
 
-A non-void expression result cannot be discarded implicitly.
+A non-void expression result cannot be discarded implicitly. A bare value expression (such as a variable or a property read) is not a valid statement.
 
 ```hotpotato-error HP2008
 i32 Get() { return 42; }

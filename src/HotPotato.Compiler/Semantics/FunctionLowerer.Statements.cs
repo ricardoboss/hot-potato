@@ -47,6 +47,11 @@ internal sealed partial class FunctionLowerer
 					Fail(node, "HP2008", "A non-void result must be used or explicitly discarded.");
 
 				break;
+			case AstKind.Identifier or AstKind.MemberAccess or AstKind.IndexAccess or AstKind.Literal:
+			case AstKind.Binary or AstKind.Cast:
+				Fail(node, "HP2008", "A value expression is not a valid statement. Use or explicitly discard the value.");
+
+				break;
 			case AstKind.Return:
 				LowerReturn(node);
 

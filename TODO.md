@@ -9,7 +9,6 @@
 - [ ] Compiler diagnostics for proven or credible resource-limit violations.
 - [ ] Watch restart on rude edits and interactive restart approval.
 - [ ] Protected component lifecycle and rebuild methods; reject application-global calls to internal rebuild primitives.
-- [ ] Distinguish invalid expression statements from unknown identifiers and unsupported whole-description value access.
 
 ## 2. Zed syntax highlighting
 

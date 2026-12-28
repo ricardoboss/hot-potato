@@ -51,6 +51,9 @@ public sealed class CompilerTests
 	[TestCase("i32 F() { var x = 1; return 2; }", "HP2007")]
 	[TestCase("i32 F() { if (true) { return 1; } }", "HP2006")]
 	[TestCase("i32 F() { F(); return 1; }", "HP2008")]
+	[TestCase("void F(i32 x) { x; }", "HP2008")]
+	[TestCase("void F() { 1 + 2; }", "HP2008")]
+	[TestCase("void F() { _ = Description; }", "HP2004")]
 	[TestCase("i32 F() { const i32 x = 1; x = 2; return x; }", "HP2009")]
 	[TestCase("const i32 A = B; const i32 B = A;", "HP2011")]
 	public void RejectsInvalidProgramBeforeEmission(string source, string code)

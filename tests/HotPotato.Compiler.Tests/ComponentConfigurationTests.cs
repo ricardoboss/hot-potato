@@ -41,6 +41,27 @@ public sealed class ComponentConfigurationTests
 		Assert.That(result.Diagnostics.Any(diagnostic => diagnostic.Message.Contains("read-only")), Is.True);
 	}
 
+	[TestCase("Description;", "HP2008", "not a valid statement")]
+	[TestCase("Description.Value;", "HP2008", "not a valid statement")]
+	[TestCase("_ = Description;", "HP2001", "Whole component description value access")]
+	[TestCase("_ = Missing;", "HP2004", "Unknown identifier 'Missing'")]
+	public void DistinguishesDescriptionAccessFromInvalidStatementsAndUnknownNames(
+		string statement,
+		string code,
+		string message)
+	{
+		var result = new CompilerService().Compile($$"""
+			import Core.Components;
+			class Root : StatefulComponent<State> { public u32 Value { get; init; } = 1; }
+			class State : ComponentState<Root, void> {
+			    void Tick() { {{statement}} }
+			}
+			""");
+		Assert.That(result.Diagnostics.Any(diagnostic =>
+			diagnostic.Code == code && diagnostic.Message.Contains(message)),
+			Is.True, string.Join(Environment.NewLine, result.Diagnostics));
+	}
+
 	[Test]
 	public void ConstructorIsNotARegularFunction()
 	{

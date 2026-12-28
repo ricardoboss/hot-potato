@@ -320,6 +320,10 @@ internal sealed partial class FunctionLowerer
 			return BoundValue.Scalar(target);
 		}
 
+		if (node is { Kind: AstKind.Identifier, Value: "Description", } &&
+		    function.Component is { } component && component.StateTypeName != component.Name)
+			Unsupported(node, "Whole component description value access");
+
 		if (EnumMember(node) is { } member)
 			return BuildEnum(new(null, null, member.Type), member.Case, [], node);
 
