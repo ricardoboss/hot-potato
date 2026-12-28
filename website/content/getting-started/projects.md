@@ -80,7 +80,7 @@ sensors = { git = "https://github.com/example/sensors.git", tag = "v0.2.0" }
 
 Git references may use `branch`, `tag`, or `rev`; `subdir` selects a project inside a repository. Omit the reference to use its default branch.
 
-Build and watch restore dependencies automatically. Git must be installed when fetching an uncached dependency. The user-wide cache stores sources by repository and commit; `hotpotato.lock` pins the resolved commits.
+Build and watch restore dependencies automatically. Git must be installed when fetching an uncached dependency. The user-wide cache stores sources by repository and commit; `hotpotato.lock` pins the resolved commits. If a cached snapshot is damaged, remove the directory reported by the diagnostic and run `hotpotato restore`.
 
 ```sh
 hotpotato restore

@@ -82,8 +82,18 @@ public sealed class ProjectTests
 			Assert.That(File.ReadAllText(lockPath), Does.Contain(first).And.Not.Contain(second));
 			File.Delete(Path.Combine(app, ProjectManifest.OverrideFileName));
 
-			Assert.That(resolver.Restore(app, update: true).ReadSources().Single(source => source.Package == "lib").Source.Text, Does.Contain("43"));
+			var updated = resolver.Restore(app, update: true);
+			Assert.That(updated.ReadSources().Single(source => source.Package == "lib").Source.Text, Does.Contain("43"));
 			Assert.That(File.ReadAllText(lockPath), Does.Contain(second).And.Not.Contain(first));
+
+			var snapshot = updated.Projects.Single(project => project.Manifest.Name == "lib").Manifest.Directory;
+			var locked = File.ReadAllText(lockPath);
+			Write(snapshot, "value.hp", "public i32 Value() { return 99; }");
+			Assert.That(() => resolver.Restore(app), Throws.TypeOf<ProjectException>().With.Message.Contains(snapshot).And.Message.Contains("hotpotato restore"));
+			Assert.That(File.ReadAllText(lockPath), Is.EqualTo(locked));
+			Directory.Move(snapshot, Path.Combine(fixture.FullName, "damaged"));
+			Assert.That(resolver.Restore(app).ReadSources().Single(source => source.Package == "lib").Source.Text, Does.Contain("43"));
+			Assert.That(File.ReadAllText(lockPath), Is.EqualTo(locked));
 		}
 		finally
 		{

@@ -11,18 +11,18 @@ internal sealed class GitDependencyCache(string cacheRoot)
 	{
 		var key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(repository))).ToLowerInvariant();
 		var root = Path.Combine(cacheRoot, key);
-		if (commit is not null && Directory.Exists(Path.Combine(root, commit)))
-		{
-			resolvedCommit = commit;
-			return Path.Combine(root, commit);
-		}
-
 		Directory.CreateDirectory(root);
 		using var mutex = new Mutex(false, $"HotPotato.Git.{key}");
 		try
 		{
 			try { _ = mutex.WaitOne(); }
 			catch (AbandonedMutexException) { }
+
+			if (commit is not null && Directory.Exists(Path.Combine(root, commit)))
+			{
+				resolvedCommit = commit;
+				return ValidateSnapshot(Path.Combine(root, commit));
+			}
 
 			var mirror = Path.Combine(root, "repository.git");
 			if (!Directory.Exists(mirror))
@@ -35,7 +35,7 @@ internal sealed class GitDependencyCache(string cacheRoot)
 
 			var destination = Path.Combine(root, resolvedCommit);
 			if (Directory.Exists(destination))
-				return destination;
+				return ValidateSnapshot(destination);
 
 			var staging = Path.Combine(root, $".restore-{Guid.NewGuid():N}");
 			var archive = staging + ".zip";
@@ -43,6 +43,7 @@ internal sealed class GitDependencyCache(string cacheRoot)
 			{
 				Run(mirror, "archive", "--format=zip", $"--output={archive}", resolvedCommit);
 				ZipFile.ExtractToDirectory(archive, staging);
+				File.WriteAllText(destination + ".sha256", Fingerprint(staging));
 				Directory.Move(staging, destination);
 			}
 			finally
@@ -58,6 +59,50 @@ internal sealed class GitDependencyCache(string cacheRoot)
 		finally
 		{
 			mutex.ReleaseMutex();
+		}
+	}
+
+	private static string ValidateSnapshot(string directory)
+	{
+		var fingerprint = directory + ".sha256";
+		try
+		{
+			if (File.Exists(fingerprint) && File.ReadAllText(fingerprint) == Fingerprint(directory))
+				return directory;
+		}
+		catch (IOException) { }
+		catch (UnauthorizedAccessException) { }
+
+		throw new ProjectException($"Git dependency snapshot is damaged or unverifiable: {directory}. Remove that snapshot directory and run hotpotato restore to restore the locked commit.");
+	}
+
+	private static string Fingerprint(string directory)
+	{
+		using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+		Visit(directory);
+		return Convert.ToHexString(hash.GetHashAndReset());
+
+		void Visit(string parent)
+		{
+			foreach (var entry in new DirectoryInfo(parent).EnumerateFileSystemInfos().OrderBy(entry => entry.Name, StringComparer.Ordinal))
+			{
+				if ((entry.Attributes & FileAttributes.ReparsePoint) != 0)
+					throw new IOException("Unexpected link in Git snapshot.");
+
+				var relative = Path.GetRelativePath(directory, entry.FullName).Replace(Path.DirectorySeparatorChar, '/');
+				hash.AppendData(Encoding.UTF8.GetBytes(relative + "\0"));
+				if (entry is DirectoryInfo)
+				{
+					hash.AppendData([0]);
+					Visit(entry.FullName);
+				}
+				else
+				{
+					hash.AppendData([1]);
+					using var stream = File.OpenRead(entry.FullName);
+					hash.AppendData(SHA256.HashData(stream));
+				}
+			}
 		}
 	}
 
