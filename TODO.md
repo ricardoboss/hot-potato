@@ -19,7 +19,8 @@
 ## 3. First public prerelease candidate
 
 - [ ] Review and settle [provisional architecture decisions](docs/adr/provisional).
-- [ ] Confirm the supported feature scope and known limitations.
+- [ ] Confirm the supported feature scope and known limitations, including a usable basic native SDK.
+- [ ] Implement and verify the agreed basic native SDK before public prerelease.
 - [ ] Verify the installer, CLI, firmware, and website examples from a clean installation.
 - [ ] Verify lifecycle, timers, differential uploads, and incremental compilation end-to-end.
 - [ ] Prepare versioned artifacts, integrity manifest, and release notes from the [changelog](CHANGELOG.md).
