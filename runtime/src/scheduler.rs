@@ -30,3 +30,5 @@ pub use timer_id::TimerId;
 pub use timer_queue::TimerQueue;
 pub use timer_spec::TimerSpec;
 pub use timer_tick::TimerTick;
+
+pub(crate) use generation::next_generation;

@@ -2,7 +2,7 @@ use core::sync::atomic::{AtomicU32, Ordering};
 
 static NEXT_GENERATION: AtomicU32 = AtomicU32::new(0);
 
-pub(super) fn next_generation() -> u32 {
+pub(crate) fn next_generation() -> u32 {
 	let mut current = NEXT_GENERATION.load(Ordering::Relaxed);
 	loop {
 		let next = current
