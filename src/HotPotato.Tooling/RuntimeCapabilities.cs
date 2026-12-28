@@ -11,6 +11,8 @@ public sealed record RuntimeCapabilities(
 {
 	public IReadOnlyList<NativeBindingSignature> NativeBindings { get; init; } = [];
 
+	public IReadOnlyList<byte> OptionalCommands { get; init; } = [];
+
 	public RuntimeBootDiagnostics BootDiagnostics { get; init; } = new(null, null);
 
 	public static RuntimeCapabilities Decode(byte[] payload)
@@ -22,6 +24,7 @@ public sealed record RuntimeCapabilities(
 			string? product = null;
 			List<ushort> versions = [];
 			byte[] patches = [];
+			byte[] optionalCommands = [];
 			List<NativeBindingSignature> bindings = [];
 			var maximum = 0u;
 			HashSet<byte> seen = [];
@@ -32,7 +35,7 @@ public sealed record RuntimeCapabilities(
 				var length = reader.ReadUInt16();
 				var value = reader.ReadBytes(length);
 
-				if (value.Length != length || (id is >= 1 and <= 6 && !seen.Add(id)))
+				if (value.Length != length || (id is (>= 1 and <= 6) or 9 && !seen.Add(id)))
 					throw InvalidCapabilities();
 
 				switch (id)
@@ -68,6 +71,10 @@ public sealed record RuntimeCapabilities(
 						bindings.AddRange(DecodeBindings(value, encoding, extended: true));
 
 						break;
+					case 9:
+						optionalCommands = value;
+
+						break;
 				}
 			}
 
@@ -82,6 +89,7 @@ public sealed record RuntimeCapabilities(
 			return new(product, versions, (int)maximum, patches)
 			{
 				NativeBindings = bindings,
+				OptionalCommands = optionalCommands,
 				BootDiagnostics = RuntimeBootDiagnostics.Decode(payload),
 			};
 		}

@@ -104,7 +104,7 @@ fn runtime_exposes_boot_diagnostics() {
 	let response = Deployment::with_boot_diagnostics(boot)
 		.handle(PING, Vec::new())
 		.unwrap();
-	assert!(response.ends_with(&boot.encode()));
+	assert!(response.ends_with(&[boot.encode().as_slice(), &[9, 1, 0, 5]].concat()));
 }
 
 #[test]
@@ -161,7 +161,7 @@ fn runtime_advertises_product_and_bytecode_versions() {
 	let extended = &remaining[19 + length..];
 	assert_eq!(extended[0], 6);
 	let length = u16::from_le_bytes(extended[1..3].try_into().unwrap()) as usize;
-	assert_eq!(extended.len(), 3 + length);
+	assert_eq!(&extended[3 + length..], &[9, 1, 0, 5]);
 	let record_length = u16::from_le_bytes(extended[3..5].try_into().unwrap()) as usize;
 	let name_length = u16::from_le_bytes(extended[5..7].try_into().unwrap()) as usize;
 	assert_eq!(&extended[7..7 + name_length], b"Core.Timers.Timer.Create");

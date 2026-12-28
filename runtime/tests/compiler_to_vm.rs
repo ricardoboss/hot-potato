@@ -383,7 +383,7 @@ fn generated_sdk_native_call() {
 
 #[test]
 fn application_entry_point_activates_and_retains_root_state() {
-	use hotpotato_vm::deployment::{Deployment, INVOKE, UPLOAD};
+	use hotpotato_vm::deployment::{Deployment, INVOKE, RESTART, UPLOAD};
 	let runtime = Path::new(env!("CARGO_MANIFEST_DIR"));
 	let repository = runtime.parent().unwrap();
 	let directory = FixtureDirectory::new();
@@ -446,6 +446,15 @@ ComponentDescription Create(bool choose) {
 		b"12"
 	);
 
+	// The exact same image must reset state when explicitly restarted.
+	deployment
+		.handle(RESTART, fs::read(&image).unwrap())
+		.unwrap();
+	assert_eq!(
+		deployment.handle(INVOKE, b"Root.Tick".to_vec()).unwrap(),
+		b"11"
+	);
+
 	let changed = original.replace("count++;", "count = count + 2;");
 	upload(&mut deployment, &changed).unwrap();
 	assert_eq!(
@@ -459,6 +468,16 @@ ComponentDescription Create(bool choose) {
 	assert_eq!(
 		deployment.handle(INVOKE, b"Root.Tick".to_vec()).unwrap(),
 		b"14"
+	);
+
+	assert!(
+		deployment
+			.handle(RESTART, fs::read(&image).unwrap())
+			.is_err()
+	);
+	assert_eq!(
+		deployment.handle(INVOKE, b"Root.Tick".to_vec()).unwrap(),
+		b"16"
 	);
 
 	let crashing = original.replace("return count;", "return count / Divide(count);")

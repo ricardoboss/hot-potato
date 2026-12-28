@@ -53,6 +53,14 @@ public sealed class RuntimeCapabilitiesTests
 	{
 		var old = RuntimeCapabilities.Decode(Payload("older", [1], null, 32768));
 		Assert.That(old.PatchVersions, Is.Empty);
+		Assert.That(old.OptionalCommands, Is.Empty);
+
+		var restart = RuntimeCapabilities.Decode([.. Payload("newer", [1], 1, 32768), 9, 1, 0, 5]);
+		Assert.That(restart.OptionalCommands,
+			Is.EqualTo(new byte[]
+			{
+				5
+			}));
 
 		var newer = RuntimeCapabilities.Decode([.. Payload("newer", [1, 2], 1, 32768), 42, 3, 0, 7, 8, 9]);
 		Assert.That(newer.BytecodeVersions,

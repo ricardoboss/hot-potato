@@ -14,6 +14,7 @@
 - Component-owned one-shot and periodic timers with typed subscriptions, per-event coalescing, and rearming through `TimerTick.Timer`.
 - Contextual native SDK bindings with multi-word results and typed capability negotiation.
 - Reset-reason and main-task stack diagnostics in startup and Ping responses; opt-in host capture of hardware panic output.
+- `watch --restart` reinitializes all application components after a successful build, even if the image is unchanged.
 
 ### Fixed
 

@@ -21,7 +21,7 @@ The `hotpotato` executable is the main development tool. Run `hotpotato help` or
 | `device setup [--port PORT]` | Install the resident runtime on the selected board. |
 | `upload [INPUT] [--port PORT] [--full]` | Compile and upload source or a project, or upload an existing HPBC image. |
 | `invoke NAME [ARGS...] [--port PORT]` | Invoke a named function in the active device application. |
-| `watch [INPUT] [--port PORT] [--full] [--invoke NAME] [--arg VALUE]` | Build and upload source or project changes; optionally invoke a function. |
+| `watch [INPUT] [--port PORT] [--full] [--restart] [--invoke NAME] [--arg VALUE]` | Build and upload source or project changes; `--restart` resets component state; optionally invoke a function. |
 
 ## Syntax inspection
 

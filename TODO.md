@@ -8,7 +8,7 @@
 - [ ] Native worker jobs, typed completion events, cancellation, and cleanup.
 - [ ] Per-application resource limits and runtime enforcement.
 - [ ] Compiler diagnostics for proven or credible resource-limit violations.
-- [ ] Watch hot reload, hot restart, and restart on rude edits.
+- [ ] Watch restart on rude edits and interactive restart approval.
 
 ## 2. Incremental compilation
 

@@ -40,7 +40,7 @@ impl VmApplication {
 		program: &Program<'_>,
 		previous: Option<&Program<'_>>,
 	) -> Result<(), String> {
-		self.replace_at(program, previous, 0)
+		self.replace_at(program, previous, 0, false)
 	}
 
 	pub(crate) fn replace_at(
@@ -48,10 +48,11 @@ impl VmApplication {
 		program: &Program<'_>,
 		previous: Option<&Program<'_>>,
 		now: u64,
+		restart: bool,
 	) -> Result<(), String> {
 		self.initialization_failed = false;
 		let candidate = PreparedRoot::evaluate(program, self.limits)?;
-		if program.is_release_application() || self.release {
+		if restart || program.is_release_application() || self.release {
 			self.tree.stop(&mut RootLifecycle(None), &mut self.runtime);
 		} else if let Some(previous) = previous {
 			self.runtime.remap_handlers(|handler| {

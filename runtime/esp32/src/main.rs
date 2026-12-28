@@ -5,7 +5,7 @@ use esp_idf_sys::{CONFIG_ESP_MAIN_TASK_STACK_SIZE, CONFIG_FREERTOS_HZ};
 use hotpotato_vm::deployment::{
 	APPLICATION_CHANGED, APPLICATION_CRASHED, BootDiagnostics, Deployment, ERROR, FrameHeader,
 	FrameReadError, FrameReceiver, MAX_PAYLOAD, PATCH, RUNTIME_FAULT, RUNTIME_STARTED,
-	RequestFrame, ResetCause, SUCCESS, UPLOAD,
+	RESTART, RequestFrame, ResetCause, SUCCESS, UPLOAD,
 };
 use std::{io::Write, sync::LazyLock, time::Instant};
 
@@ -149,7 +149,7 @@ fn handle(serial: &mut Uart, deployment: &mut Deployment, frame: RequestFrame) {
 	let header = frame.header;
 	match deployment.handle_at(header.command, frame.payload, milliseconds()) {
 		Ok(message) => {
-			let command = if matches!(header.command, UPLOAD | PATCH) {
+			let command = if matches!(header.command, UPLOAD | PATCH | RESTART) {
 				APPLICATION_CHANGED
 			} else {
 				SUCCESS

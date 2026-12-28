@@ -14,6 +14,7 @@ public sealed class CompletionTests
 	[TestCase("upload --tr", "--trace-protocol")]
 	[TestCase("upload --fu", "--full")]
 	[TestCase("watch --fu", "--full")]
+	[TestCase("watch --res", "--restart")]
 	[TestCase("watch --tr", "--trace-protocol")]
 	[TestCase("invoke --tr", "--trace-protocol")]
 	[TestCase("run --", "--help")]

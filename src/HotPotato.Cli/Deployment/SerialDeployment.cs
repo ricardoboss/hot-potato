@@ -58,17 +58,22 @@ internal sealed class SerialDeployment : IDisposable
 	public string Upload(byte[] image,
 		bool full = false,
 		Action<string, string, string, long?>? trace = null,
-		Action<byte[]>? activated = null)
+		Action<byte[]>? activated = null,
+		bool restart = false)
 	{
 		capabilities ??= RuntimeCapabilities.Decode(RequestBytes(3, [], trace));
 		var mode = capabilities.ValidateImage(image);
+
+		if (restart && !capabilities.OptionalCommands.Contains((byte)5))
+			throw new IOException("The runtime does not support hot restart. Update the device runtime first.");
 
 		if (mode == ImageDeploymentMode.Standalone)
 			throw new IOException(BytecodeEmitter.MissingEntryPoint);
 
 		try
 		{
-			if (!full &&
+			if (!restart &&
+			    !full &&
 			    mode != ImageDeploymentMode.Release &&
 			    previousMode != ImageDeploymentMode.Release &&
 			    previousImage is { } previous)
@@ -96,10 +101,10 @@ internal sealed class SerialDeployment : IDisposable
 				}
 			}
 
-			ConfirmActivation(image, RequestBytes(1, image, trace), activated);
+			ConfirmActivation(image, RequestBytes(restart ? (byte)5 : (byte)1, image, trace), activated);
 			previousMode = mode;
 
-			return $"Uploaded {image.Length} bytes";
+			return restart ? $"Restarted application ({image.Length} bytes)" : $"Uploaded {image.Length} bytes";
 		}
 		catch
 		{
@@ -184,7 +189,7 @@ internal sealed class SerialDeployment : IDisposable
 		if (trace is not null)
 			ProtocolTrace.Response(command, response.Kind, response.Payload, stopwatch.ElapsedMilliseconds, trace);
 
-		var deploy = command is 1 or 4;
+		var deploy = command is 1 or 4 or 5;
 
 		return response.Kind switch
 		{

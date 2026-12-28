@@ -60,7 +60,8 @@ internal sealed class DeviceSession : IDisposable
 		}
 	}
 
-	public string Upload(byte[] image, bool full = false) => Execute(full ? (byte)3 : (byte)1, image);
+	public string Upload(byte[] image, bool full = false, bool restart = false) =>
+		Execute(restart ? (byte)4 : full ? (byte)3 : (byte)1, image);
 
 	public string Invoke(byte[] arguments) => Execute(2, arguments);
 
@@ -214,11 +215,12 @@ internal sealed class DeviceSession : IDisposable
 
 				var result = request.Operation switch
 				{
-					1 or 3 => serial.Upload(request.Payload,
+					1 or 3 or 4 => serial.Upload(request.Payload,
 						request.Operation == 3,
 						request.Trace,
 						hash => notifications?.Publish($"ApplicationChanged: {ProtocolTrace.Fingerprint(hash)}",
-							request.Origin)),
+							request.Origin),
+						request.Operation == 4),
 					2 => serial.Request(2, request.Payload, request.Trace),
 					_ => throw new IOException("Unknown session operation."),
 				};

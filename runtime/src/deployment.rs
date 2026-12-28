@@ -28,6 +28,7 @@ pub const UPLOAD: u8 = 1;
 pub const INVOKE: u8 = 2;
 pub const PING: u8 = 3;
 pub const PATCH: u8 = 4;
+pub const RESTART: u8 = 5;
 pub const SUCCESS: u8 = 128;
 pub const BASE_MISMATCH: u8 = 129;
 pub const APPLICATION_CHANGED: u8 = 130;
@@ -65,10 +66,10 @@ impl Deployment {
 		now: u64,
 	) -> Result<Vec<u8>, DeploymentError> {
 		match command {
-			UPLOAD => {
+			UPLOAD | RESTART => {
 				let program = Program::load_owned(payload)?;
 
-				self.activate_application(&program, now)?;
+				self.activate_application(&program, now, command == RESTART)?;
 				self.image_hash = patch::fingerprint(program.image());
 				self.program = Some(program);
 
@@ -90,7 +91,7 @@ impl Deployment {
 					return Err("release applications require a complete upload".into());
 				}
 
-				self.activate_application(&program, now)?;
+				self.activate_application(&program, now, false)?;
 				self.program = Some(program);
 
 				self.image_hash = hash;
@@ -150,6 +151,7 @@ impl Deployment {
 		&mut self,
 		program: &Program<'_>,
 		now: u64,
+		restart: bool,
 	) -> Result<(), DeploymentError> {
 		if program.entry_point().is_none() {
 			return Err("device deployment requires an application entry point".into());
@@ -163,7 +165,7 @@ impl Deployment {
 			})?);
 		}
 		let application = self.application.as_mut().expect("application allocated");
-		if let Err(error) = application.replace_at(program, self.program.as_ref(), now) {
+		if let Err(error) = application.replace_at(program, self.program.as_ref(), now, restart) {
 			if application.initialization_failed() {
 				self.application_fault = Some(error.clone());
 			}

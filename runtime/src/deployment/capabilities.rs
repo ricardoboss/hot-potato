@@ -69,6 +69,8 @@ pub(crate) fn encode(boot: Option<super::BootDiagnostics>) -> Result<Vec<u8>, &'
 		payload.extend_from_slice(&boot.encode());
 	}
 
+	field(&mut payload, 9, &[super::RESTART])?;
+
 	Ok(payload)
 }
 

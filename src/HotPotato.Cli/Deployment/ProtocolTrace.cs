@@ -10,13 +10,13 @@ internal static class ProtocolTrace
 	{
 		var name = command switch
 		{
-			1 => "Upload", 2 => "Invoke", 3 => "Ping", 4 => "Patch", _ => $"Unknown ({command})",
+			1 => "Upload", 2 => "Invoke", 3 => "Ping", 4 => "Patch", 5 => "Restart", _ => $"Unknown ({command})",
 		};
 		var details = command switch
 		{
-			1 when payload.Length >= 6 =>
+			1 or 5 when payload.Length >= 6 =>
 				$"{payload.Length} bytes (bytecode v{BinaryPrimitives.ReadUInt16LittleEndian(payload.AsSpan(4))})",
-			1 => $"{payload.Length} bytes",
+			1 or 5 => $"{payload.Length} bytes",
 			2 => Invocation(payload),
 			4 when payload.Length >= ImageDelta.HeaderSize =>
 				$"{payload.Length} bytes → {BinaryPrimitives.ReadUInt16LittleEndian(payload.AsSpan(65))} bytes",
@@ -39,7 +39,7 @@ internal static class ProtocolTrace
 		};
 		var details = (command, status) switch
 		{
-			(1 or 4, 130) => Fingerprint(payload),
+			(1 or 4 or 5, 130) => Fingerprint(payload),
 			(3, 128) => Capabilities(payload),
 			_ => Encoding.UTF8.GetString(payload),
 		};

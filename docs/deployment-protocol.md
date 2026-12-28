@@ -22,6 +22,7 @@ Immediately after the header, send exactly the declared number of bytes. CRC-32 
 | 2 — Invoke | UTF-8 function name, then zero or more NUL-delimited decimal scalar arguments | UTF-8 result (empty for void) |
 | 3 — Ping | Empty | Binary capability record (see below) |
 | 4 — Patch | Binary delta (see below) | ApplicationChanged (SHA-256 image fingerprint) |
+| 5 — Restart | Complete HPBC image | ApplicationChanged (SHA-256 image fingerprint) |
 
 ### Device messages
 
@@ -36,7 +37,7 @@ Immediately after the header, send exactly the declared number of bytes. CRC-32 
 | 134 | RuntimeStarted | 0 | Empty | Active watchers |
 | 255 | Error | Request ID | UTF-8 error | Requester |
 
-The shared host session assigns nonzero correlation IDs and routes outcomes to the originating CLI command. ApplicationChanged is both the successful deployment response and the state-change notification. Emit it only after atomic activation; failed deployments do not broadcast. The host checks the returned fingerprint against its candidate image before caching it. The device does not address individual CLI processes.
+The shared host session assigns nonzero correlation IDs and routes outcomes to the originating CLI command. ApplicationChanged is both the successful deployment response and the state-change notification. Restart validates the complete candidate and evaluates its entry point before replacing all live component instances, even if the image is unchanged. Emit it only after atomic activation; failed deployments do not broadcast. The host checks the returned fingerprint against its candidate image before caching it. The device does not address individual CLI processes.
 
 The runtime emits RuntimeStarted once after UART initialization. Receiving it invalidates an established host serial session, including capabilities and cached image; an in-flight request fails rather than being replayed. A newly connected host without an established session can receive the startup announcement before or during its first Ping without invalidating the empty session. A new connection renegotiates before the next upload. Notifications are live and are not replayed after reconnecting. A request timeout invalidates the physical session; reconnect before the next request without replaying the timed-out operation. The host then renegotiates capabilities and has no cached base image. USB removal is detected by the shared host session through OS serial-port enumeration, without firmware traffic. The host broadcasts DeviceDisconnected to active watchers, which exit and release the session. Runtime faults not associated with a request use correlation ID zero; invocation faults remain correlated error responses.
 
@@ -52,6 +53,11 @@ Each field is encoded as tag u8, value length u16, then value bytes. Unknown tag
 | 2 | Supported bytecode versions | List of u16 | Yes |
 | 3 | Supported patch versions | List of u8 | No |
 | 4 | Maximum image bytes | u32 | Yes |
+| 5 | Scalar native signatures | See bytecode format | No |
+| 6 | Extended native signatures | See bytecode format | No |
+| 7 | Reset cause | u8 | No |
+| 8 | Main-task stack bytes | u32 | No |
+| 9 | Optional supported commands | List of u8 command IDs (5 = Restart) | No |
 
 Missing optional fields indicate unsupported features. The format is extensible without accepting obsolete unstructured capability strings.
 

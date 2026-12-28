@@ -37,6 +37,10 @@ internal static class WatchCommand
 		{
 			Description = "Send the complete image on each successful build",
 		};
+		var restart = new Option<bool>("--restart")
+		{
+			Description = "Reinitialize application state on every successful build",
+		};
 		var trace = new Option<bool>("--trace-protocol")
 		{
 			Description = "Print decoded protocol requests and responses",
@@ -46,6 +50,7 @@ internal static class WatchCommand
 		command.Options.Add(port);
 		command.Options.Add(trace);
 		command.Options.Add(full);
+		command.Options.Add(restart);
 		command.Options.Add(function);
 		command.Options.Add(arguments);
 		command.SetAction((result, cancellationToken) => Watch(result.GetValue(file)!,
@@ -54,6 +59,7 @@ internal static class WatchCommand
 			result.GetValue(arguments) ?? [],
 			result.GetValue(trace),
 			result.GetValue(full),
+			result.GetValue(restart),
 			cancellationToken));
 
 		return command;
@@ -76,6 +82,7 @@ internal static class WatchCommand
 		string[] arguments,
 		bool trace,
 		bool full,
+		bool restart,
 		CancellationToken cancellationToken)
 	{
 		var project = ProjectManifest.IsProjectInput(file);
@@ -175,7 +182,7 @@ internal static class WatchCommand
 							watchStop.Cancel();
 						});
 					CliFeedback.Success(
-						$"{deployment.Upload(bytes, full)} ({stopwatch.ElapsedMilliseconds} ms compile + upload)");
+						$"{deployment.Upload(bytes, full, restart)} ({stopwatch.ElapsedMilliseconds} ms compile + upload)");
 
 					if (function is not null)
 					{
