@@ -143,7 +143,7 @@ Give each declaration a distinct name.
 
 ## HP2004 — Unknown identifier {#hp2004}
 
-The referenced local, constant, or function does not exist in scope.
+The referenced local, constant, function or imported namespace does not exist or is inaccessible.
 
 ```hotpotato-error HP2004
 i32 Answer() {

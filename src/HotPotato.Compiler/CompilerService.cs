@@ -27,6 +27,8 @@ public sealed class CompilerService
 			if (AstBuilder.Build(parsed) is { } ast)
 				declarations.Collect(ast, project);
 
+		declarations.ValidateImports();
+
 		if (diagnostics.Count != 0)
 			return new(source, null, diagnostics);
 

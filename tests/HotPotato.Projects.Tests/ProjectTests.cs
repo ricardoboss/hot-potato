@@ -102,6 +102,28 @@ public sealed class ProjectTests
 	}
 
 	[Test]
+	public void RejectsUnknownAndIndirectNamespaceImportsEvenWhenUnused()
+	{
+		var fixture = Directory.CreateTempSubdirectory("hp-import-");
+		try
+		{
+			var app = Create(fixture.FullName, "app", "App", "application", "[dependencies]\nlib = { path = \"../lib\" }");
+			var lib = Create(fixture.FullName, "lib", "Lib", "library", "[dependencies]\nother = { path = \"../other\" }");
+			var other = Create(fixture.FullName, "other", "Other", "library");
+			Write(lib, "Math/value.hp", "public i32 Value() { return 42; }");
+			Write(other, "value.hp", "public i32 Value() { return 99; }");
+			Write(app, "main.hp", "import Lib; import Does.Not.Exist; import Other; public i32 Answer() { return 42; }");
+			var result = new CompilerService().Compile(new ProjectResolver(sdkVersion: "1.2.3").Restore(app).ReadSources());
+			Assert.That(result.Diagnostics.Select(diagnostic => diagnostic.Code), Is.EqualTo(new[] { "HP2004", "HP2004" }));
+			Assert.That(result.Diagnostics.Select(diagnostic => diagnostic.Message), Is.EqualTo(new[] { "Unknown or inaccessible namespace 'Does.Not.Exist'.", "Unknown or inaccessible namespace 'Other'." }));
+		}
+		finally
+		{
+			DeleteFixture(fixture);
+		}
+	}
+
+	[Test]
 	public void ReportsCyclesWithDependencyChain()
 	{
 		var fixture = Directory.CreateTempSubdirectory("hp-cycle-");

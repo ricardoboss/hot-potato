@@ -6,6 +6,9 @@ namespace HotPotato.Compiler.Semantics;
 
 internal sealed class Declarations(List<SyntaxDiagnostic> diagnostics)
 {
+	private readonly List<(SourceScope Scope, AstNode Import)> imports = [];
+	private readonly List<ProjectSource> sources = [];
+
 	public Dictionary<string, FunctionSymbol> Functions { get; } = new(StringComparer.Ordinal);
 
 	public Dictionary<string, GlobalSymbol> Globals { get; } = new(StringComparer.Ordinal);
@@ -13,11 +16,15 @@ internal sealed class Declarations(List<SyntaxDiagnostic> diagnostics)
 	public void Collect(AstNode root, ProjectSource? project)
 	{
 		var scope = project is null ? null : new SourceScope(project, [.. root.Children.Where(n => n.Kind == AstKind.Import).Select(n => n.Value!)]);
+		if (project is not null)
+			sources.Add(project);
+
 		foreach (var node in root.Children)
 		{
 			switch (node.Kind)
 			{
 				case AstKind.Import when scope is not null:
+					imports.Add((scope, node));
 					break;
 				case AstKind.Function:
 					CollectFunction(node, scope);
@@ -29,6 +36,18 @@ internal sealed class Declarations(List<SyntaxDiagnostic> diagnostics)
 					Unsupported(node, $"Top-level declaration '{node.Kind.DisplayName()}'");
 					break;
 			}
+		}
+	}
+
+	public void ValidateImports()
+	{
+		foreach (var (scope, import) in imports)
+		{
+			var name = import.Value!;
+			if (!sources.Any(source =>
+				(source.Package == scope.Source.Package || scope.Source.Dependencies.Contains(source.Package)) &&
+				(source.Namespace == name || source.Namespace.StartsWith(name + ".", StringComparison.Ordinal))))
+				Report(import, "HP2004", $"Unknown or inaccessible namespace '{name}'.");
 		}
 	}
 
