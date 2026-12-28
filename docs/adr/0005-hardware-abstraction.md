@@ -9,6 +9,8 @@ Focus initially on the ESP32 family, with the LILYGO T5 V2.4 Q299-A as the first
 
 Use ESP-IDF beneath the HAL for the initial ESP32 port, including chip initialization, FreeRTOS, Wi-Fi, timers, Bluetooth where needed, and power management. Hot Potato retains control of the application VM, event dispatch, state, and native capability interfaces.
 
+Core-only projects are target-independent. Projects using target-specific native APIs must select a target in hotpotato.toml or explicitly with --target. Offline compilation validates the selected target capability manifest; deployment validates the actual connected runtime. Decision (2026-12-28): "Target optional; required for target-specific APIs".
+
 ## Consequences
 
 The initial implementation supports and tests one concrete board, not the entire ESP32 family. Board-specific pin mappings and drivers belong behind the HAL. Native capabilities discovered through the manifest may vary by target. Do not design untested adapters for unrelated MCU families in advance. ESP-IDF background tasks and native services consume RAM and flash; measure their resource cost.
