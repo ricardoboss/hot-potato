@@ -121,6 +121,50 @@ impl ObjectStore {
 		Ok(())
 	}
 
+	pub fn resize(
+		&mut self,
+		handle: ObjectHandle,
+		owner: u64,
+		layout: u32,
+		size: usize,
+	) -> Result<(), ObjectStoreError> {
+		let entry = self.entry(handle, owner, layout)?;
+		let old_capacity = entry.bytes.capacity();
+		if size <= old_capacity {
+			self.slots[handle.index()]
+				.as_mut()
+				.expect("checked handle")
+				.bytes
+				.resize(size, 0);
+
+			return Ok(());
+		}
+
+		let available = self.byte_limit - (self.bytes - old_capacity);
+		if size > available {
+			return Err(ObjectStoreError::ByteLimit);
+		}
+
+		let requested = size.max(old_capacity.saturating_mul(2)).min(available);
+		let mut bytes = Vec::new();
+		bytes
+			.try_reserve_exact(requested)
+			.map_err(|_| ObjectStoreError::OutOfMemory)?;
+		if bytes.capacity() > available {
+			return Err(ObjectStoreError::ByteLimit);
+		}
+
+		bytes.extend_from_slice(&entry.bytes);
+		bytes.resize(size, 0);
+		self.bytes = self.bytes - old_capacity + bytes.capacity();
+		self.slots[handle.index()]
+			.as_mut()
+			.expect("checked handle")
+			.bytes = bytes;
+
+		Ok(())
+	}
+
 	pub fn release(
 		&mut self,
 		handle: ObjectHandle,

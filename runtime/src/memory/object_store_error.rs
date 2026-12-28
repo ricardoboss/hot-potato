@@ -7,4 +7,5 @@ pub enum ObjectStoreError {
 	InvalidHandle,
 	WrongOwner,
 	WrongLayout,
+	Bounds,
 }
