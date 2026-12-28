@@ -139,6 +139,38 @@ public sealed class RuntimeCapabilitiesTests
 		var newer = RuntimeCapabilities.Decode([.. Payload("newer", [1], 1, 32768), 10, 3, 0, 1, 2, 3]);
 		Assert.DoesNotThrow(() => newer.ValidateImage(image));
 	}
+	[Test]
+	public void RequiresEventCapabilityAfterKeyMetadata()
+	{
+		using var stream = new MemoryStream();
+		using var writer = new BinaryWriter(stream);
+		writer.Write("HPBC"u8);
+		writer.Write((ushort)1);
+		writer.Write((ushort)0);
+		writer.Write((ushort)1);
+		writer.Write((ushort)1);
+		writer.Write("C"u8);
+		writer.Write(new byte[32]);
+		writer.Write((ushort)0);
+		writer.Write((ushort)0);
+		writer.Write("KEYS"u8);
+		writer.Write((ushort)1);
+		writer.Write((ushort)1);
+		writer.Write("K"u8);
+		writer.Write((ushort)1);
+		writer.Write((byte)8);
+		writer.Write("EVNT"u8);
+		writer.Write((ushort)1);
+		writer.Write((byte)0);
+		writer.Write((ushort)1);
+		writer.Write((byte)8);
+		var image = stream.ToArray();
+		var older = RuntimeCapabilities.Decode([.. Payload("older", [1], 1, 32768), 10, 3, 0, 1, 2, 3]);
+		Assert.That(() => older.ValidateImage(image),
+			Throws.TypeOf<IOException>().With.Message.Contains("component events"));
+		var newer = RuntimeCapabilities.Decode([.. Payload("newer", [1], 1, 32768), 10, 4, 0, 1, 2, 3, 4]);
+		Assert.DoesNotThrow(() => newer.ValidateImage(image));
+	}
 
 	[Test]
 	public void RejectsAbsentOrIncompatibleNativeSignatureBeforeTransfer()

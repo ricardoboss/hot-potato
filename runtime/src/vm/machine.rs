@@ -454,20 +454,23 @@ impl Machine<'_, '_, '_, '_> {
 			.is_ok_and(|bytes| self.description_parts(bytes).is_some())
 	}
 
-	/// The temporary descriptor stores packed configuration/key values followed by two verified indices.
-	fn description_parts(&self, bytes: &[u8]) -> Option<(usize, Option<usize>, usize)> {
-		let payload_size = bytes.len().checked_sub(4)?;
-		let key = u16::from_le_bytes(bytes[payload_size..payload_size + 2].try_into().ok()?);
-		let component = u16::from_le_bytes(bytes[payload_size + 2..].try_into().ok()?) as usize;
+	/// Packed configuration and key, followed by connections and a checked footer.
+	fn description_parts(&self, bytes: &[u8]) -> Option<(usize, Option<usize>, usize, usize)> {
+		let footer = bytes.len().checked_sub(6)?;
+		let count = u16::from_le_bytes(bytes[footer..footer + 2].try_into().ok()?) as usize;
+		let key = u16::from_le_bytes(bytes[footer + 2..footer + 4].try_into().ok()?);
+		let component = u16::from_le_bytes(bytes[footer + 4..].try_into().ok()?) as usize;
+		let connections = footer.checked_sub(count.checked_mul(16)?)?;
 		let layout = self.program.component(component)?;
 		let configuration_size = layout.configuration_size();
 		let configuration = bytes.get(..configuration_size)?;
-		if configuration_size > payload_size || !layout.validate_configuration(configuration) {
+		if configuration_size > connections || !layout.validate_configuration(configuration) {
 			return None;
 		}
-		let mut key_bytes = &bytes[configuration_size..payload_size];
+
+		let mut key_bytes = &bytes[configuration_size..connections];
 		let key = if key == u16::MAX {
-			if configuration_size == 0 || !key_bytes.is_empty() {
+			if (configuration_size == 0 && count == 0) || !key_bytes.is_empty() {
 				return None;
 			}
 			None
@@ -483,7 +486,49 @@ impl Machine<'_, '_, '_, '_> {
 			}
 			Some(key as usize)
 		};
-		Some((component, key, configuration_size))
+
+		for (index, record) in bytes[connections..footer]
+			.as_chunks::<16>()
+			.0
+			.iter()
+			.enumerate()
+		{
+			let connection = Self::decode_connection(record)?;
+			let (_, layout) = self
+				.program
+				.event_layout(component, connection.event as usize)?;
+			let target = self.program.function(connection.handler.function)?;
+			if target.component().is_none()
+				|| !target.is_nonblocking()
+				|| !target.return_layout().is_empty()
+				|| target.parameter_count() != layout.len()
+				|| !layout
+					.iter()
+					.enumerate()
+					.all(|(index, &ty)| ScalarType::try_from(ty).ok() == target.slot_type(index))
+				|| bytes[connections..connections + index * 16]
+					.as_chunks::<16>()
+					.0
+					.iter()
+					.any(|prior| prior[..2] == record[..2])
+			{
+				return None;
+			}
+		}
+
+		Some((component, key, configuration_size, connections))
+	}
+
+	fn decode_connection(bytes: &[u8]) -> Option<crate::application::ComponentConnection> {
+		Some(crate::application::ComponentConnection {
+			event: u16::from_le_bytes(bytes.get(..2)?.try_into().ok()?),
+			handler: crate::scheduler::Handler {
+				function: u16::from_le_bytes(bytes.get(2..4)?.try_into().ok()?) as usize,
+				rank: i32::from_le_bytes(bytes.get(4..8)?.try_into().ok()?),
+				component: u64::from_le_bytes(bytes.get(8..16)?.try_into().ok()?),
+				access: crate::scheduler::PayloadAccess::Read,
+			},
+		})
 	}
 
 	fn release_description(&mut self, value: u64) -> Result<(), &'static str> {
@@ -511,6 +556,7 @@ impl Machine<'_, '_, '_, '_> {
 				component,
 				configuration: Vec::new(),
 				key: None,
+				connections: Vec::new(),
 			});
 		}
 		let mut configuration = self
@@ -521,12 +567,12 @@ impl Machine<'_, '_, '_, '_> {
 				DESCRIPTION_LAYOUT,
 			)
 			.map_err(ObjectStoreError::message)?;
-		let (component, key_index, configuration_size) = self
+		let (component, key_index, configuration_size, connections_offset) = self
 			.description_parts(&configuration)
 			.ok_or("invalid component description")?;
 		let key = if let Some(index) = key_index {
 			let (identity, words) = self.program.key_layout(index).ok_or("invalid key layout")?;
-			let payload = &configuration[configuration_size..configuration.len() - 4];
+			let payload = &configuration[configuration_size..connections_offset];
 			let mut key = Vec::new();
 			key.try_reserve_exact(4 + identity.len() + words.len() + payload.len())
 				.map_err(|_| "out of memory")?;
@@ -539,6 +585,15 @@ impl Machine<'_, '_, '_, '_> {
 		} else {
 			None
 		};
+		let mut connections = Vec::new();
+		let records = &configuration[connections_offset..configuration.len() - 6];
+		connections
+			.try_reserve_exact(records.len() / 16)
+			.map_err(|_| "out of memory")?;
+		for record in records.as_chunks::<16>().0 {
+			connections.push(Self::decode_connection(record).ok_or("invalid connection")?);
+		}
+
 		if configuration_size == 0 {
 			configuration = Vec::new();
 		} else {
@@ -548,6 +603,7 @@ impl Machine<'_, '_, '_, '_> {
 			component,
 			configuration,
 			key,
+			connections,
 		})
 	}
 
@@ -653,7 +709,7 @@ impl Machine<'_, '_, '_, '_> {
 			.as_mut()
 			.map_or(&mut self.temporary, NativeContext::objects);
 		let handle = store
-			.allocate(TEMP_OWNER, DESCRIPTION_LAYOUT, suffix + 4)
+			.allocate(TEMP_OWNER, DESCRIPTION_LAYOUT, suffix + 6)
 			.map_err(ObjectStoreError::message)?;
 		let bytes = store
 			.write(handle, TEMP_OWNER, DESCRIPTION_LAYOUT)
@@ -669,13 +725,103 @@ impl Machine<'_, '_, '_, '_> {
 			word.write_packed(&mut bytes[offset..end], value)?;
 			offset = end;
 		}
-		bytes[suffix..suffix + 2].copy_from_slice(
+		bytes[suffix + 2..suffix + 4].copy_from_slice(
 			&key_index
 				.map_or(u16::MAX, |index| index as u16)
 				.to_le_bytes(),
 		);
-		bytes[suffix + 2..].copy_from_slice(&(component_index as u16).to_le_bytes());
+		bytes[suffix + 4..].copy_from_slice(&(component_index as u16).to_le_bytes());
 		self.stack.truncate(base);
+		self.push(handle.bits())
+	}
+
+	fn connect_description(
+		&mut self,
+		frame: Frame,
+		component: usize,
+		event: usize,
+		handler: usize,
+	) -> Result<(), &'static str> {
+		let rank = self.pop(frame.stack_base)?;
+		if !ScalarType::I32.valid_bits(rank) {
+			return Err("invalid event connection rank");
+		}
+		let value = self.pop(frame.stack_base)?;
+		let owner = self
+			.context
+			.as_ref()
+			.ok_or("event connection requires a component")?
+			.component();
+
+		let (handle, footer, count) =
+			if let Some(index) = self.program.component_description_index(value) {
+				if index != component || !self.description_valid(value) {
+					return Err("invalid event connection receiver");
+				}
+				let handle = self
+					.objects()
+					.allocate(TEMP_OWNER, DESCRIPTION_LAYOUT, 22)
+					.map_err(ObjectStoreError::message)?;
+				let bytes = self
+					.objects()
+					.write(handle, TEMP_OWNER, DESCRIPTION_LAYOUT)
+					.map_err(ObjectStoreError::message)?;
+				bytes[18..20].copy_from_slice(&u16::MAX.to_le_bytes());
+				bytes[20..22].copy_from_slice(&(component as u16).to_le_bytes());
+				(handle, 0, 0u16)
+			} else {
+				let handle = ObjectHandle::from_bits(value);
+				let store = self
+					.context
+					.as_ref()
+					.map_or(&self.temporary, NativeContext::objects_ref);
+				let bytes = store
+					.read(handle, TEMP_OWNER, DESCRIPTION_LAYOUT)
+					.map_err(ObjectStoreError::message)?;
+				let (index, _, _, connections) = self
+					.description_parts(bytes)
+					.ok_or("invalid component description")?;
+				let footer = bytes.len() - 6;
+				let count = u16::from_le_bytes(
+					bytes[footer..footer + 2]
+						.try_into()
+						.map_err(|_| "invalid event connections")?,
+				);
+				if index != component
+					|| bytes[connections..footer]
+						.as_chunks::<16>()
+						.0
+						.iter()
+						.any(|record| u16::from_le_bytes([record[0], record[1]]) == event as u16)
+				{
+					return Err("invalid or duplicate event connection");
+				}
+				let size = bytes
+					.len()
+					.checked_add(16)
+					.ok_or("event connection limit exceeded")?;
+				self.objects()
+					.resize(handle, TEMP_OWNER, DESCRIPTION_LAYOUT, size)
+					.map_err(ObjectStoreError::message)?;
+				self.objects()
+					.write(handle, TEMP_OWNER, DESCRIPTION_LAYOUT)
+					.map_err(ObjectStoreError::message)?
+					.copy_within(footer..footer + 6, footer + 16);
+				(handle, footer, count)
+			};
+
+		let bytes = self
+			.objects()
+			.write(handle, TEMP_OWNER, DESCRIPTION_LAYOUT)
+			.map_err(ObjectStoreError::message)?;
+		let count = count
+			.checked_add(1)
+			.ok_or("event connection limit exceeded")?;
+		bytes[footer..footer + 2].copy_from_slice(&(event as u16).to_le_bytes());
+		bytes[footer + 2..footer + 4].copy_from_slice(&(handler as u16).to_le_bytes());
+		bytes[footer + 4..footer + 8].copy_from_slice(&(rank as i32).to_le_bytes());
+		bytes[footer + 8..footer + 16].copy_from_slice(&owner.to_le_bytes());
+		bytes[footer + 16..footer + 18].copy_from_slice(&count.to_le_bytes());
 		self.push(handle.bits())
 	}
 
@@ -794,6 +940,40 @@ impl Machine<'_, '_, '_, '_> {
 				self.push(index as u64 + 1)?
 			},
 			Instruction::DescribeConfigured(index) => self.describe_owned(frame, index, None)?,
+			Instruction::EmitEvent(event) => {
+				let component = function
+					.component()
+					.ok_or("event emission requires component")?;
+				let (_, layout) = self
+					.program
+					.event_layout(component, event)
+					.ok_or("invalid event payload")?;
+				let base = self
+					.stack
+					.len()
+					.checked_sub(layout.len())
+					.filter(|base| *base >= frame.stack_base)
+					.ok_or("operand stack underflow")?;
+				let words = &self.stack[base..];
+				for (&ty, &bits) in layout.iter().zip(words) {
+					if !ScalarType::try_from(ty)?.valid_bits(bits) {
+						return Err("invalid event payload");
+					}
+				}
+
+				let status = self
+					.context
+					.as_mut()
+					.ok_or("event emission requires component")?
+					.emit_event(event as u16, words)?;
+				self.stack.truncate(base);
+				self.push(u64::from(status))?;
+			},
+			Instruction::ConnectEvent {
+				component,
+				event,
+				handler,
+			} => self.connect_description(frame, component, event, handler)?,
 			Instruction::DescribeKeyed { component, key } => {
 				self.describe_owned(frame, component, Some(key))?
 			},

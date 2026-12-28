@@ -147,6 +147,22 @@ public static class BytecodeEmitter
 			}
 		}
 
+		if (program.Components.Any(component => component.Events.Count != 0))
+		{
+			output.Write("EVNT"u8);
+			foreach (var component in program.Components)
+			{
+				output.Write(checked((ushort)component.Events.Count));
+				foreach (var member in component.Events)
+				{
+					output.Write(member.Coalescing ? (byte)1 : (byte)0);
+					output.Write(checked((ushort)member.Payload.Count));
+					foreach (var word in member.Payload)
+						output.Write((byte)word);
+				}
+			}
+		}
+
 		return new(image.ToArray(), sourceMap);
 	}
 

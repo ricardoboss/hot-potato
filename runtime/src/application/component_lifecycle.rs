@@ -6,6 +6,16 @@ pub trait ComponentLifecycle<T, K, C, S, P, J = ()> {
 	type InitializationError;
 	type Fault;
 
+	/// Establish the descriptor's event wiring before initialization or child evaluation.
+	fn configure_connections(
+		&mut self,
+		_: u64,
+		_: &mut ComponentDescription<T, K, C>,
+		_: &mut ApplicationRuntime<P, J>,
+	) -> Result<(), Self::InitializationError> {
+		Ok(())
+	}
+
 	fn initialize(
 		&mut self,
 		id: u64,

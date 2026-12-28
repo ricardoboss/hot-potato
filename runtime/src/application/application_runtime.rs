@@ -1,7 +1,7 @@
-use alloc::{collections::TryReserveError, vec::Vec};
+use alloc::collections::TryReserveError;
 
 use crate::{
-	ExecutionError, ExecutionLimits, ScalarType,
+	ExecutionError, ExecutionLimits,
 	memory::ObjectStore,
 	scheduler::{
 		Admission, Delivery, EventRegistry, Handler, JobId, Rejected, Scheduler, TimerExpiration,
@@ -9,9 +9,16 @@ use crate::{
 	},
 };
 
-use super::{ApplicationLimits, ApplicationState, RebuildRequests};
+use super::{ApplicationLimits, ApplicationState, InlineEventLayout, RebuildRequests};
 
-pub type InlineEventRegistry = EventRegistry<Vec<ScalarType>>;
+pub type InlineEventRegistry = EventRegistry<InlineEventLayout>;
+pub(crate) type ApplicationServices<'a, T, J> = (
+	&'a mut TimerQueue,
+	&'a mut Scheduler<T, J>,
+	&'a mut ObjectStore,
+	&'a mut RebuildRequests,
+	&'a mut InlineEventRegistry,
+);
 
 /// Owns application scheduling resources separately from the resident deployment runtime.
 pub struct ApplicationRuntime<T, J = ()> {
@@ -101,19 +108,13 @@ impl<T, J> ApplicationRuntime<T, J> {
 		(self.state == ApplicationState::Running).then_some((&mut self.events, &mut self.scheduler))
 	}
 
-	pub(crate) fn services(
-		&mut self,
-	) -> Option<(
-		&mut TimerQueue,
-		&mut Scheduler<T, J>,
-		&mut ObjectStore,
-		&mut RebuildRequests,
-	)> {
+	pub(crate) fn services(&mut self) -> Option<ApplicationServices<'_, T, J>> {
 		(self.state == ApplicationState::Running).then_some((
 			&mut self.timers,
 			&mut self.scheduler,
 			&mut self.objects,
 			&mut self.rebuilds,
+			&mut self.events,
 		))
 	}
 
@@ -158,6 +159,7 @@ impl<T, J> ApplicationRuntime<T, J> {
 			&mut TimerQueue,
 			&mut ObjectStore,
 			&mut RebuildRequests,
+			&mut InlineEventRegistry,
 			Handler,
 			Delivery<'_, T>,
 			ExecutionLimits,
@@ -170,12 +172,13 @@ impl<T, J> ApplicationRuntime<T, J> {
 		let timers = &mut self.timers;
 		let objects = &mut self.objects;
 		let rebuilds = &mut self.rebuilds;
+		let events = &mut self.events;
 		let limits = self.execution;
 		let result = self
 			.scheduler
 			.dispatch_next(|scheduler, handler, delivery| {
 				execute(
-					scheduler, timers, objects, rebuilds, handler, delivery, limits,
+					scheduler, timers, objects, rebuilds, events, handler, delivery, limits,
 				)
 			});
 

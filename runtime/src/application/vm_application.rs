@@ -10,7 +10,8 @@ use alloc::{string::String, vec::Vec};
 
 use super::{
 	ApplicationLimits, ApplicationRuntime, ComponentError, ComponentInstance, ComponentTree,
-	NativeJob, RuntimeEvent, prepared_root::PreparedRoot, vm_lifecycle::VmLifecycle,
+	InlineEventLayout, NativeJob, RuntimeEvent, prepared_root::PreparedRoot,
+	vm_lifecycle::VmLifecycle,
 };
 
 pub type VmComponentInstance = ComponentInstance<String, Vec<u8>, Vec<u8>, Vec<u8>>;
@@ -206,7 +207,15 @@ impl VmApplication {
 			.runtime
 			.events()
 			.ok_or(EventResourceError::InvalidBinding)?;
-		events.register(owner, handlers, coalescing, layout)
+		events.register(
+			owner,
+			handlers,
+			coalescing,
+			InlineEventLayout {
+				declaration: None,
+				words: layout,
+			},
+		)
 	}
 
 	pub fn emit_inline_event(
@@ -217,8 +226,9 @@ impl VmApplication {
 	) -> Result<Admission, Rejected<RuntimeEvent>> {
 		if let Some((events, scheduler)) = self.runtime.events()
 			&& events.data(owner, handle).is_some_and(|layout| {
-				layout.len() == words.len()
+				layout.words.len() == words.len()
 					&& layout
+						.words
 						.iter()
 						.zip(&words)
 						.all(|(&ty, &bits)| ty.valid_bits(bits))
@@ -322,6 +332,7 @@ impl VmApplication {
 			 timers,
 			 objects,
 			 rebuilds,
+			 events,
 			 handler,
 			 delivery,
 			 limits| {
@@ -345,6 +356,7 @@ impl VmApplication {
 					scheduler,
 					objects,
 					rebuilds,
+					events,
 				)
 				.for_description(configuration);
 				let timer_arguments;
@@ -457,11 +469,11 @@ impl VmApplication {
 		if signature.return_layout().len() > 1 {
 			return Err(error("multi-word result requires word execution"));
 		}
-		let (timers, scheduler, objects, rebuilds) = self
+		let (timers, scheduler, objects, rebuilds, events) = self
 			.runtime
 			.services()
 			.ok_or_else(|| error("application is stopped"))?;
-		let context = NativeContext::new(id, now, timers, scheduler, objects, rebuilds)
+		let context = NativeContext::new(id, now, timers, scheduler, objects, rebuilds, events)
 			.for_description(configuration);
 		let result = execute_component_words_with_context(
 			program,

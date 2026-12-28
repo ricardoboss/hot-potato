@@ -10,6 +10,7 @@ internal sealed record ComponentSymbol(string Name, AstNode Declaration, SourceS
 
 	public Dictionary<string, ComponentFieldSymbol> Fields { get; } = new(StringComparer.Ordinal);
 	public Dictionary<string, ConfigurationPropertySymbol> Configuration { get; } = new(StringComparer.Ordinal);
+	public Dictionary<string, ComponentEventSymbol> Events { get; } = new(StringComparer.Ordinal);
 	public FunctionSymbol? Constructor { get; set; }
 
 	public string ConfigurationDefault(ConfigurationPropertySymbol property) =>

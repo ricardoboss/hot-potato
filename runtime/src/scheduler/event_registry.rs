@@ -81,6 +81,13 @@ impl<D> EventRegistry<D> {
 		Ok(handle)
 	}
 
+	pub fn find(&self, owner: u64, matches: impl Fn(&D) -> bool) -> Option<u64> {
+		self.resources
+			.iter()
+			.find(|event| event.source.component == owner && matches(&event.data))
+			.map(|event| event.source.event)
+	}
+
 	pub fn data(&self, owner: u64, handle: u64) -> Option<&D> {
 		let source = EventKey {
 			component: owner,
@@ -146,6 +153,29 @@ impl<D> EventRegistry<D> {
 		scheduler.retain_event_handlers(source, &handlers);
 		self.resources[index].handlers = handlers;
 		Ok(())
+	}
+
+	pub fn remove<T, J>(
+		&mut self,
+		scheduler: &mut Scheduler<T, J>,
+		owner: u64,
+		handle: u64,
+	) -> bool {
+		let source = EventKey {
+			component: owner,
+			event: handle,
+		};
+		let Some(index) = self
+			.resources
+			.iter()
+			.position(|event| event.source == source)
+		else {
+			return false;
+		};
+
+		scheduler.retain_event_handlers(source, &[]);
+		self.resources.remove(index);
+		true
 	}
 
 	pub fn invalidate_component(&mut self, component: u64) {

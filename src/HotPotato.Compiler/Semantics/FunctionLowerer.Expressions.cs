@@ -74,6 +74,7 @@ internal sealed partial class FunctionLowerer
 		var initialized = new HashSet<string>(StringComparer.Ordinal);
 		HashSet<string> overrides = new(StringComparer.Ordinal);
 		BoundValue? key = null;
+		List<(ComponentEventSymbol Event, FunctionSymbol Handler, IrSlot Rank)> connections = [];
 		if (component.Constructor is { } constructor)
 		{
 			if (!ConstructorAccessible(component, constructor))
@@ -105,6 +106,16 @@ internal sealed partial class FunctionLowerer
 				continue;
 			}
 
+			if (component.Events.TryGetValue(initializer.Value!, out var member))
+			{
+				if (!overrides.Add(member.Name))
+					Fail(initializer, "HP2003", $"Duplicate event initializer '{member.Name}'.");
+
+				connections.Add(LowerEventConnection(initializer, component, member));
+
+				continue;
+			}
+
 			if (!component.Configuration.TryGetValue(initializer.Value!, out var property) ||
 			    !ConfigurationAccessible(component, property, "init"))
 				Fail(initializer, "HP2004", $"Unknown or inaccessible configuration property '{initializer.Value}'.");
@@ -133,26 +144,21 @@ internal sealed partial class FunctionLowerer
 
 		if (key is not null)
 			Emit(new IrInstruction.DescribeKeyed(target.Slots.Single(), component.Name, values,
-				KeyIdentity(key.Type), key.Slots, node.Span));
+				ValueTypeSymbol.StructuralIdentity(key.Type), key.Slots, node.Span));
 		else if (values.Count == 0)
 			Emit(new IrInstruction.DescribeComponent(target.Slots.Single(), component.Name, node.Span));
 		else
 			Emit(new IrInstruction.DescribeConfigured(target.Slots.Single(), component.Name, values, node.Span));
 
+		foreach (var connection in connections)
+			Emit(new IrInstruction.ConnectEvent(target.Slots.Single(),
+				component.Name,
+				connection.Event.Index,
+				connection.Handler.Name,
+				connection.Rank,
+				node.Span));
+
 		return target;
-	}
-
-	private static string KeyIdentity(ValueTypeSymbol type)
-	{
-		if (type.Structure is { } structure)
-			return $"{structure.Name}{{{string.Join(",", structure.Fields.Values.Select(field =>
-				$"{field.Name}:{KeyIdentity(field.Type)}"))}}}";
-
-		if (type.Enumeration is { } enumeration)
-			return $"{enumeration.Name}{{{string.Join(",", enumeration.Cases.Values.OrderBy(member => member.Tag)
-				.Select(member => $"{member.Name}:{member.Tag}({string.Join(",", member.Payload.Select(KeyIdentity))})"))}}}";
-
-		return type.Name;
 	}
 
 	private bool ConstructorAccessible(ComponentSymbol component, FunctionSymbol constructor)
@@ -393,6 +399,9 @@ internal sealed partial class FunctionLowerer
 	private BoundValue? LowerCall(AstNode node, FunctionSymbol? targetOverride = null)
 	{
 		var callee = node.Children[0];
+		if (FindEventEmission(node) is { } member)
+			return LowerEventEmission(node, member);
+
 		if (callee.Kind == AstKind.MemberAccess && NaturalType(callee.Children[0])?.ListElement is not null)
 			return LowerListCall(node);
 
@@ -576,6 +585,9 @@ internal sealed partial class FunctionLowerer
 		if (node is { Kind: AstKind.Literal, Children: [var literalType], } &&
 		    PrimitiveTypes.TryParse(literalType.Value, out var type))
 			return type;
+
+		if (FindEventEmission(node) is { } memberEvent)
+			return declarations.EventResult(memberEvent.Payload, node);
 
 		if (node.Kind == AstKind.Call && ResolveFunction(node.Children[0]) is { } called)
 			return called.ReturnType;

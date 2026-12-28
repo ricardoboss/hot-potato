@@ -49,6 +49,7 @@ impl PreparedRoot {
 			component_type: name,
 			key: description.key,
 			configuration: description.configuration,
+			connections: description.connections,
 			code_identity: *layout.code_identity(),
 		})
 	}

@@ -12,6 +12,7 @@ public enum AstKind
 	Constructor,
 	Constant,
 	Property,
+	Event,
 	Field,
 	Case,
 	Accessor,

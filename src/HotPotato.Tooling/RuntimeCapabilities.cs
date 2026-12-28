@@ -251,7 +251,9 @@ public sealed record RuntimeCapabilities(
 						$"Native binding '{name}' is missing or incompatible on runtime {ProductVersion}.");
 			}
 
-			if ((!BytecodeFeatures.Contains((byte)2) || !BytecodeFeatures.Contains((byte)3)) &&
+			if ((!BytecodeFeatures.Contains((byte)2) ||
+			     !BytecodeFeatures.Contains((byte)3) ||
+			     !BytecodeFeatures.Contains((byte)4)) &&
 			    reader.BaseStream.Position < reader.BaseStream.Length)
 				ValidateComponentFeatures(reader);
 
@@ -302,8 +304,26 @@ public sealed record RuntimeCapabilities(
 			marker = ReadExactly(reader, 4);
 		}
 
-		if (marker.AsSpan().SequenceEqual("KEYS"u8) && !BytecodeFeatures.Contains((byte)3))
-			throw new IOException($"Runtime {ProductVersion} does not support typed component keys.");
+		if (marker.AsSpan().SequenceEqual("KEYS"u8))
+		{
+			if (!BytecodeFeatures.Contains((byte)3))
+				throw new IOException($"Runtime {ProductVersion} does not support typed component keys.");
+
+			var layouts = reader.ReadUInt16();
+			for (var index = 0; index < layouts; index++)
+			{
+				_ = ReadExactly(reader, reader.ReadUInt16());
+				_ = ReadExactly(reader, reader.ReadUInt16());
+			}
+
+			if (reader.BaseStream.Position == reader.BaseStream.Length)
+				return;
+
+			marker = ReadExactly(reader, 4);
+		}
+
+		if (marker.AsSpan().SequenceEqual("EVNT"u8) && !BytecodeFeatures.Contains((byte)4))
+			throw new IOException($"Runtime {ProductVersion} does not support component events.");
 	}
 
 }

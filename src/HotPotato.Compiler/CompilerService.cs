@@ -155,6 +155,8 @@ public sealed class CompilerService
 				{
 					Configuration = [.. component.Configuration.Values.SelectMany(property =>
 						Enumerable.Range(0, property.Type.Layout.Count).Select(property.Field))],
+					Events = [.. component.Events.Values.Select(member =>
+						new IrEvent(member.Name, member.Payload.Layout, member.Coalescing))],
 				};
 			})
 			.ToList();

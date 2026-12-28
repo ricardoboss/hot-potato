@@ -290,6 +290,35 @@ impl<'a> Function<'a> {
 				{
 					return Err("invalid component description");
 				},
+				Instruction::EmitEvent(event)
+					if self
+						.component
+						.and_then(|component| program.event_layout(component, event))
+						.is_none() =>
+				{
+					return Err("invalid event emission");
+				},
+				Instruction::ConnectEvent {
+					component,
+					event,
+					handler,
+				} if !program
+					.event_layout(component, event)
+					.is_some_and(|(_, layout)| {
+						program.function(handler).is_some_and(|target| {
+							self.component.is_some()
+								&& self.component == target.component()
+								&& target.is_nonblocking()
+								&& target.return_layout().is_empty()
+								&& target.parameter_count() == layout.len()
+								&& layout.iter().enumerate().all(|(index, &ty)| {
+									ScalarType::try_from(ty).ok() == target.slot_type(index)
+								})
+						})
+					}) =>
+				{
+					return Err("invalid event connection");
+				},
 				Instruction::DescribeKeyed { component, key }
 					if program.component(component).is_none()
 						|| program.key_layout(key).is_none() =>

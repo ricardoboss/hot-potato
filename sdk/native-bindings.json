@@ -136,7 +136,7 @@
       ],
       "parameters": [
         {
-          "name": "event",
+          "name": "source",
           "type": "Core.Events.Event<Core.Timers.TimerTick>"
         },
         {
@@ -166,7 +166,7 @@
       ],
       "parameters": [
         {
-          "name": "event",
+          "name": "source",
           "type": "Core.Events.Event<Core.Timers.TimerTick>"
         },
         {

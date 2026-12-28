@@ -25,6 +25,10 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 
 		foreach (var node in root.Children)
 		{
+			if (node.Kind == AstKind.Struct)
+				foreach (var member in node.Children.Where(child => child.Kind == AstKind.Event))
+					Unsupported(member, "Events on structs");
+
 			switch (node.Kind)
 			{
 				case AstKind.Import when scope is null:

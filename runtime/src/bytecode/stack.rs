@@ -81,6 +81,25 @@ pub(super) fn validate(
 				Instruction::DescribeComponent(_) => {
 					push(&mut stack, ScalarType::ComponentDescription)?
 				},
+				Instruction::EmitEvent(event) => {
+					let (_, layout) = program
+						.event_layout(
+							function
+								.component()
+								.ok_or("event emission requires component")?,
+							event,
+						)
+						.ok_or("invalid event payload")?;
+					for &ty in layout.iter().rev() {
+						pop(&mut stack, ScalarType::try_from(ty)?)?;
+					}
+					push(&mut stack, ScalarType::U8)?;
+				},
+				Instruction::ConnectEvent { .. } => {
+					pop(&mut stack, ScalarType::I32)?;
+					pop(&mut stack, ScalarType::ComponentDescription)?;
+					push(&mut stack, ScalarType::ComponentDescription)?;
+				},
 				Instruction::DescribeKeyed { component, key } => {
 					let component = program
 						.component(component)

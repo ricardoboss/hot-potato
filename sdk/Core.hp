@@ -3,4 +3,9 @@ public enum Result<T, E> {
     Error(E error),
 }
 
+public struct Rejected<T, E> {
+    public E Error { get; init; }
+    public T Payload { get; init; }
+}
+
 public class List<T> {}

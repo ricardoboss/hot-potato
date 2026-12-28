@@ -10,6 +10,7 @@ pub(super) struct ComponentMetadata {
 	pub(super) field_layout: PackedLayoutMetadata,
 	pub(super) initializers: Range<usize>,
 	pub(super) configuration: Option<(Range<usize>, PackedLayoutMetadata)>,
+	pub(super) events: Range<usize>,
 }
 
 impl ComponentMetadata {

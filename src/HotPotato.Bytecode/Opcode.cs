@@ -33,4 +33,6 @@ public enum Opcode : byte
 	LoadConfiguration = 29,
 	ReleaseDescription = 30,
 	DescribeKeyed = 31,
+	ConnectEvent = 32,
+	EmitEvent = 33,
 }

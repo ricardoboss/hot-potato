@@ -7,7 +7,7 @@ use alloc::vec::Vec;
 
 use super::{
 	ApplicationRuntime, ApplicationState, ComponentDescription, ComponentError, ComponentInstance,
-	ComponentLifecycle, RebuildRequests,
+	ComponentLifecycle, InlineEventRegistry, RebuildRequests,
 };
 
 /// Reconcile at an application event boundary, never while a handler is executing.
@@ -179,13 +179,14 @@ impl<T: Eq, K: Eq, C: Eq, S> ComponentTree<T, K, C, S> {
 			&mut TimerQueue,
 			&mut ObjectStore,
 			&mut RebuildRequests,
+			&mut InlineEventRegistry,
 			Handler,
 			Delivery<'_, P>,
 			ExecutionLimits,
 		) -> Result<R, ExecutionError>,
 	) -> Result<Option<R>, ExecutionError> {
 		let result = runtime.dispatch_next(
-			|scheduler, timers, objects, rebuilds, handler, delivery, limits| {
+			|scheduler, timers, objects, rebuilds, events, handler, delivery, limits| {
 				let (state, configuration) = self
 					.state_and_configuration_mut(handler.component)
 					.ok_or(ExecutionError {
@@ -200,6 +201,7 @@ impl<T: Eq, K: Eq, C: Eq, S> ComponentTree<T, K, C, S> {
 					timers,
 					objects,
 					rebuilds,
+					events,
 					handler,
 					delivery,
 					limits,
@@ -248,7 +250,9 @@ impl<T: Eq, K: Eq, C: Eq, S> ComponentTree<T, K, C, S> {
 			if old.description.same_identity(&description) {
 				previous_children = old.children;
 				if old.description.preserves_instance(&description) {
+					let connections = core::mem::take(&mut description.connections);
 					description = old.description;
+					description.connections = connections;
 					Some((old.id, old.state))
 				} else {
 					runtime.invalidate_component(old.id);
@@ -263,15 +267,25 @@ impl<T: Eq, K: Eq, C: Eq, S> ComponentTree<T, K, C, S> {
 			None
 		};
 
-		let (id, state) = if let Some(preserved) = preserved {
-			preserved
+		let (id, state) = if let Some((id, state)) = preserved {
+			if let Err(error) = lifecycle.configure_connections(id, &mut description, runtime) {
+				runtime.invalidate_component(id);
+				lifecycle.remove(id, Some(state));
+				Self::remove_children(previous_children, lifecycle, runtime);
+				return Err(ComponentError::Initialization(description, error));
+			}
+
+			(id, state)
 		} else {
 			let id = (u64::from(self.generation) << 32) | u64::from(self.next_id);
 			self.next_id = self
 				.next_id
 				.checked_add(1)
 				.expect("component identities exhausted");
-			match lifecycle.initialize(id, &description, runtime) {
+			match lifecycle
+				.configure_connections(id, &mut description, runtime)
+				.and_then(|_| lifecycle.initialize(id, &description, runtime))
+			{
 				Ok(state) => (id, state),
 				Err(error) => {
 					runtime.invalidate_component(id);

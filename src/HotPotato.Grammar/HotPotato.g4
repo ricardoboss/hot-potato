@@ -14,7 +14,7 @@ typeDeclaration
     | 'enum' Identifier genericParameters? (':' numericType)? genericConstraintClause* '{' enumCaseList? '}'
     ;
 baseClass : ':' qualifiedName genericArguments? ;
-memberDeclaration : attributeList? visibility? 'static'? (functionDeclaration | constantDeclaration | propertyDeclaration | fieldDeclaration | constructorDeclaration) ;
+memberDeclaration : attributeList? visibility? 'static'? (functionDeclaration | constantDeclaration | propertyDeclaration | eventDeclaration | fieldDeclaration | constructorDeclaration) ;
 constantDeclaration : 'const' typeRef Identifier '=' expression ';' ;
 functionDeclaration
     : ('override' | 'virtual')? (typeRef | accessMode typeRef) Identifier genericParameters? '(' parameterList? ')' genericConstraintClause* block
@@ -24,6 +24,7 @@ functionDeclaration
 constructorDeclaration : Identifier '(' parameterList? ')' block ;
 propertyDeclaration : typeRef Identifier '{' accessor+ '}' ('=' expression ';')? ;
 accessor : visibility? ('get' | 'set' | 'init') (';' | block) ;
+eventDeclaration : 'event' typeRef Identifier ';' ;
 fieldDeclaration : typeRef Identifier ('=' expression)? ';' ;
 enumCaseList : enumCase (',' enumCase)* ','? ;
 enumCase : attributeList? Identifier ('(' parameterList? ')' | '=' expression)? ;
@@ -112,12 +113,14 @@ primaryExpression
     : typedNumericLiteral
     | Number | String | Character | InterpolatedString
     | 'true' | 'false' | 'null'
+    | genericTypeReceiver
     | Identifier | '_'
     | '(' expression ')'
     | '[' (expression (',' expression)* ','?)? ']'
     | 'new' typeRef ('(' argumentList? ')' objectInitializer? | objectInitializer)
     | matchExpression
     ;
+genericTypeReceiver : qualifiedName genericArguments '.' Identifier ;
 typedNumericLiteral : '<' numericType '>' Number ;
 objectInitializer : '{' (initializer (',' initializer)* ','?)? '}' ;
 initializer : Identifier '=' expression ;

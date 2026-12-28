@@ -135,6 +135,25 @@ internal sealed class FunctionEmitter(
 				Load(release.Description);
 				Write(Opcode.ReleaseDescription);
 				break;
+			case IrInstruction.EmitEvent emission:
+				foreach (var word in emission.Payload)
+					Load(word);
+
+				Write(Opcode.EmitEvent);
+				writer.Write(checked((ushort)emission.Event));
+				Store(emission.Status);
+
+				break;
+			case IrInstruction.ConnectEvent connection:
+				Load(connection.Description);
+				Load(connection.Rank);
+				Write(Opcode.ConnectEvent);
+				writer.Write(checked((ushort)components[connection.Component]));
+				writer.Write(checked((ushort)connection.Event));
+				writer.Write(checked((ushort)functions[connection.Handler]));
+				Store(connection.Description);
+
+				break;
 			case IrInstruction.DescribeKeyed keyed:
 				foreach (var value in keyed.Values)
 					Load(value);

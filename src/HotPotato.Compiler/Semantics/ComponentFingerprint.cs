@@ -56,6 +56,22 @@ internal static class ComponentFingerprint
 					writer.Write(globals[component.ConfigurationDefault(property, word)].Bits);
 		}
 
+		if (component.Events.Count != 0)
+		{
+			writer.Write("events");
+			writer.Write(component.Events.Count);
+			foreach (var member in component.Events.Values)
+			{
+				writer.Write(member.Name);
+				writer.Write(ValueTypeSymbol.StructuralIdentity(member.Payload));
+				writer.Write(member.Payload.Layout.Count);
+				foreach (var word in member.Payload.Layout)
+					writer.Write((byte)word);
+
+				writer.Write(member.Coalescing);
+			}
+		}
+
 		writer.Write(reachable.Count);
 
 		foreach (var name in reachable.Order(StringComparer.Ordinal))
@@ -184,6 +200,24 @@ internal static class ComponentFingerprint
 			case IrInstruction.ReleaseDescription release:
 				writer.Write((byte)18);
 				writer.Write(release.Description.Index);
+				break;
+			case IrInstruction.EmitEvent emission:
+				writer.Write((byte)21);
+				writer.Write(emission.Status.Index);
+				writer.Write(emission.Event);
+				writer.Write(emission.Payload.Count);
+				foreach (var word in emission.Payload)
+					writer.Write(word.Index);
+
+				break;
+			case IrInstruction.ConnectEvent connection:
+				writer.Write((byte)20);
+				writer.Write(connection.Description.Index);
+				writer.Write(connection.Component);
+				writer.Write(connection.Event);
+				writer.Write(connection.Handler);
+				writer.Write(connection.Rank.Index);
+
 				break;
 			case IrInstruction.DescribeKeyed keyed:
 				writer.Write((byte)19);

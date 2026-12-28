@@ -1,9 +1,9 @@
 use super::{
-	ApplicationRuntime, ComponentDescription, ComponentLifecycle, NativeJob, RuntimeEvent,
-	prepared_root::PreparedRoot,
+	ApplicationRuntime, ComponentDescription, ComponentLifecycle, InlineEventLayout, NativeJob,
+	RuntimeEvent, prepared_root::PreparedRoot,
 };
 use crate::{
-	ExecutionLimits, NativeContext, Program,
+	ExecutionLimits, NativeContext, Program, ScalarType,
 	vm::{execute_component_descriptions, execute_component_words_with_context},
 };
 use alloc::{format, string::String, vec::Vec};
@@ -53,6 +53,70 @@ impl ComponentLifecycle<String, Vec<u8>, Vec<u8>, Vec<u8>, RuntimeEvent, NativeJ
 	type InitializationError = String;
 	type Fault = String;
 
+	fn configure_connections(
+		&mut self,
+		owner: u64,
+		description: &mut ComponentDescription<String, Vec<u8>, Vec<u8>>,
+		runtime: &mut ApplicationRuntime<RuntimeEvent, NativeJob>,
+	) -> Result<(), String> {
+		let component = self.index(description)?;
+		let connections = core::mem::take(&mut description.connections);
+		let (events, scheduler) = runtime.events().ok_or("application is stopped")?;
+		// Remove disconnected outputs before admitting new subscriptions.
+		for event in 0.. {
+			if self.program.event_layout(component, event).is_none() {
+				break;
+			}
+			let event = event as u16;
+			if !connections
+				.iter()
+				.any(|connection| connection.event == event)
+				&& let Some(handle) = events.find(owner, |layout| layout.declaration == Some(event))
+			{
+				events.remove(scheduler, owner, handle);
+			}
+		}
+
+		for connection in connections {
+			let (coalescing, payload) = self
+				.program
+				.event_layout(component, connection.event as usize)
+				.ok_or("invalid event declaration")?;
+			let mut handlers = Vec::new();
+			handlers.try_reserve_exact(1).map_err(|_| "out of memory")?;
+			handlers.push(connection.handler);
+			if let Some(handle) =
+				events.find(owner, |layout| layout.declaration == Some(connection.event))
+			{
+				events
+					.rebind(scheduler, owner, handle, handlers)
+					.map_err(|error| error.message())?;
+			} else {
+				let mut words = Vec::new();
+				words
+					.try_reserve_exact(payload.len())
+					.map_err(|_| "out of memory")?;
+				for &ty in payload {
+					words.push(ScalarType::try_from(ty)?);
+				}
+
+				events
+					.register(
+						owner,
+						handlers,
+						coalescing,
+						InlineEventLayout {
+							declaration: Some(connection.event),
+							words,
+						},
+					)
+					.map_err(|error| error.message())?;
+			}
+		}
+
+		Ok(())
+	}
+
 	fn initialize(
 		&mut self,
 		owner: u64,
@@ -85,10 +149,12 @@ impl ComponentLifecycle<String, Vec<u8>, Vec<u8>, Vec<u8>, RuntimeEvent, NativeJ
 			self.program.functions().enumerate().find(|(_, function)| {
 				function.is_initializer() && function.component() == Some(component)
 			}) {
-			let (timers, scheduler, objects, rebuilds) =
+			let (timers, scheduler, objects, rebuilds, events) =
 				runtime.services().ok_or("application is stopped")?;
-			let context = NativeContext::new(owner, self.now, timers, scheduler, objects, rebuilds)
-				.for_description(&description.configuration);
+			let context = NativeContext::new(
+				owner, self.now, timers, scheduler, objects, rebuilds, events,
+			)
+			.for_description(&description.configuration);
 			let words = execute_component_words_with_context(
 				self.program,
 				component,
@@ -121,10 +187,12 @@ impl ComponentLifecycle<String, Vec<u8>, Vec<u8>, Vec<u8>, RuntimeEvent, NativeJ
 			return Ok(Vec::new());
 		};
 
-		let (timers, scheduler, objects, rebuilds) =
+		let (timers, scheduler, objects, rebuilds, events) =
 			runtime.services().ok_or("application is stopped")?;
-		let context = NativeContext::new(owner, self.now, timers, scheduler, objects, rebuilds)
-			.for_description(&description.configuration);
+		let context = NativeContext::new(
+			owner, self.now, timers, scheduler, objects, rebuilds, events,
+		)
+		.for_description(&description.configuration);
 		let children = execute_component_descriptions(
 			self.program,
 			component,

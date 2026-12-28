@@ -24,7 +24,7 @@ internal sealed partial class Declarations
 
 		foreach (var node in root.Children.Where(node =>
 			         node.Kind == AstKind.Enum || node.Kind == AstKind.Struct &&
-		         (!trustedSdk || Qualified(node, scope!) == "Core.Components.ValueKey")))
+		         (!trustedSdk || Qualified(node, scope!) is "Core.Components.ValueKey" or "Core.Rejected")))
 		{
 			var key = Key(node, scope);
 			if (!valueTypes.TryAdd(key, new(key, node, scope)))
@@ -55,6 +55,11 @@ internal sealed partial class Declarations
 
 		if (definitions.Length == 0 && name == "Result")
 			return [.. valueTypes.Values.Where(IsCoreResult)];
+
+		if (definitions.Length == 0 && name == "Rejected")
+			return [.. valueTypes.Values.Where(definition =>
+				definition.Scope is { Source.Package: "$sdk", Source.Namespace: "Core" } &&
+				definition.Declaration.Value == "Rejected")];
 
 		return definitions;
 	}

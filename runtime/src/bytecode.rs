@@ -1,5 +1,6 @@
 mod component_metadata;
 mod component_type;
+mod event_layout;
 mod function;
 mod function_metadata;
 mod key_layout;

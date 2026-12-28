@@ -35,9 +35,15 @@ pub(crate) enum Instruction {
 	DescribeConfigured(usize),
 	LoadConfiguration(usize),
 	ReleaseDescription,
+	EmitEvent(usize),
 	DescribeKeyed {
 		component: usize,
 		key: usize,
+	},
+	ConnectEvent {
+		component: usize,
+		event: usize,
+		handler: usize,
 	},
 	CopyPacked {
 		target: usize,
@@ -109,6 +115,12 @@ impl Instruction {
 				component: usize::from(reader.u16()?),
 				key: usize::from(reader.u16()?),
 			},
+			32 => Self::ConnectEvent {
+				component: usize::from(reader.u16()?),
+				event: usize::from(reader.u16()?),
+				handler: usize::from(reader.u16()?),
+			},
+			33 => Self::EmitEvent(usize::from(reader.u16()?)),
 			_ => return Err("unknown opcode"),
 		};
 

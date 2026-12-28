@@ -11,6 +11,7 @@ fn description(kind: u8, key: Option<&'static str>, configuration: u32, code: u8
 		component_type: kind,
 		key,
 		configuration,
+		connections: Vec::new(),
 		code_identity: [code; 32],
 	}
 }
@@ -282,7 +283,7 @@ fn dispatch_mutates_component_state_and_replacement_invalidates_resources() {
 	tree.dispatch_next(
 		&mut runtime,
 		&mut fixture,
-		|state, _, _, _, _, _, _, _, _| {
+		|state, _, _, _, _, _, _, _, _, _| {
 			*state += 5;
 			Ok(())
 		},
@@ -391,7 +392,7 @@ fn callback_fault_releases_component_tree_without_disabling_runtime() {
 		tree.dispatch_next(
 			&mut runtime,
 			&mut fixture,
-			|_, _, _, _, _, _, _, _, _| Err::<(), _>(fault)
+			|_, _, _, _, _, _, _, _, _, _| Err::<(), _>(fault)
 		),
 		Err(fault)
 	);

@@ -27,6 +27,8 @@ public static partial class AstBuilder
 		SyntaxRuleKind.ConstructorDeclaration => Declared(node, AstKind.Constructor),
 		SyntaxRuleKind.ConstantDeclaration => Declared(node, AstKind.Constant),
 		SyntaxRuleKind.PropertyDeclaration => Declared(node, AstKind.Property),
+		SyntaxRuleKind.EventDeclaration => Declared(node, AstKind.Event),
+		SyntaxRuleKind.GenericTypeReceiver => GenericTypeReceiver(node),
 		SyntaxRuleKind.FieldDeclaration => Declared(node, AstKind.Field),
 		SyntaxRuleKind.EnumCase => Declared(node, AstKind.Case),
 		SyntaxRuleKind.Accessor => Declared(node, AstKind.Accessor),

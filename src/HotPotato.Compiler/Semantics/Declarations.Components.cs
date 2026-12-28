@@ -66,7 +66,12 @@ internal sealed partial class Declarations
 		}
 
 		if (IsSdkBase(definition, "Core.Components.ComponentState"))
+		{
+			foreach (var member in node.Children.Where(child => child.Kind == AstKind.Event))
+				Unsupported(member, "Events on component state; declare output events on the description");
+
 			return;
+		}
 
 		var stateBaseReference = FindSdkBase(definition, "Core.Components.StatefulComponent");
 		var sdkStateful = stateBaseReference is not null;
@@ -159,6 +164,50 @@ internal sealed partial class Declarations
 		}
 	}
 
+	private void CollectEvents(ComponentSymbol component)
+	{
+		foreach (var member in component.Declaration.Children.Where(child => child.Kind == AstKind.Event))
+		{
+			if (HasModifier(member, "static"))
+			{
+				Report(member, "HP2002", "Component events must belong to a live component.");
+
+				continue;
+			}
+
+			if (member.Value == "Key" || component.Configuration.ContainsKey(member.Value!) ||
+			    component.Events.ContainsKey(member.Value!))
+			{
+				Report(member, "HP2003", $"Duplicate component member '{member.Value}'.");
+
+				continue;
+			}
+
+			var attributes = member.Children.Where(child => child.Kind == AstKind.Attributes)
+				.SelectMany(child => child.Children).ToList();
+			if (attributes.Any(attribute => attribute.Value != "Coalescing") || attributes.Count > 1)
+			{
+				Report(member, "HP2002", "Only the Coalescing attribute is allowed on an event.");
+
+				continue;
+			}
+
+			var typeNode = member.Children.FirstOrDefault(child => child.Kind == AstKind.Type);
+			if (!TryValueType(typeNode, member, out var type, component.Scope))
+				continue;
+
+			if (type.IsOwned || type.Layout.Any(word => !word.IsInteger() && word != PrimitiveType.Bool))
+			{
+				Unsupported(member, "Events containing owned or native resource values");
+
+				continue;
+			}
+
+			component.Events.Add(member.Value!,
+				new(member.Value!, component.Events.Count, type, attributes.Count != 0, member));
+		}
+	}
+
 	private void CollectComponentInstance(TypeDefinition description,
 		TypeDefinition state,
 		bool sdkStateful,
@@ -206,6 +255,7 @@ internal sealed partial class Declarations
 		};
 
 		CollectConfiguration(component);
+		CollectEvents(component);
 
 		if (!Components.TryAdd(component.Name, component))
 		{
@@ -235,7 +285,7 @@ internal sealed partial class Declarations
 				continue;
 			}
 
-			if (sdkStateless && member.Kind is AstKind.Property or AstKind.Constructor)
+			if (sdkStateless && member.Kind is AstKind.Property or AstKind.Event or AstKind.Constructor)
 				continue;
 
 			if (sdkStateful && member.Value == "Description")

@@ -1,5 +1,5 @@
 use crate::{
-	application::{NativeJob, RebuildRequests, RuntimeEvent},
+	application::{InlineEventRegistry, NativeJob, RebuildRequests, RuntimeEvent},
 	memory::ObjectStore,
 	scheduler::{Scheduler, TimerError, TimerQueue, TimerTick},
 };
@@ -15,6 +15,7 @@ pub struct NativeContext<'a> {
 	scheduler: &'a mut Scheduler<RuntimeEvent, NativeJob>,
 	objects: &'a mut ObjectStore,
 	rebuilds: &'a mut RebuildRequests,
+	events: &'a mut InlineEventRegistry,
 }
 
 impl<'a> NativeContext<'a> {
@@ -25,6 +26,7 @@ impl<'a> NativeContext<'a> {
 		scheduler: &'a mut Scheduler<RuntimeEvent, NativeJob>,
 		objects: &'a mut ObjectStore,
 		rebuilds: &'a mut RebuildRequests,
+		events: &'a mut InlineEventRegistry,
 	) -> Self {
 		Self {
 			owner,
@@ -35,6 +37,7 @@ impl<'a> NativeContext<'a> {
 			scheduler,
 			objects,
 			rebuilds,
+			events,
 		}
 	}
 
@@ -65,6 +68,46 @@ impl<'a> NativeContext<'a> {
 			.filter(|tick| tick.owner == self.owner && tick.deadline == deadline)
 			.and_then(|tick| tick.timer_handle)
 			.ok_or("tick has no component-owned timer")
+	}
+
+	pub(crate) fn emit_event(&mut self, event: u16, words: &[u64]) -> Result<u8, &'static str> {
+		let Some(handle) = self
+			.events
+			.find(self.owner, |layout| layout.declaration == Some(event))
+		else {
+			return Ok(0);
+		};
+
+		if self.events.data(self.owner, handle).is_none_or(|layout| {
+			layout.words.len() != words.len()
+				|| !layout
+					.words
+					.iter()
+					.zip(words)
+					.all(|(&ty, &bits)| ty.valid_bits(bits))
+		}) {
+			return Err("invalid event payload");
+		}
+
+		let mut payload = alloc::vec::Vec::new();
+		if payload.try_reserve_exact(words.len()).is_err() {
+			return Ok(2);
+		}
+		payload.extend_from_slice(words);
+
+		match self.events.emit(
+			self.scheduler,
+			self.owner,
+			handle,
+			RuntimeEvent::Inline(payload),
+		) {
+			Ok(_) => Ok(0),
+			Err(rejected) => match rejected.reason {
+				crate::scheduler::AdmissionError::QueueFull => Ok(1),
+				crate::scheduler::AdmissionError::OutOfMemory => Ok(2),
+				_ => Err("invalid event admission"),
+			},
+		}
 	}
 
 	pub fn request_rebuild(&mut self) -> Result<(), &'static str> {

@@ -1,0 +1,75 @@
+import Core.Components;
+import Core.Events;
+import Core.Timers;
+
+class Sensor : StatefulComponent<SensorState> {
+    [Coalescing]
+    public event u32 Changed;
+}
+
+class SensorState : ComponentState<Sensor, TimerError> {
+    u32 count = 0;
+
+    public override Result<void, TimerError> Initialize() {
+        var timer = try Timer.Create();
+        try timer.Tick.Subscribe(Tick);
+        try timer.StartPeriodic(100);
+        return Ok();
+    }
+
+    public override List<ComponentDescription> DescribeChildren() { return []; }
+
+    [NonBlocking]
+    void Tick(TimerTick tick) {
+        count++;
+        _ = Description.Changed.Emit(count);
+    }
+
+    [NonBlocking]
+    public u32 Count() { return count; }
+}
+
+class Application : StatefulComponent<ApplicationState> {}
+
+class ApplicationState : ComponentState<Application, void> {
+    bool alarmMode = false;
+    u32 latest = 0;
+    u32 received = 0;
+
+    public override List<ComponentDescription> DescribeChildren() {
+        if (alarmMode) {
+            return [new Sensor { Changed = Event<u32>.Connect(OnAlarm) }];
+        }
+
+        return [new Sensor { Changed = Event<u32>.Connect(OnReading) }];
+    }
+
+    [NonBlocking]
+    void OnReading(u32 reading) {
+        latest = reading;
+        received++;
+    }
+
+    [NonBlocking]
+    void OnAlarm(u32 reading) {
+        latest = reading + 1000;
+        received++;
+    }
+
+    [NonBlocking]
+    public void EnableAlarm() {
+        alarmMode = true;
+        RequestRebuild();
+    }
+
+    [NonBlocking]
+    public u32 Latest() { return latest; }
+
+    [NonBlocking]
+    public u32 Received() { return received; }
+}
+
+[EntryPoint, NonBlocking]
+public ComponentDescription Start() {
+    return new Application();
+}

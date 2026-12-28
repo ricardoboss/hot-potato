@@ -4,7 +4,7 @@ use crate::{NativeBinding, ScalarType};
 
 use super::{
 	ComponentType, Function, Reader, component_metadata::ComponentMetadata,
-	function_metadata::FunctionMetadata, key_layout::KeyLayout,
+	event_layout::EventLayout, function_metadata::FunctionMetadata, key_layout::KeyLayout,
 	packed_layout_metadata::PackedLayoutMetadata,
 };
 
@@ -16,6 +16,7 @@ pub struct Program<'a> {
 	storage_offsets: Vec<u32>,
 	list_layouts: Vec<Vec<ScalarType>>,
 	key_layouts: Vec<KeyLayout>,
+	event_layouts: Vec<EventLayout>,
 }
 
 impl Program<'static> {
@@ -167,6 +168,7 @@ impl<'a> Program<'a> {
 				field_layout,
 				initializers,
 				configuration: None,
+				events: 0..0,
 			});
 		}
 
@@ -270,6 +272,45 @@ impl<'a> Program<'a> {
 				});
 			}
 		}
+		let mut event_layouts = Vec::new();
+		if image
+			.get(reader.offset()..)
+			.is_some_and(|tail| tail.starts_with(b"EVNT"))
+		{
+			reader.take(4)?;
+			for component in &mut components {
+				let count = usize::from(reader.u16()?);
+				if count > (image.len() - reader.offset()) / 3 {
+					return Err("invalid event layout table");
+				}
+
+				event_layouts
+					.try_reserve(count)
+					.map_err(|_| "out of memory")?;
+				let start = event_layouts.len();
+				for _ in 0..count {
+					let coalescing = match reader.u8()? {
+						0 => false,
+						1 => true,
+						_ => return Err("invalid event coalescing flag"),
+					};
+					let words = usize::from(reader.u16()?);
+					let types = reader.range(words)?;
+					for &raw in &image[types.clone()] {
+						let ty = ScalarType::try_from(raw)?;
+						if !ty.is_integer() && ty != ScalarType::Bool {
+							return Err("invalid event payload layout");
+						}
+					}
+
+					event_layouts.push(EventLayout {
+						words: types,
+						coalescing,
+					});
+				}
+				component.events = start..event_layouts.len();
+			}
+		}
 		if reader.offset() != image.len() {
 			return Err("trailing bytecode data");
 		}
@@ -286,6 +327,7 @@ impl<'a> Program<'a> {
 			storage_offsets,
 			list_layouts,
 			key_layouts,
+			event_layouts,
 		};
 		for function in program.functions() {
 			function.validate(&program, component_count)?;
@@ -367,6 +409,16 @@ impl<'a> Program<'a> {
 			core::str::from_utf8(&self.image[layout.name.clone()]).expect("verified key type"),
 			&layout.words,
 		))
+	}
+
+	pub fn event_layout(&self, component: usize, event: usize) -> Option<(bool, &[u8])> {
+		let metadata = self.components.get(component)?;
+		if event >= metadata.events.len() {
+			return None;
+		}
+
+		let layout = self.event_layouts.get(metadata.events.start + event)?;
+		Some((layout.coalescing, &self.image[layout.words.clone()]))
 	}
 
 	pub fn component_description_index(&self, value: u64) -> Option<usize> {

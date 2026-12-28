@@ -1,0 +1,152 @@
+using HotPotato.Compiler.Ir;
+using HotPotato.Compiler.Types;
+using HotPotato.Syntax.Ast;
+
+namespace HotPotato.Compiler.Semantics;
+
+internal sealed partial class FunctionLowerer
+{
+	private (ComponentEventSymbol Event, FunctionSymbol Handler, IrSlot Rank) LowerEventConnection(
+		AstNode initializer,
+		ComponentSymbol component,
+		ComponentEventSymbol member)
+	{
+		var expression = initializer.Children.Single();
+		if (expression is not
+		    {
+			    Kind: AstKind.Call,
+			    Children: [
+				    {
+					    Kind: AstKind.MemberAccess,
+					    Value: "Connect",
+					    Children: [
+						    {
+							    Kind: AstKind.Type,
+							    Value: { } eventType,
+							    Children: [{ Kind: AstKind.GenericArguments, Children: [var payload] }],
+						    },
+					    ],
+				    },
+				    { Kind: AstKind.ArgumentList, Children: var arguments },
+			    ],
+		    } ||
+		    !declarations.IsSdkType(eventType, "Core.Events.Event", function.Scope))
+			{
+			Fail(expression, "HP2002", "An event initializer requires Event<T>.Connect(handler).");
+			throw new LoweringException();
+		}
+
+		if (TypeOf(payload) != member.Payload)
+			Fail(payload, "HP2002", "The connection payload must match the declared event type.");
+
+		var visibility = member.Declaration.Children.FirstOrDefault(child => child.Kind == AstKind.Visibility)?.Value;
+		if (visibility != "public" &&
+		    !(visibility == "internal" && component.Scope?.Source.Package == function.Scope?.Source.Package) &&
+		    function.Component != component)
+			Fail(initializer, "HP2004", $"Event '{member.Name}' is inaccessible.");
+
+		if (arguments.Count is < 1 or > 2 ||
+		    arguments[0] is not { Value: null, Children: [{ Kind: AstKind.Identifier }] })
+			Fail(expression, "HP2005", "Connect requires a method name and an optional named rank.");
+
+		var callback = arguments[0].Children[0];
+		var handler = FindComponentMethod(callback.Value);
+		if (handler is null ||
+		    !handler.ReturnType.IsVoid ||
+		    (member.Payload.IsVoid
+			    ? handler.Parameters.Count != 0
+			    : handler.Parameters is not [{ Access: ParameterAccess.Copy, Type: var parameter }] ||
+			      parameter != member.Payload) ||
+		    !handler.Declaration.Children.Where(child => child.Kind == AstKind.Attributes)
+			    .SelectMany(child => child.Children).Any(attribute => attribute.Value == "NonBlocking"))
+			Fail(callback, "HP2002", "An event callback must be a nonblocking instance method with the event payload.");
+
+		IrSlot rank;
+		if (arguments.Count == 2)
+		{
+			if (arguments[1] is not { Value: "rank", Children.Count: 1 })
+				Fail(arguments[1], "HP2005", "Expected named rank argument.");
+
+			var value = arguments[1].Children[0];
+			rank = Scalar(ConvertValue(LowerExpression(value, PrimitiveType.I32), PrimitiveType.I32, value), value);
+		}
+		else
+			rank = EmitConstant(PrimitiveType.I32, 0, expression);
+
+		return (member, handler, rank);
+	}
+
+	private ComponentEventSymbol? FindEvent(AstNode node)
+	{
+		if (function.Component is not { } component)
+			return null;
+
+		var name = node switch
+		{
+			{ Kind: AstKind.Identifier } when component.StateTypeName == component.Name && Find(node.Value) is null =>
+				node.Value,
+			{
+				Kind: AstKind.MemberAccess,
+				Children: [{ Kind: AstKind.Identifier, Value: "Description" }],
+			} when component.StateTypeName != component.Name && Find("Description") is null => node.Value,
+			_ => null,
+		};
+
+		return name is not null ? component.Events.GetValueOrDefault(name) : null;
+	}
+
+	private ComponentEventSymbol? FindEventEmission(AstNode node) =>
+		node is
+		{
+			Kind: AstKind.Call,
+			Children: [{ Kind: AstKind.MemberAccess, Value: "Emit", Children: [var receiver] }, ..],
+		}
+			? FindEvent(receiver)
+			: null;
+
+	private BoundValue LowerEventEmission(AstNode node, ComponentEventSymbol member)
+	{
+		var arguments = node.Children.FirstOrDefault(child => child.Kind == AstKind.ArgumentList)?.Children ?? [];
+		var payload = new BoundValue(member.Payload, []);
+		if (member.Payload.IsVoid ? arguments.Count != 0 : arguments.Count != 1 || arguments[0].Value is not null)
+			Fail(node, "HP2005", "Emit requires exactly the declared event payload.");
+
+		if (!member.Payload.IsVoid)
+		{
+			var expression = arguments[0].Children.Single();
+			payload = ConvertValue(LowerExpression(expression, member.Payload), member.Payload, expression);
+		}
+
+		if (declarations.EventResult(member.Payload, node) is not { } type)
+			throw new LoweringException();
+
+		var result = NewValue(type);
+		var enumeration = type.Enumeration!;
+		var status = NewSlot(PrimitiveType.U8);
+		Emit(new IrInstruction.EmitEvent(status, member.Index, payload.Slots, node.Span));
+		var succeeded = NewBlock();
+		var failed = NewBlock();
+		var joined = NewBlock();
+		var ok = EmitBinary(BinaryOperator.Equal, status, EmitConstant(PrimitiveType.U8, 0, node), node);
+		Terminate(new IrTerminator.Branch(ok, succeeded.Id, failed.Id, node.Span));
+		current = succeeded;
+		CopyValue(result, BuildEnum(type, enumeration.Cases["Ok"], [], node), node);
+		Terminate(new IrTerminator.Jump(joined.Id, node.Span));
+
+		current = failed;
+		var errorCase = enumeration.Cases["Error"];
+		var rejected = NewValue(errorCase.Payload.Single());
+		var fields = rejected.Type.Structure!.Fields;
+		var error = FieldValue(rejected, fields["Error"]);
+		var tag = EmitBinary(BinaryOperator.Subtract, status, EmitConstant(PrimitiveType.U8, 1, node), node);
+		CopyValue(error, new(error.Type, [tag]), node);
+		if (!member.Payload.IsVoid)
+			CopyValue(FieldValue(rejected, fields["Payload"]), payload, node);
+
+		CopyValue(result, BuildEnum(type, errorCase, [rejected], node), node);
+		Terminate(new IrTerminator.Jump(joined.Id, node.Span));
+
+		current = joined;
+		return result;
+	}
+}

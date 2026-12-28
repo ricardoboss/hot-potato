@@ -158,6 +158,10 @@ internal sealed class ConstantEvaluator(
 						deadline.Span);
 				case IrInstruction.ReleaseDescription release:
 					throw new ConstantEvaluationException("Descriptions require runtime storage.", release.Span);
+				case IrInstruction.EmitEvent emission:
+					throw new ConstantEvaluationException("Event emission requires a live component.", emission.Span);
+				case IrInstruction.ConnectEvent connection:
+					throw new ConstantEvaluationException("Event connections require a live component.", connection.Span);
 				case IrInstruction.DescribeKeyed keyed:
 					throw new ConstantEvaluationException("Keyed descriptions require runtime storage.", keyed.Span);
 				case IrInstruction.DescribeConfigured configured:

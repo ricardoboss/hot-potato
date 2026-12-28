@@ -54,6 +54,20 @@ public abstract record IrInstruction(SourceSpan Span)
 		IReadOnlyList<IrSlot> KeyValues,
 		SourceSpan Span) : IrInstruction(Span);
 
+	public sealed record EmitEvent(
+		IrSlot Status,
+		int Event,
+		IReadOnlyList<IrSlot> Payload,
+		SourceSpan Span) : IrInstruction(Span);
+
+	public sealed record ConnectEvent(
+		IrSlot Description,
+		string Component,
+		int Event,
+		string Handler,
+		IrSlot Rank,
+		SourceSpan Span) : IrInstruction(Span);
+
 	public sealed record LoadConfiguration(IrSlot Target, IrField Field, SourceSpan Span) : IrInstruction(Span);
 
 	public sealed record ReleaseDescription(IrSlot Description, SourceSpan Span) : IrInstruction(Span);

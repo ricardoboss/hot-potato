@@ -79,11 +79,28 @@ public static partial class AstBuilder
 		return result;
 	}
 
+	private static AstNode GenericTypeReceiver(SyntaxNode node)
+	{
+		var rules = Rules(node).ToArray();
+		var receiver = Make(rules[0], AstKind.Type, Text(rules[0]), [Lower(rules[1])]);
+
+		return Make(node,
+			AstKind.MemberAccess,
+			Tokens(node).Last().Token!.Text,
+			[receiver]);
+	}
+
 	private static AstNode Primary(SyntaxNode node)
 	{
 		var rules = Rules(node).ToArray();
 
-		if (rules is [{ RuleKind: SyntaxRuleKind.TypedNumericLiteral or SyntaxRuleKind.MatchExpression, } literal])
+		if (rules is
+		    [
+			    {
+				    RuleKind: SyntaxRuleKind.TypedNumericLiteral or SyntaxRuleKind.MatchExpression
+					    or SyntaxRuleKind.GenericTypeReceiver,
+			    } literal,
+		    ])
 			return Lower(literal);
 
 		var first = Tokens(node).First();

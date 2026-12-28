@@ -165,7 +165,10 @@ fn application_owns_event_sources_and_remaps_retained_connections() {
 			1,
 			vec![handler(2, 0, 0, PayloadAccess::Read)],
 			false,
-			vec![hotpotato_vm::ScalarType::U32],
+			hotpotato_vm::application::InlineEventLayout {
+				declaration: None,
+				words: vec![hotpotato_vm::ScalarType::U32],
+			},
 		)
 		.unwrap();
 	application.remap_handlers(|_| Some(9));

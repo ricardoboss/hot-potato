@@ -1,9 +1,14 @@
+use alloc::vec::Vec;
+
+use super::ComponentConnection;
+
 /// Immutable configuration and stable identities, separate from a live instance.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ComponentDescription<T, K, C> {
 	pub component_type: T,
 	pub key: Option<K>,
 	pub configuration: C,
+	pub connections: Vec<ComponentConnection>,
 	pub code_identity: [u8; 32],
 }
 
@@ -13,6 +18,8 @@ impl<T: Eq, K: Eq, C: Eq> ComponentDescription<T, K, C> {
 	}
 
 	pub fn preserves_instance(&self, other: &Self) -> bool {
-		self == other
+		self.same_identity(other)
+			&& self.configuration == other.configuration
+			&& self.code_identity == other.code_identity
 	}
 }

@@ -1832,3 +1832,328 @@ public ComponentDescription Start() { return new Root(); }
 		Some(1)
 	);
 }
+
+#[test]
+fn first_class_event_metadata_is_verified_without_configuration_storage() {
+	use hotpotato_vm::{Program, ScalarType};
+
+	let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+	let directory = FixtureDirectory::new();
+	let source = directory.0.join("EventMetadata.hp");
+	let image = directory.0.join("EventMetadata.hpbc");
+	fs::write(
+		&source,
+		r#"
+import Core.Components;
+struct Sample { public u16 Value; public bool Alert; }
+class Sensor : StatelessComponent {
+    [Coalescing]
+    public event Sample Changed;
+    public event u32 Fault;
+    public override List<ComponentDescription> DescribeChildren() { return []; }
+}
+[EntryPoint, NonBlocking]
+public ComponentDescription Start() { return new Sensor(); }
+"#,
+	)
+	.unwrap();
+	compile(repository, &source, &image);
+	let bytes = fs::read(&image).unwrap();
+	let program = Program::load(&bytes).unwrap();
+	let component = program.component_index("Sensor").unwrap();
+	assert_eq!(
+		program.component(component).unwrap().configuration_size(),
+		0
+	);
+	assert_eq!(
+		program.event_layout(component, 0),
+		Some((
+			true,
+			[ScalarType::U16 as u8, ScalarType::Bool as u8].as_slice()
+		))
+	);
+	assert_eq!(
+		program.event_layout(component, 1),
+		Some((false, [ScalarType::U32 as u8].as_slice()))
+	);
+	assert_eq!(program.event_layout(component, 2), None);
+	let marker = bytes
+		.windows(4)
+		.rposition(|window| window == b"EVNT")
+		.unwrap();
+	let mut malformed = bytes.clone();
+	malformed[marker + 6] = 2;
+	assert!(Program::load(&malformed).is_err());
+	malformed = bytes.clone();
+	malformed[marker + 9] = ScalarType::ListHandle as u8;
+	assert!(Program::load(&malformed).is_err());
+}
+
+#[test]
+fn source_declared_events_rebind_without_resetting_child_state() {
+	use hotpotato_vm::{
+		Program,
+		application::{ApplicationLimits, VmApplication},
+	};
+
+	let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+	let directory = FixtureDirectory::new();
+	let source = directory.0.join("DeclarativeEvents.hp");
+	let image = directory.0.join("DeclarativeEvents.hpbc");
+	fs::write(
+		&source,
+		r#"
+import Core.Components;
+import Core.Events;
+
+struct Sample { public u32 Value; public bool Alert; }
+class Sensor : StatefulComponent<SensorState> {
+    public event Sample Changed;
+    [Coalescing]
+    public event u32 Latest;
+}
+class SensorState : ComponentState<Sensor, void> {
+    u32 count = 0;
+    public override List<ComponentDescription> DescribeChildren() { return []; }
+    [NonBlocking]
+    public u32 Send(u32 value) {
+        count++;
+        return match Description.Changed.Emit(new Sample { Value = value, Alert = true }) {
+            Ok => 0,
+            Error(rejected) => rejected.Payload.Value,
+        };
+    }
+    [NonBlocking]
+    public u32 Count() { return count; }
+    [NonBlocking]
+    public u32 SendUnconnected(u32 value) {
+        return match Description.Latest.Emit(value) {
+            Ok => 0,
+            Error(rejected) => rejected.Payload,
+        };
+    }
+}
+class Root : StatefulComponent<RootState> {}
+class RootState : ComponentState<Root, void> {
+    bool alarmMode = false;
+    u32 observed = 0;
+    public override List<ComponentDescription> DescribeChildren() {
+        if (alarmMode) {
+            return [new Sensor { Changed = Event<Sample>.Connect(OnAlarm, rank: -1) }];
+        }
+        return [new Sensor { Changed = Event<Sample>.Connect(OnSample) }];
+    }
+    [NonBlocking]
+    void OnSample(Sample sample) { observed = sample.Value; }
+    [NonBlocking]
+    void OnAlarm(Sample sample) { if (sample.Alert) { observed = sample.Value + 1000; } }
+    [NonBlocking]
+    public void EnableAlarm() { alarmMode = true; RequestRebuild(); }
+    [NonBlocking]
+    public u32 Read() { return observed; }
+}
+[EntryPoint, NonBlocking]
+public ComponentDescription Start() { return new Root(); }
+"#,
+	)
+	.unwrap();
+	compile(repository, &source, &image);
+	let bytes = fs::read(&image).unwrap();
+	let program = Program::load(&bytes).unwrap();
+	let mut application = VmApplication::new(ApplicationLimits {
+		event_handlers: 1,
+		event_sources: 1,
+		event_subscriptions: 1,
+		..ApplicationLimits::default()
+	})
+	.unwrap();
+	application.activate(&program).unwrap();
+	let child = application.root().unwrap().children()[0].id;
+	let find = |name| program.functions().position(|f| f.name() == name).unwrap();
+	let send = find("Sensor.Send");
+	let count = find("Sensor.Count");
+	let read = find("Root.Read");
+	let enable = find("Root.EnableAlarm");
+	let unconnected = find("Sensor.SendUnconnected");
+	assert_eq!(
+		application
+			.invoke_component(&program, unconnected, &[99])
+			.unwrap(),
+		Some(0)
+	);
+	assert_eq!(
+		application.invoke_component(&program, send, &[11]).unwrap(),
+		Some(0)
+	);
+	assert_eq!(
+		application.invoke_component(&program, send, &[22]).unwrap(),
+		Some(22)
+	);
+	assert_eq!(
+		application.invoke_component(&program, count, &[]).unwrap(),
+		Some(2)
+	);
+	assert_eq!(
+		application.invoke_component(&program, read, &[]).unwrap(),
+		Some(0)
+	);
+	application.invoke_component(&program, enable, &[]).unwrap();
+	assert!(application.service(&program, 0, |_| {}).unwrap());
+	assert_eq!(application.root().unwrap().children()[0].id, child);
+	assert_eq!(
+		application.invoke_component(&program, count, &[]).unwrap(),
+		Some(2)
+	);
+	assert!(!application.service(&program, 0, |_| {}).unwrap());
+	assert_eq!(
+		application.invoke_component(&program, read, &[]).unwrap(),
+		Some(0)
+	);
+
+	assert_eq!(
+		application.invoke_component(&program, send, &[33]).unwrap(),
+		Some(0)
+	);
+	assert!(application.service(&program, 0, |_| {}).unwrap());
+	assert_eq!(
+		application.invoke_component(&program, count, &[]).unwrap(),
+		Some(3)
+	);
+	assert_eq!(
+		application.invoke_component(&program, read, &[]).unwrap(),
+		Some(1033)
+	);
+	assert_eq!(
+		application.invoke_component(&program, send, &[44]).unwrap(),
+		Some(0)
+	);
+	let changed_parent = fs::read_to_string(&source)
+		.unwrap()
+		.replace("sample.Value + 1000", "sample.Value + 2000");
+	fs::write(&source, changed_parent).unwrap();
+	compile(repository, &source, &image);
+	let replacement_bytes = fs::read(&image).unwrap();
+	let replacement = Program::load(&replacement_bytes).unwrap();
+	let old_root = application.root().unwrap().id;
+	application.replace(&replacement, Some(&program)).unwrap();
+	assert_ne!(application.root().unwrap().id, old_root);
+	assert_eq!(application.root().unwrap().children()[0].id, child);
+	assert!(!application.service(&replacement, 0, |_| {}).unwrap());
+	let find_new = |name| {
+		replacement
+			.functions()
+			.position(|f| f.name() == name)
+			.unwrap()
+	};
+	assert_eq!(
+		application
+			.invoke_component(&replacement, find_new("Sensor.Count"), &[])
+			.unwrap(),
+		Some(4)
+	);
+	assert_eq!(
+		application
+			.invoke_component(&replacement, find_new("Sensor.Send"), &[55])
+			.unwrap(),
+		Some(0)
+	);
+	assert!(application.service(&replacement, 0, |_| {}).unwrap());
+	assert_eq!(
+		application
+			.invoke_component(&replacement, find_new("Root.Read"), &[])
+			.unwrap(),
+		Some(55)
+	);
+}
+
+#[test]
+fn timer_driven_source_events_are_autonomous_and_failed_wiring_cleans_up_only_the_child() {
+	use hotpotato_vm::{
+		Program,
+		application::{ApplicationLimits, VmApplication},
+	};
+
+	let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+	let directory = FixtureDirectory::new();
+	let source = directory.0.join("TimerEvents.hp");
+	let image = directory.0.join("TimerEvents.hpbc");
+	let original = include_str!("../../examples/device/Events.hp");
+	let crowded = original.replace(
+		"return [new Sensor { Changed = Event<u32>.Connect(OnReading) }];",
+		"return [new Sensor { Changed = Event<u32>.Connect(OnReading) }, new Sensor { Changed = Event<u32>.Connect(OnReading) }];"
+	);
+	fs::write(&source, crowded).unwrap();
+	compile(repository, &source, &image);
+	let bytes = fs::read(&image).unwrap();
+	let program = Program::load(&bytes).unwrap();
+	let mut application = VmApplication::new(ApplicationLimits {
+		event_sources: 1,
+		event_subscriptions: 1,
+		..ApplicationLimits::default()
+	})
+	.unwrap();
+	application.activate(&program).unwrap();
+	assert_eq!(application.root().unwrap().children().len(), 1);
+	let child = application.root().unwrap().children()[0].id;
+	let find = |name| program.functions().position(|f| f.name() == name).unwrap();
+
+	for now in [100, 200, 300] {
+		while application.service(&program, now, |_| {}).unwrap() {}
+	}
+
+	assert_eq!(
+		application
+			.invoke_component(&program, find("Sensor.Count"), &[])
+			.unwrap(),
+		Some(3)
+	);
+	assert_eq!(
+		application
+			.invoke_component(&program, find("Application.Latest"), &[])
+			.unwrap(),
+		Some(3)
+	);
+	application
+		.invoke_component(&program, find("Application.EnableAlarm"), &[])
+		.unwrap();
+	while application.service(&program, 300, |_| {}).unwrap() {}
+	assert_eq!(application.root().unwrap().children()[0].id, child);
+	while application.service(&program, 400, |_| {}).unwrap() {}
+	assert_eq!(
+		application
+			.invoke_component(&program, find("Sensor.Count"), &[])
+			.unwrap(),
+		Some(4)
+	);
+	assert_eq!(
+		application
+			.invoke_component(&program, find("Application.Latest"), &[])
+			.unwrap(),
+		Some(1004)
+	);
+	assert_eq!(
+		application
+			.invoke_component(&program, find("Application.Received"), &[])
+			.unwrap(),
+		Some(4)
+	);
+	while application.service(&program, 1000, |_| {}).unwrap() {}
+	assert_eq!(
+		application
+			.invoke_component(&program, find("Sensor.Count"), &[])
+			.unwrap(),
+		Some(10)
+	);
+	assert_eq!(
+		application
+			.invoke_component(&program, find("Application.Latest"), &[])
+			.unwrap(),
+		Some(1010)
+	);
+	assert_eq!(
+		application
+			.invoke_component(&program, find("Application.Received"), &[])
+			.unwrap(),
+		Some(5)
+	);
+}

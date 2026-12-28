@@ -86,3 +86,17 @@ The device Fibonacci image is currently 340 bytes. See the repository benchmarks
 :::note
 Watch transfers a binary patch when it is smaller than the full image and validates a complete replacement before activation. Unchanged root component state is preserved in Debug.
 :::
+
+## Connect events between components
+
+Upload `examples/device/Events.hp`. Its child sensor owns a timer and emits `Changed`; the parent receives the reading through a declarative connection.
+
+```powershell
+hotpotato upload examples/device/Events.hp
+hotpotato invoke Application.Latest
+hotpotato invoke Sensor.Count
+hotpotato invoke Application.EnableAlarm
+hotpotato invoke Application.Latest
+```
+
+Enabling the alarm switches the connected handler. `Sensor.Count` continues increasing without resetting; `Application.Latest` now adds 1000 to each reading. `[Coalescing]` on the child event allows entirely pending readings to be replaced by the latest value.

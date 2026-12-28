@@ -14,6 +14,7 @@
 - Component-owned one-shot and periodic timers with typed subscriptions, per-event coalescing, and rearming through `TimerTick.Timer`.
 - Direct SDK-derived component descriptions, separate runtime-owned state classes, inherited virtual typed initialization, and recursive child reconciliation. The superseded `Component<T>` wrapper and application-level lifecycle attributes are no longer supported.
 - Immutable copyable component configuration (including packed structs and tagged enums) via init-only properties, constructors, defaults, and read-only state access through `Description`.
+- First-class component event declarations, typed inline payload emissions, declarative parent connections, producer-controlled coalescing, and shared rejected-payload results. Connection-only rebuilds retain the child; obsolete queued callbacks are canceled.
 - Typed structural sibling keys distinguish value types and preserve live state during keyed reordering.
 - Explicit component rebuild requests coalesce and reconcile the requested subtree at the next callback boundary.
 - Contextual native SDK bindings with multi-word results and typed capability negotiation.

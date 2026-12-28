@@ -32,5 +32,29 @@ internal sealed record ValueTypeSymbol(
 
 	public int ByteCount => Layout.Sum(word => word.StorageWidth());
 
+	public static string StructuralIdentity(ValueTypeSymbol type)
+	{
+		if (type.Structure is { } structure)
+		{
+			var fields = structure.Fields.Values.Select(field => $"{field.Name}:{StructuralIdentity(field.Type)}");
+
+			return $"{structure.Name}{{{string.Join(",", fields)}}}";
+		}
+
+		if (type.Enumeration is { } enumeration)
+		{
+			var cases = enumeration.Cases.Values.OrderBy(member => member.Tag).Select(member =>
+			{
+				var payload = string.Join(",", member.Payload.Select(StructuralIdentity));
+
+				return $"{member.Name}:{member.Tag}({payload})";
+			});
+
+			return $"{enumeration.Name}{{{string.Join(",", cases)}}}";
+		}
+
+		return type.Name;
+	}
+
 	public static implicit operator ValueTypeSymbol(PrimitiveType scalar) => new(scalar, null);
 }
