@@ -16,18 +16,6 @@
     <Project Path="tests/HotPotato.Projects.Tests/HotPotato.Projects.Tests.csproj" />
     <Project Path="tests/HotPotato.Cli.Tests/HotPotato.Cli.Tests.csproj" />
   </Folder>
-  <Folder Name="/docs/">
-    <File Path="docs/language-validation.md" />
-  </Folder>
-  <Folder Name="/docs/adr/">
-    <File Path="docs/adr/0001-runtime-and-toolchain.md" />
-    <File Path="docs/adr/0002-application-lifecycle.md" />
-    <File Path="docs/adr/0003-native-libraries.md" />
-    <File Path="docs/adr/0004-language-memory.md" />
-    <File Path="docs/adr/0005-hardware-abstraction.md" />
-    <File Path="docs/adr/0006-function-effects.md" />
-    <File Path="docs/adr/0007-compiler-and-deployment.md" />
-  </Folder>
   <Folder Name="/Solution Items/">
     <File Path=".editorconfig" />
     <File Path=".gitattributes" />
@@ -37,37 +25,6 @@
     <File Path="Directory.Packages.props" />
     <File Path="global.json" />
     <File Path="README.md" />
-  </Folder>
-  <Folder Name="/examples/">
-    <File Path="examples/README.md" />
-  </Folder>
-  <Folder Name="/examples/basics/">
-    <File Path="examples/basics/ClassEquality.hp" />
-    <File Path="examples/basics/Fibonacci.hp" />
-    <File Path="examples/basics/FibonacciSequence.hp" />
-    <File Path="examples/basics/FizzBuzz.hp" />
-    <File Path="examples/basics/SquareRoot.hp" />
-  </Folder>
-  <Folder Name="/examples/collections/">
-    <File Path="examples/collections/FibonacciList.hp" />
-  </Folder>
-  <Folder Name="/examples/embedded/">
-    <File Path="examples/embedded/AnalogScale.hp" />
-    <File Path="examples/embedded/Blink.hp" />
-    <File Path="examples/embedded/Debounce.hp" />
-  </Folder>
-  <Folder Name="/examples/errors/">
-    <File Path="examples/errors/CheckedDivision.hp" />
-    <File Path="examples/errors/NestedOutcome.hp" />
-  </Folder>
-  <Folder Name="/examples/generics/">
-    <File Path="examples/generics/GenericBuffer.hp" />
-    <File Path="examples/generics/GenericCallback.hp" />
-    <File Path="examples/generics/GenericOwner.hp" />
-    <File Path="examples/generics/GenericPair.hp" />
-  </Folder>
-  <Folder Name="/examples/text/">
-    <File Path="examples/text/FirstWord.hp" />
   </Folder>
   <Folder Name="/website/">
     <Project Path="website/HotPotato.Website/HotPotato.Website.csproj" />
