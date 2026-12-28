@@ -78,4 +78,31 @@ public sealed class ComponentDescriptionTests
 		Assert.That(result.Diagnostics.Any(diagnostic => diagnostic.Message.Contains("Pure")), Is.True);
 	}
 
+
+	[TestCase("[Stateful] class Root {}")]
+	[TestCase("[Stateless] class Root {}")]
+	[TestCase("class Root : StatelessComponent { " +
+	          "public override List<ComponentDescription> DescribeChildren() { return []; } } " +
+	          "ComponentDescription Start() { return new Component<Root>(); }")]
+	public void RejectsSupersededComponentSyntax(string source)
+	{
+		var result = new CompilerService().Compile("import Core.Components; " + source);
+		Assert.That(result.Succeeded, Is.False);
+	}
+
+	[Test]
+	public void RejectsUserDeclaredLifecycleMarkers()
+	{
+		var result = new CompilerService().Compile("""
+			import Core.Components;
+			class Root : StatefulComponent<State> {}
+			class State : ComponentState<Root, void> {
+			    public override List<ComponentDescription> DescribeChildren() { return []; }
+			    [Initialize, NonBlocking]
+			    Result<void, void> Prepare() { return Ok(); }
+			}
+			""");
+		Assert.That(result.Diagnostics.Any(diagnostic => diagnostic.Message.Contains("Lifecycle contracts")), Is.True);
+	}
+
 }

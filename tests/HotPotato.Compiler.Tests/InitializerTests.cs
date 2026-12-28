@@ -4,15 +4,17 @@ namespace HotPotato.Compiler.Tests;
 
 public sealed class InitializerTests
 {
-	[TestCase("[Initialize, NonBlocking] Result<void, E> Setup() { return Ok(); }", false)]
-	[TestCase("[Initialize, NonBlocking] Result<void, void> Setup() { return Ok(); }", false)]
-	[TestCase("[Initialize] Result<void, E> Setup() { return Ok(); }", true)]
-	[TestCase("[Initialize, NonBlocking] Result<i32, E> Setup() { return Ok(1); }", true)]
-	[TestCase("[Initialize, NonBlocking] Result<void, u32> Setup() { return Ok(); }", true)]
-	[TestCase("[Initialize, NonBlocking] Result<void, E> Setup(u32 arg) { return Ok(); }", true)]
-	public void ValidatesInitializerSignature(string method, bool invalid)
+	[TestCase("E", "public override Result<void, E> Initialize() { return Ok(); }", false)]
+	[TestCase("void", "public override Result<void, void> Initialize() { return Ok(); }", false)]
+	[TestCase("E", "public Result<void, E> Initialize() { return Ok(); }", true)]
+	[TestCase("E", "public override Result<i32, E> Initialize() { return Ok(1); }", true)]
+	[TestCase("u32", "public override Result<void, u32> Initialize() { return Ok(); }", true)]
+	[TestCase("E", "public override Result<void, E> Initialize(u32 arg) { return Ok(); }", true)]
+	public void ValidatesInitializerSignature(string errorType, string method, bool invalid)
 	{
-		var source = "enum E { Bad } [Stateless] class Root { " + method + " }";
+		var source = "import Core.Components; enum E { Bad } class Root : StatefulComponent<RootState> {} " +
+		             $"class RootState : ComponentState<Root, {errorType}> {{ " +
+		             "public override List<ComponentDescription> DescribeChildren() { return []; } " + method + " }";
 		var result = new CompilerService().Compile(source);
 		Assert.That(result.Diagnostics.Any(diagnostic => diagnostic.Code == "HP2002"), Is.EqualTo(invalid));
 	}
@@ -21,11 +23,11 @@ public sealed class InitializerTests
 	public void RejectsDirectCallToInfallibleInitializer()
 	{
 		var result = new CompilerService().Compile("""
-			[Stateless]
-			class Root {
-				[Initialize, NonBlocking]
-				Result<void, void> Setup() { return Ok(); }
-				void InvokeSetup() { _ = Setup(); }
+			import Core.Components;
+			class Root : StatefulComponent<RootState> {}
+			class RootState : ComponentState<Root, void> {
+			    public override List<ComponentDescription> DescribeChildren() { return []; }
+			    void InvokeInitialize() { _ = Initialize(); }
 			}
 			""");
 		Assert.That(result.Diagnostics.Any(diagnostic => diagnostic.Code == "HP2002"), Is.True);
@@ -35,15 +37,15 @@ public sealed class InitializerTests
 	public void RejectsDuplicateInitializers()
 	{
 		var result = new CompilerService().Compile("""
+			import Core.Components;
 			enum E { Bad }
-			[Stateless]
-			class Root {
-				[Initialize, NonBlocking]
-				Result<void, E> Setup() { return Ok(); }
-				[Initialize, NonBlocking]
-				Result<void, E> Again() { return Ok(); }
+			class Root : StatefulComponent<RootState> {}
+			class RootState : ComponentState<Root, E> {
+			    public override List<ComponentDescription> DescribeChildren() { return []; }
+			    public override Result<void, E> Initialize() { return Ok(); }
+			    public override Result<void, E> Initialize() { return Ok(); }
 			}
 			""");
-		Assert.That(result.Diagnostics.Select(diagnostic => diagnostic.Code), Does.Contain("HP2003"));
+		Assert.That(result.Diagnostics.Any(diagnostic => diagnostic.Message.Contains("Function overloads")), Is.True);
 	}
 }

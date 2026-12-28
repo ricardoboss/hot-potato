@@ -67,8 +67,10 @@ public sealed class CompilerTests
 	public void RejectsTransitiveMutationInReadOnlyComponentMethods()
 	{
 		var result = new CompilerService().Compile("""
-			[Stateful]
-			class Counter {
+			import Core.Components;
+			class Counter : StatefulComponent<CounterState> {}
+			class CounterState : ComponentState<Counter, void> {
+				public override List<ComponentDescription> DescribeChildren() { return []; }
 				i32 count;
 				void Change() { count++; }
 				[ReadOnly] void Invalid() { Change(); }
@@ -80,11 +82,15 @@ public sealed class CompilerTests
 	[Test]
 	public void RejectsStateOnStatelessComponentsAndExternalInstanceCalls()
 	{
-		var stateless = new CompilerService().Compile("[Stateless] class Bad { i32 count; }");
+		var stateless = new CompilerService().Compile("import Core.Components; class Bad : StatelessComponent { i32 count; " +
+			"public override List<ComponentDescription> DescribeChildren() { return []; } }");
 		Assert.That(stateless.Diagnostics.Single().Code, Is.EqualTo("HP2002"));
 		var external =
 			new CompilerService().Compile(
-				"[Stateful] class Test { i32 Read() { return 1; } } i32 Answer() { return Test.Read(); }");
+				"import Core.Components; class Test : StatefulComponent<TestState> {} " +
+				"class TestState : ComponentState<Test, void> { " +
+				"public override List<ComponentDescription> DescribeChildren() { return []; } " +
+				"i32 Read() { return 1; } } i32 Answer() { return Test.Read(); }");
 		Assert.That(external.Diagnostics.Single().Code, Is.EqualTo("HP2004"));
 	}
 
@@ -92,10 +98,12 @@ public sealed class CompilerTests
 	public void ComponentFingerprintDependsOnRelevantCodeAndConstantsRatherThanSourceOffsets()
 	{
 		const string source = """
+			import Core.Components;
 			const i32 Step = 2;
 			i32 Twice(i32 value) { return value * 2; }
-			[Stateful]
-			class Clock {
+			class Clock : StatefulComponent<ClockState> {}
+			class ClockState : ComponentState<Clock, void> {
+				public override List<ComponentDescription> DescribeChildren() { return []; }
 				i32 count;
 				i32 Tick() { count = Twice(count) + Step; return count; }
 			}
@@ -110,7 +118,8 @@ public sealed class CompilerTests
 		}
 
 		var original = Fingerprint(source);
-		Assert.That(Fingerprint("const i32 Unrelated = 123;\n" + source), Is.EqualTo(original));
+		Assert.That(Fingerprint(source.Replace("const i32 Step", "const i32 Unrelated = 123;\nconst i32 Step")),
+			Is.EqualTo(original));
 		Assert.That(Fingerprint("// comment\n" + source), Is.EqualTo(original));
 		Assert.That(Fingerprint(source.Replace("Step = 2", "Step = 3")), Is.Not.EqualTo(original));
 		Assert.That(Fingerprint(source.Replace("value * 2", "value * 3")), Is.Not.EqualTo(original));

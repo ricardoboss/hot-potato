@@ -235,10 +235,9 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 		}
 
 		foreach (var attribute in node.Children.Where(n => n.Kind == AstKind.Attributes).SelectMany(n => n.Children))
-			if (attribute.Value is not ("Pure" or "NoAlloc" or "NonBlocking" or "ReadOnly" or "EntryPoint"
-				    or "Initialize") &&
+			if (attribute.Value is not ("Pure" or "NoAlloc" or "NonBlocking" or "ReadOnly" or "EntryPoint") &&
 			    !(external && attribute.Value == "RuntimeContext") &&
-			    !(contract is not null && attribute.Value == "Children"))
+			    !(contract is not null && attribute.Value is "Children" or "Initialize"))
 			{
 				Unsupported(attribute, $"Attribute '{attribute.Value}'");
 

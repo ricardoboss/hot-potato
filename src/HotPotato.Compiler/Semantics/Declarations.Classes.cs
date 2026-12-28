@@ -141,9 +141,9 @@ internal sealed partial class Declarations
 			    method.Children
 				    .Where(child => child.Kind == AstKind.Attributes)
 				    .SelectMany(child => child.Children)
-				    .Any(attribute => attribute.Value == "Children"))
+				    .Any(attribute => attribute.Value is "Children" or "Initialize"))
 			{
-				Report(method, "HP2002", "Child-description contracts are declared by the SDK base classes.");
+				Report(method, "HP2002", "Lifecycle contracts are declared by the SDK base classes.");
 				valid = false;
 
 				continue;

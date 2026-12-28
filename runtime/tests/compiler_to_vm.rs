@@ -147,8 +147,10 @@ fn compiler_to_vm() {
 	fs::write(
 		&source,
 		r#"
-[Stateful]
-class Counter {
+import Core.Components;
+class Counter : StatefulComponent<CounterState> {}
+class CounterState : ComponentState<Counter, void> {
+	public override List<ComponentDescription> DescribeChildren() { return []; }
 	i32 count = 10;
 	i32 step = 2;
 
@@ -211,7 +213,10 @@ class Counter {
 	let original = fs::read_to_string(&source).unwrap();
 	fs::write(
 		&reordered_source,
-		format!("i32 Unrelated() {{ return 42; }}\n{original}"),
+		original.replace(
+			"class Counter : StatefulComponent",
+			"i32 Unrelated() { return 42; }\nclass Counter : StatefulComponent",
+		),
 	)
 	.unwrap();
 	let reordered_image = directory.0.join("Reordered.hpbc");
@@ -313,7 +318,7 @@ fn generated_sdk_native_call() {
 	let source = directory.0.join("Native.hp");
 	fs::write(
 		&source,
-		"import Core.Bits; import Core.Components; [Stateless] class Root {} [EntryPoint, NonBlocking] public ComponentDescription Start() { return new Component<Root>(); } [NonBlocking] public u32 Count(u32 value) { return LeadingZeroCount(value); }",
+		"import Core.Bits; import Core.Components; class Root : StatelessComponent { public override List<ComponentDescription> DescribeChildren() { return []; } } [EntryPoint, NonBlocking] public ComponentDescription Start() { return new Root(); } [NonBlocking] public u32 Count(u32 value) { return LeadingZeroCount(value); }",
 	)
 	.unwrap();
 	let image = directory.0.join("Native.hpbc");
@@ -392,8 +397,9 @@ fn application_entry_point_activates_and_retains_root_state() {
 	let original = r#"
 import Core.Components;
 
-[Stateful]
-class Root {
+class Root : StatefulComponent<RootState> {}
+class RootState : ComponentState<Root, void> {
+	public override List<ComponentDescription> DescribeChildren() { return []; }
 	i32 count = 10;
 
 	[NonBlocking]
@@ -416,9 +422,9 @@ public ComponentDescription Start() {
 [Pure, NonBlocking]
 ComponentDescription Create(bool choose) {
 	if (choose) {
-		return new Component<Root>();
+		return new Root();
 	}
-	return new Component<Root>();
+	return new Root();
 }
 "#;
 	let mut deployment = Deployment::default();
@@ -439,7 +445,10 @@ ComponentDescription Create(bool choose) {
 	);
 	assert!(deployment.handle(INVOKE, b"Start".to_vec()).is_err());
 
-	let reordered = original.replace("[Stateful]", "i32 Unrelated() { return 42; }\n[Stateful]");
+	let reordered = original.replace(
+		"class Root : StatefulComponent",
+		"i32 Unrelated() { return 42; }\nclass Root : StatefulComponent",
+	);
 	upload(&mut deployment, &reordered).unwrap();
 	assert_eq!(
 		deployment.handle(INVOKE, b"Root.Tick".to_vec()).unwrap(),
@@ -557,8 +566,9 @@ fn typed_timer_callbacks_dispatch_and_rebind() {
 import Core.Components;
 import Core.Timers;
 
-[Stateful]
-class Root {
+class Root : StatefulComponent<RootState> {}
+class RootState : ComponentState<Root, void> {
+	public override List<ComponentDescription> DescribeChildren() { return []; }
 	u64 ticks = 0;
 	u64 last = 0;
 
@@ -576,7 +586,7 @@ class Root {
 
 [EntryPoint, NonBlocking]
 public ComponentDescription Start() {
-	return new Component<Root>();
+	return new Root();
 }
 "#;
 	fs::write(&source, original).unwrap();
@@ -633,7 +643,10 @@ public ComponentDescription Start() {
 		Ok(Some(1010))
 	);
 
-	let reordered = original.replace("[Stateful]", "i32 Unrelated() { return 42; }\n[Stateful]");
+	let reordered = original.replace(
+		"class Root : StatefulComponent",
+		"i32 Unrelated() { return 42; }\nclass Root : StatefulComponent",
+	);
 	fs::write(&source, reordered).unwrap();
 	compile(repository, &source, &image);
 	let replacement_bytes = fs::read(&image).unwrap();
@@ -696,12 +709,12 @@ import Core.Components;
 
 enum InitError { Unavailable, InvalidConfiguration }
 
-[Stateful]
-class Root {
+class Root : StatefulComponent<RootState> {}
+class RootState : ComponentState<Root, InitError> {
+	public override List<ComponentDescription> DescribeChildren() { return []; }
 	u32 count = 0;
 
-	[Initialize, NonBlocking]
-	Result<void, InitError> Prepare() {
+	public override Result<void, InitError> Initialize() {
 		count = 10;
 		return Ok();
 	}
@@ -715,7 +728,7 @@ class Root {
 
 [EntryPoint, NonBlocking]
 public ComponentDescription Start() {
-	return new Component<Root>();
+	return new Root();
 }
 "#;
 	let mut deployment = Deployment::default();
@@ -729,7 +742,10 @@ public ComponentDescription Start() {
 		deployment.handle(INVOKE, b"Root.Tick".to_vec()).unwrap(),
 		b"11"
 	);
-	let unrelated = original.replace("[Stateful]", "i32 Unrelated() { return 42; }\n[Stateful]");
+	let unrelated = original.replace(
+		"class Root : StatefulComponent",
+		"i32 Unrelated() { return 42; }\nclass Root : StatefulComponent",
+	);
 	upload(&mut deployment, &unrelated).unwrap();
 	assert_eq!(
 		deployment.handle(INVOKE, b"Root.Tick".to_vec()).unwrap(),
@@ -757,7 +773,12 @@ public ComponentDescription Start() {
 	assert!(deployment.handle(INVOKE, b"Root.Tick".to_vec()).is_err());
 	assert!(deployment.handle(PING, vec![]).is_ok());
 
-	let infallible = original.replace("Result<void, InitError>", "Result<void, void>");
+	let infallible = original
+		.replace("Result<void, InitError>", "Result<void, void>")
+		.replace(
+			"ComponentState<Root, InitError>",
+			"ComponentState<Root, void>",
+		);
 	upload(&mut deployment, &infallible).unwrap();
 	assert_eq!(
 		deployment.handle(INVOKE, b"Root.Tick".to_vec()).unwrap(),
@@ -766,19 +787,18 @@ public ComponentDescription Start() {
 
 	let inherited = r#"
 import Core.Components;
-abstract class Base<E> {
-    [Initialize, NonBlocking]
-    public virtual Result<void, E> Initialize() { return Ok(); }
+abstract class Base<E> : ComponentState<Root, E> {
+    public override List<ComponentDescription> DescribeChildren() { return []; }
     public virtual u32 Value() { return 1; }
     [NonBlocking]
     public u32 Double() { return Value() * 2; }
 }
-[Stateless]
-class Root : Base<void> {
+class Root : StatefulComponent<RootState> {}
+class RootState : Base<void> {
     public override u32 Value() { return 21; }
 }
 [EntryPoint, NonBlocking]
-public ComponentDescription Start() { return new Component<Root>(); }
+public ComponentDescription Start() { return new Root(); }
 "#;
 	upload(&mut deployment, inherited).unwrap();
 	assert_eq!(

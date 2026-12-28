@@ -8,12 +8,14 @@ public sealed class InheritanceTests
 	public void BindsGenericAbstractOverrideAndInheritsEffects()
 	{
 		var result = new CompilerService().Compile("""
-			abstract class Base<T> {
+			import Core.Components;
+			abstract class Base<T> : ComponentState<Clock, void> {
+			    public override List<ComponentDescription> DescribeChildren() { return []; }
 			    [Pure, NonBlocking]
 			    public abstract T Read();
 			}
-			[Stateful]
-			class Clock : Base<u32> {
+			class Clock : StatefulComponent<ClockState> {}
+			class ClockState : Base<u32> {
 			    public override u32 Read() {
 			        return <u32>42;
 			    }
@@ -28,15 +30,15 @@ public sealed class InheritanceTests
 	public void InheritsVirtualInitializerWithVoidAndApplicationErrorTypes()
 	{
 		var result = new CompilerService().Compile("""
-			abstract class Base<E> {
-			    [Initialize, NonBlocking]
-			    public virtual Result<void, E> Initialize() { return Ok(); }
+			import Core.Components;
+			abstract class Base<T, E> : ComponentState<T, E> {
+			    public override List<ComponentDescription> DescribeChildren() { return []; }
 			}
 			enum ClockError { Unavailable }
-			[Stateless]
-			class Infallible : Base<void> {}
-			[Stateless]
-			class Fallible : Base<ClockError> {
+			class Infallible : StatefulComponent<InfallibleState> {}
+			class InfallibleState : Base<Infallible, void> {}
+			class Fallible : StatefulComponent<FallibleState> {}
+			class FallibleState : Base<Fallible, ClockError> {
 			    public override Result<void, ClockError> Initialize() { return Error(ClockError.Unavailable); }
 			}
 			""");
@@ -51,12 +53,13 @@ public sealed class InheritanceTests
 	public void InheritedMethodCallsConcreteOverride()
 	{
 		var result = new CompilerService().Compile("""
-			abstract class Base {
+			import Core.Components;
+			abstract class Base : StatelessComponent {
+			    public override List<ComponentDescription> DescribeChildren() { return []; }
 			    public virtual i32 Read() { return 1; }
 			    [NonBlocking]
 			    public i32 Double() { return Read() * 2; }
 			}
-			[Stateless]
 			class Derived : Base {
 			    public override i32 Read() { return 21; }
 			}
@@ -72,12 +75,14 @@ public sealed class InheritanceTests
 	public void InheritedPureContractRejectsStateMutation()
 	{
 		var result = new CompilerService().Compile("""
-			abstract class Base {
+			import Core.Components;
+			abstract class Base : ComponentState<Clock, void> {
+			    public override List<ComponentDescription> DescribeChildren() { return []; }
 			    [Pure, NonBlocking]
 			    public abstract i32 Read();
 			}
-			[Stateful]
-			class Clock : Base {
+			class Clock : StatefulComponent<ClockState> {}
+			class ClockState : Base {
 			    i32 value = 0;
 			    public override i32 Read() {
 			        value++;
@@ -91,17 +96,17 @@ public sealed class InheritanceTests
 	[TestCase("class Derived : Missing {}", "Unknown or ambiguous base class")]
 	[TestCase("abstract class B { public abstract Missing Read(); }", "Unknown type 'Missing'")]
 	[TestCase("abstract class A : B {} abstract class B : A {}", "Inheritance cycle")]
-	[TestCase("abstract class B<T> {} [Stateful] class A : B {}", "wrong number of type arguments")]
-	[TestCase("abstract class B { public abstract i32 Read(); } [Stateful] class A : B {}",
+	[TestCase("abstract class B<T> {} class A : B {}", "wrong number of type arguments")]
+	[TestCase("abstract class B { public abstract i32 Read(); } class A : B {}",
 		"must override 'Read'")]
 	[TestCase(
-		"abstract class B { public abstract i32 Read(); } [Stateful] class A : B { public i32 Read() { return 1; } }",
+		"abstract class B { public abstract i32 Read(); } class A : B { public i32 Read() { return 1; } }",
 		"must explicitly override")]
 	[TestCase(
 		"abstract class B { public abstract i32 Read(); } " +
-		"[Stateful] class A : B { public override u32 Read() { return <u32>1; } }",
+		"class A : B { public override u32 Read() { return <u32>1; } }",
 		"does not match an overridable")]
-	[TestCase("[Stateful] class A { public override i32 Read() { return 1; } }", "has no inherited declaration")]
+	[TestCase("class A { public override i32 Read() { return 1; } }", "has no inherited declaration")]
 	public void RejectsInvalidOverridesAndInheritance(string source, string message)
 	{
 		var result = new CompilerService().Compile(source);

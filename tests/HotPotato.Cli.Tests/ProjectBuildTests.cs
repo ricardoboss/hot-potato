@@ -25,8 +25,9 @@ public sealed class ProjectBuildTests
 			Assert.That(noEntry.Error, Does.Contain("entry point"));
 
 			File.WriteAllText(main,
-				"import Core.Components; [Stateless] class Root {} " +
-				"[EntryPoint, NonBlocking] public ComponentDescription Start() { return new Component<Root>(); } " +
+				"import Core.Components; class Root : StatelessComponent { " +
+				"public override List<ComponentDescription> DescribeChildren() { return []; } } " +
+				"[EntryPoint, NonBlocking] public ComponentDescription Start() { return new Root(); } " +
 				"[NonBlocking] public i32 Answer() { return Value(); }");
 			var value = Path.Combine(source.FullName, "Value.hp");
 			File.WriteAllText(value, "internal i32 Value() { return 42; }");

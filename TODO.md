@@ -2,7 +2,6 @@
 
 ## 1. Application lifecycle and event scheduling
 
-- [ ] Migrate remaining development fixtures to the SDK bases and remove the superseded wrapper and component attributes.
 - [ ] Immutable component configuration, keys, declarative event wiring and typed parent child-failure handlers.
 - [ ] Enforce borrowing, moves, and deterministic cleanup for event payloads and native job inputs and results.
 - [ ] Native worker jobs, typed completion events, cancellation, and cleanup.

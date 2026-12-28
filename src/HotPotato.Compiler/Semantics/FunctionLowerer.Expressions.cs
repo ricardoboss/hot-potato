@@ -23,9 +23,7 @@ internal sealed partial class FunctionLowerer
 			                      declarations.FindComponents(description, function.Scope) is [var concrete]:
 				return LowerDirectDescription(node, concrete);
 			case AstKind.New:
-				return declarations.IsSdkType(node.Children[0].Value, "Core.Components.Component", function.Scope)
-					? BoundValue.Scalar(LowerComponentDescription(node))
-					: LowerStructConstruction(node);
+				return LowerStructConstruction(node);
 			case AstKind.Literal:
 				return BoundValue.Scalar(LowerLiteral(node, context?.Scalar));
 			case AstKind.Identifier when context?.Scalar == PrimitiveType.TimerCallback:
@@ -72,41 +70,6 @@ internal sealed partial class FunctionLowerer
 		var type = new ValueTypeSymbol(PrimitiveType.ComponentDescription, null, DescriptionClass: component.Name);
 		var target = NewValue(type);
 		Emit(new IrInstruction.DescribeComponent(target.Slots.Single(), component.Name, node.Span));
-
-		return target;
-	}
-
-	private IrSlot LowerComponentDescription(AstNode node)
-	{
-		var type = node.Children.FirstOrDefault();
-
-		if (type is not
-		    {
-			    Kind: AstKind.Type,
-			    Children:
-			    [
-				    {
-					    Kind: AstKind.GenericArguments,
-					    Children: [{ Kind: AstKind.Type, Children.Count: 0, } componentType],
-				    }
-			    ],
-		    } ||
-		    !declarations.IsSdkType(type.Value, "Core.Components.Component", function.Scope))
-		{
-			Unsupported(node, "Object construction");
-
-			return null!;
-		}
-
-		if (node.Children.Skip(1).Any(child => child.Children.Count != 0))
-			Unsupported(node, "Component configuration and child connections");
-
-		var components = declarations.FindComponents(componentType.Value!, function.Scope);
-		if (components.Length != 1)
-			Fail(node, "HP2004", $"Unknown or ambiguous component type '{componentType.Value}'.");
-
-		var target = NewSlot(PrimitiveType.ComponentDescription);
-		Emit(new IrInstruction.DescribeComponent(target, components[0].Name, node.Span));
 
 		return target;
 	}

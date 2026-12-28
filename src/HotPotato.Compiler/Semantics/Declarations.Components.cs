@@ -57,6 +57,13 @@ internal sealed partial class Declarations
 	private void CollectComponent(AstNode node, SourceScope? scope)
 	{
 		var definition = classTypes[Key(node, scope)];
+		if (node.Children.Where(child => child.Kind == AstKind.Attributes)
+		    .SelectMany(child => child.Children)
+		    .Any(attribute => attribute.Value is "Stateful" or "Stateless"))
+		{
+			Report(node, "HP2002", "Component classes must extend the SDK component base classes.");
+			return;
+		}
 
 		if (IsSdkBase(definition, "Core.Components.ComponentState"))
 			return;
@@ -138,12 +145,7 @@ internal sealed partial class Declarations
 			return;
 		}
 
-		var attributes = node.Children.Where(child => child.Kind == AstKind.Attributes)
-			.SelectMany(child => child.Children)
-			.Select(child => child.Value)
-			.ToList();
-
-		if (!sdkStateful && !sdkStateless && attributes is not ["Stateful" or "Stateless"])
+		if (!sdkStateful && !sdkStateless)
 		{
 			Unsupported(node, "Ordinary classes");
 
@@ -182,7 +184,7 @@ internal sealed partial class Declarations
 
 			if (member.Kind == AstKind.Field)
 			{
-				if (sdkStateless || attributes is ["Stateless"])
+				if (sdkStateless)
 				{
 					Report(member, "HP2002", "A stateless component cannot have persistent instance fields.");
 

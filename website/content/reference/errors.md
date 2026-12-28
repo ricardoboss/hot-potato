@@ -294,8 +294,10 @@ Break the dependency cycle.
 A function violates its Pure, ReadOnly, NoAlloc or NonBlocking contract directly or through another function.
 
 ```hotpotato-error HP2012
-[Stateful]
-class Counter {
+import Core.Components;
+class Counter : StatefulComponent<CounterState> {}
+class CounterState : ComponentState<Counter, void> {
+    public override List<ComponentDescription> DescribeChildren() { return []; }
     i32 count;
     [ReadOnly]
     void Reset() { count = 0; }
@@ -305,8 +307,10 @@ class Counter {
 Remove the guarantee if mutation is intentional, or make the function read-only.
 
 ```diff HP2012
-  [Stateful]
-  class Counter {
+  import Core.Components;
+  class Counter : StatefulComponent<CounterState> {}
+  class CounterState : ComponentState<Counter, void> {
+      public override List<ComponentDescription> DescribeChildren() { return []; }
       i32 count;
 -     [ReadOnly]
       void Reset() { count = 0; }

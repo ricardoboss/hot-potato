@@ -21,5 +21,3 @@ public abstract class ComponentState<TDescription, E> {
     [Children, Pure, NonBlocking]
     public abstract List<ComponentDescription> DescribeChildren();
 }
-
-public class Component<T> {}
