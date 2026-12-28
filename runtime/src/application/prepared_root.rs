@@ -5,7 +5,7 @@ use crate::{ExecutionLimits, Program, execute};
 
 pub(super) struct PreparedRoot {
 	pub description: ComponentDescription<String, (), ()>,
-	pub state: Vec<u64>,
+	pub state: Vec<u8>,
 }
 
 impl PreparedRoot {

@@ -8,7 +8,7 @@ use super::{
 };
 
 pub struct VmApplication {
-	tree: ComponentTree<String, (), (), Vec<u64>>,
+	tree: ComponentTree<String, (), (), Vec<u8>>,
 	runtime: ApplicationRuntime<TimerTick>,
 	limits: ExecutionLimits,
 	release: bool,
@@ -143,7 +143,7 @@ impl VmApplication {
 		self.fault.take()
 	}
 
-	pub fn root(&self) -> Option<&ComponentInstance<String, (), (), Vec<u64>>> {
+	pub fn root(&self) -> Option<&ComponentInstance<String, (), (), Vec<u8>>> {
 		self.tree.root()
 	}
 

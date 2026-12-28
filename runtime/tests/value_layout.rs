@@ -62,3 +62,54 @@ fn rejects_mismatched_and_invalid_return_layouts() {
 	bad[20] = 10;
 	assert!(Program::load_owned(image(&[255, 2, 0, 9, 1], &bad)).is_err());
 }
+
+#[test]
+fn packed_locals_preserve_width_and_signed_values() {
+	let mut bytes = b"HPBC\x01\x00\x01\x00".to_vec();
+	bytes.extend_from_slice(&[1, 0, b'F', 3, 4, 0, 4, 0, 6, 3, 1, 9]);
+	bytes.extend_from_slice(&4u32.to_le_bytes());
+	bytes.extend_from_slice(&[2, 1, 0, 9, 0, 0]);
+	let program = Program::load_owned(bytes).unwrap();
+	assert_eq!(program.function(0).unwrap().local_storage_size(), 12);
+	let arguments = [255, (-42i64) as u64, 1, u64::MAX];
+	assert_eq!(
+		execute(
+			&program,
+			0,
+			&arguments,
+			ExecutionLimits {
+				local_bytes: 12,
+				..ExecutionLimits::default()
+			}
+		),
+		Ok(Some((-42i64) as u64))
+	);
+	let error = execute(
+		&program,
+		0,
+		&arguments,
+		ExecutionLimits {
+			local_bytes: 11,
+			..ExecutionLimits::default()
+		},
+	)
+	.unwrap_err();
+	assert_eq!(error.message, "local storage limit exceeded");
+}
+
+#[test]
+fn packed_component_state_rejects_bad_boolean_initializers() {
+	let mut bytes = b"HPBC\x01\x00\x00\x00\x01\x00\x01\x00C".to_vec();
+	bytes.extend_from_slice(&[0; 32]);
+	bytes.extend_from_slice(&[3, 0, 6, 3, 1, 255, 0xd6, 0xff, 1, 0, 0]);
+	let program = Program::load(&bytes).unwrap();
+	let component = program.component(0).unwrap();
+	assert_eq!(component.state_size(), 4);
+	let state = component.allocate_state().unwrap();
+	assert_eq!(component.read_field(&state, 0), Ok(255));
+	assert_eq!(component.read_field(&state, 1), Ok((-42i64) as u64));
+	assert_eq!(component.read_field(&state, 2), Ok(1));
+	let index = bytes.len() - 3;
+	bytes[index] = 2;
+	assert!(Program::load(&bytes).is_err());
+}

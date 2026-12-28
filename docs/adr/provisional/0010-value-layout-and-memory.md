@@ -20,3 +20,7 @@ Use fixed-width VM arithmetic operands with compact, statically determined stora
 
 - Approve the layout and allocation contracts, including failure and cleanup behavior.
 - Demonstrate typed multi-word values, checked bounds, correct ownership transfer and rejection of incompatible bytecode before activation; measure memory cost on the ESP32.
+
+## Implementation evidence
+
+2026-12-28: The VM and compiler IR support verified multi-word returns. Scalar locals and component fields use compact byte layouts with constant stride for uniform widths and cached offsets for mixed layouts. The remaining aggregate source semantics and allocation contracts are not settled.

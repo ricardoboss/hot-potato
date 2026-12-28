@@ -8,9 +8,9 @@ struct Machine<'a, 'image, 'state> {
 	program: &'a Program<'image>,
 	limits: ExecutionLimits,
 	stack: Vec<u64>,
-	locals: Vec<u64>,
+	locals: Vec<u8>,
 	frames: Vec<Frame>,
-	instance: Option<(usize, &'state mut [u64])>,
+	instance: Option<(usize, &'state mut [u8])>,
 }
 
 pub fn execute(
@@ -36,7 +36,7 @@ pub fn execute_component(
 	program: &Program<'_>,
 	component: usize,
 	function_index: usize,
-	state: &mut [u64],
+	state: &mut [u8],
 	arguments: &[u64],
 	limits: ExecutionLimits,
 ) -> Result<Option<u64>, ExecutionError> {
@@ -51,7 +51,7 @@ pub fn execute_component_words(
 	program: &Program<'_>,
 	component: usize,
 	function_index: usize,
-	state: &mut [u64],
+	state: &mut [u8],
 	arguments: &[u64],
 	limits: ExecutionLimits,
 ) -> Result<Vec<u64>, ExecutionError> {
@@ -70,12 +70,9 @@ pub fn execute_component_words(
 	{
 		return Err(failure("invalid component method"));
 	}
-	if state.len() != layout.field_count()
-		|| state.iter().enumerate().any(|(index, &value)| {
-			!layout
-				.field_type(index)
-				.is_some_and(|ty| ty.valid_bits(value))
-		}) {
+	if state.len() != layout.state_size()
+		|| (0..layout.field_count()).any(|index| layout.read_field(state, index).is_err())
+	{
 		return Err(failure("invalid component state"));
 	}
 	execute_with_state(
@@ -110,7 +107,7 @@ fn execute_with_state(
 	function_index: usize,
 	arguments: &[u64],
 	limits: ExecutionLimits,
-	instance: Option<(usize, &mut [u64])>,
+	instance: Option<(usize, &mut [u8])>,
 ) -> Result<Vec<u64>, ExecutionError> {
 	let mut machine = Machine {
 		program,
@@ -190,8 +187,8 @@ impl Machine<'_, '_, '_> {
 		}
 		let local_base = self.locals.len();
 		let local_end = local_base
-			.checked_add(function.slot_count())
-			.filter(|&end| end <= self.limits.local_values)
+			.checked_add(function.local_storage_size())
+			.filter(|&end| end <= self.limits.local_bytes)
 			.ok_or("local storage limit exceeded")?;
 
 		for (i, &value) in self.stack[stack_base..].iter().enumerate() {
@@ -205,12 +202,13 @@ impl Machine<'_, '_, '_> {
 		}
 
 		self.locals
-			.try_reserve(function.slot_count())
+			.try_reserve(function.local_storage_size())
 			.map_err(|_| "out of memory")?;
 		self.frames.try_reserve(1).map_err(|_| "out of memory")?;
 		self.locals.resize(local_end, 0);
-		self.locals[local_base..local_base + function.parameter_count()]
-			.copy_from_slice(&self.stack[stack_base..]);
+		for (index, &value) in self.stack[stack_base..].iter().enumerate() {
+			function.write_slot(&mut self.locals[local_base..], index, value)?;
+		}
 		self.stack.truncate(stack_base);
 
 		self.frames.push(Frame {
@@ -287,43 +285,30 @@ impl Machine<'_, '_, '_> {
 			| Instruction::DebugCallable
 			| Instruction::ReleaseEntryPoint
 			| Instruction::NonBlocking => {},
-			Instruction::LoadLocal(index) => self.push(self.locals[frame.local_base + index])?,
-
+			Instruction::LoadLocal(index) => {
+				self.push(function.read_slot(&self.locals[frame.local_base..], index)?)?
+			},
 			Instruction::StoreLocal(index) => {
 				let value = self.pop(frame.stack_base)?;
-
-				if !function
-					.slot_type(index)
-					.is_some_and(|ty| ty.valid_bits(value))
-				{
-					return Err("invalid local store");
-				}
-
-				self.locals[frame.local_base + index] = value;
+				function.write_slot(&mut self.locals[frame.local_base..], index, value)?;
 			},
-
 			Instruction::LoadField(index) => {
-				let value = self
-					.instance
-					.as_ref()
-					.and_then(|(_, state)| state.get(index))
-					.copied()
-					.ok_or("invalid component field")?;
+				let (component, state) = self.instance.as_ref().ok_or("invalid component field")?;
+				let layout = self
+					.program
+					.component(*component)
+					.ok_or("invalid component type")?;
+				let value = layout.read_field(state, index)?;
 				self.push(value)?;
 			},
 			Instruction::StoreField(index) => {
 				let value = self.pop(frame.stack_base)?;
-				if !function
-					.field_type(index)
-					.is_some_and(|ty| ty.valid_bits(value))
-				{
-					return Err("invalid component field store");
-				}
-				*self
-					.instance
-					.as_mut()
-					.and_then(|(_, state)| state.get_mut(index))
-					.ok_or("invalid component field")? = value;
+				let (component, state) = self.instance.as_mut().ok_or("invalid component field")?;
+				let layout = self
+					.program
+					.component(*component)
+					.ok_or("invalid component type")?;
+				layout.write_field(state, index, value)?;
 			},
 			Instruction::Convert(from, to) => {
 				let value = self.pop(frame.stack_base)?;

@@ -5,7 +5,7 @@ use alloc::vec::Vec;
 pub struct ComponentType<'a> {
 	pub(super) name: &'a str,
 	pub(super) code_identity: &'a [u8; 32],
-	pub(super) fields: &'a [u8],
+	pub(super) fields: super::packed_layout::PackedLayout<'a>,
 	pub(super) initializers: &'a [u8],
 }
 
@@ -23,19 +23,33 @@ impl<'a> ComponentType<'a> {
 	}
 
 	pub fn field_type(&self, index: usize) -> Option<ScalarType> {
-		self.fields
-			.get(index)
-			.and_then(|&ty| ScalarType::try_from(ty).ok())
+		self.fields.type_at(index)
 	}
 
-	pub fn allocate_state(&self) -> Result<Vec<u64>, &'static str> {
+	pub fn state_size(&self) -> usize {
+		self.fields.byte_count
+	}
+
+	pub fn read_field(&self, state: &[u8], index: usize) -> Result<u64, &'static str> {
+		self.fields.read(state, index)
+	}
+
+	pub(crate) fn write_field(
+		&self,
+		state: &mut [u8],
+		index: usize,
+		bits: u64,
+	) -> Result<(), &'static str> {
+		self.fields.write(state, index, bits)
+	}
+
+	pub fn allocate_state(&self) -> Result<Vec<u8>, &'static str> {
 		let mut state = Vec::new();
 		state
-			.try_reserve_exact(self.field_count())
+			.try_reserve_exact(self.state_size())
 			.map_err(|_| "out of memory")?;
-		for bytes in self.initializers.as_chunks::<8>().0 {
-			state.push(u64::from_le_bytes(*bytes));
-		}
+		state.extend_from_slice(self.initializers);
+
 		Ok(state)
 	}
 }

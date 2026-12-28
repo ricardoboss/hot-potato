@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Text;
 using HotPotato.Compiler.Ir;
 using HotPotato.Compiler.Types;
@@ -61,6 +62,7 @@ public static class BytecodeEmitter
 			output.Write(code.GetBuffer().AsSpan(0, checked((int)code.Length)));
 		}
 
+		Span<byte> initialBits = stackalloc byte[8];
 		output.Write(checked((ushort)program.Components.Count));
 
 		foreach (var component in program.Components)
@@ -76,7 +78,11 @@ public static class BytecodeEmitter
 			foreach (var field in component.Fields)
 				output.Write((byte)field.Type);
 			foreach (var field in component.Fields)
-				output.Write(field.InitialBits);
+			{
+				BinaryPrimitives.WriteUInt64LittleEndian(initialBits, field.InitialBits);
+				var width = field.Type == PrimitiveType.Bool ? 1 : field.Type.BitWidth() / 8;
+				output.Write(initialBits[..width]);
+			}
 			output.Write(checked((ushort)component.Methods.Count));
 			foreach (var method in component.Methods)
 				output.Write(checked((ushort)functions[method]));

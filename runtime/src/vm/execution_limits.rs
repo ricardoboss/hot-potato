@@ -3,7 +3,7 @@ pub struct ExecutionLimits {
 	pub instructions: usize,
 	pub call_depth: usize,
 	pub stack_values: usize,
-	pub local_values: usize,
+	pub local_bytes: usize,
 }
 
 impl Default for ExecutionLimits {
@@ -12,7 +12,7 @@ impl Default for ExecutionLimits {
 			instructions: 1_000_000,
 			call_depth: 64,
 			stack_values: 1024,
-			local_values: 4096,
+			local_bytes: 32 * 1024,
 		}
 	}
 }

@@ -7,7 +7,7 @@ pub struct Function<'a> {
 	pub(super) name: &'a [u8],
 	pub(super) returns: &'a [u8],
 	pub(super) parameter_count: usize,
-	pub(super) slots: &'a [u8],
+	pub(super) slots: super::packed_layout::PackedLayout<'a>,
 	pub(super) code: &'a [u8],
 	pub(super) native: Option<&'static NativeBinding>,
 	pub(super) component: Option<usize>,
@@ -32,9 +32,24 @@ impl<'a> Function<'a> {
 	}
 
 	pub fn slot_type(&self, index: usize) -> Option<ScalarType> {
-		self.slots
-			.get(index)
-			.and_then(|&value| ScalarType::try_from(value).ok())
+		self.slots.type_at(index)
+	}
+
+	pub fn local_storage_size(&self) -> usize {
+		self.slots.byte_count
+	}
+
+	pub(crate) fn read_slot(&self, storage: &[u8], index: usize) -> Result<u64, &'static str> {
+		self.slots.read(storage, index)
+	}
+
+	pub(crate) fn write_slot(
+		&self,
+		storage: &mut [u8],
+		index: usize,
+		bits: u64,
+	) -> Result<(), &'static str> {
+		self.slots.write(storage, index, bits)
 	}
 
 	pub fn code(&self) -> &'a [u8] {
@@ -53,9 +68,9 @@ impl<'a> Function<'a> {
 				.return_layout()
 				.scalar_type()
 				.ok_or("invalid external return layout")?;
-			let mut candidates = bindings
-				.iter()
-				.filter(|binding| binding.matches(self.name(), self.slots, return_type, *effects));
+			let mut candidates = bindings.iter().filter(|binding| {
+				binding.matches(self.name(), self.slots.types, return_type, *effects)
+			});
 			let binding = candidates
 				.next()
 				.ok_or("missing or incompatible native binding")?;

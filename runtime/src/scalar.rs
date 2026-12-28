@@ -40,6 +40,44 @@ impl TryFrom<u8> for ScalarType {
 }
 
 impl ScalarType {
+	pub fn storage_width(self) -> usize {
+		match self {
+			Self::Void => 0,
+			Self::Bool | Self::I8 | Self::U8 => 1,
+			Self::I16 | Self::U16 | Self::ComponentDescription => 2,
+			Self::I32 | Self::U32 => 4,
+			Self::I64 | Self::U64 | Self::TimerTick => 8,
+		}
+	}
+
+	pub(crate) fn read_packed(self, bytes: &[u8]) -> Result<u64, &'static str> {
+		if bytes.len() != self.storage_width() || bytes.is_empty() {
+			return Err("invalid packed value width");
+		}
+
+		let fill = if self.is_signed() && bytes.last().is_some_and(|byte| byte & 0x80 != 0) {
+			0xff
+		} else {
+			0
+		};
+		let mut extended = [fill; 8];
+		extended[..bytes.len()].copy_from_slice(bytes);
+		let bits = u64::from_le_bytes(extended);
+		self.valid_bits(bits)
+			.then_some(bits)
+			.ok_or("invalid packed value")
+	}
+
+	pub(crate) fn write_packed(self, bytes: &mut [u8], bits: u64) -> Result<(), &'static str> {
+		if bytes.len() != self.storage_width() || !self.valid_bits(bits) {
+			return Err("invalid packed store");
+		}
+
+		bytes.copy_from_slice(&bits.to_le_bytes()[..bytes.len()]);
+
+		Ok(())
+	}
+
 	pub fn is_signed(self) -> bool {
 		matches!(self, Self::I8 | Self::I16 | Self::I32 | Self::I64)
 	}

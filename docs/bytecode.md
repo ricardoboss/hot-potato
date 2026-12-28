@@ -31,13 +31,13 @@ After the function table, a u16 component count is followed by component type en
 | Code identity | 32-byte SHA-256 of typed component code, layout, and relevant dependencies |
 | Field count | u16 |
 | Field types | One u8 type ID per field |
-| Initial field values | One u64 canonical scalar per field |
+| Initial field values | Concatenated little-endian scalar values at their type widths (1, 2, 4 or 8 bytes) |
 | Method count | u16 |
 | Method indices | One u16 function index per method |
 
 Component methods access the state of their current instance. A function belongs to at most one component type; calls to a component method must have the same component receiver.
 
-Type IDs: void=0, bool=1, i8=2, i16=3, i32=4, i64=5, u8=6, u16=7, u32=8, u64=9, opaque ComponentDescription=10, TimerTick=11. Each stack and local word is a canonical 64-bit pattern: signed values are sign-extended, unsigned values zero-extended, and bool is 0 or 1.
+Type IDs: void=0, bool=1, i8=2, i16=3, i32=4, i64=5, u8=6, u16=7, u32=8, u64=9, opaque ComponentDescription=10, TimerTick=11. Operand stack words are canonical 64-bit patterns: signed values are sign-extended, unsigned values zero-extended, and bool is 0 or 1. Local and component field storage packs individual scalar widths without padding; load-time verification derives byte offsets, and typed reads restore canonical stack values.
 
 ## Instructions
 

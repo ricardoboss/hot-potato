@@ -3,9 +3,9 @@ use crate::scheduler::TimerTick;
 use alloc::{string::String, vec::Vec};
 use core::convert::Infallible;
 
-pub(super) struct RootLifecycle(pub Option<Vec<u64>>);
+pub(super) struct RootLifecycle(pub Option<Vec<u8>>);
 
-impl ComponentLifecycle<String, (), (), Vec<u64>, TimerTick> for RootLifecycle {
+impl ComponentLifecycle<String, (), (), Vec<u8>, TimerTick> for RootLifecycle {
 	type InitializationError = Infallible;
 	type Fault = Infallible;
 
@@ -14,20 +14,20 @@ impl ComponentLifecycle<String, (), (), Vec<u64>, TimerTick> for RootLifecycle {
 		_: u64,
 		_: &ComponentDescription<String, (), ()>,
 		_: &mut ApplicationRuntime<TimerTick>,
-	) -> Result<Vec<u64>, Infallible> {
+	) -> Result<Vec<u8>, Infallible> {
 		Ok(self.0.take().expect("prepared root state"))
 	}
 
 	fn describe_children(
 		&mut self,
 		_: u64,
-		_: &Vec<u64>,
+		_: &Vec<u8>,
 		_: &ComponentDescription<String, (), ()>,
 	) -> Result<Vec<ComponentDescription<String, (), ()>>, Infallible> {
 		Ok(Vec::new())
 	}
 
-	fn remove(&mut self, _: u64, _: Option<Vec<u64>>) {}
+	fn remove(&mut self, _: u64, _: Option<Vec<u8>>) {}
 
 	fn child_failed(
 		&mut self,

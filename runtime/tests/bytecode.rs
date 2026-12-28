@@ -189,7 +189,7 @@ fn component_methods_use_independent_persistent_state_and_validate_ownership() {
 	// One component named C, one u32 field, one method (function 0).
 	image.extend_from_slice(&[1, 0, 1, 0, b'C']);
 	image.extend_from_slice(&[7; 32]);
-	image.extend_from_slice(&[1, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0]);
+	image.extend_from_slice(&[1, 0, 8, 0, 0, 0, 0, 1, 0, 0, 0]);
 
 	let program = Program::load(&image).unwrap();
 	assert_eq!(
@@ -221,8 +221,8 @@ fn component_methods_use_independent_persistent_state_and_validate_ownership() {
 		execute_component(&program, 0, 0, &mut b, &[], ExecutionLimits::default()),
 		Ok(Some(1))
 	);
-	assert_eq!(a, vec![2]);
-	assert_eq!(b, vec![1]);
+	assert_eq!(a, 2u32.to_le_bytes());
+	assert_eq!(b, 1u32.to_le_bytes());
 	assert!(execute(&program, 0, &[], ExecutionLimits::default()).is_err());
 	assert!(execute_component(&program, 1, 0, &mut a, &[], ExecutionLimits::default()).is_err());
 
@@ -230,8 +230,8 @@ fn component_methods_use_independent_persistent_state_and_validate_ownership() {
 	invalid[21] = 1; // Field index outside its layout.
 	assert!(Program::load(&invalid).is_err());
 	let mut invalid = image.clone();
-	let field_type = invalid.len() - 13;
-	invalid[field_type] = 1; // Stack verifier rejects boolean/integer mismatch.
+	let field_type = invalid.len() - 9;
+	invalid[field_type] = 1; // Boolean field has a different packed width.
 	assert!(Program::load(&invalid).is_err());
 	let mut invalid = image[..20 + code.len()].to_vec();
 	invalid.extend_from_slice(&[0, 0]);

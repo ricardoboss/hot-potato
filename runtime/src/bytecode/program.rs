@@ -4,7 +4,7 @@ use crate::{NativeBinding, ScalarType};
 
 use super::{
 	ComponentType, Function, Reader, component_metadata::ComponentMetadata,
-	function_metadata::FunctionMetadata,
+	function_metadata::FunctionMetadata, packed_layout_metadata::PackedLayoutMetadata,
 };
 
 #[derive(Debug)]
@@ -12,6 +12,7 @@ pub struct Program<'a> {
 	image: Cow<'a, [u8]>,
 	functions: Vec<FunctionMetadata>,
 	components: Vec<ComponentMetadata>,
+	storage_offsets: Vec<u32>,
 }
 
 impl Program<'static> {
@@ -49,6 +50,7 @@ impl<'a> Program<'a> {
 		}
 
 		let mut functions: Vec<FunctionMetadata> = Vec::new();
+		let mut storage_offsets = Vec::new();
 		functions
 			.try_reserve_exact(count)
 			.map_err(|_| "out of memory")?;
@@ -85,7 +87,7 @@ impl<'a> Program<'a> {
 			if text.is_empty()
 				|| functions
 					.iter()
-					.any(|function| function.view(&image).name() == text)
+					.any(|function| function.view(&image, &storage_offsets).name() == text)
 				|| parameter_count > slot_count
 				|| image[slots.clone()].iter().any(
 					|&value| !matches!(ScalarType::try_from(value), Ok(ty) if ty != ScalarType::Void),
@@ -93,11 +95,14 @@ impl<'a> Program<'a> {
 				return Err("invalid function table");
 			}
 
+			let slot_layout =
+				PackedLayoutMetadata::build(&image[slots.clone()], &mut storage_offsets)?;
 			functions.push(FunctionMetadata {
 				name,
 				returns,
 				parameter_count,
 				slots,
+				slot_layout,
 				code,
 				native: None,
 				component: None,
@@ -121,24 +126,24 @@ impl<'a> Program<'a> {
 			let code_identity = reader.range(32)?;
 			let field_count = usize::from(reader.u16()?);
 			let fields = reader.range(field_count)?;
-			let initializers = reader.range(field_count * 8)?;
+
 			if text.is_empty()
 				|| components
 					.iter()
-					.any(|component| component.view(&image).name() == text)
+					.any(|component| component.view(&image, &storage_offsets).name() == text)
 				|| image[fields.clone()].iter().any(
 					|&value| !matches!(ScalarType::try_from(value), Ok(ty) if !matches!(ty, ScalarType::Void | ScalarType::ComponentDescription | ScalarType::TimerTick)),
 				) {
 				return Err("invalid component table");
 			}
-			for (&ty, bytes) in image[fields.clone()]
-				.iter()
-				.zip(image[initializers.clone()].as_chunks::<8>().0)
-			{
-				let bits = u64::from_le_bytes(*bytes);
-				if !ScalarType::try_from(ty)?.valid_bits(bits) {
-					return Err("invalid component field initializer");
-				}
+			let field_layout =
+				PackedLayoutMetadata::build(&image[fields.clone()], &mut storage_offsets)?;
+			let initializers = reader.range(field_layout.byte_count)?;
+			let layout = field_layout.view(&image[fields.clone()], &storage_offsets);
+			for index in 0..field_count {
+				layout
+					.read(&image[initializers.clone()], index)
+					.map_err(|_| "invalid component field initializer")?;
 			}
 			let method_count = usize::from(reader.u16()?);
 			for _ in 0..method_count {
@@ -156,6 +161,7 @@ impl<'a> Program<'a> {
 				name,
 				code_identity,
 				fields,
+				field_layout,
 				initializers,
 			});
 		}
@@ -165,7 +171,7 @@ impl<'a> Program<'a> {
 		}
 
 		for function in &mut functions {
-			let mut view = function.view(&image);
+			let mut view = function.view(&image, &storage_offsets);
 			view.bind_native(bindings)?;
 			function.native = view.native();
 		}
@@ -173,6 +179,7 @@ impl<'a> Program<'a> {
 			image,
 			functions,
 			components,
+			storage_offsets,
 		};
 		for function in program.functions() {
 			function.validate(&program, component_count)?;
@@ -236,19 +243,19 @@ impl<'a> Program<'a> {
 	pub fn component(&self, index: usize) -> Option<ComponentType<'_>> {
 		self.components
 			.get(index)
-			.map(|metadata| metadata.view(&self.image))
+			.map(|metadata| metadata.view(&self.image, &self.storage_offsets))
 	}
 
 	pub fn function(&self, index: usize) -> Option<Function<'_>> {
 		self.functions
 			.get(index)
-			.map(|metadata| metadata.view(&self.image))
+			.map(|metadata| metadata.view(&self.image, &self.storage_offsets))
 	}
 
 	pub fn functions(&self) -> impl ExactSizeIterator<Item = Function<'_>> + '_ {
 		self.functions
 			.iter()
-			.map(|metadata| metadata.view(&self.image))
+			.map(|metadata| metadata.view(&self.image, &self.storage_offsets))
 	}
 
 	pub fn image(&self) -> &[u8] {

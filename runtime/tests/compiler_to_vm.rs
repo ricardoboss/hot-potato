@@ -172,7 +172,7 @@ class Counter {
 	assert_eq!(layout.name(), "Counter");
 	let mut a = layout.allocate_state().unwrap();
 	let mut b = layout.allocate_state().unwrap();
-	assert_eq!(a, vec![10, 2]);
+	assert_eq!(a, [10i32.to_le_bytes(), 2i32.to_le_bytes()].concat());
 	let tick = program
 		.functions()
 		.position(|function| function.name() == "Counter.Tick")
