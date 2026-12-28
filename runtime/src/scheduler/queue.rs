@@ -100,6 +100,16 @@ impl<T> Scheduler<T> {
 		owner: u64,
 		handlers: Vec<Handler>,
 	) -> Result<JobId, AdmissionError> {
+		self.reserve_ranked_job(owner, 0, handlers)
+	}
+
+	/// The worker selects the highest-ranked admitted job, with FIFO ties.
+	pub fn reserve_ranked_job(
+		&mut self,
+		owner: u64,
+		rank: i32,
+		handlers: Vec<Handler>,
+	) -> Result<JobId, AdmissionError> {
 		Self::validate_handlers(&handlers)?;
 
 		if self.jobs.len() >= self.job_capacity {
@@ -115,10 +125,24 @@ impl<T> Scheduler<T> {
 		self.jobs.push(JobReservation {
 			id,
 			owner,
+			rank,
+			running: false,
+			canceled: false,
 			handlers,
 		});
 
 		Ok(id)
+	}
+
+	/// At most one native job can be running, even after its application is stopped.
+	pub fn start_next_job(&mut self) -> Option<JobId> {
+		if self.jobs.iter().any(|job| job.running) {
+			return None;
+		}
+
+		let job = self.jobs.iter_mut().min_by_key(|job| job.rank)?;
+		job.running = true;
+		Some(job.id)
 	}
 
 	pub fn complete_job(&mut self, id: JobId, payload: T) -> Result<Admission, Rejected<T>> {
@@ -131,6 +155,12 @@ impl<T> Scheduler<T> {
 
 		let job = self.jobs.remove(index);
 		self.reserved -= job.handlers.len();
+		if job.canceled {
+			return Err(Rejected {
+				reason: AdmissionError::InvalidReservation,
+				payload,
+			});
+		}
 
 		Ok(self.enqueue(
 			EventKey {
@@ -148,7 +178,18 @@ impl<T> Scheduler<T> {
 			return false;
 		};
 
-		self.reserved -= self.jobs.remove(index).handlers.len();
+		let job = &mut self.jobs[index];
+		if job.canceled {
+			return false;
+		}
+
+		self.reserved -= job.handlers.len();
+		if job.running {
+			job.handlers.clear();
+			job.canceled = true;
+		} else {
+			self.jobs.remove(index);
+		}
 
 		true
 	}
@@ -253,7 +294,9 @@ impl<T> Scheduler<T> {
 		});
 		self.jobs.retain_mut(|job| {
 			if job.owner == component {
-				return false;
+				job.handlers.clear();
+				job.canceled = true;
+				return job.running;
 			}
 
 			job.handlers
@@ -305,7 +348,11 @@ impl<T> Scheduler<T> {
 
 	pub fn clear(&mut self) {
 		self.events.clear();
-		self.jobs.clear();
+		self.jobs.retain_mut(|job| {
+			job.handlers.clear();
+			job.canceled = true;
+			job.running
+		});
 		self.timers.clear();
 		self.pending = 0;
 		self.reserved = 0;

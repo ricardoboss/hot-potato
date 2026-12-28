@@ -356,3 +356,67 @@ fn cancel_job_releases_slots_and_late_completion_returns_payload() {
 		})
 	);
 }
+
+#[test]
+fn ranked_worker_starts_only_one_job_with_fifo_ties() {
+	let mut queue = Scheduler::<u32>::new(3, 3).unwrap();
+	let first = queue.reserve_ranked_job(1, 5, vec![]).unwrap();
+	let urgent = queue.reserve_ranked_job(2, 1, vec![]).unwrap();
+	let equal = queue.reserve_ranked_job(3, 1, vec![]).unwrap();
+
+	assert_eq!(queue.start_next_job(), Some(urgent));
+	assert_eq!(queue.start_next_job(), None);
+	assert_eq!(queue.complete_job(urgent, 42), Ok(Admission::NoSubscribers));
+	assert_eq!(queue.start_next_job(), Some(equal));
+	assert_eq!(queue.complete_job(equal, 43), Ok(Admission::NoSubscribers));
+	assert_eq!(queue.start_next_job(), Some(first));
+}
+
+#[test]
+fn canceled_running_job_holds_capacity_until_worker_finishes() {
+	let mut queue = Scheduler::new(1, 1).unwrap();
+	let callback = handler(1, 1, 0, PayloadAccess::Read);
+	let job = queue.reserve_job(1, vec![callback]).unwrap();
+	assert_eq!(queue.start_next_job(), Some(job));
+	assert!(queue.cancel_job(job));
+	assert_eq!(queue.available(), 1);
+	assert_eq!(
+		queue.reserve_job(1, vec![]),
+		Err(AdmissionError::JobQueueFull)
+	);
+	assert_eq!(queue.start_next_job(), None);
+	assert_eq!(
+		queue.complete_job(job, 42),
+		Err(Rejected {
+			reason: AdmissionError::InvalidReservation,
+			payload: 42,
+		})
+	);
+	assert!(queue.reserve_job(2, vec![]).is_ok());
+}
+
+#[test]
+fn replacing_application_does_not_start_second_worker_or_deliver_old_result() {
+	let mut queue = Scheduler::new(3, 2).unwrap();
+	let job = queue
+		.reserve_job(1, vec![handler(1, 1, 0, PayloadAccess::Read)])
+		.unwrap();
+	assert_eq!(queue.start_next_job(), Some(job));
+	queue.reserve_job(1, vec![]).unwrap();
+	queue.invalidate_component(1);
+	queue.clear();
+	assert_eq!(queue.available(), 3);
+
+	let replacement = queue
+		.reserve_job(2, vec![handler(2, 2, 0, PayloadAccess::Read)])
+		.unwrap();
+	assert_eq!(queue.start_next_job(), None);
+	assert!(queue.complete_job(job, 42).is_err());
+	assert_eq!(queue.pending(), 0);
+	assert_eq!(queue.start_next_job(), Some(replacement));
+	assert_eq!(queue.complete_job(replacement, 43), Ok(Admission::Queued));
+	assert_eq!(
+		queue.dispatch_next(|_, handler, _| handler.component),
+		Some(2)
+	);
+}
