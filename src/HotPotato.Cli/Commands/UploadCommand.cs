@@ -53,7 +53,7 @@ internal static class UploadCommand
 
 			return InspectionCommand.RunProgram(file,
 				program => Send(DeviceDiscovery.SelectPort(requestedPort),
-					BytecodeEmitter.Emit(program).Bytes,
+					BytecodeEmitter.EmitApplication(program).Bytes,
 					trace,
 					full));
 		}

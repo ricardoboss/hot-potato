@@ -1,3 +1,5 @@
+mod common;
+use common::{answer, application};
 use hotpotato_vm::{ExecutionLimits, Program, execute};
 
 const IMAGE: [u8; 33] = [
@@ -56,14 +58,21 @@ fn deployed_image_replacement_is_atomic() {
 
 	let mut deployment = Deployment::default();
 	assert!(deployment.handle(INVOKE, b"F".to_vec()).is_err());
-	assert!(deployment.handle(UPLOAD, IMAGE.to_vec()).is_ok());
+	assert!(
+		deployment
+			.handle(UPLOAD, application(&[("F", &answer(42))]))
+			.is_ok()
+	);
 	assert_eq!(deployment.handle(INVOKE, b"F".to_vec()).unwrap(), b"42");
 	assert!(deployment.handle(UPLOAD, b"invalid".to_vec()).is_err());
 	assert_eq!(deployment.handle(INVOKE, b"F".to_vec()).unwrap(), b"42");
 
-	let mut second = IMAGE;
-	second[22] = 9;
-	assert!(deployment.handle(UPLOAD, second.to_vec()).is_ok());
+	assert!(deployment.handle(UPLOAD, IMAGE.to_vec()).is_err());
+	assert!(
+		deployment
+			.handle(UPLOAD, application(&[("F", &answer(9))]))
+			.is_ok()
+	);
 	assert_eq!(deployment.handle(INVOKE, b"F".to_vec()).unwrap(), b"9");
 }
 
@@ -125,15 +134,15 @@ fn rejects_invalid_operand_stacks_before_activation() {
 	use hotpotato_vm::deployment::{Deployment, INVOKE, UPLOAD};
 
 	fn image(code: &[u8]) -> Vec<u8> {
-		let mut image = IMAGE[..20].to_vec();
-		image[16..20].copy_from_slice(&(code.len() as u32).to_le_bytes());
-		image.extend_from_slice(code);
-		image.extend_from_slice(&[0, 0]);
-		image
+		application(&[("F", code)])
 	}
 
 	let mut deployment = Deployment::default();
-	assert!(deployment.handle(UPLOAD, IMAGE.to_vec()).is_ok());
+	assert!(
+		deployment
+			.handle(UPLOAD, application(&[("F", &answer(42))]))
+			.is_ok()
+	);
 
 	let malformed = [
 		image(&[9]),                               // Missing return operand.

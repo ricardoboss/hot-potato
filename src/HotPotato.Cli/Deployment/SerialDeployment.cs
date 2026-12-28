@@ -4,6 +4,7 @@ using System.IO.Ports;
 using System.Security.Cryptography;
 using System.Text;
 using HotPotato.Tooling;
+using HotPotato.Bytecode;
 
 namespace HotPotato.Cli.Deployment;
 
@@ -57,6 +58,8 @@ internal sealed class SerialDeployment : IDisposable
 	{
 		capabilities ??= RuntimeCapabilities.Decode(RequestBytes(3, [], trace));
 		var mode = capabilities.ValidateImage(image);
+		if (mode == ImageDeploymentMode.Standalone)
+			throw new IOException(BytecodeEmitter.MissingEntryPoint);
 
 		try
 		{

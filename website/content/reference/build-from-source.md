@@ -115,14 +115,14 @@ After boot, the UART console announces `Hot Potato serial deployment ready`. Clo
 From the repository root:
 
 ```sh
-hotpotato upload examples/basics/Fibonacci.hp
+hotpotato upload examples/device/Fibonacci.hp
 hotpotato invoke Fibonacci 10
 ```
 
 Expected output:
 
 ```text
-Uploaded 260 bytes
+Uploaded 340 bytes
 55
 ```
 

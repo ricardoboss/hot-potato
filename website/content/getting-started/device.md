@@ -33,6 +33,17 @@ One recognized USB serial candidate is selected automatically; multiple candidat
 Create a file named Answer.hp using this example:
 
 ```hotpotato-run Answer | 42
+import Core.Components;
+
+[Stateless]
+class Application {}
+
+[EntryPoint, NonBlocking]
+public ComponentDescription Start() {
+    return new Component<Application>();
+}
+
+[NonBlocking]
 public u32 Answer() {
     return 42;
 }

@@ -8,13 +8,24 @@ Before starting, [install the device runtime](/getting-started/device/). Close s
 ## Upload and invoke
 
 ```sh
-hotpotato upload examples/basics/Fibonacci.hp
+hotpotato upload examples/device/Fibonacci.hp
 hotpotato invoke Fibonacci 10
 ```
 
 The result is 55. Now create a file `Answer.hp`:
 
 ```hotpotato-run Answer | 42
+import Core.Components;
+
+[Stateless]
+class Application {}
+
+[EntryPoint, NonBlocking]
+public ComponentDescription Start() {
+    return new Component<Application>();
+}
+
+[NonBlocking]
 public u32 Answer() {
     return 42;
 }
@@ -43,8 +54,8 @@ Save a change from 42 to 43; the board returns 43. A syntax error leaves the pre
 
 Introduce a syntax error into `Answer.hp` and try to upload it. The compiler reports a diagnostic and sends no application. Invoke `Answer` again; the previous result is still available. A corrupted or incomplete USB transfer is also rejected before activation.
 
-A measured Windows x64 Native AOT run compiled and uploaded the 260-byte Fibonacci image in 240 ms and invoked it in 53 ms. Device, host and program size will affect your measurements.
+The device Fibonacci image is currently 340 bytes. See the repository benchmarks for measured compile and transfer latency.
 
 :::note
-Watch transfers a binary patch when it is smaller than the full image and validates a complete replacement before activation. Component-level state preservation is planned.
+Watch transfers a binary patch when it is smaller than the full image and validates a complete replacement before activation. Unchanged root component state is preserved in Debug.
 :::

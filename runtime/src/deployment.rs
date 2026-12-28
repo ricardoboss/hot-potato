@@ -1,7 +1,8 @@
-use alloc::{format, string::String, vec::Vec};
+use alloc::{string::String, vec::Vec};
 
 use crate::application::{ApplicationLimits, VmApplication};
-use crate::{ExecutionLimits, NativeBinding, Program, ScalarType, execute};
+use crate::named_invocation::{NamedInvocation, format_fault};
+use crate::{ExecutionLimits, NativeBinding, Program, execute};
 
 mod capabilities;
 mod deployment_error;
@@ -82,8 +83,7 @@ impl Deployment {
 
 	fn activate_application(&mut self, program: &Program<'_>) -> Result<(), DeploymentError> {
 		if program.entry_point().is_none() {
-			self.application = None;
-			return Ok(());
+			return Err("device deployment requires an application entry point".into());
 		}
 		if let Some(application) = self
 			.application
@@ -110,75 +110,34 @@ impl Deployment {
 		}
 
 		let request = core::str::from_utf8(payload).map_err(|_| "invalid invocation")?;
-		let mut fields = request.split('\0');
-		let name = fields.next().ok_or("missing function")?;
 		let program = Program::load_with_resolved(&self.image, &self.resolved)?;
-		let (index, function) = program
-			.functions()
-			.iter()
-			.enumerate()
-			.find(|(_, function)| function.name() == name)
-			.ok_or("function not found")?;
-		if self.application.is_some()
-			&& (program.is_release_application() || !function.is_debug_callable())
-		{
+		let invocation = NamedInvocation::parse(&program, request)?;
+		let function = &program.functions()[invocation.index];
+		let application = self
+			.application
+			.as_mut()
+			.filter(|application| application.root().is_some())
+			.ok_or("no active application")?;
+		if application.is_release() || !function.is_debug_callable() {
 			return Err("function is not available for debug invocation".into());
 		}
-		let mut arguments = Vec::new();
-		arguments
-			.try_reserve_exact(function.parameter_count())
-			.map_err(|_| "out of memory")?;
-
-		for (index, field) in fields.enumerate() {
-			let ty = function
-				.slot_type(index)
-				.filter(|_| index < function.parameter_count())
-				.ok_or("invalid argument count")?;
-			if ty == ScalarType::ComponentDescription {
-				return Err("component descriptions cannot be invocation arguments".into());
-			}
-			let value = if ty.is_signed() {
-				field.parse::<i64>().map(|value| value as u64)
-			} else {
-				field.parse::<u64>()
-			};
-			arguments.push(value.map_err(|_| "invalid argument")?);
-		}
-
 		let result = if function.component().is_some() {
-			let application = self.application.as_mut().ok_or("no active application")?;
-			application.invoke_component(&program, index, &arguments)
+			application.invoke_component(&program, invocation.index, &invocation.arguments)
 		} else {
-			execute(&program, index, &arguments, ExecutionLimits::default())
+			execute(
+				&program,
+				invocation.index,
+				&invocation.arguments,
+				ExecutionLimits::default(),
+			)
 		}
 		.map_err(|error| {
-			let name = program.functions()[error.function_index].name();
-
-			let message = format!("{name} +{}: {}", error.offset, error.message);
-			if self
-				.application
-				.as_mut()
-				.and_then(VmApplication::take_fault)
-				.is_some()
-			{
+			let message = format_fault(&program, error);
+			if application.take_fault().is_some() {
 				self.application_fault = Some(message.clone());
 			}
 			message
 		})?;
-
-		Ok(match result {
-			None => String::new(),
-			Some(bits) => match function.return_type() {
-				ScalarType::Bool => format!("{}", bits != 0),
-				ScalarType::ComponentDescription => {
-					let index = program
-						.component_description_index(bits)
-						.ok_or("invalid component description")?;
-					program.components()[index].name().into()
-				},
-				ty if ty.is_signed() => format!("{}", bits as i64),
-				_ => format!("{bits}"),
-			},
-		})
+		invocation.format_result(&program, result)
 	}
 }

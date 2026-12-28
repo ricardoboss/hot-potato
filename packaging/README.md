@@ -31,7 +31,7 @@ List connected USB serial device candidates without resetting or flashing any bo
 hotpotato device list
 ```
 
-To install the resident runtime once, confirm the firmware replacement. If the device already runs the matching runtime, skip this command.
+Copy the device version of Fibonacci (`examples/device/Fibonacci.hp`) into your working directory. To install the resident runtime once, confirm the firmware replacement. If the device already runs the matching runtime, skip this command.
 
 ```powershell
 hotpotato device setup

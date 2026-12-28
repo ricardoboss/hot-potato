@@ -162,7 +162,10 @@ internal static class WatchCommand
 				var stopwatch = Stopwatch.StartNew();
 				var status = compile(program =>
 				{
-					var bytes = BytecodeEmitter.Emit(program).Bytes;
+					if (!program.Functions.Any(function => function.EntryPoint))
+						throw new ProjectException(BytecodeEmitter.MissingEntryPoint);
+
+					var bytes = BytecodeEmitter.EmitApplication(program).Bytes;
 					deployment ??= new(port,
 						trace,
 						watch: true,

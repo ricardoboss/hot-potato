@@ -18,7 +18,16 @@ public sealed class ProjectBuildTests
 			File.WriteAllText(Path.Combine(fixture.FullName, "hotpotato.toml"),
 				$"[project]\nname = \"example\"\nversion = \"0.1.0\"\n" +
 				$"sdk = \"{sdk}\"\ntype = \"application\"\nnamespace = \"Example\"");
-			File.WriteAllText(Path.Combine(source.FullName, "Main.hp"), "public i32 Answer() { return Value(); }");
+			var main = Path.Combine(source.FullName, "Main.hp");
+			File.WriteAllText(main, "public i32 Answer() { return 42; }");
+			var noEntry = await CliProcess.RunInDirectory(fixture.FullName, "build");
+			Assert.That(noEntry.ExitCode, Is.EqualTo(1));
+			Assert.That(noEntry.Error, Does.Contain("entry point"));
+
+			File.WriteAllText(main,
+				"import Core.Components; [Stateless] class Root {} " +
+				"[EntryPoint, NonBlocking] public ComponentDescription Start() { return new Component<Root>(); } " +
+				"[NonBlocking] public i32 Answer() { return Value(); }");
 			var value = Path.Combine(source.FullName, "Value.hp");
 			File.WriteAllText(value, "internal i32 Value() { return 42; }");
 			var result = await CliProcess.RunInDirectory(fixture.FullName, "build");

@@ -1,5 +1,15 @@
 import Monitor.Measurements;
+import Core.Components;
 
+[Stateless]
+class MonitorApp {}
+
+[EntryPoint, NonBlocking]
+public ComponentDescription Start() {
+    return new Component<MonitorApp>();
+}
+
+[NonBlocking]
 public i32 Sample() {
     return Temperature() * 10000 + Battery() * 100 + Signal();
 }

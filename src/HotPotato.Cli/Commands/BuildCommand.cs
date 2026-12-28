@@ -49,7 +49,7 @@ internal static class BuildCommand
 					var directory = Path.Combine(graph.Root.Directory, "build", configuration.ToLowerInvariant());
 					Directory.CreateDirectory(directory);
 					var destination = Path.Combine(directory, graph.Root.Name + ".hpbc");
-					var image = BytecodeEmitter.Emit(program, debug: configuration == "Debug");
+					var image = BytecodeEmitter.EmitApplication(program, debug: configuration == "Debug");
 					File.WriteAllBytes(destination, image.Bytes);
 
 					using var stream = File.Create(Path.ChangeExtension(destination, ".map.json"));
@@ -80,7 +80,7 @@ internal static class BuildCommand
 				});
 		}
 		catch (Exception exception) when (exception is ProjectException or IOException or UnauthorizedAccessException
-			                                  or OverflowException or ArgumentException)
+			                                  or OverflowException or ArgumentException or InvalidOperationException)
 		{
 			CliFeedback.Error(exception.Message);
 

@@ -5,6 +5,17 @@ namespace HotPotato.Bytecode;
 
 public static class BytecodeEmitter
 {
+	public const string MissingEntryPoint =
+		"An application requires a nonblocking entry point returning ComponentDescription.";
+
+	public static BytecodeImage EmitApplication(IrProgram program, bool debug = true)
+	{
+		if (!program.Functions.Any(function => function.EntryPoint))
+			throw new InvalidOperationException(MissingEntryPoint);
+
+		return Emit(program, debug);
+	}
+
 	public static BytecodeImage Emit(IrProgram program, bool debug = true)
 	{
 		using var image = new MemoryStream();

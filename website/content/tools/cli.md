@@ -64,26 +64,26 @@ Project commands accept a directory or `hotpotato.toml`; the current project is 
 All device commands use shared discovery: select the only recognized USB serial candidate automatically, prompt when several qualify, or pass --port PORT explicitly. Noninteractive commands with multiple candidates require an explicit port. Use device list to inspect all USB serial adapters.
 
 ```sh
-hotpotato upload examples/basics/Fibonacci.hp
+hotpotato upload examples/device/Fibonacci.hp
 hotpotato invoke Fibonacci 10
 ```
 
-Upload accepts a source file, compiled `.hpbc` file, or an application project. Invocation arguments are decimal integers; pass 0 or 1 for boolean inputs. Results are printed as signed/unsigned values or booleans. A void result prints nothing.
+Upload accepts a source file, compiled `.hpbc` file, or an application project. Every deployable image requires an entry point; Debug invocation accepts public nonblocking functions. Invocation arguments are decimal integers; pass 0 or 1 for boolean inputs. Results are printed as signed/unsigned values or booleans. A void result prints nothing.
 
 ## Protocol debugging
 
 ```sh
-hotpotato upload Fibonacci.hp --trace-protocol
+hotpotato upload examples/device/Fibonacci.hp --trace-protocol
 hotpotato invoke Fibonacci 10 --trace-protocol
-hotpotato watch Fibonacci.hp --invoke Fibonacci --arg 10 --trace-protocol
+hotpotato watch examples/device/Fibonacci.hp --invoke Fibonacci --arg 10 --trace-protocol
 ```
 
-Trace output on stderr shows direction, message type, decoded data and response time (for example, `→ Upload: 260 bytes (bytecode v1)` or `→ Patch: 83 bytes → 260 bytes`). The first upload negotiates runtime capabilities; subsequent uploads on the same connection reuse them. Every image must be compatible.
+Trace output on stderr shows direction, message type, decoded data and response time (for example, `→ Upload: 340 bytes (bytecode v1)` or `→ Patch: 83 bytes → 340 bytes`). The first upload negotiates runtime capabilities; subsequent uploads on the same connection reuse them. Every image must be compatible.
 
 ## Watch and upload on save
 
 ```sh
-hotpotato watch Fibonacci.hp --invoke Fibonacci --arg 10
+hotpotato watch examples/device/Fibonacci.hp --invoke Fibonacci --arg 10
 ```
 
 The command compiles source changes, including changes in local project dependencies. Uploads send the smallest available transfer on a shared connection; unchanged bytecode sends nothing. Use --full to force a complete transfer. A failed build retains the previous application. Repeat --arg for multiple function arguments. Invoke or upload from another terminal while watch runs; runtime commands share the per-device connection. Stop watch with Ctrl+C. Device setup requires exclusive access.

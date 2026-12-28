@@ -31,7 +31,17 @@ namespace = "Monitor"
 
 ```hotpotato
 import Monitor.Measurements;
+import Core.Components;
 
+[Stateless]
+class MonitorApp {}
+
+[EntryPoint, NonBlocking]
+public ComponentDescription Start() {
+    return new Component<MonitorApp>();
+}
+
+[NonBlocking]
 public i32 Sample() {
     return Temperature();
 }
@@ -51,7 +61,7 @@ hotpotato run Monitor.Sample
 hotpotato watch --invoke Monitor.Sample
 ```
 
-Build creates `build/debug/monitor.hpbc` and its source map. Use `--configuration Release` to select the Release output directory; release-specific optimization and persistence are not implemented yet.
+Build creates `build/debug/monitor.hpbc` and its source map. Use `--configuration Release` to select the Release output directory; Release activation restarts the root and excludes debug invocation; flash persistence and optimization remain planned.
 
 Every application and library declares a compatible SDK version range. The active SDK must satisfy the ranges of all projects in the dependency graph. Use comparison ranges such as `>=0.1.0-alpha.14 <0.2.0` or caret ranges such as `^0.1.0`. Automatic SDK selection is planned.
 

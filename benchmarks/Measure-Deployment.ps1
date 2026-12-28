@@ -3,7 +3,7 @@ param(
     [string] $Cli = 'hotpotato',
     [string] $Port,
     [string] $OutputDirectory,
-    [int[]] $DeviceFunctionCounts = @(6, 24, 47, 94, 141, 188),
+    [int[]] $DeviceFunctionCounts = @(6, 24, 47, 94, 141, 187),
     [int[]] $HostFunctionCounts = @(376, 565, 660, 750),
     [ValidateRange(1, 20)] [int] $Repeats = 3
 )
@@ -27,7 +27,7 @@ function Make-Project([string]$name,[int]$count) {
   [void][IO.Directory]::CreateDirectory($src)
   $manifest="[project]`nname = `"bench`"`nversion = `"0.1.0`"`nsdk = `"$sdk`"`ntype = `"application`"`nnamespace = `"Bench`"`n"
   [IO.File]::WriteAllText((Join-Path $dir 'hotpotato.toml'),$manifest)
-  [IO.File]::WriteAllText((Join-Path $src 'Main.hp'),'public i32 Answer() { return F0000(1) + 100; }')
+  Set-Anchor $dir 100
   $groups=0..3 | ForEach-Object { [Text.StringBuilder]::new() }
   for($i=0;$i -lt $count;$i++){
     $f='F{0:D4}' -f $i
@@ -50,7 +50,20 @@ function Build-Measure([string]$directory) {
 $results=[Collections.Generic.List[object]]::new()
 $hostResults=[Collections.Generic.List[object]]::new()
 function Set-Anchor([string]$dir,[int]$value){
-  [IO.File]::WriteAllText((Join-Path $dir 'src/Main.hp'),"public i32 Answer() { return F0000(1) + $value; }")
+  [IO.File]::WriteAllText((Join-Path $dir 'src/Main.hp'), @"
+import Core.Components;
+
+[Stateless]
+class Application {}
+
+[EntryPoint, NonBlocking]
+public ComponentDescription Start() {
+    return new Component<Application>();
+}
+
+[NonBlocking]
+public i32 Answer() { return F0000(1) + $value; }
+"@)
 }
 function Run-Watch([string]$directory,[int]$functions,[long]$bytes,[bool]$full) {
   $mode=if($full){'full'}else{'patch'}

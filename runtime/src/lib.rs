@@ -7,6 +7,7 @@ pub mod application;
 mod bytecode;
 pub mod deployment;
 mod instruction;
+mod named_invocation;
 mod native_binding;
 mod native_functions;
 mod generated_bindings {
@@ -25,6 +26,7 @@ pub fn product_version() -> &'static str {
 		.unwrap_or(include_str!("../../VERSION"))
 		.trim()
 }
+pub use named_invocation::invoke_local;
 pub use native_binding::NativeBinding;
 pub use scalar::ScalarType;
 pub use vm::{ExecutionError, ExecutionLimits, execute, execute_component};

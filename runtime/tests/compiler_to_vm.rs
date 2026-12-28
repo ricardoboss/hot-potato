@@ -261,7 +261,7 @@ fn generated_sdk_native_call() {
 	let source = directory.0.join("Native.hp");
 	fs::write(
 		&source,
-		"import Core.Bits; public u32 Count(u32 value) { return LeadingZeroCount(value); }",
+		"import Core.Bits; import Core.Components; [Stateless] class Root {} [EntryPoint, NonBlocking] public ComponentDescription Start() { return new Component<Root>(); } [NonBlocking] public u32 Count(u32 value) { return LeadingZeroCount(value); }",
 	)
 	.unwrap();
 	let image = directory.0.join("Native.hpbc");

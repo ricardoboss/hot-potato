@@ -1,10 +1,8 @@
+mod common;
+
+use common::{answer, application};
 use hotpotato_vm::deployment::{BASE_MISMATCH, Deployment, INVOKE, PATCH, UPLOAD};
 use sha2::{Digest, Sha256};
-
-const IMAGE: [u8; 33] = [
-	b'H', b'P', b'B', b'C', 1, 0, 1, 0, 1, 0, b'F', 8, 0, 0, 0, 0, 11, 0, 0, 0, 1, 8, 42, 0, 0, 0,
-	0, 0, 0, 0, 9, 0, 0,
-];
 
 fn patch(base: &[u8], result: &[u8], operations: &[u8]) -> Vec<u8> {
 	let mut bytes = vec![1];
@@ -12,7 +10,6 @@ fn patch(base: &[u8], result: &[u8], operations: &[u8]) -> Vec<u8> {
 	bytes.extend_from_slice(&Sha256::digest(result));
 	bytes.extend_from_slice(&(result.len() as u16).to_le_bytes());
 	bytes.extend_from_slice(operations);
-
 	bytes
 }
 
@@ -20,25 +17,46 @@ fn literal(bytes: &[u8]) -> Vec<u8> {
 	let mut operation = vec![1];
 	operation.extend_from_slice(&(bytes.len() as u16).to_le_bytes());
 	operation.extend_from_slice(bytes);
-
 	operation
+}
+
+fn copy(offset: usize, length: usize) -> [u8; 5] {
+	let [a, b] = (offset as u16).to_le_bytes();
+	let [c, d] = (length as u16).to_le_bytes();
+	[0, a, b, c, d]
+}
+
+fn difference(base: &[u8], result: &[u8]) -> Vec<u8> {
+	let prefix = base.iter().zip(result).take_while(|(a, b)| a == b).count();
+	let suffix = base[prefix..]
+		.iter()
+		.rev()
+		.zip(result[prefix..].iter().rev())
+		.take_while(|(a, b)| a == b)
+		.count();
+	let mut operations = Vec::new();
+	if prefix > 0 {
+		operations.extend_from_slice(&copy(0, prefix));
+	}
+	if result.len() > prefix + suffix {
+		operations.extend_from_slice(&literal(&result[prefix..result.len() - suffix]));
+	}
+	if suffix > 0 {
+		operations.extend_from_slice(&copy(base.len() - suffix, suffix));
+	}
+	patch(base, result, &operations)
 }
 
 #[test]
 fn patch_is_atomic_and_rejects_wrong_base_or_result() {
+	let image = application(&[("F", &answer(42))]);
+	let changed = application(&[("F", &answer(9))]);
 	let mut deployment = Deployment::default();
 	assert_eq!(
-		deployment.handle(UPLOAD, IMAGE.to_vec()).unwrap(),
-		Sha256::digest(IMAGE).as_slice()
+		deployment.handle(UPLOAD, image.clone()).unwrap(),
+		Sha256::digest(&image).as_slice()
 	);
-	let mut changed = IMAGE;
-	changed[22] = 9;
-	let delta = patch(
-		&IMAGE,
-		&changed,
-		&[0, 0, 0, 22, 0, 1, 1, 0, 9, 0, 23, 0, 10, 0],
-	);
-
+	let delta = difference(&image, &changed);
 	let mut wrong_base = delta.clone();
 	wrong_base[1] ^= 1;
 	assert_eq!(
@@ -54,13 +72,12 @@ fn patch_is_atomic_and_rejects_wrong_base_or_result() {
 	let mut invalid_copy = delta.clone();
 	invalid_copy[68] = 255;
 	assert!(deployment.handle(PATCH, invalid_copy).is_err());
-	let invalid = patch(&IMAGE, b"invalid", &literal(b"invalid"));
+	let invalid = patch(&image, b"invalid", &literal(b"invalid"));
 	assert!(deployment.handle(PATCH, invalid).is_err());
 	assert_eq!(deployment.handle(INVOKE, b"F".to_vec()).unwrap(), b"42");
-
 	assert_eq!(
 		deployment.handle(PATCH, delta.clone()).unwrap(),
-		Sha256::digest(changed).as_slice()
+		Sha256::digest(&changed).as_slice()
 	);
 	assert_eq!(deployment.handle(INVOKE, b"F".to_vec()).unwrap(), b"9");
 	assert_eq!(
@@ -71,29 +88,19 @@ fn patch_is_atomic_and_rejects_wrong_base_or_result() {
 
 #[test]
 fn patch_can_grow_and_shrink_image() {
+	let image = application(&[("F", &answer(42))]);
+	let grown = application(&[("F", &answer(42)), ("G", &answer(42))]);
 	let mut deployment = Deployment::default();
 	assert_eq!(
-		deployment.handle(UPLOAD, IMAGE.to_vec()).unwrap(),
-		Sha256::digest(IMAGE).as_slice()
+		deployment.handle(UPLOAD, image.clone()).unwrap(),
+		Sha256::digest(&image).as_slice()
 	);
-	let mut grown = IMAGE.to_vec();
-	grown[6] = 2;
-	let mut second = IMAGE[8..31].to_vec();
-	second[2] = b'G';
-	grown.truncate(31);
-	grown.extend_from_slice(&second);
-	grown.extend_from_slice(&[0, 0]);
-	let mut operations = vec![0, 0, 0, 6, 0, 1, 1, 0, 2, 0, 7, 0, 24, 0];
-	operations.extend_from_slice(&literal(&second));
-	operations.extend_from_slice(&[0, 31, 0, 2, 0]);
 	deployment
-		.handle(PATCH, patch(&IMAGE, &grown, &operations))
+		.handle(PATCH, difference(&image, &grown))
 		.unwrap();
 	assert_eq!(deployment.handle(INVOKE, b"G".to_vec()).unwrap(), b"42");
-
-	let shrink = [0, 0, 0, 6, 0, 1, 1, 0, 1, 0, 7, 0, 24, 0, 0, 54, 0, 2, 0];
 	deployment
-		.handle(PATCH, patch(&grown, &IMAGE, &shrink))
+		.handle(PATCH, difference(&grown, &image))
 		.unwrap();
 	assert!(deployment.handle(INVOKE, b"G".to_vec()).is_err());
 	assert_eq!(deployment.handle(INVOKE, b"F".to_vec()).unwrap(), b"42");
