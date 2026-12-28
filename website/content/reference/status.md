@@ -29,7 +29,7 @@ Hot Potato is an experimental toolchain. The syntax baseline is broader than the
 | Multi-file applications and source libraries, local/Git dependencies, lockfiles, project watch | Implemented |
 | Native binding capability negotiation | Scalar and contextual multi-word signatures implemented |
 | Offline target capability manifests | Planned |
-| Portable ranked scheduler, timer queue and application fault boundary | Implemented and tested on the host; checked object storage preserves live-owner allocations and cleans up removed owners |
+| Portable ranked scheduler, timer queue and application fault boundary | Implemented and tested on the host; checked object storage preserves live-owner allocations, cleans up removed owners, and accounts for detached worker-owned memory |
 | Source entry point, root activation, state preservation and Debug invocation | Implemented and tested on the host |
 | Immutable copyable component configuration | Scalar, struct and enum init-only properties, defaults, constructors and `Description.Property` execute on the host |
 | Typed value keys | Host regression preserves state and timers across keyed sibling reordering; duplicate sibling keys are rejected |

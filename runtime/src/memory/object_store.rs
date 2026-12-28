@@ -1,6 +1,9 @@
-use alloc::vec::Vec;
+use alloc::{sync::Arc, vec::Vec};
 
-use super::{ObjectHandle, ObjectStoreError, object_entry::ObjectEntry};
+use super::{
+	ObjectHandle, ObjectStoreError, OwnedObject, detached_budget::DetachedBudget,
+	object_entry::ObjectEntry,
+};
 
 const EXTERNAL_LAYOUT: u32 = u32::MAX - 2;
 
@@ -11,6 +14,7 @@ pub struct ObjectStore {
 	byte_limit: usize,
 	objects: usize,
 	bytes: usize,
+	detached: Option<Arc<DetachedBudget>>,
 }
 
 impl ObjectStore {
@@ -21,16 +25,17 @@ impl ObjectStore {
 			byte_limit,
 			objects: 0,
 			bytes: 0,
+			detached: None,
 		}
 	}
 
 	pub fn objects(&self) -> usize {
-		self.objects
+		self.objects + self.detached.as_ref().map_or(0, |budget| budget.objects())
 	}
 
 	/// Owned payload capacity, including retained external packed values; slot metadata is separately bounded.
 	pub fn bytes(&self) -> usize {
-		self.bytes
+		self.bytes + self.detached.as_ref().map_or(0, |budget| budget.bytes())
 	}
 
 	pub fn allocate(
@@ -62,10 +67,10 @@ impl ObjectStore {
 		size: usize,
 		external: bool,
 	) -> Result<ObjectHandle, ObjectStoreError> {
-		if self.objects >= self.object_limit {
+		if self.objects() >= self.object_limit {
 			return Err(ObjectStoreError::ObjectLimit);
 		}
-		if size > self.byte_limit - self.bytes {
+		if size > self.byte_limit - self.bytes() {
 			return Err(ObjectStoreError::ByteLimit);
 		}
 
@@ -88,7 +93,7 @@ impl ObjectStore {
 			bytes.resize(size, 0);
 		}
 		let charge = if external { size } else { bytes.capacity() };
-		if charge > self.byte_limit - self.bytes {
+		if charge > self.byte_limit - self.bytes() {
 			return Err(ObjectStoreError::ByteLimit);
 		}
 
@@ -150,6 +155,78 @@ impl ObjectStore {
 		Ok(())
 	}
 
+	/// Move the packed allocation into a queue or worker without copying it.
+	/// The previous handle becomes invalid; dropping the value returns its budget.
+	pub fn detach(
+		&mut self,
+		handle: ObjectHandle,
+		owner: u64,
+		layout: u32,
+	) -> Result<OwnedObject, ObjectStoreError> {
+		let entry = self.entry(handle, owner, layout)?;
+		if entry.layout == EXTERNAL_LAYOUT || entry.charge != entry.bytes.capacity() {
+			return Err(ObjectStoreError::WrongLayout);
+		}
+
+		let budget = Arc::clone(self.detached.get_or_insert_with(Default::default));
+		let entry = self.slots[handle.index()].take().expect("checked handle");
+		budget.charge(entry.charge);
+		self.objects -= 1;
+		self.bytes -= entry.charge;
+		Ok(OwnedObject {
+			layout,
+			bytes: entry.bytes,
+			charge: entry.charge,
+			budget,
+		})
+	}
+
+	/// Return an allocation to its original budget under a fresh checked handle.
+	/// Failure leaves ownership with the caller.
+	pub fn attach(
+		&mut self,
+		mut object: OwnedObject,
+		owner: u64,
+	) -> Result<ObjectHandle, (ObjectStoreError, OwnedObject)> {
+		if self
+			.detached
+			.as_ref()
+			.is_none_or(|budget| !Arc::ptr_eq(budget, &object.budget))
+		{
+			return Err((ObjectStoreError::WrongOwner, object));
+		}
+
+		let index = self
+			.slots
+			.iter()
+			.position(Option::is_none)
+			.unwrap_or(self.slots.len());
+		if index == self.slots.len() && self.slots.try_reserve_exact(1).is_err() {
+			return Err((ObjectStoreError::OutOfMemory, object));
+		}
+
+		let handle = match ObjectHandle::allocate(index) {
+			Ok(handle) => handle,
+			Err(error) => return Err((error, object)),
+		};
+		let entry = Some(ObjectEntry {
+			handle,
+			owner,
+			layout: object.layout,
+			bytes: core::mem::take(&mut object.bytes),
+			charge: object.charge,
+		});
+		self.objects += 1;
+		self.bytes += object.charge;
+		if index == self.slots.len() {
+			self.slots.push(entry);
+		} else {
+			self.slots[index] = entry;
+		}
+
+		Ok(handle)
+	}
+
 	pub fn resize(
 		&mut self,
 		handle: ObjectHandle,
@@ -172,7 +249,7 @@ impl ObjectStore {
 			return Ok(());
 		}
 
-		let available = self.byte_limit - (self.bytes - old_capacity);
+		let available = self.byte_limit - (self.bytes() - old_capacity);
 		if size > available {
 			return Err(ObjectStoreError::ByteLimit);
 		}

@@ -68,3 +68,64 @@ fn move_changes_owner_and_cleanup_leaves_unrelated_objects() {
 	assert_eq!(store.objects(), 0);
 	assert_eq!(store.bytes(), 0);
 }
+
+#[test]
+fn detached_allocations_move_without_copying_and_keep_the_same_budget() {
+	let mut store = ObjectStore::new(1, 4);
+	let handle = store.allocate(1, 10, 4).unwrap();
+	store
+		.write(handle, 1, 10)
+		.unwrap()
+		.copy_from_slice(&[1, 2, 3, 4]);
+	let address = store.read(handle, 1, 10).unwrap().as_ptr() as usize;
+	let object = store.detach(handle, 1, 10).unwrap();
+	assert_eq!(object.layout(), 10);
+	assert_eq!(object.bytes().as_ptr() as usize, address);
+	assert_eq!((store.objects(), store.bytes()), (1, 4));
+	assert_eq!(
+		store.read(handle, 1, 10),
+		Err(ObjectStoreError::InvalidHandle)
+	);
+	assert_eq!(store.allocate(2, 10, 0), Err(ObjectStoreError::ObjectLimit));
+
+	let object = std::thread::spawn(move || {
+		let mut object = object;
+		object.bytes_mut()[0] = 9;
+		object
+	})
+	.join()
+	.unwrap();
+	let mut other = ObjectStore::new(1, 4);
+	let (error, object) = other.attach(object, 2).unwrap_err();
+	assert_eq!(error, ObjectStoreError::WrongOwner);
+	let returned = store.attach(object, 2).unwrap();
+	assert_ne!(handle, returned);
+	assert_eq!(
+		store.read(returned, 2, 10).unwrap().as_ptr() as usize,
+		address
+	);
+	assert_eq!(store.read(returned, 2, 10).unwrap(), [9, 2, 3, 4]);
+	assert_eq!((store.objects(), store.bytes()), (1, 4));
+	store.release(returned, 2, 10).unwrap();
+	assert_eq!((store.objects(), store.bytes()), (0, 0));
+}
+
+#[test]
+fn canceled_worker_keeps_detached_charge_across_application_clear_until_drop() {
+	let mut store = ObjectStore::new(2, 8);
+	let handle = store.allocate(1, 10, 6).unwrap();
+	let object = store.detach(handle, 1, 10).unwrap();
+	let local = store.allocate(2, 20, 2).unwrap();
+	assert_eq!(
+		store.resize(local, 2, 20, 3),
+		Err(ObjectStoreError::ByteLimit)
+	);
+	store.clear();
+	assert_eq!((store.objects(), store.bytes()), (1, 6));
+	assert_eq!(store.allocate(3, 10, 3), Err(ObjectStoreError::ByteLimit));
+
+	std::thread::spawn(move || drop(object)).join().unwrap();
+	assert_eq!((store.objects(), store.bytes()), (0, 0));
+	let replacement = store.allocate(3, 10, 8).unwrap();
+	assert_eq!(store.read(replacement, 3, 10).unwrap().len(), 8);
+}

@@ -363,3 +363,76 @@ fn stopped_runtime_transfers_and_reclaims_owned_job_input_and_completion() {
 		.unwrap();
 	assert_eq!(app.take_next_job(), Some((next, vec![4])));
 }
+
+#[test]
+fn queued_and_running_owned_allocations_share_application_budget() {
+	use hotpotato_vm::memory::{ObjectStoreError, OwnedObject};
+
+	let mut app =
+		ApplicationRuntime::<OwnedObject, OwnedObject>::with_job_payloads(ApplicationLimits {
+			event_handlers: 3,
+			native_jobs: 1,
+			objects: 3,
+			object_bytes: 12,
+			..ApplicationLimits::default()
+		})
+		.unwrap();
+	app.activate();
+	let handlers = vec![handler(2, 0), handler(3, 10)];
+	let detach = |app: &mut ApplicationRuntime<OwnedObject, OwnedObject>, value| {
+		let objects = app.objects().unwrap();
+		let handle = objects.allocate(1, 10, 4).unwrap();
+		objects
+			.write(handle, 1, 10)
+			.unwrap()
+			.copy_from_slice(&[value; 4]);
+		objects.detach(handle, 1, 10).unwrap()
+	};
+	let first = detach(&mut app, 1);
+	app.scheduler()
+		.unwrap()
+		.emit(source(1), first, handlers.clone(), true)
+		.unwrap();
+	let latest = detach(&mut app, 2);
+	app.scheduler()
+		.unwrap()
+		.emit(source(1), latest, handlers.clone(), true)
+		.unwrap();
+	assert_eq!(app.objects().unwrap().bytes(), 4);
+
+	let input = detach(&mut app, 3);
+	let job = app
+		.scheduler()
+		.unwrap()
+		.submit_job(1, 0, input, vec![handler(1, 0)])
+		.unwrap();
+	let rejected = detach(&mut app, 4);
+	let rejected = app
+		.scheduler()
+		.unwrap()
+		.emit(source(4), rejected, handlers, false)
+		.unwrap_err();
+	assert_eq!(rejected.reason, AdmissionError::QueueFull);
+	assert_eq!(rejected.payload.bytes(), [4; 4]);
+	let restored = app.objects().unwrap().attach(rejected.payload, 1).unwrap();
+	assert_eq!(
+		app.objects().unwrap().read(restored, 1, 10).unwrap(),
+		[4; 4]
+	);
+	app.objects().unwrap().release(restored, 1, 10).unwrap();
+
+	let (id, running) = app.take_next_job().unwrap();
+	assert_eq!(id, job);
+	app.stop();
+	app.activate();
+	assert_eq!(app.objects().unwrap().bytes(), 4);
+	assert_eq!(
+		app.objects().unwrap().allocate(2, 20, 9),
+		Err(ObjectStoreError::ByteLimit)
+	);
+	let discarded = app.complete_job(id, running).unwrap_err();
+	assert_eq!(discarded.reason, AdmissionError::InvalidReservation);
+	drop(discarded);
+	assert_eq!(app.objects().unwrap().bytes(), 0);
+	assert_eq!(app.objects().unwrap().objects(), 0);
+}
