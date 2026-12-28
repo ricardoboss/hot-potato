@@ -1,11 +1,11 @@
 use alloc::{sync::Arc, vec::Vec};
 
 use super::{
-	ObjectHandle, ObjectStoreError, OwnedObject, detached_budget::DetachedBudget,
-	object_entry::ObjectEntry,
+	ObjectHandle, ObjectStoreError, OwnedObject, OwnedObjectAllocator, object_entry::ObjectEntry,
+	shared_budget::SharedBudget,
 };
 
-const EXTERNAL_LAYOUT: u32 = u32::MAX - 2;
+pub(super) const EXTERNAL_LAYOUT: u32 = u32::MAX - 2;
 
 /// Bounded storage for application-owned packed objects. Handles never expose pointers.
 pub struct ObjectStore {
@@ -14,7 +14,7 @@ pub struct ObjectStore {
 	byte_limit: usize,
 	objects: usize,
 	bytes: usize,
-	detached: Option<Arc<DetachedBudget>>,
+	shared: Option<Arc<SharedBudget>>,
 }
 
 impl ObjectStore {
@@ -25,17 +25,67 @@ impl ObjectStore {
 			byte_limit,
 			objects: 0,
 			bytes: 0,
-			detached: None,
+			shared: None,
 		}
 	}
 
 	pub fn objects(&self) -> usize {
-		self.objects + self.detached.as_ref().map_or(0, |budget| budget.objects())
+		self.shared
+			.as_ref()
+			.map_or(self.objects, |budget| budget.objects())
 	}
 
 	/// Owned payload capacity, including retained external packed values; slot metadata is separately bounded.
 	pub fn bytes(&self) -> usize {
-		self.bytes + self.detached.as_ref().map_or(0, |budget| budget.bytes())
+		self.shared
+			.as_ref()
+			.map_or(self.bytes, |budget| budget.bytes())
+	}
+
+	/// Provide a worker with allocation access but no live object handles or component state.
+	pub fn detached_allocator(&mut self) -> OwnedObjectAllocator {
+		OwnedObjectAllocator {
+			budget: Arc::clone(self.shared.get_or_insert_with(|| {
+				Arc::new(SharedBudget::new(
+					self.object_limit,
+					self.byte_limit,
+					self.objects,
+					self.bytes,
+				))
+			})),
+		}
+	}
+
+	fn reserve_charge(&self, objects: usize, bytes: usize) -> Result<(), ObjectStoreError> {
+		if let Some(budget) = &self.shared {
+			return budget.reserve(objects, bytes);
+		}
+
+		if objects > self.object_limit - self.objects {
+			return Err(ObjectStoreError::ObjectLimit);
+		}
+		if bytes > self.byte_limit - self.bytes {
+			return Err(ObjectStoreError::ByteLimit);
+		}
+
+		Ok(())
+	}
+
+	fn reserve_extra(&self, reserved: usize, actual: usize) -> Result<(), ObjectStoreError> {
+		if let Some(budget) = &self.shared {
+			return budget.reserve(0, actual - reserved);
+		}
+		if actual > self.byte_limit - self.bytes {
+			return Err(ObjectStoreError::ByteLimit);
+		}
+
+		Ok(())
+	}
+
+	fn release_charge(&self, objects: usize, bytes: usize) {
+		if let Some(budget) = &self.shared {
+			budget.release(objects, bytes);
+		}
 	}
 
 	pub fn allocate(
@@ -85,19 +135,26 @@ impl ObjectStore {
 				.map_err(|_| ObjectStoreError::OutOfMemory)?;
 		}
 
+		let handle = ObjectHandle::allocate(index)?;
+		self.reserve_charge(1, size)?;
 		let mut bytes = Vec::new();
-		if !external {
-			bytes
-				.try_reserve_exact(size)
-				.map_err(|_| ObjectStoreError::OutOfMemory)?;
-			bytes.resize(size, 0);
-		}
-		let charge = if external { size } else { bytes.capacity() };
-		if charge > self.byte_limit - self.bytes() {
-			return Err(ObjectStoreError::ByteLimit);
+		if !external && bytes.try_reserve_exact(size).is_err() {
+			self.release_charge(1, size);
+			return Err(ObjectStoreError::OutOfMemory);
 		}
 
-		let handle = ObjectHandle::allocate(index)?;
+		let charge = if external { size } else { bytes.capacity() };
+		if charge > size
+			&& let Err(error) = self.reserve_extra(size, charge)
+		{
+			drop(bytes);
+			self.release_charge(1, size);
+			return Err(error);
+		}
+
+		if !external {
+			bytes.resize(size, 0);
+		}
 		self.bytes += charge;
 		self.objects += 1;
 		let entry = Some(ObjectEntry {
@@ -168,9 +225,8 @@ impl ObjectStore {
 			return Err(ObjectStoreError::WrongLayout);
 		}
 
-		let budget = Arc::clone(self.detached.get_or_insert_with(Default::default));
+		let budget = self.detached_allocator().budget;
 		let entry = self.slots[handle.index()].take().expect("checked handle");
-		budget.charge(entry.charge);
 		self.objects -= 1;
 		self.bytes -= entry.charge;
 		Ok(OwnedObject {
@@ -178,6 +234,7 @@ impl ObjectStore {
 			bytes: entry.bytes,
 			charge: entry.charge,
 			budget,
+			charged: true,
 		})
 	}
 
@@ -189,7 +246,7 @@ impl ObjectStore {
 		owner: u64,
 	) -> Result<ObjectHandle, (ObjectStoreError, OwnedObject)> {
 		if self
-			.detached
+			.shared
 			.as_ref()
 			.is_none_or(|budget| !Arc::ptr_eq(budget, &object.budget))
 		{
@@ -216,6 +273,7 @@ impl ObjectStore {
 			bytes: core::mem::take(&mut object.bytes),
 			charge: object.charge,
 		});
+		object.charged = false;
 		self.objects += 1;
 		self.bytes += object.charge;
 		if index == self.slots.len() {
@@ -255,12 +313,20 @@ impl ObjectStore {
 		}
 
 		let requested = size.max(old_capacity.saturating_mul(2)).min(available);
+		let growth = requested - old_capacity;
+		self.reserve_charge(0, growth)?;
 		let mut bytes = Vec::new();
-		bytes
-			.try_reserve_exact(requested)
-			.map_err(|_| ObjectStoreError::OutOfMemory)?;
-		if bytes.capacity() > available {
-			return Err(ObjectStoreError::ByteLimit);
+		if bytes.try_reserve_exact(requested).is_err() {
+			self.release_charge(0, growth);
+			return Err(ObjectStoreError::OutOfMemory);
+		}
+
+		if bytes.capacity() > requested
+			&& let Err(error) = self.reserve_extra(growth, bytes.capacity() - old_capacity)
+		{
+			drop(bytes);
+			self.release_charge(0, growth);
+			return Err(error);
 		}
 
 		bytes.extend_from_slice(&entry.bytes);
@@ -279,7 +345,13 @@ impl ObjectStore {
 		owner: u64,
 		layout: u32,
 	) -> Result<(), ObjectStoreError> {
-		let _ = self.take(handle, owner, layout)?;
+		self.entry(handle, owner, layout)?;
+		let entry = self.slots[handle.index()].take().expect("checked handle");
+		let charge = entry.charge;
+		drop(entry);
+		self.objects -= 1;
+		self.bytes -= charge;
+		self.release_charge(1, charge);
 		Ok(())
 	}
 
@@ -293,6 +365,7 @@ impl ObjectStore {
 		let entry = self.slots[handle.index()].take().expect("checked handle");
 		self.objects -= 1;
 		self.bytes -= entry.charge;
+		self.release_charge(1, entry.charge);
 		Ok(entry.bytes)
 	}
 
@@ -302,12 +375,18 @@ impl ObjectStore {
 				let entry = slot.take().expect("matching owner");
 				self.objects -= 1;
 				self.bytes -= entry.charge;
+				let charge = entry.charge;
+				drop(entry);
+				if let Some(budget) = &self.shared {
+					budget.release(1, charge);
+				}
 			}
 		}
 	}
 
 	pub fn clear(&mut self) {
 		self.slots.clear();
+		self.release_charge(self.objects, self.bytes);
 		self.objects = 0;
 		self.bytes = 0;
 	}
@@ -332,6 +411,12 @@ impl ObjectStore {
 		}
 
 		Ok(entry)
+	}
+}
+
+impl Drop for ObjectStore {
+	fn drop(&mut self) {
+		self.clear();
 	}
 }
 

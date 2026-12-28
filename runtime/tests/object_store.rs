@@ -129,3 +129,61 @@ fn canceled_worker_keeps_detached_charge_across_application_clear_until_drop() {
 	let replacement = store.allocate(3, 10, 8).unwrap();
 	assert_eq!(store.read(replacement, 3, 10).unwrap().len(), 8);
 }
+#[test]
+fn worker_result_allocations_share_live_limits_and_survive_clear() {
+	let mut store = ObjectStore::new(3, 10);
+	let handle = store.allocate(1, 10, 4).unwrap();
+	let allocator = store.detached_allocator();
+	let result = std::thread::spawn(move || {
+		let mut result = allocator.allocate(20, 6).unwrap();
+		result.bytes_mut()[0] = 9;
+		assert!(matches!(
+			allocator.allocate(20, 1),
+			Err(ObjectStoreError::ByteLimit)
+		));
+		result
+	})
+	.join()
+	.unwrap();
+
+	assert_eq!((store.objects(), store.bytes()), (2, 10));
+	assert_eq!(
+		store.resize(handle, 1, 10, 5),
+		Err(ObjectStoreError::ByteLimit)
+	);
+	assert_eq!(store.allocate(2, 10, 1), Err(ObjectStoreError::ByteLimit));
+	store.clear();
+	assert_eq!((store.objects(), store.bytes()), (1, 6));
+
+	let returned = store.attach(result, 2).unwrap();
+	assert_eq!(store.read(returned, 2, 20).unwrap()[0], 9);
+	assert_eq!((store.objects(), store.bytes()), (1, 6));
+	store.release(returned, 2, 20).unwrap();
+	assert_eq!((store.objects(), store.bytes()), (0, 0));
+}
+
+#[test]
+fn concurrent_worker_and_vm_allocations_cannot_oversubscribe() {
+	use std::sync::{Arc, Barrier};
+	let mut store = ObjectStore::new(2, 8);
+	let allocator = store.detached_allocator();
+	for _ in 0..100 {
+		let barrier = Arc::new(Barrier::new(2));
+		let worker_barrier = Arc::clone(&barrier);
+		let allocator = allocator.clone();
+		let worker = std::thread::spawn(move || {
+			worker_barrier.wait();
+			allocator.allocate(10, 6)
+		});
+		barrier.wait();
+		let local = store.allocate(1, 10, 6);
+		let remote = worker.join().unwrap();
+		assert_ne!(local.is_ok(), remote.is_ok());
+		assert_eq!((store.objects(), store.bytes()), (1, 6));
+		if let Ok(handle) = local {
+			store.release(handle, 1, 10).unwrap();
+		}
+		drop(remote);
+		assert_eq!((store.objects(), store.bytes()), (0, 0));
+	}
+}

@@ -1,6 +1,6 @@
 use alloc::{sync::Arc, vec::Vec};
 
-use super::detached_budget::DetachedBudget;
+use super::shared_budget::SharedBudget;
 
 /// An allocation moved out of the checked store, retaining its original budget
 /// charge until transferred back or destroyed, even across a worker thread.
@@ -9,7 +9,8 @@ pub struct OwnedObject {
 	pub(super) layout: u32,
 	pub(super) bytes: Vec<u8>,
 	pub(super) charge: usize,
-	pub(super) budget: Arc<DetachedBudget>,
+	pub(super) budget: Arc<SharedBudget>,
+	pub(super) charged: bool,
 }
 
 impl OwnedObject {
@@ -29,6 +30,8 @@ impl OwnedObject {
 impl Drop for OwnedObject {
 	fn drop(&mut self) {
 		drop(core::mem::take(&mut self.bytes));
-		self.budget.release(self.charge);
+		if self.charged {
+			self.budget.release(1, self.charge);
+		}
 	}
 }
