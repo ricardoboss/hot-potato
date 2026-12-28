@@ -3,6 +3,11 @@
 
 extern crate alloc;
 
+#[cfg(feature = "native-worker")]
+extern crate std;
+#[cfg(feature = "native-worker")]
+pub mod worker;
+
 pub mod application;
 mod bytecode;
 pub mod deployment;
