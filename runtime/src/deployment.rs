@@ -157,12 +157,7 @@ impl Deployment {
 			return Err("device deployment requires an application entry point".into());
 		}
 		if self.application.is_none() {
-			self.application = Some(VmApplication::new(ApplicationLimits {
-				event_handlers: 32,
-				native_jobs: 4,
-				timers: 16,
-				execution: ExecutionLimits::default(),
-			})?);
+			self.application = Some(VmApplication::new(ApplicationLimits::default())?);
 		}
 		let application = self.application.as_mut().expect("application allocated");
 		if let Err(error) = application.replace_at(program, self.program.as_ref(), now, restart) {

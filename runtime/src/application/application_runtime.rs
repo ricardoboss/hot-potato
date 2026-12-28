@@ -2,6 +2,7 @@ use alloc::collections::TryReserveError;
 
 use crate::{
 	ExecutionError, ExecutionLimits,
+	memory::ObjectStore,
 	scheduler::{Delivery, Handler, Scheduler, TimerExpiration, TimerQueue, TimerTick},
 };
 
@@ -13,6 +14,7 @@ pub struct ApplicationRuntime<T> {
 	execution: ExecutionLimits,
 	scheduler: Scheduler<T>,
 	timers: TimerQueue,
+	objects: ObjectStore,
 }
 
 impl<T> ApplicationRuntime<T> {
@@ -22,6 +24,7 @@ impl<T> ApplicationRuntime<T> {
 			execution: limits.execution,
 			scheduler: Scheduler::new(limits.event_handlers, limits.native_jobs)?,
 			timers: TimerQueue::new(limits.timers)?,
+			objects: ObjectStore::new(limits.objects, limits.object_bytes),
 		})
 	}
 
@@ -60,7 +63,12 @@ impl<T> ApplicationRuntime<T> {
 		(self.state == ApplicationState::Running).then_some((&mut self.timers, &mut self.scheduler))
 	}
 
+	pub fn objects(&mut self) -> Option<&mut ObjectStore> {
+		(self.state == ApplicationState::Running).then_some(&mut self.objects)
+	}
+
 	pub fn invalidate_component(&mut self, component: u64) {
+		self.objects.release_owner(component);
 		self.timers
 			.invalidate_component(&mut self.scheduler, component);
 	}
@@ -123,5 +131,6 @@ impl<T> ApplicationRuntime<T> {
 	fn clear_work(&mut self) {
 		self.scheduler.clear();
 		self.timers.clear();
+		self.objects.clear();
 	}
 }

@@ -33,6 +33,8 @@ fn application_fault_clears_work_without_disabling_runtime() {
 		event_handlers: 3,
 		native_jobs: 1,
 		timers: 1,
+		objects: 8,
+		object_bytes: 64,
 		execution: ExecutionLimits {
 			instructions: 1,
 			..ExecutionLimits::default()
@@ -42,6 +44,7 @@ fn application_fault_clears_work_without_disabling_runtime() {
 	assert_eq!(app.state(), ApplicationState::Stopped);
 	assert!(app.scheduler().is_none());
 	app.activate();
+	let object = app.objects().unwrap().allocate(1, 7, 16).unwrap();
 	let job = app
 		.scheduler()
 		.unwrap()
@@ -72,11 +75,14 @@ fn application_fault_clears_work_without_disabling_runtime() {
 	assert_eq!(app.state(), ApplicationState::Faulted(fault));
 	assert!(app.scheduler().is_none());
 	assert!(app.timers().is_none());
+	assert!(app.objects().is_none());
 	assert_eq!(app.dispatch_next(|_, _, _, _, _| Ok::<(), _>(())), Ok(None));
 
 	app.activate();
 	assert_eq!(app.scheduler().unwrap().available(), 3);
 	assert_eq!(app.timers().unwrap().0.next_deadline(), None);
+	assert_eq!(app.objects().unwrap().objects(), 0);
+	assert!(app.objects().unwrap().read(object, 1, 7).is_err());
 	assert_eq!(
 		app.scheduler().unwrap().complete_job(job, 42),
 		Err(Rejected {
@@ -94,6 +100,8 @@ fn each_callback_receives_its_own_instruction_budget() {
 		event_handlers: 2,
 		native_jobs: 0,
 		timers: 0,
+		objects: 8,
+		object_bytes: 64,
 		execution: ExecutionLimits {
 			instructions: 2,
 			..ExecutionLimits::default()
@@ -124,6 +132,8 @@ fn old_job_and_timer_ids_cannot_target_a_new_application() {
 		event_handlers: 2,
 		native_jobs: 1,
 		timers: 1,
+		objects: 8,
+		object_bytes: 64,
 		execution: ExecutionLimits::default(),
 	};
 	let mut old = ApplicationRuntime::<u32>::new(limits).unwrap();
@@ -190,6 +200,8 @@ fn retained_callback_indices_rebind_and_obsolete_subscribers_release_capacity() 
 		event_handlers: 7,
 		native_jobs: 1,
 		timers: 2,
+		objects: 8,
+		object_bytes: 64,
 		execution: ExecutionLimits::default(),
 	})
 	.unwrap();

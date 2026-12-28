@@ -83,6 +83,8 @@ fn unchanged_children_survive_parent_replacement_and_keyed_reordering() {
 		event_handlers: 8,
 		native_jobs: 2,
 		timers: 4,
+		objects: 8,
+		object_bytes: 64,
 		execution: ExecutionLimits::default(),
 	})
 	.unwrap();
@@ -125,6 +127,8 @@ fn unkeyed_components_match_type_and_position() {
 		event_handlers: 8,
 		native_jobs: 2,
 		timers: 4,
+		objects: 8,
+		object_bytes: 64,
 		execution: ExecutionLimits::default(),
 	})
 	.unwrap();
@@ -155,6 +159,8 @@ fn failed_child_is_cleaned_up_and_other_children_remain_active() {
 		event_handlers: 8,
 		native_jobs: 2,
 		timers: 4,
+		objects: 8,
+		object_bytes: 64,
 		execution: ExecutionLimits::default(),
 	})
 	.unwrap();
@@ -191,6 +197,8 @@ fn limits_and_duplicate_keys_stop_the_tree_and_release_state() {
 		event_handlers: 8,
 		native_jobs: 2,
 		timers: 4,
+		objects: 8,
+		object_bytes: 64,
 		execution: ExecutionLimits::default(),
 	})
 	.unwrap();
@@ -225,6 +233,8 @@ fn dispatch_mutates_component_state_and_replacement_invalidates_resources() {
 		event_handlers: 4,
 		native_jobs: 1,
 		timers: 1,
+		objects: 8,
+		object_bytes: 64,
 		execution: ExecutionLimits::default(),
 	})
 	.unwrap();
@@ -253,6 +263,8 @@ fn dispatch_mutates_component_state_and_replacement_invalidates_resources() {
 	.unwrap();
 	assert_eq!(tree.root().unwrap().children()[0].state, 15);
 
+	let object = runtime.objects().unwrap().allocate(id, 7, 16).unwrap();
+	runtime.objects().unwrap().write(object, id, 7).unwrap()[0] = 42;
 	let job = runtime
 		.scheduler()
 		.unwrap()
@@ -278,11 +290,17 @@ fn dispatch_mutates_component_state_and_replacement_invalidates_resources() {
 		.unwrap();
 	assert_eq!(tree.root().unwrap().children()[0].id, id);
 	assert_eq!(runtime.scheduler().unwrap().reserved(), 2);
+	assert_eq!(
+		runtime.objects().unwrap().read(object, id, 7).unwrap()[0],
+		42
+	);
 
 	fixture.desired[0].code_identity = [2; 32];
 	tree.reconcile(description(0, None, 0, 2), &mut fixture, &mut runtime)
 		.unwrap();
 	assert_ne!(tree.root().unwrap().children()[0].id, id);
+	assert_eq!(runtime.objects().unwrap().objects(), 0);
+	assert!(runtime.objects().unwrap().read(object, id, 7).is_err());
 	assert_eq!(runtime.scheduler().unwrap().reserved(), 0);
 	assert_eq!(runtime.timers().unwrap().0.next_deadline(), None);
 	assert_eq!(
@@ -307,6 +325,8 @@ fn callback_fault_releases_component_tree_without_disabling_runtime() {
 		event_handlers: 2,
 		native_jobs: 1,
 		timers: 1,
+		objects: 8,
+		object_bytes: 64,
 		execution: ExecutionLimits::default(),
 	})
 	.unwrap();

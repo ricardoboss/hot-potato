@@ -595,6 +595,8 @@ public ComponentDescription Start() {
 		event_handlers: 4,
 		native_jobs: 0,
 		timers: 2,
+		objects: 8,
+		object_bytes: 64,
 		execution: ExecutionLimits::default(),
 	})
 	.unwrap();

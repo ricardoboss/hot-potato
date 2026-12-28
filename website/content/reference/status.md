@@ -14,11 +14,12 @@ Hot Potato is an experimental toolchain. The syntax baseline is broader than the
 | Host bytecode VM and classic ESP32 VM | Tested on PC and physical ESP32 |
 | Browser-only playground | C# compiler and Rust VM run in WebAssembly |
 | Complete RAM image upload and named invocation over USB | Implemented and tested on hardware |
-| Shared host queue, correlated USB responses and live deployment notifications | Implemented; autonomous application events not implemented yet |
+| Shared host queue, correlated USB responses and live deployment notifications | Implemented and tested with autonomous timer events |
 | Float, character, string execution | Not implemented yet |
-| Attributed scalar-field component classes | Compile and execute against independent VM state |
+| Attributed scalar-field component classes | Current executable model; SDK-derived descriptions and separate state classes are planned |
 | Inline structs and type-generic struct specialization | Executable: field initialization, access, value copying, parameters and returns |
 | Basic tagged enums, Result and try | Executable: typed payloads, payload-free success, propagation and flat exhaustive matching |
+| Abstract method contracts and explicit overrides | Generic base binding and inherited effect checks; concrete base storage and ordinary class instances are not implemented yet |
 | Ordinary classes, arrays, lists, optional value semantics | Grammar/design fixtures |
 | Generated native SDK declarations, symbolic scalar bindings | Implemented for portable scalar functions |
 | Generic functions, lambdas, device-specific native libraries and effect/borrow checking | Grammar/design fixtures; implementation incomplete |
@@ -27,7 +28,7 @@ Hot Potato is an experimental toolchain. The syntax baseline is broader than the
 | Multi-file applications and source libraries, local/Git dependencies, lockfiles, project watch | Implemented |
 | Native binding capability negotiation | Scalar and contextual multi-word signatures implemented |
 | Offline target capability manifests | Planned |
-| Portable ranked scheduler, timer queue and application fault boundary | Implemented and tested on the host |
+| Portable ranked scheduler, timer queue and application fault boundary | Implemented and tested on the host; checked object storage preserves live-owner allocations and cleans up removed owners |
 | Source entry point and unconfigured root activation, state preservation and Debug invocation | Implemented and tested on the host |
 | Typed TimerTick dispatch, retained callback rebinding, incremental UART receive | Portable tests and ESP32 cross-build pass |
 | Component initialization hooks with typed error reporting | Implemented and tested on the host |
