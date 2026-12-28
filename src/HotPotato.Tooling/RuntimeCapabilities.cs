@@ -259,7 +259,8 @@ public sealed record RuntimeCapabilities(
 			if ((!BytecodeFeatures.Contains((byte)2) ||
 			     !BytecodeFeatures.Contains((byte)3) ||
 			     !BytecodeFeatures.Contains((byte)4) ||
-			     !BytecodeFeatures.Contains((byte)5)) &&
+			     !BytecodeFeatures.Contains((byte)5) ||
+			     !BytecodeFeatures.Contains((byte)7)) &&
 			    reader.BaseStream.Position < reader.BaseStream.Length)
 				ValidateComponentFeatures(reader);
 
@@ -329,11 +330,16 @@ public sealed record RuntimeCapabilities(
 		}
 
 		var chained = marker.AsSpan().SequenceEqual("EVN2"u8);
-		if ((chained || marker.AsSpan().SequenceEqual("EVNT"u8)) && !BytecodeFeatures.Contains((byte)4))
+		var owned = marker.AsSpan().SequenceEqual("EVN3"u8);
+		if ((owned || chained || marker.AsSpan().SequenceEqual("EVNT"u8)) &&
+		    !BytecodeFeatures.Contains((byte)4))
 			throw new IOException($"Runtime {ProductVersion} does not support component events.");
 
 		if (chained && !BytecodeFeatures.Contains((byte)5))
 			throw new IOException($"Runtime {ProductVersion} does not support chained event connections.");
+
+		if (owned && !BytecodeFeatures.Contains((byte)7))
+			throw new IOException($"Runtime {ProductVersion} does not support owned event payloads.");
 	}
 
 }

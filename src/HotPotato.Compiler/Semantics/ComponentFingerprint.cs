@@ -202,21 +202,30 @@ internal static class ComponentFingerprint
 				writer.Write(release.Description.Index);
 				break;
 			case IrInstruction.EmitEvent emission:
-				writer.Write((byte)21);
+				writer.Write((byte)(emission.ReturnedHandles.Count == 0 ? 21 : 22));
 				writer.Write(emission.Status.Index);
 				writer.Write(emission.Event);
 				writer.Write(emission.Payload.Count);
 				foreach (var word in emission.Payload)
 					writer.Write(word.Index);
 
+				if (emission.ReturnedHandles.Count != 0)
+				{
+					writer.Write(emission.ReturnedHandles.Count);
+					foreach (var handle in emission.ReturnedHandles)
+						writer.Write(handle.Index);
+				}
+
 				break;
 			case IrInstruction.ConnectEvent connection:
-				writer.Write((byte)20);
+				writer.Write((byte)(connection.Access == EventPayloadAccess.Read ? 20 : 23));
 				writer.Write(connection.Description.Index);
 				writer.Write(connection.Component);
 				writer.Write(connection.Event);
 				writer.Write(connection.Handler);
 				writer.Write(connection.Rank.Index);
+				if (connection.Access != EventPayloadAccess.Read)
+					writer.Write((byte)connection.Access);
 
 				break;
 			case IrInstruction.DescribeKeyed keyed:

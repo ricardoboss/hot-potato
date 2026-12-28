@@ -113,6 +113,10 @@ impl ScalarType {
 		)
 	}
 
+	pub(crate) fn is_owned_handle_slot(self) -> bool {
+		matches!(self, Self::ListHandle | Self::OptionalListHandle)
+	}
+
 	pub fn valid_bits(self, bits: u64) -> bool {
 		match self {
 			Self::Void => false,

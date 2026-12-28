@@ -185,7 +185,53 @@ impl<T: Eq, K: Eq, C: Eq, S> ComponentTree<T, K, C, S> {
 			ExecutionLimits,
 		) -> Result<R, ExecutionError>,
 	) -> Result<Option<R>, ExecutionError> {
-		let result = runtime.dispatch_next(
+		self.dispatch_next_payload(
+			runtime,
+			lifecycle,
+			|state,
+			 configuration,
+			 scheduler,
+			 timers,
+			 objects,
+			 rebuilds,
+			 events,
+			 handler,
+			 payload,
+			 limits| {
+				execute(
+					state,
+					configuration,
+					scheduler,
+					timers,
+					objects,
+					rebuilds,
+					events,
+					handler,
+					Delivery::from_payload(payload, handler.access),
+					limits,
+				)
+			},
+		)
+	}
+
+	pub(crate) fn dispatch_next_payload<P, J, R, L: ComponentLifecycle<T, K, C, S, P, J>>(
+		&mut self,
+		runtime: &mut ApplicationRuntime<P, J>,
+		lifecycle: &mut L,
+		execute: impl FnOnce(
+			&mut S,
+			&C,
+			&mut Scheduler<P, J>,
+			&mut TimerQueue,
+			&mut ObjectStore,
+			&mut RebuildRequests,
+			&mut InlineEventRegistry,
+			Handler,
+			&mut Option<P>,
+			ExecutionLimits,
+		) -> Result<R, ExecutionError>,
+	) -> Result<Option<R>, ExecutionError> {
+		let result = runtime.dispatch_next_payload(
 			|scheduler, timers, objects, rebuilds, events, handler, delivery, limits| {
 				let (state, configuration) = self
 					.state_and_configuration_mut(handler.component)

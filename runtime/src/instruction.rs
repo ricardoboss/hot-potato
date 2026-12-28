@@ -1,4 +1,4 @@
-use crate::{ScalarType, bytecode::Reader};
+use crate::{ScalarType, bytecode::Reader, scheduler::PayloadAccess};
 
 mod binary_operator;
 
@@ -36,6 +36,7 @@ pub(crate) enum Instruction {
 	LoadConfiguration(usize),
 	ReleaseDescription,
 	EmitEvent(usize),
+	EmitOwnedEvent(usize),
 	DescribeKeyed {
 		component: usize,
 		key: usize,
@@ -44,6 +45,7 @@ pub(crate) enum Instruction {
 		component: usize,
 		event: usize,
 		handler: usize,
+		access: PayloadAccess,
 	},
 	CopyPacked {
 		target: usize,
@@ -119,8 +121,16 @@ impl Instruction {
 				component: usize::from(reader.u16()?),
 				event: usize::from(reader.u16()?),
 				handler: usize::from(reader.u16()?),
+				access: PayloadAccess::Read,
 			},
 			33 => Self::EmitEvent(usize::from(reader.u16()?)),
+			34 => Self::EmitOwnedEvent(usize::from(reader.u16()?)),
+			35 => Self::ConnectEvent {
+				component: usize::from(reader.u16()?),
+				event: usize::from(reader.u16()?),
+				handler: usize::from(reader.u16()?),
+				access: PayloadAccess::try_from(reader.u8()?)?,
+			},
 			_ => return Err("unknown opcode"),
 		};
 

@@ -35,4 +35,6 @@ public enum Opcode : byte
 	DescribeKeyed = 31,
 	ConnectEvent = 32,
 	EmitEvent = 33,
+	EmitOwnedEvent = 34,
+	ConnectOwnedEvent = 35,
 }

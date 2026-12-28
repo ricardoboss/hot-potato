@@ -3,7 +3,8 @@ use alloc::vec::Vec;
 use crate::{
 	NativeContext, Program, ScalarType,
 	instruction::Instruction,
-	memory::{ObjectHandle, ObjectStore, ObjectStoreError, PackedList},
+	memory::{ObjectHandle, ObjectStore, ObjectStoreError, PackedList, TEMP_OWNER},
+	scheduler::PayloadAccess,
 };
 
 use super::{
@@ -22,9 +23,8 @@ struct Machine<'a, 'image, 'state, 'services> {
 	describing: bool,
 }
 
-// Only one application callback executes at a time.
-const TEMP_OWNER: u64 = u64::MAX;
 const DESCRIPTION_LAYOUT: u32 = u32::MAX - 1;
+const CONNECTION_BYTES: usize = 17;
 
 pub fn execute(
 	program: &Program<'_>,
@@ -408,6 +408,12 @@ impl Machine<'_, '_, '_, '_> {
 			.map_or(&mut self.temporary, NativeContext::objects)
 	}
 
+	fn list_owner(&self, handle: ObjectHandle, access: PayloadAccess) -> Result<u64, &'static str> {
+		self.context
+			.as_ref()
+			.map_or(Ok(TEMP_OWNER), |context| context.list_owner(handle, access))
+	}
+
 	fn run<R>(
 		mut self,
 		function_index: usize,
@@ -466,7 +472,7 @@ impl Machine<'_, '_, '_, '_> {
 		let count = u16::from_le_bytes(bytes[footer..footer + 2].try_into().ok()?) as usize;
 		let key = u16::from_le_bytes(bytes[footer + 2..footer + 4].try_into().ok()?);
 		let component = u16::from_le_bytes(bytes[footer + 4..].try_into().ok()?) as usize;
-		let connections = footer.checked_sub(count.checked_mul(16)?)?;
+		let connections = footer.checked_sub(count.checked_mul(CONNECTION_BYTES)?)?;
 		let layout = self.program.component(component)?;
 		let configuration_size = layout.configuration_size();
 		let configuration = bytes.get(..configuration_size)?;
@@ -494,7 +500,7 @@ impl Machine<'_, '_, '_, '_> {
 		};
 
 		for (index, record) in bytes[connections..footer]
-			.as_chunks::<16>()
+			.as_chunks::<CONNECTION_BYTES>()
 			.0
 			.iter()
 			.enumerate()
@@ -512,8 +518,8 @@ impl Machine<'_, '_, '_, '_> {
 					.iter()
 					.enumerate()
 					.all(|(index, &ty)| ScalarType::try_from(ty).ok() == target.slot_type(index))
-				|| bytes[connections..connections + index * 16]
-					.as_chunks::<16>()
+				|| bytes[connections..connections + index * CONNECTION_BYTES]
+					.as_chunks::<CONNECTION_BYTES>()
 					.0
 					.iter()
 					.any(|prior| prior[..4] == record[..4] && prior[8..16] == record[8..16])
@@ -532,7 +538,7 @@ impl Machine<'_, '_, '_, '_> {
 				function: u16::from_le_bytes(bytes.get(2..4)?.try_into().ok()?) as usize,
 				rank: i32::from_le_bytes(bytes.get(4..8)?.try_into().ok()?),
 				component: u64::from_le_bytes(bytes.get(8..16)?.try_into().ok()?),
-				access: crate::scheduler::PayloadAccess::Read,
+				access: PayloadAccess::try_from(*bytes.get(16)?).ok()?,
 			},
 		})
 	}
@@ -594,9 +600,9 @@ impl Machine<'_, '_, '_, '_> {
 		let mut connections = Vec::new();
 		let records = &configuration[connections_offset..configuration.len() - 6];
 		connections
-			.try_reserve_exact(records.len() / 16)
+			.try_reserve_exact(records.len() / CONNECTION_BYTES)
 			.map_err(|_| "out of memory")?;
-		for record in records.as_chunks::<16>().0 {
+		for record in records.as_chunks::<CONNECTION_BYTES>().0 {
 			connections.push(Self::decode_connection(record).ok_or("invalid connection")?);
 		}
 
@@ -747,6 +753,7 @@ impl Machine<'_, '_, '_, '_> {
 		component: usize,
 		event: usize,
 		handler: usize,
+		access: PayloadAccess,
 	) -> Result<(), &'static str> {
 		let rank = self.pop(frame.stack_base)?;
 		if !ScalarType::I32.valid_bits(rank) {
@@ -766,14 +773,16 @@ impl Machine<'_, '_, '_, '_> {
 				}
 				let handle = self
 					.objects()
-					.allocate(TEMP_OWNER, DESCRIPTION_LAYOUT, 22)
+					.allocate(TEMP_OWNER, DESCRIPTION_LAYOUT, CONNECTION_BYTES + 6)
 					.map_err(ObjectStoreError::message)?;
 				let bytes = self
 					.objects()
 					.write(handle, TEMP_OWNER, DESCRIPTION_LAYOUT)
 					.map_err(ObjectStoreError::message)?;
-				bytes[18..20].copy_from_slice(&u16::MAX.to_le_bytes());
-				bytes[20..22].copy_from_slice(&(component as u16).to_le_bytes());
+				bytes[CONNECTION_BYTES + 2..CONNECTION_BYTES + 4]
+					.copy_from_slice(&u16::MAX.to_le_bytes());
+				bytes[CONNECTION_BYTES + 4..CONNECTION_BYTES + 6]
+					.copy_from_slice(&(component as u16).to_le_bytes());
 				(handle, 0, 0u16)
 			} else {
 				let handle = ObjectHandle::from_bits(value);
@@ -795,7 +804,7 @@ impl Machine<'_, '_, '_, '_> {
 				);
 				if index != component
 					|| bytes[connections..footer]
-						.as_chunks::<16>()
+						.as_chunks::<CONNECTION_BYTES>()
 						.0
 						.iter()
 						.any(|record| {
@@ -807,7 +816,7 @@ impl Machine<'_, '_, '_, '_> {
 				}
 				let size = bytes
 					.len()
-					.checked_add(16)
+					.checked_add(CONNECTION_BYTES)
 					.ok_or("event connection limit exceeded")?;
 				self.objects()
 					.resize(handle, TEMP_OWNER, DESCRIPTION_LAYOUT, size)
@@ -815,7 +824,7 @@ impl Machine<'_, '_, '_, '_> {
 				self.objects()
 					.write(handle, TEMP_OWNER, DESCRIPTION_LAYOUT)
 					.map_err(ObjectStoreError::message)?
-					.copy_within(footer..footer + 6, footer + 16);
+					.copy_within(footer..footer + 6, footer + CONNECTION_BYTES);
 				(handle, footer, count)
 			};
 
@@ -830,7 +839,9 @@ impl Machine<'_, '_, '_, '_> {
 		bytes[footer + 2..footer + 4].copy_from_slice(&(handler as u16).to_le_bytes());
 		bytes[footer + 4..footer + 8].copy_from_slice(&(rank as i32).to_le_bytes());
 		bytes[footer + 8..footer + 16].copy_from_slice(&owner.to_le_bytes());
-		bytes[footer + 16..footer + 18].copy_from_slice(&count.to_le_bytes());
+		bytes[footer + 16] = access as u8;
+		bytes[footer + CONNECTION_BYTES..footer + CONNECTION_BYTES + 2]
+			.copy_from_slice(&count.to_le_bytes());
 		self.push(handle.bits())
 	}
 
@@ -861,6 +872,7 @@ impl Machine<'_, '_, '_, '_> {
 					.filter(|&base| base >= frame.stack_base)
 					.ok_or("operand stack underflow")?;
 				let handle = ObjectHandle::from_bits(self.stack[base]);
+				let owner = self.list_owner(handle, PayloadAccess::Mutable)?;
 				let words = &self.stack[base + 1..];
 				if layout.iter().zip(words).any(|(&kind, &value)| {
 					kind == ScalarType::ComponentDescription && !self.description_valid(value)
@@ -871,7 +883,7 @@ impl Machine<'_, '_, '_, '_> {
 					.context
 					.as_mut()
 					.map_or(&mut self.temporary, NativeContext::objects);
-				PackedList::append(store, handle, TEMP_OWNER, layout, words)
+				PackedList::append(store, handle, owner, layout, words)
 					.map_err(ObjectStoreError::message)?;
 				self.stack.truncate(base);
 			},
@@ -879,7 +891,8 @@ impl Machine<'_, '_, '_, '_> {
 				let program = self.program;
 				let layout = program.list_layout(index).ok_or("invalid list layout")?;
 				let handle = ObjectHandle::from_bits(self.pop(frame.stack_base)?);
-				let count = PackedList::len(self.objects(), handle, TEMP_OWNER, layout)
+				let owner = self.list_owner(handle, PayloadAccess::Read)?;
+				let count = PackedList::len(self.objects(), handle, owner, layout)
 					.map_err(ObjectStoreError::message)?;
 				self.push(u64::from(
 					u32::try_from(count).map_err(|_| "list length exceeded")?,
@@ -893,6 +906,7 @@ impl Machine<'_, '_, '_, '_> {
 				let item = u32::try_from(self.pop(frame.stack_base)?)
 					.map_err(|_| "invalid list index")? as usize;
 				let handle = ObjectHandle::from_bits(self.pop(frame.stack_base)?);
+				let owner = self.list_owner(handle, PayloadAccess::Read)?;
 				let start = self.stack.len();
 				let end = start
 					.checked_add(layout.len())
@@ -909,7 +923,7 @@ impl Machine<'_, '_, '_, '_> {
 				PackedList::get(
 					store,
 					handle,
-					TEMP_OWNER,
+					owner,
 					layout,
 					item,
 					&mut self.stack[start..end],
@@ -920,6 +934,7 @@ impl Machine<'_, '_, '_, '_> {
 				let program = self.program;
 				let layout = program.list_layout(index).ok_or("invalid list layout")?;
 				let handle = ObjectHandle::from_bits(self.pop(frame.stack_base)?);
+				self.list_owner(handle, PayloadAccess::Move)?;
 				if layout == [ScalarType::ComponentDescription] {
 					let count = PackedList::len(self.objects(), handle, TEMP_OWNER, layout)
 						.map_err(ObjectStoreError::message)?;
@@ -949,7 +964,7 @@ impl Machine<'_, '_, '_, '_> {
 				self.push(index as u64 + 1)?
 			},
 			Instruction::DescribeConfigured(index) => self.describe_owned(frame, index, None)?,
-			Instruction::EmitEvent(event) => {
+			Instruction::EmitEvent(event) | Instruction::EmitOwnedEvent(event) => {
 				let component = function
 					.component()
 					.ok_or("event emission requires component")?;
@@ -970,19 +985,36 @@ impl Machine<'_, '_, '_, '_> {
 					}
 				}
 
-				let status = self
+				let context = self
 					.context
 					.as_mut()
-					.ok_or("event emission requires component")?
-					.emit_event(event as u16, words)?;
-				self.stack.truncate(base);
+					.ok_or("event emission requires component")?;
+				let status = if matches!(instruction, Instruction::EmitOwnedEvent(_)) {
+					let status =
+						context.emit_owned_event(event as u16, layout, &mut self.stack[base..])?;
+					let mut handles = 0;
+					for (index, &raw) in layout.iter().enumerate() {
+						if ScalarType::try_from(raw)?.is_owned_handle_slot() {
+							self.stack[base + handles] = self.stack[base + index];
+							handles += 1;
+						}
+					}
+
+					self.stack.truncate(base + handles);
+					status
+				} else {
+					let status = context.emit_event(event as u16, words)?;
+					self.stack.truncate(base);
+					status
+				};
 				self.push(u64::from(status))?;
 			},
 			Instruction::ConnectEvent {
 				component,
 				event,
 				handler,
-			} => self.connect_description(frame, component, event, handler)?,
+				access,
+			} => self.connect_description(frame, component, event, handler, access)?,
 			Instruction::DescribeKeyed { component, key } => {
 				self.describe_owned(frame, component, Some(key))?
 			},

@@ -11,3 +11,6 @@ pub use object_store::ObjectStore;
 pub use object_store_error::ObjectStoreError;
 pub use owned_object::OwnedObject;
 pub use packed_list::PackedList;
+
+pub(crate) const TEMP_OWNER: u64 = u64::MAX;
+pub(crate) const BORROW_OWNER: u64 = u64::MAX - 1;

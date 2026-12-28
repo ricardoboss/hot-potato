@@ -50,6 +50,7 @@ internal sealed partial class FunctionLowerer
 			Fail(initializer, "HP2004", $"Event '{member.Name}' is inaccessible.");
 
 		HashSet<string> handlers = new(StringComparer.Ordinal);
+		var consuming = false;
 		foreach (var (call, arguments) in calls)
 		{
 			if (arguments.Count is < 1 or > 2 ||
@@ -62,13 +63,21 @@ internal sealed partial class FunctionLowerer
 			    !handler.ReturnType.IsVoid ||
 			    (member.Payload.IsVoid
 				    ? handler.Parameters.Count != 0
-				    : handler.Parameters is not [{ Access: ParameterAccess.Copy, Type: var parameter }] ||
-				      parameter != member.Payload) ||
+				    : handler.Parameters is not [{ Type: var parameter, Access: var access }] ||
+				      parameter != member.Payload || (access == ParameterAccess.Copy) == member.Payload.IsOwned) ||
 			    !handler.Declaration.Children.Where(child => child.Kind == AstKind.Attributes)
 				    .SelectMany(child => child.Children).Any(attribute => attribute.Value == "NonBlocking"))
 				Fail(callback,
 					"HP2002",
 					"An event callback must be a nonblocking instance method with the event payload.");
+
+			if (handler.Parameters is [{ Access: ParameterAccess.Move }])
+			{
+				if (consuming)
+					Fail(callback, "HP2002", "An event may have at most one consuming handler.");
+
+				consuming = true;
+			}
 
 			if (!handlers.Add(handler.Name))
 				Fail(callback, "HP2003", $"Duplicate event subscription '{callback.Value}'.");
@@ -136,7 +145,15 @@ internal sealed partial class FunctionLowerer
 		var result = NewValue(type);
 		var enumeration = type.Enumeration!;
 		var status = NewSlot(PrimitiveType.U8);
-		Emit(new IrInstruction.EmitEvent(status, member.Index, payload.Slots, node.Span));
+		IReadOnlyList<IrSlot> returnedHandles =
+		[
+			.. payload.Slots.Where(slot => slot.Type.IsOwnedHandleSlot())
+				.Select(_ => NewSlot(PrimitiveType.OptionalListHandle))
+		];
+		Emit(new IrInstruction.EmitEvent(status, member.Index, payload.Slots, node.Span)
+		{
+			ReturnedHandles = returnedHandles,
+		});
 		var succeeded = NewBlock();
 		var failed = NewBlock();
 		var joined = NewBlock();
@@ -154,7 +171,35 @@ internal sealed partial class FunctionLowerer
 		var tag = EmitBinary(BinaryOperator.Subtract, status, EmitConstant(PrimitiveType.U8, 1, node), node);
 		CopyValue(error, new(error.Type, [tag]), node);
 		if (!member.Payload.IsVoid)
+		{
+			if (returnedHandles.Count != 0)
+			{
+				var handleIndex = 0;
+				List<IrSlot> recovered = [];
+				foreach (var slot in payload.Slots)
+				{
+					if (!slot.Type.IsOwnedHandleSlot())
+					{
+						recovered.Add(slot);
+						continue;
+					}
+
+					var returned = returnedHandles[handleIndex++];
+					if (slot.Type != returned.Type)
+					{
+						var handle = NewSlot(slot.Type);
+						Emit(new IrInstruction.Convert(handle, returned, node.Span));
+						returned = handle;
+					}
+
+					recovered.Add(returned);
+				}
+
+				payload = new(member.Payload, recovered);
+			}
+
 			CopyValue(FieldValue(rejected, fields["Payload"]), payload, node);
+		}
 
 		CopyValue(result, BuildEnum(type, errorCase, [rejected], node), node);
 		Terminate(new IrTerminator.Jump(joined.Id, node.Span));

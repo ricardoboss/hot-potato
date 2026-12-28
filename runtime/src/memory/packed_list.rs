@@ -1,6 +1,6 @@
 use crate::ScalarType;
 
-use super::{ObjectHandle, ObjectStore, ObjectStoreError};
+use super::{ObjectHandle, ObjectStore, ObjectStoreError, OwnedObject};
 
 const LIST_LAYOUT: u32 = u32::MAX;
 
@@ -107,6 +107,59 @@ impl PackedList {
 		layout: &[ScalarType],
 	) -> Result<(), ObjectStoreError> {
 		Self::values(store, handle, owner, layout)?;
+		store.release(handle, owner, LIST_LAYOUT)
+	}
+
+	pub(crate) fn validate_detachable(
+		store: &ObjectStore,
+		handle: ObjectHandle,
+		owner: u64,
+	) -> Result<(), ObjectStoreError> {
+		let bytes = store.read(handle, owner, LIST_LAYOUT)?;
+		let count = u16::from_le_bytes(
+			bytes
+				.get(..2)
+				.ok_or(ObjectStoreError::WrongLayout)?
+				.try_into()
+				.map_err(|_| ObjectStoreError::WrongLayout)?,
+		) as usize;
+		let layout = bytes
+			.get(2..2 + count)
+			.ok_or(ObjectStoreError::WrongLayout)?;
+		let mut width = 0usize;
+		for &raw in layout {
+			let kind = ScalarType::try_from(raw).map_err(|_| ObjectStoreError::WrongLayout)?;
+			if !kind.is_integer() && kind != ScalarType::Bool {
+				return Err(ObjectStoreError::WrongLayout);
+			}
+
+			width = width
+				.checked_add(kind.storage_width())
+				.ok_or(ObjectStoreError::ByteLimit)?;
+		}
+
+		if width == 0 || !(bytes.len() - 2 - count).is_multiple_of(width) {
+			return Err(ObjectStoreError::WrongLayout);
+		}
+
+		Ok(())
+	}
+
+	pub(crate) fn detach_owned(
+		store: &mut ObjectStore,
+		handle: ObjectHandle,
+		owner: u64,
+	) -> Result<OwnedObject, ObjectStoreError> {
+		Self::validate_detachable(store, handle, owner)?;
+		store.detach(handle, owner, LIST_LAYOUT)
+	}
+
+	pub(crate) fn discard_owned(
+		store: &mut ObjectStore,
+		handle: ObjectHandle,
+		owner: u64,
+	) -> Result<(), ObjectStoreError> {
+		Self::validate_detachable(store, handle, owner)?;
 		store.release(handle, owner, LIST_LAYOUT)
 	}
 

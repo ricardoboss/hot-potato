@@ -153,7 +153,9 @@ public static class BytecodeEmitter
 				.OfType<IrInstruction.ConnectEvent>()
 				.GroupBy(connection => (connection.Description, connection.Event))
 				.Any(group => group.Skip(1).Any()));
-			output.Write(chained ? "EVN2"u8 : "EVNT"u8);
+			var owned = program.Components.SelectMany(component => component.Events)
+				.Any(member => member.Payload.Any(word => word.IsOwnedHandleSlot()));
+			output.Write(owned ? "EVN3"u8 : chained ? "EVN2"u8 : "EVNT"u8);
 			foreach (var component in program.Components)
 			{
 				output.Write(checked((ushort)component.Events.Count));

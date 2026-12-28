@@ -81,7 +81,7 @@ pub(super) fn validate(
 				Instruction::DescribeComponent(_) => {
 					push(&mut stack, ScalarType::ComponentDescription)?
 				},
-				Instruction::EmitEvent(event) => {
+				Instruction::EmitEvent(event) | Instruction::EmitOwnedEvent(event) => {
 					let (_, layout) = program
 						.event_layout(
 							function
@@ -93,6 +93,14 @@ pub(super) fn validate(
 					for &ty in layout.iter().rev() {
 						pop(&mut stack, ScalarType::try_from(ty)?)?;
 					}
+					if matches!(instruction, Instruction::EmitOwnedEvent(_)) {
+						for &ty in layout {
+							if ScalarType::try_from(ty)?.is_owned_handle_slot() {
+								push(&mut stack, ScalarType::OptionalListHandle)?;
+							}
+						}
+					}
+
 					push(&mut stack, ScalarType::U8)?;
 				},
 				Instruction::ConnectEvent { .. } => {

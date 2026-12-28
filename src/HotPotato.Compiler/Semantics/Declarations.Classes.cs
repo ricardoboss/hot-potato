@@ -283,7 +283,7 @@ internal sealed partial class Declarations
 				scope,
 				definition => (definition.Declaration, definition.Scope));
 
-			if (definitions.Length == 0 && name == "Result")
+			if (definitions.Length == 0 && name is "Result" or "Rejected")
 				definitions = FindValueTypes(name, scope);
 
 			if (definitions is [var definition])

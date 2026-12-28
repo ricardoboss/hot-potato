@@ -1,7 +1,10 @@
 use crate::{
-	application::{InlineEventRegistry, NativeJob, RebuildRequests, RuntimeEvent},
-	memory::ObjectStore,
-	scheduler::{Scheduler, TimerError, TimerQueue, TimerTick},
+	ScalarType,
+	application::{
+		InlineEventRegistry, NativeJob, OwnedEventPayload, RebuildRequests, RuntimeEvent,
+	},
+	memory::{BORROW_OWNER, ObjectHandle, ObjectStore, ObjectStoreError, TEMP_OWNER},
+	scheduler::{AdmissionError, PayloadAccess, Scheduler, TimerError, TimerQueue, TimerTick},
 };
 use core::num::NonZeroU64;
 
@@ -11,6 +14,7 @@ pub struct NativeContext<'a> {
 	now: u64,
 	tick: Option<TimerTick>,
 	description: &'a [u8],
+	borrowed_payload: Option<(&'a OwnedEventPayload, PayloadAccess)>,
 	timers: &'a mut TimerQueue,
 	scheduler: &'a mut Scheduler<RuntimeEvent, NativeJob>,
 	objects: &'a mut ObjectStore,
@@ -33,6 +37,7 @@ impl<'a> NativeContext<'a> {
 			now,
 			tick: None,
 			description: &[],
+			borrowed_payload: None,
 			timers,
 			scheduler,
 			objects,
@@ -56,6 +61,35 @@ impl<'a> NativeContext<'a> {
 
 	pub(crate) fn description(&self) -> &[u8] {
 		self.description
+	}
+
+	pub(crate) fn for_borrowed_payload(
+		mut self,
+		payload: &'a OwnedEventPayload,
+		access: PayloadAccess,
+	) -> Self {
+		self.borrowed_payload = Some((payload, access));
+		self
+	}
+
+	pub(crate) fn list_owner(
+		&self,
+		handle: ObjectHandle,
+		access: PayloadAccess,
+	) -> Result<u64, &'static str> {
+		if let Some((payload, allowed)) = self.borrowed_payload
+			&& payload.contains_handle(handle)
+		{
+			if access == PayloadAccess::Move
+				|| (access == PayloadAccess::Mutable && allowed == PayloadAccess::Read)
+			{
+				return Err("borrowed event payload access violation");
+			}
+
+			return Ok(BORROW_OWNER);
+		}
+
+		Ok(TEMP_OWNER)
 	}
 
 	pub(crate) fn for_tick(mut self, tick: TimerTick) -> Self {
@@ -106,6 +140,72 @@ impl<'a> NativeContext<'a> {
 				crate::scheduler::AdmissionError::QueueFull => Ok(1),
 				crate::scheduler::AdmissionError::OutOfMemory => Ok(2),
 				_ => Err("invalid event admission"),
+			},
+		}
+	}
+
+	pub(crate) fn emit_owned_event(
+		&mut self,
+		event: u16,
+		layout: &[u8],
+		words: &mut [u64],
+	) -> Result<u8, &'static str> {
+		let clear_handles = |words: &mut [u64]| {
+			for (&raw, bits) in layout.iter().zip(words) {
+				if ScalarType::try_from(raw).is_ok_and(ScalarType::is_owned_handle_slot) {
+					*bits = 0;
+				}
+			}
+		};
+		let Some(handle) = self
+			.events
+			.find(self.owner, |layout| layout.declaration == Some(event))
+		else {
+			OwnedEventPayload::discard(self.objects, TEMP_OWNER, layout, words)
+				.map_err(ObjectStoreError::message)?;
+			clear_handles(words);
+			return Ok(0);
+		};
+
+		if self.events.data(self.owner, handle).is_none_or(|data| {
+			data.words.len() != layout.len()
+				|| data
+					.words
+					.iter()
+					.zip(layout)
+					.any(|(&kind, &raw)| kind as u8 != raw)
+		}) {
+			return Err("invalid owned event layout");
+		}
+
+		let payload = match OwnedEventPayload::capture(self.objects, TEMP_OWNER, layout, words) {
+			Ok(payload) => payload,
+			Err(ObjectStoreError::OutOfMemory) => return Ok(2),
+			Err(error) => return Err(error.message()),
+		};
+		match self.events.emit(
+			self.scheduler,
+			self.owner,
+			handle,
+			RuntimeEvent::Owned(payload),
+		) {
+			Ok(_) => {
+				clear_handles(words);
+				Ok(0)
+			},
+			Err(rejected) => {
+				let RuntimeEvent::Owned(mut payload) = rejected.payload else {
+					return Err("invalid owned event rejection");
+				};
+				payload
+					.attach(self.objects, TEMP_OWNER)
+					.map_err(ObjectStoreError::message)?;
+				words.copy_from_slice(payload.words());
+				match rejected.reason {
+					AdmissionError::QueueFull => Ok(1),
+					AdmissionError::OutOfMemory => Ok(2),
+					_ => Err("invalid event admission"),
+				}
 			},
 		}
 	}

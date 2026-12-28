@@ -82,6 +82,75 @@ public sealed class ComponentEventTests
 	}
 
 	[Test]
+	public void OwnedEventCallbacksHaveIndependentAccessAndOneConsumer()
+	{
+		var result = new CompilerService().Compile("""
+			import Core.Components;
+			import Core.Events;
+			class Sensor : StatelessComponent { public event List<u8> Changed; }
+			class Root : StatelessComponent {
+			    [NonBlocking] void Read(borrow List<u8> value) {}
+			    [NonBlocking] void Change(borrow mutable List<u8> value) { value.Add(7); }
+			    [NonBlocking] void Consume(move List<u8> value) { _ = move value; }
+			    protected override List<ComponentDescription> DescribeChildren() {
+			        return [new Sensor {
+			            Changed = Event<List<u8>>.Connect(Consume).Connect(Read).Connect(Change),
+			        }];
+			    }
+			    [NonBlocking] void Recover(move Rejected<List<u8>, EventError> error) {
+			        _ = move error.Payload;
+			    }
+			}
+			""");
+		Assert.That(result.Diagnostics, Is.Empty, string.Join(Environment.NewLine, result.Diagnostics));
+		Assert.That(result.Program!.Functions.SelectMany(function => function.Blocks)
+			.SelectMany(block => block.Instructions)
+			.OfType<HotPotato.Compiler.Ir.IrInstruction.ConnectEvent>()
+			.Select(connection => connection.Access), Is.EqualTo(new[]
+			{
+				HotPotato.Compiler.Ir.EventPayloadAccess.Move,
+				HotPotato.Compiler.Ir.EventPayloadAccess.Read,
+				HotPotato.Compiler.Ir.EventPayloadAccess.Mutable,
+			}));
+	}
+
+	[Test]
+	public void RejectsTwoConsumingEventHandlers()
+	{
+		var result = new CompilerService().Compile("""
+			import Core.Components;
+			import Core.Events;
+			class Sensor : StatelessComponent { public event List<u8> Changed; }
+			class Root : StatelessComponent {
+			    [NonBlocking] void First(move List<u8> value) { _ = move value; }
+			    [NonBlocking] void Second(move List<u8> value) { _ = move value; }
+			    protected override List<ComponentDescription> DescribeChildren() {
+			        return [new Sensor { Changed = Event<List<u8>>.Connect(First).Connect(Second) }];
+			    }
+			}
+			""");
+		Assert.That(result.Diagnostics.Any(diagnostic => diagnostic.Message.Contains("at most one consuming handler")),
+			Is.True, string.Join(Environment.NewLine, result.Diagnostics));
+	}
+
+	[Test]
+	public void RejectsOwnedEventEmissionWithoutExplicitMove()
+	{
+		var result = new CompilerService().Compile("""
+			import Core.Components;
+			class Sensor : StatelessComponent {
+			    public event List<u8> Changed;
+			    [NonBlocking] void Send() {
+			        var data = new List<u8>();
+			        _ = Changed.Emit(data);
+			    }
+			}
+			""");
+		Assert.That(result.Diagnostics.Any(diagnostic => diagnostic.Message.Contains("must be moved or borrowed")),
+			Is.True, string.Join(Environment.NewLine, result.Diagnostics));
+	}
+
+	[Test]
 	public void RejectedValuePreservesPayloadAndError()
 	{
 		var result = new CompilerService().Compile("""

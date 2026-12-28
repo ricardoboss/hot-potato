@@ -58,7 +58,10 @@ public abstract record IrInstruction(SourceSpan Span)
 		IrSlot Status,
 		int Event,
 		IReadOnlyList<IrSlot> Payload,
-		SourceSpan Span) : IrInstruction(Span);
+		SourceSpan Span) : IrInstruction(Span)
+	{
+		public IReadOnlyList<IrSlot> ReturnedHandles { get; init; } = [];
+	}
 
 	public sealed record ConnectEvent(
 		IrSlot Description,
@@ -66,7 +69,10 @@ public abstract record IrInstruction(SourceSpan Span)
 		int Event,
 		string Handler,
 		IrSlot Rank,
-		SourceSpan Span) : IrInstruction(Span);
+		SourceSpan Span) : IrInstruction(Span)
+	{
+		public EventPayloadAccess Access { get; init; }
+	}
 
 	public sealed record LoadConfiguration(IrSlot Target, IrField Field, SourceSpan Span) : IrInstruction(Span);
 

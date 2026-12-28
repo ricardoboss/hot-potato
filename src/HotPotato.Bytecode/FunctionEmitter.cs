@@ -139,18 +139,23 @@ internal sealed class FunctionEmitter(
 				foreach (var word in emission.Payload)
 					Load(word);
 
-				Write(Opcode.EmitEvent);
+				Write(emission.ReturnedHandles.Count == 0 ? Opcode.EmitEvent : Opcode.EmitOwnedEvent);
 				writer.Write(checked((ushort)emission.Event));
 				Store(emission.Status);
+				foreach (var handle in emission.ReturnedHandles.Reverse())
+					Store(handle);
 
 				break;
 			case IrInstruction.ConnectEvent connection:
 				Load(connection.Description);
 				Load(connection.Rank);
-				Write(Opcode.ConnectEvent);
+				Write(connection.Access == EventPayloadAccess.Read ? Opcode.ConnectEvent : Opcode.ConnectOwnedEvent);
 				writer.Write(checked((ushort)components[connection.Component]));
 				writer.Write(checked((ushort)connection.Event));
 				writer.Write(checked((ushort)functions[connection.Handler]));
+				if (connection.Access != EventPayloadAccess.Read)
+					writer.Write((byte)connection.Access);
+
 				Store(connection.Description);
 
 				break;

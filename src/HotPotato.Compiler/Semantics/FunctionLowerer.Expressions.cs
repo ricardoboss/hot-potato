@@ -156,7 +156,15 @@ internal sealed partial class FunctionLowerer
 				connection.Event.Index,
 				connection.Handler.Name,
 				connection.Rank,
-				node.Span));
+				node.Span)
+			{
+				Access = connection.Handler.Parameters.FirstOrDefault()?.Access switch
+				{
+					ParameterAccess.BorrowMutable => EventPayloadAccess.Mutable,
+					ParameterAccess.Move => EventPayloadAccess.Move,
+					_ => EventPayloadAccess.Read,
+				},
+			});
 
 		return target;
 	}

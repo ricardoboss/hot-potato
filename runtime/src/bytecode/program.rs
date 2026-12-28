@@ -273,9 +273,13 @@ impl<'a> Program<'a> {
 			}
 		}
 		let mut event_layouts = Vec::new();
-		if image
+		let owned_events = image
 			.get(reader.offset()..)
-			.is_some_and(|tail| tail.starts_with(b"EVNT") || tail.starts_with(b"EVN2"))
+			.is_some_and(|tail| tail.starts_with(b"EVN3"));
+		if owned_events
+			|| image
+				.get(reader.offset()..)
+				.is_some_and(|tail| tail.starts_with(b"EVNT") || tail.starts_with(b"EVN2"))
 		{
 			reader.take(4)?;
 			for component in &mut components {
@@ -298,7 +302,10 @@ impl<'a> Program<'a> {
 					let types = reader.range(words)?;
 					for &raw in &image[types.clone()] {
 						let ty = ScalarType::try_from(raw)?;
-						if !ty.is_integer() && ty != ScalarType::Bool {
+						if !ty.is_integer()
+							&& ty != ScalarType::Bool
+							&& !(owned_events && ty.is_owned_handle_slot())
+						{
 							return Err("invalid event payload layout");
 						}
 					}

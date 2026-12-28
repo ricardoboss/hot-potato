@@ -2522,3 +2522,267 @@ public u32 Run() {
 	expect(&image, &["TryAnswer", "1"], "42");
 	expect(&image, &["TryAnswer", "0"], "0");
 }
+
+#[test]
+fn owned_event_payloads_preserve_ranked_borrowing_rejection_and_coalescing() {
+	use hotpotato_vm::{
+		Program,
+		application::{ApplicationLimits, VmApplication},
+	};
+	let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+	let directory = FixtureDirectory::new();
+	let source = directory.0.join("OwnedEvents.hp");
+	let image = directory.0.join("OwnedEvents.hpbc");
+	fs::write(
+		&source,
+		r#"
+import Core.Components;
+import Core.Events;
+
+class Sensor : StatefulComponent<SensorState> {
+    [Coalescing] public event List<u8> Changed;
+    public event u32 Other;
+}
+class SensorState : ComponentState<Sensor, void> {
+    [NonBlocking] Result<void, Rejected<List<u8>, EventError>> Emit(u8 value) {
+        var data = new List<u8>();
+        data.Add(value);
+        try Description.Changed.Emit(move data);
+        return Ok();
+    }
+    [NonBlocking] public u32 Send(u8 value) {
+        return match Emit(value) {
+            Ok => 0,
+            Error(rejected) => Recover(move rejected),
+        };
+    }
+    [NonBlocking] u32 Recover(move Rejected<List<u8>, EventError> rejected) {
+        var data = move rejected.Payload;
+        return data[0];
+    }
+    [NonBlocking] public u32 SendOther(u32 value) {
+        return match Description.Other.Emit(value) {
+            Ok => 0,
+            Error(rejected) => rejected.Payload,
+        };
+    }
+}
+class Root : StatefulComponent<State> {}
+class State : ComponentState<Root, void> {
+    u32 observed = 0;
+    bool connected = true;
+    protected override List<ComponentDescription> DescribeChildren() {
+        if (!connected) { return [new Sensor { Other = Event<u32>.Connect(OnOther, rank: 5) }]; }
+        return [new Sensor {
+            Changed = Event<List<u8>>.Connect(Consume).Connect(Mutate, rank: 10).Connect(Observe, rank: 11),
+            Other = Event<u32>.Connect(OnOther, rank: 5),
+        }];
+    }
+    [NonBlocking] void Mutate(borrow mutable List<u8> data) {
+        data.Add(99);
+        observed = data[0] * <u32>100 + 10;
+    }
+    [NonBlocking] void Observe(borrow List<u8> data) {
+        observed = data[0] * <u32>100 + data.Length + 9;
+    }
+    [NonBlocking] void Consume(move List<u8> data) {
+        observed = data[0] * <u32>100 + data[1];
+        _ = move data;
+    }
+    [NonBlocking] void OnOther(u32 value) { observed = 900 + value; }
+    [NonBlocking] public void Disconnect() { connected = false; RequestRebuild(); }
+    [NonBlocking] public u32 Read() { return observed; }
+}
+[EntryPoint, NonBlocking] public ComponentDescription Start() { return new Root(); }
+"#,
+	)
+	.unwrap();
+	compile(repository, &source, &image);
+	let bytes = fs::read(&image).unwrap();
+	assert!(bytes.windows(4).any(|window| window == b"EVN3"));
+	let program = Program::load(&bytes).unwrap();
+	let mut application = VmApplication::new(ApplicationLimits {
+		event_handlers: 4,
+		event_sources: 2,
+		event_subscriptions: 4,
+		objects: 8,
+		object_bytes: 256,
+		..ApplicationLimits::default()
+	})
+	.unwrap();
+	application.activate(&program).unwrap();
+	let child = application.root().unwrap().children()[0].id;
+	let find = |name| program.functions().position(|f| f.name() == name).unwrap();
+	let send = find("Sensor.Send");
+	let other = find("Sensor.SendOther");
+	let disconnect = find("Root.Disconnect");
+	let read = find("Root.Read");
+	let dispatch = |application: &mut VmApplication, expected| {
+		assert!(application.service(&program, 0, |_| {}).unwrap());
+		assert_eq!(
+			application.invoke_component(&program, read, &[]).unwrap(),
+			Some(expected)
+		);
+	};
+
+	assert_eq!(
+		application.invoke_component(&program, send, &[7]).unwrap(),
+		Some(0)
+	);
+	assert_eq!(
+		application.invoke_component(&program, other, &[9]).unwrap(),
+		Some(0)
+	);
+	assert_eq!(
+		application.invoke_component(&program, send, &[8]).unwrap(),
+		Some(0)
+	);
+	dispatch(&mut application, 909);
+	dispatch(&mut application, 810);
+	assert_eq!(
+		application.invoke_component(&program, send, &[11]).unwrap(),
+		Some(11)
+	);
+	dispatch(&mut application, 811);
+	dispatch(&mut application, 899);
+	assert!(!application.service(&program, 0, |_| {}).unwrap());
+
+	assert_eq!(
+		application.invoke_component(&program, send, &[4]).unwrap(),
+		Some(0)
+	);
+	dispatch(&mut application, 410);
+	dispatch(&mut application, 411);
+	assert_eq!(
+		application.invoke_component(&program, send, &[5]).unwrap(),
+		Some(0)
+	);
+	dispatch(&mut application, 499);
+	dispatch(&mut application, 510);
+	dispatch(&mut application, 511);
+	dispatch(&mut application, 599);
+
+	assert_eq!(
+		application.invoke_component(&program, send, &[6]).unwrap(),
+		Some(0)
+	);
+	application
+		.invoke_component(&program, disconnect, &[])
+		.unwrap();
+	assert!(application.service(&program, 0, |_| {}).unwrap());
+	assert_eq!(application.root().unwrap().children()[0].id, child);
+	assert!(!application.service(&program, 0, |_| {}).unwrap());
+	for _ in 0..100 {
+		assert_eq!(
+			application.invoke_component(&program, send, &[12]).unwrap(),
+			Some(0)
+		);
+	}
+	assert!(!application.service(&program, 0, |_| {}).unwrap());
+}
+
+#[test]
+fn nested_owned_event_variants_preserve_active_and_empty_handle_slots() {
+	use hotpotato_vm::{
+		Program,
+		application::{ApplicationLimits, VmApplication},
+	};
+	let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+	let directory = FixtureDirectory::new();
+	let source = directory.0.join("OwnedVariants.hp");
+	let image = directory.0.join("OwnedVariants.hpbc");
+	fs::write(
+		&source,
+		r#"
+import Core.Components;
+import Core.Events;
+
+struct Packet { public List<u8> Data; public u32 Code; }
+enum Sample { Batch(Packet packet), Number(u32 value) }
+class Sensor : StatelessComponent {
+    public event Sample Changed;
+    [NonBlocking] Sample Make(bool batch) {
+        if (batch) {
+            var data = new List<u8>();
+            data.Add(1);
+            return Sample.Batch(new Packet { Data = move data, Code = 42 });
+        }
+        return Sample.Number(99);
+    }
+    [NonBlocking] public u32 Send(bool batch) {
+        var sample = Make(batch);
+        return match Changed.Emit(move sample) {
+            Ok => 0,
+            Error(rejected) => Recover(move rejected),
+        };
+    }
+    [NonBlocking] u32 Recover(move Rejected<Sample, EventError> rejected) {
+        var sample = move rejected.Payload;
+        return match move sample { Batch(packet) => packet.Code, Number(value) => value };
+    }
+}
+class Root : StatefulComponent<State> {}
+class State : ComponentState<Root, void> {
+    u32 observed = 0;
+    protected override List<ComponentDescription> DescribeChildren() {
+        return [new Sensor {
+            Changed = Event<Sample>.Connect(Consume).Connect(Read, rank: 10),
+        }];
+    }
+    [NonBlocking] void Read(borrow Sample sample) {
+        observed = match sample {
+            Batch(packet) => packet.Data.Length + packet.Code, Number(value) => value,
+        };
+    }
+    [NonBlocking] void Consume(move Sample sample) {
+        observed = match move sample {
+            Batch(packet) => packet.Code, Number(value) => value + 1,
+        };
+    }
+    [NonBlocking] public u32 Observed() { return observed; }
+}
+[EntryPoint, NonBlocking] public ComponentDescription Start() { return new Root(); }
+"#,
+	)
+	.unwrap();
+	compile(repository, &source, &image);
+	let bytes = fs::read(&image).unwrap();
+	let program = Program::load(&bytes).unwrap();
+	let mut application = VmApplication::new(ApplicationLimits {
+		event_handlers: 2,
+		..ApplicationLimits::default()
+	})
+	.unwrap();
+	application.activate(&program).unwrap();
+	let find = |name| program.functions().position(|f| f.name() == name).unwrap();
+	let send = find("Sensor.Send");
+	let read = find("Root.Observed");
+
+	assert_eq!(
+		application.invoke_component(&program, send, &[1]).unwrap(),
+		Some(0)
+	);
+	assert_eq!(
+		application.invoke_component(&program, send, &[0]).unwrap(),
+		Some(99)
+	);
+	for expected in [43, 42] {
+		assert!(application.service(&program, 0, |_| {}).unwrap());
+		assert_eq!(
+			application.invoke_component(&program, read, &[]).unwrap(),
+			Some(expected)
+		);
+	}
+	assert_eq!(
+		application.invoke_component(&program, send, &[0]).unwrap(),
+		Some(0)
+	);
+	for expected in [99, 100] {
+		assert!(application.service(&program, 0, |_| {}).unwrap());
+		assert_eq!(
+			application.invoke_component(&program, read, &[]).unwrap(),
+			Some(expected)
+		);
+	}
+	assert!(!application.service(&program, 0, |_| {}).unwrap());
+}

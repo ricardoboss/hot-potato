@@ -2,8 +2,8 @@
 
 ## 1. Application lifecycle and event scheduling
 
-- [ ] Extend immutable component configuration to owned values; extend declarative event wiring beyond inline values; implement typed parent child-failure handlers.
-- [ ] Enforce borrowing, moves, and deterministic cleanup for event payloads and native job inputs and results.
+- [ ] Extend immutable component configuration to owned values; extend event payloads to general classes and native resources as their ownership is implemented; implement typed parent child-failure handlers.
+- [ ] Extend move/borrow enforcement and deterministic cleanup to native job inputs and results.
 - [ ] Native worker jobs, typed completion events, cancellation, and cleanup.
 - [ ] Per-application resource limits and runtime enforcement.
 - [ ] Compiler diagnostics for proven or credible resource-limit violations.

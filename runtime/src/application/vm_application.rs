@@ -1,9 +1,10 @@
 use crate::scheduler::{
-	Admission, AdmissionError, Delivery, EventResourceError, Handler, JobId, PayloadAccess,
-	Rejected, TimerExpiration, TimerId, TimerSpec,
+	Admission, AdmissionError, EventResourceError, Handler, JobId, PayloadAccess, Rejected,
+	TimerExpiration, TimerId, TimerSpec,
 };
 use crate::{
 	ExecutionError, ExecutionLimits, NativeContext, Program, ScalarType,
+	memory::{BORROW_OWNER, TEMP_OWNER},
 	vm::execute_component_words_with_context,
 };
 use alloc::{string::String, vec::Vec};
@@ -323,7 +324,7 @@ impl VmApplication {
 		}
 		self.runtime
 			.service_timers(now, RuntimeEvent::Timer, report);
-		let result = self.tree.dispatch_next(
+		let result = self.tree.dispatch_next_payload(
 			&mut self.runtime,
 			&mut VmLifecycle::new(program, self.limits, now),
 			|state,
@@ -336,11 +337,26 @@ impl VmApplication {
 			 handler,
 			 delivery,
 			 limits| {
-				let payload = match &delivery {
-					Delivery::Read(payload) => *payload,
-					Delivery::Mutable(payload) => &**payload,
-					Delivery::Move(payload) => payload,
+				let borrowed = handler.access != PayloadAccess::Move;
+				let mut consumed;
+				let payload = if borrowed {
+					delivery.as_mut().expect("pending payload")
+				} else {
+					consumed = delivery.take();
+					consumed.as_mut().expect("pending payload")
 				};
+				let error = |message| ExecutionError {
+					function_index: handler.function,
+					offset: 0,
+					message,
+				};
+				if let RuntimeEvent::Owned(owned) = payload {
+					let owner = if borrowed { BORROW_OWNER } else { TEMP_OWNER };
+					owned
+						.attach(objects, owner)
+						.map_err(|failure| error(failure.message()))?;
+				}
+
 				let component = program
 					.function(handler.function)
 					.and_then(|function| function.component())
@@ -368,6 +384,14 @@ impl VmApplication {
 					RuntimeEvent::Inline(words) | RuntimeEvent::NativeJob(Ok(words)) => {
 						(context, words)
 					},
+					RuntimeEvent::Owned(owned) => {
+						let context = if borrowed {
+							context.for_borrowed_payload(owned, handler.access)
+						} else {
+							context
+						};
+						(context, owned.words())
+					},
 					RuntimeEvent::NativeJob(Err(message)) => {
 						return Err(ExecutionError {
 							function_index: handler.function,
@@ -376,7 +400,7 @@ impl VmApplication {
 						});
 					},
 				};
-				execute_component_words_with_context(
+				let result = execute_component_words_with_context(
 					program,
 					component,
 					handler.function,
@@ -384,7 +408,14 @@ impl VmApplication {
 					arguments,
 					limits,
 					Some(context),
-				)?;
+				);
+				result?;
+				if borrowed && let RuntimeEvent::Owned(owned) = payload {
+					owned
+						.detach(objects, BORROW_OWNER)
+						.map_err(|failure| error(failure.message()))?;
+				}
+
 				Ok(())
 			},
 		);

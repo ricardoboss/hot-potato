@@ -192,6 +192,33 @@ public sealed class RuntimeCapabilitiesTests
 	}
 
 	[Test]
+	public void RequiresOwnedEventCapabilityAfterOwnedEnumSupport()
+	{
+		using var stream = new MemoryStream();
+		using var writer = new BinaryWriter(stream);
+		writer.Write("HPBC"u8);
+		writer.Write((ushort)1);
+		writer.Write((ushort)0);
+		writer.Write((ushort)1);
+		writer.Write((ushort)1);
+		writer.Write("C"u8);
+		writer.Write(new byte[32]);
+		writer.Write((ushort)0);
+		writer.Write((ushort)0);
+		writer.Write("EVN3"u8);
+		writer.Write((ushort)1);
+		writer.Write((byte)0);
+		writer.Write((ushort)1);
+		writer.Write((byte)15);
+		var image = stream.ToArray();
+		var older = RuntimeCapabilities.Decode([.. Payload("older", [1], 1, 32768), 10, 6, 0, 1, 2, 3, 4, 5, 6]);
+		Assert.That(() => older.ValidateImage(image),
+			Throws.TypeOf<IOException>().With.Message.Contains("owned event payloads"));
+		var newer = RuntimeCapabilities.Decode([.. Payload("newer", [1], 1, 32768), 10, 7, 0, 1, 2, 3, 4, 5, 6, 7]);
+		Assert.DoesNotThrow(() => newer.ValidateImage(image));
+	}
+
+	[Test]
 	public void RejectsAbsentOrIncompatibleNativeSignatureBeforeTransfer()
 	{
 		var name = Encoding.UTF8.GetBytes("Core.Bits.LeadingZeroCount");

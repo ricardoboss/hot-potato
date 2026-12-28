@@ -290,6 +290,19 @@ impl<T, J> Scheduler<T, J> {
 		&mut self,
 		handle: impl FnOnce(&mut Self, Handler, Delivery<'_, T>) -> R,
 	) -> Option<R> {
+		self.dispatch_next_payload(|scheduler, handler, payload| {
+			handle(
+				scheduler,
+				handler,
+				Delivery::from_payload(payload, handler.access),
+			)
+		})
+	}
+
+	pub(crate) fn dispatch_next_payload<R>(
+		&mut self,
+		handle: impl FnOnce(&mut Self, Handler, &mut Option<T>) -> R,
+	) -> Option<R> {
 		if self.dispatching {
 			return None;
 		}
@@ -297,7 +310,7 @@ impl<T, J> Scheduler<T, J> {
 		let (event_index, handler_index) = self.next_handler()?;
 		let event = &mut self.events[event_index];
 		let id = event.id;
-		let mut payload = event.payload.take().expect("pending event payload");
+		let mut payload = event.payload.take();
 		event.started = true;
 		let handler = event.handlers.remove(handler_index);
 		self.pending -= 1;
@@ -307,20 +320,11 @@ impl<T, J> Scheduler<T, J> {
 		}
 
 		self.dispatching = true;
-		let result = match handler.access {
-			PayloadAccess::Read => handle(self, handler, Delivery::Read(&payload)),
-			PayloadAccess::Mutable => handle(self, handler, Delivery::Mutable(&mut payload)),
-			PayloadAccess::Move => {
-				let result = handle(self, handler, Delivery::Move(payload));
-				self.dispatching = false;
-
-				return Some(result);
-			},
-		};
+		let result = handle(self, handler, &mut payload);
 		self.dispatching = false;
 
 		if let Some(event) = self.events.iter_mut().find(|event| event.id == id) {
-			event.payload = Some(payload);
+			event.payload = payload;
 		}
 
 		Some(result)

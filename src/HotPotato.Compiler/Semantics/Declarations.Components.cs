@@ -196,9 +196,9 @@ internal sealed partial class Declarations
 			if (!TryValueType(typeNode, member, out var type, component.Scope))
 				continue;
 
-			if (type.IsOwned || type.Layout.Any(word => !word.IsInteger() && word != PrimitiveType.Bool))
+			if (!SupportsEventPayload(type))
 			{
-				Unsupported(member, "Events containing owned or native resource values");
+				Unsupported(member, "Events containing native resources or nested component descriptions");
 
 				continue;
 			}
@@ -207,6 +207,12 @@ internal sealed partial class Declarations
 				new(member.Value!, component.Events.Count, type, attributes.Count != 0, member));
 		}
 	}
+
+	private static bool SupportsEventPayload(ValueTypeSymbol type) =>
+		type.Layout.All(word => word.IsInteger() || word == PrimitiveType.Bool || word.IsOwnedHandleSlot()) &&
+		(type.ListElement?.Layout.All(word => word.IsInteger() || word == PrimitiveType.Bool) != false) &&
+		(type.Structure?.Fields.Values.All(field => SupportsEventPayload(field.Type)) != false) &&
+		(type.Enumeration?.Cases.Values.All(member => member.Payload.All(SupportsEventPayload)) != false);
 
 	private void CollectComponentInstance(TypeDefinition description,
 		TypeDefinition state,

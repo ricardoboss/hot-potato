@@ -290,11 +290,16 @@ impl<'a> Function<'a> {
 				{
 					return Err("invalid component description");
 				},
-				Instruction::EmitEvent(event)
-					if self
+				Instruction::EmitEvent(event) | Instruction::EmitOwnedEvent(event)
+					if !self
 						.component
 						.and_then(|component| program.event_layout(component, event))
-						.is_none() =>
+						.is_some_and(|(_, layout)| {
+							let owned = layout.iter().any(|&ty| {
+								ScalarType::try_from(ty).is_ok_and(ScalarType::is_owned_handle_slot)
+							});
+							owned == matches!(instruction, Instruction::EmitOwnedEvent(_))
+						}) =>
 				{
 					return Err("invalid event emission");
 				},
@@ -302,10 +307,14 @@ impl<'a> Function<'a> {
 					component,
 					event,
 					handler,
+					access,
 				} if !program
 					.event_layout(component, event)
 					.is_some_and(|(_, layout)| {
-						program.function(handler).is_some_and(|target| {
+						(access == crate::scheduler::PayloadAccess::Read
+							|| layout.iter().any(|&ty| {
+								ScalarType::try_from(ty).is_ok_and(ScalarType::is_owned_handle_slot)
+							})) && program.function(handler).is_some_and(|target| {
 							self.component.is_some()
 								&& self.component == target.component()
 								&& target.is_nonblocking()

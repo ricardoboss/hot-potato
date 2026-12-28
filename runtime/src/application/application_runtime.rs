@@ -165,6 +165,35 @@ impl<T, J> ApplicationRuntime<T, J> {
 			ExecutionLimits,
 		) -> Result<R, ExecutionError>,
 	) -> Result<Option<R>, ExecutionError> {
+		self.dispatch_next_payload(
+			|scheduler, timers, objects, rebuilds, events, handler, payload, limits| {
+				execute(
+					scheduler,
+					timers,
+					objects,
+					rebuilds,
+					events,
+					handler,
+					Delivery::from_payload(payload, handler.access),
+					limits,
+				)
+			},
+		)
+	}
+
+	pub(crate) fn dispatch_next_payload<R>(
+		&mut self,
+		execute: impl FnOnce(
+			&mut Scheduler<T, J>,
+			&mut TimerQueue,
+			&mut ObjectStore,
+			&mut RebuildRequests,
+			&mut InlineEventRegistry,
+			Handler,
+			&mut Option<T>,
+			ExecutionLimits,
+		) -> Result<R, ExecutionError>,
+	) -> Result<Option<R>, ExecutionError> {
 		if self.state != ApplicationState::Running {
 			return Ok(None);
 		}
@@ -176,7 +205,7 @@ impl<T, J> ApplicationRuntime<T, J> {
 		let limits = self.execution;
 		let result = self
 			.scheduler
-			.dispatch_next(|scheduler, handler, delivery| {
+			.dispatch_next_payload(|scheduler, handler, delivery| {
 				execute(
 					scheduler, timers, objects, rebuilds, events, handler, delivery, limits,
 				)

@@ -102,6 +102,17 @@ hotpotato invoke Application.Latest
 
 Enabling the alarm switches the connected handler. `Sensor.Count` continues increasing without resetting; `Application.Latest` now adds 1000 to each reading. `[Coalescing]` on the child event allows entirely pending readings to be replaced by the latest value.
 
+For owned payloads, upload `examples/device/OwnedEvents.hp`. Its timer emits a moved list. A mutable borrower appends a marker, a read-only borrower observes both entries, and a consuming handler receives the list last even though it has rank 0.
+
+```powershell
+hotpotato upload examples/device/OwnedEvents.hp
+hotpotato invoke Application.Latest
+hotpotato invoke Application.Length
+hotpotato invoke Application.Sum
+```
+
+The observed length is 2 and the sum is the sensor reading plus 1000.
+
 The multi-file project at `examples/projects/event-monitor` also includes a separately timed heartbeat. Run `hotpotato watch .` in its project directory, then invoke:
 
 ```powershell
