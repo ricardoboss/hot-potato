@@ -1,7 +1,8 @@
 use alloc::{collections::TryReserveError, vec::Vec};
 
 use super::{
-	Admission, AdmissionError, Rejected, Scheduler, TimerId, TimerSpec, TimerTick, timer::Timer,
+	Admission, AdmissionError, Rejected, Scheduler, TimerExpiration, TimerId, TimerSpec, TimerTick,
+	timer::Timer,
 };
 
 /// Runtime-owned monotonic deadlines; accepted one-shots reserve all subscribers.
@@ -49,14 +50,27 @@ impl TimerQueue {
 		self.timers.iter().map(|timer| timer.spec.deadline).min()
 	}
 
-	/// Dispatch one expiration to the scheduler. A periodic deadline advances from
-	/// the previous deadline, not callback completion.
+	/// Drain due timers at a scheduling boundary without dispatching callbacks
+	/// between admissions. Once capacity is exhausted, each overdue periodic
+	/// timer reports its remaining missed ticks in one result.
+	pub fn service_due<T>(
+		&mut self,
+		scheduler: &mut Scheduler<T>,
+		now: u64,
+		mut payload: impl FnMut(TimerTick) -> T,
+		mut report: impl FnMut(TimerExpiration<T>),
+	) {
+		while let Some(expiration) = self.pop_due(scheduler, now, &mut payload) {
+			report(expiration);
+		}
+	}
+
 	pub fn pop_due<T>(
 		&mut self,
 		scheduler: &mut Scheduler<T>,
 		now: u64,
 		payload: impl FnOnce(TimerTick) -> T,
-	) -> Option<(TimerTick, Result<Admission, Rejected<T>>)> {
+	) -> Option<TimerExpiration<T>> {
 		let index = self
 			.timers
 			.iter()
@@ -65,16 +79,20 @@ impl TimerQueue {
 			.min_by_key(|(_, timer)| timer.spec.deadline)?
 			.0;
 		let timer = &mut self.timers[index];
+		let first = timer.spec.deadline;
+		let latest = timer.spec.period.map_or(first, |period| {
+			first + ((now - first) / period.get()) * period.get()
+		});
 		let tick = TimerTick {
 			id: timer.id,
 			owner: timer.spec.source.component,
-			deadline: timer.spec.deadline,
+			deadline: if timer.spec.coalescing { latest } else { first },
 		};
 		let payload = payload(tick);
-		let result = if let Some(period) = timer.spec.period {
-			let next = timer.spec.deadline.checked_add(period.get());
+		let mut missed = 0;
+		let admission = if let Some(period) = timer.spec.period {
 			let mut handlers = Vec::new();
-			let result = if handlers
+			let admission = if handlers
 				.try_reserve_exact(timer.spec.handlers.len())
 				.is_err()
 			{
@@ -86,18 +104,33 @@ impl TimerQueue {
 				handlers.extend_from_slice(&timer.spec.handlers);
 				scheduler.emit(timer.spec.source, payload, handlers, timer.spec.coalescing)
 			};
-			if let Some(next) = next {
+			if admission.is_err() {
+				missed = ((latest - first) / period.get()).saturating_add(1);
+			}
+			let consumed = if admission.is_err()
+				|| timer.spec.coalescing
+				|| matches!(admission, Ok(Admission::NoSubscribers))
+			{
+				latest
+			} else {
+				first
+			};
+			if let Some(next) = consumed.checked_add(period.get()) {
 				timer.spec.deadline = next;
 			} else {
 				self.timers.remove(index);
 			}
-			result
+			admission
 		} else {
 			self.timers.remove(index);
 			scheduler.complete_timer(tick.id, payload)
 		};
 
-		Some((tick, result))
+		Some(TimerExpiration {
+			tick,
+			admission,
+			missed,
+		})
 	}
 
 	pub fn cancel<T>(&mut self, scheduler: &mut Scheduler<T>, id: TimerId) -> bool {

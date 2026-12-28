@@ -33,7 +33,9 @@ fn periodic_deadlines_do_not_drift_after_late_dispatch() {
 	assert!(timers.pop_due(&mut queue, 99, |_| ()).is_none());
 
 	for deadline in [100, 200, 300] {
-		let (tick, admission) = timers.pop_due(&mut queue, 350, |_| ()).unwrap();
+		let expiration = timers.pop_due(&mut queue, 350, |_| ()).unwrap();
+		let tick = expiration.tick;
+		let admission = expiration.admission;
 		assert_eq!((tick.id, tick.deadline), (periodic, deadline));
 		assert_eq!(admission, Ok(Admission::Queued));
 	}
@@ -46,7 +48,10 @@ fn one_shot_can_rearm_for_a_delay_after_work() {
 	let mut timers = TimerQueue::new(1).unwrap();
 	let mut queue = Scheduler::new(1, 0).unwrap();
 	let first = timers.schedule(&mut queue, spec(1, 100, None)).unwrap();
-	assert_eq!(timers.pop_due(&mut queue, 120, |_| ()).unwrap().0.id, first);
+	assert_eq!(
+		timers.pop_due(&mut queue, 120, |_| ()).unwrap().tick.id,
+		first
+	);
 	assert!(timers.next_deadline().is_none());
 	queue.dispatch_next(|_, _, _| ()).unwrap();
 
@@ -56,7 +61,7 @@ fn one_shot_can_rearm_for_a_delay_after_work() {
 	assert_ne!(first, after_job);
 	assert!(timers.pop_due(&mut queue, 349, |_| ()).is_none());
 	assert_eq!(
-		timers.pop_due(&mut queue, 350, |_| ()).unwrap().0.id,
+		timers.pop_due(&mut queue, 350, |_| ()).unwrap().tick.id,
 		after_job
 	);
 }
@@ -73,10 +78,13 @@ fn capacity_deadline_order_and_component_cancellation() {
 		Err(AdmissionError::TimerQueueFull)
 	);
 	assert_eq!(
-		timers.pop_due(&mut queue, 100, |_| ()).unwrap().0.id,
+		timers.pop_due(&mut queue, 100, |_| ()).unwrap().tick.id,
 		earlier
 	);
-	assert_eq!(timers.pop_due(&mut queue, 100, |_| ()).unwrap().0.id, first);
+	assert_eq!(
+		timers.pop_due(&mut queue, 100, |_| ()).unwrap().tick.id,
+		first
+	);
 	timers.invalidate_component(&mut queue, 2);
 	assert!(!timers.cancel(&mut queue, second));
 	assert!(timers.next_deadline().is_none());
@@ -106,7 +114,8 @@ fn one_shot_reserves_every_handler_before_arming() {
 		timers.schedule(&mut queue, spec(4, 200, None)),
 		Err(AdmissionError::QueueFull)
 	);
-	let (tick, result) = timers.pop_due(&mut queue, 100, |_| 42).unwrap();
+	let expiration = timers.pop_due(&mut queue, 100, |_| 42).unwrap();
+	let (tick, result) = (expiration.tick, expiration.admission);
 	assert_eq!(tick.id, timer);
 	assert_eq!(result, Ok(Admission::Queued));
 	assert_eq!(queue.pending(), 3);
@@ -122,7 +131,7 @@ fn canceled_one_shots_release_reservations_and_periodic_ticks_report_overflow() 
 		.schedule(&mut queue, spec(2, 50, NonZeroU64::new(50)))
 		.unwrap();
 	assert_eq!(
-		timers.pop_due(&mut queue, 50, |_| 42).unwrap().1,
+		timers.pop_due(&mut queue, 50, |_| 42).unwrap().admission,
 		Err(Rejected {
 			reason: AdmissionError::QueueFull,
 			payload: 42,
@@ -131,7 +140,91 @@ fn canceled_one_shots_release_reservations_and_periodic_ticks_report_overflow() 
 	assert!(timers.cancel(&mut queue, one));
 	assert_eq!(queue.available(), 1);
 	assert_eq!(
-		timers.pop_due(&mut queue, 100, |_| 43).unwrap().1,
+		timers.pop_due(&mut queue, 100, |_| 43).unwrap().admission,
 		Ok(Admission::Queued)
 	);
+}
+
+#[test]
+fn overdue_periodic_timer_admits_only_available_slots_and_reports_remaining_ticks_once() {
+	let mut timers = TimerQueue::new(1).unwrap();
+	let mut queue = Scheduler::new(3, 0).unwrap();
+	timers
+		.schedule(&mut queue, spec(1, 10, NonZeroU64::new(10)))
+		.unwrap();
+	let mut results = Vec::new();
+	timers.service_due(
+		&mut queue,
+		60_000,
+		|tick| tick.deadline,
+		|expiration| results.push(expiration),
+	);
+	assert_eq!(results.len(), 4);
+	assert_eq!(
+		results[..3]
+			.iter()
+			.map(|expiration| expiration.tick.deadline)
+			.collect::<Vec<_>>(),
+		vec![10, 20, 30]
+	);
+	assert!(
+		results[..3]
+			.iter()
+			.all(|expiration| expiration.admission == Ok(Admission::Queued)
+				&& expiration.missed == 0)
+	);
+	assert_eq!(
+		results[3].admission,
+		Err(Rejected {
+			reason: AdmissionError::QueueFull,
+			payload: 40
+		})
+	);
+	assert_eq!(results[3].missed, 5_997);
+	assert_eq!(timers.next_deadline(), Some(60_010));
+	assert_eq!(queue.pending(), 3);
+}
+
+#[test]
+fn overdue_coalescing_periodic_timer_retains_latest_tick_without_overflow() {
+	use hotpotato_vm::scheduler::Delivery;
+	let mut timers = TimerQueue::new(1).unwrap();
+	let mut queue = Scheduler::new(1, 0).unwrap();
+	let mut periodic = spec(1, 10, NonZeroU64::new(10));
+	periodic.coalescing = true;
+	timers.schedule(&mut queue, periodic).unwrap();
+	assert_eq!(
+		timers
+			.pop_due(&mut queue, 10, |tick| tick.deadline)
+			.unwrap()
+			.admission,
+		Ok(Admission::Queued)
+	);
+	let expiration = timers
+		.pop_due(&mut queue, 60_005, |tick| tick.deadline)
+		.unwrap();
+	assert_eq!(expiration.tick.deadline, 60_000);
+	assert_eq!(expiration.admission, Ok(Admission::Coalesced));
+	assert_eq!(expiration.missed, 0);
+	assert_eq!(timers.next_deadline(), Some(60_010));
+	assert_eq!(
+		queue.dispatch_next(|_, _, delivery| match delivery {
+			Delivery::Read(payload) => *payload,
+			_ => unreachable!(),
+		}),
+		Some(60_000)
+	);
+}
+
+#[test]
+fn overdue_timer_with_no_subscribers_advances_without_repeated_work() {
+	let mut timers = TimerQueue::new(1).unwrap();
+	let mut queue = Scheduler::new(0, 0).unwrap();
+	let mut periodic = spec(1, 10, NonZeroU64::new(10));
+	periodic.handlers.clear();
+	timers.schedule(&mut queue, periodic).unwrap();
+	let expiration = timers.pop_due(&mut queue, 60_000, |_| ()).unwrap();
+	assert_eq!(expiration.admission, Ok(Admission::NoSubscribers));
+	assert_eq!(expiration.missed, 0);
+	assert!(timers.pop_due(&mut queue, 60_000, |_| ()).is_none());
 }

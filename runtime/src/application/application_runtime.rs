@@ -2,7 +2,7 @@ use alloc::collections::TryReserveError;
 
 use crate::{
 	ExecutionError, ExecutionLimits,
-	scheduler::{Delivery, Handler, Scheduler, TimerQueue},
+	scheduler::{Delivery, Handler, Scheduler, TimerExpiration, TimerQueue, TimerTick},
 };
 
 use super::{ApplicationLimits, ApplicationState};
@@ -51,6 +51,18 @@ impl<T> ApplicationRuntime<T> {
 	pub fn invalidate_component(&mut self, component: u64) {
 		self.timers
 			.invalidate_component(&mut self.scheduler, component);
+	}
+
+	pub fn service_timers(
+		&mut self,
+		now: u64,
+		payload: impl FnMut(TimerTick) -> T,
+		report: impl FnMut(TimerExpiration<T>),
+	) {
+		if self.state == ApplicationState::Running {
+			self.timers
+				.service_due(&mut self.scheduler, now, payload, report);
+		}
 	}
 
 	pub fn dispatch_next<R>(
