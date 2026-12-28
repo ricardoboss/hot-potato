@@ -1,4 +1,4 @@
-use alloc::{collections::TryReserveError, vec::Vec};
+use alloc::{borrow::Cow, collections::TryReserveError, vec::Vec};
 
 use super::{
 	Admission, AdmissionError, Delivery, EventKey, Handler, JobId, PayloadAccess, Rejected,
@@ -88,13 +88,14 @@ impl<T, J> Scheduler<T, J> {
 		self.capacity - self.pending - self.reserved
 	}
 
-	pub fn emit(
+	pub fn emit<'a>(
 		&mut self,
 		source: EventKey,
 		payload: T,
-		handlers: Vec<Handler>,
+		handlers: impl Into<Cow<'a, [Handler]>>,
 		coalescing: bool,
 	) -> Result<Admission, Rejected<T>> {
+		let handlers = handlers.into();
 		if let Err(reason) = Self::validate_handlers(&handlers) {
 			return Err(Rejected { reason, payload });
 		}
@@ -108,7 +109,7 @@ impl<T, J> Scheduler<T, J> {
 				event.coalescing
 					&& !event.started
 					&& event.source == source
-					&& event.handlers == handlers
+					&& event.handlers == handlers.as_ref()
 			}) {
 			event.payload = Some(payload);
 
@@ -122,6 +123,21 @@ impl<T, J> Scheduler<T, J> {
 			});
 		}
 
+		let handlers = match handlers {
+			Cow::Owned(handlers) => handlers,
+			Cow::Borrowed(subscriptions) => {
+				let mut handlers = Vec::new();
+				if handlers.try_reserve_exact(subscriptions.len()).is_err() {
+					return Err(Rejected {
+						reason: AdmissionError::OutOfMemory,
+						payload,
+					});
+				}
+
+				handlers.extend_from_slice(subscriptions);
+				handlers
+			},
+		};
 		Ok(self.enqueue(source, payload, handlers, coalescing))
 	}
 

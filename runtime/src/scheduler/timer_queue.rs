@@ -1,8 +1,8 @@
 use alloc::{collections::TryReserveError, vec::Vec};
 
 use super::{
-	Admission, AdmissionError, Handler, Rejected, Scheduler, TimerError, TimerExpiration, TimerId,
-	TimerSpec, TimerTick, timer::Timer, timer_resource::TimerResource,
+	Admission, AdmissionError, Handler, Scheduler, TimerError, TimerExpiration, TimerId, TimerSpec,
+	TimerTick, timer::Timer, timer_resource::TimerResource,
 };
 
 /// Runtime-owned monotonic deadlines; accepted one-shots reserve all subscribers.
@@ -271,19 +271,12 @@ impl TimerQueue {
 		let payload = payload(tick);
 		let mut missed = 0;
 		let admission = if let Some(period) = timer.spec.period {
-			let mut handlers = Vec::new();
-			let admission = if handlers
-				.try_reserve_exact(timer.spec.handlers.len())
-				.is_err()
-			{
-				Err(Rejected {
-					reason: AdmissionError::OutOfMemory,
-					payload,
-				})
-			} else {
-				handlers.extend_from_slice(&timer.spec.handlers);
-				scheduler.emit(timer.spec.source, payload, handlers, timer.spec.coalescing)
-			};
+			let admission = scheduler.emit(
+				timer.spec.source,
+				payload,
+				timer.spec.handlers.as_slice(),
+				timer.spec.coalescing,
+			);
 			if admission.is_err() {
 				missed = ((latest - first) / period.get()).saturating_add(1);
 			}

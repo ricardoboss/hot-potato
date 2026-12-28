@@ -150,7 +150,7 @@ fn coalesce_only_before_dispatch_and_retain_positions() {
 		handler(3, 11, 2, PayloadAccess::Read),
 	];
 	assert_eq!(
-		queue.emit(key, 1, readers.clone(), true),
+		queue.emit(key, 1, readers.as_slice(), true),
 		Ok(Admission::Queued)
 	);
 	queue
@@ -162,7 +162,7 @@ fn coalesce_only_before_dispatch_and_retain_positions() {
 		)
 		.unwrap();
 	assert_eq!(
-		queue.emit(key, 2, readers.clone(), true),
+		queue.emit(key, 2, readers.as_slice(), true),
 		Ok(Admission::Coalesced)
 	);
 	assert_eq!(queue.pending(), 3);
@@ -192,14 +192,14 @@ fn coalescing_reuses_slots_when_queue_is_full() {
 	let mut queue = Scheduler::new(1, 0).unwrap();
 	let key = source(1, 2);
 	let readers = vec![handler(2, 3, 0, PayloadAccess::Read)];
-	queue.emit(key, 1, readers.clone(), true).unwrap();
+	queue.emit(key, 1, readers.as_slice(), true).unwrap();
 	assert_eq!(queue.available(), 0);
 	assert_eq!(
-		queue.emit(key, 2, readers.clone(), true),
+		queue.emit(key, 2, readers.as_slice(), true),
 		Ok(Admission::Coalesced)
 	);
 	assert_eq!(
-		queue.emit(source(1, 3), 9, readers, true),
+		queue.emit(source(1, 3), 9, readers.as_slice(), true),
 		Err(Rejected {
 			reason: AdmissionError::QueueFull,
 			payload: 9,
