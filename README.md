@@ -78,6 +78,10 @@ On Unix, omit the `.exe` extension. The result is `55`. Use `cargo test --manife
 
 See the [runtime walkthrough](runtime) and the [bytecode format](docs/bytecode.md). The same library runs on the ESP32 using ESP-IDF resident firmware. Once installed, the `upload` and `invoke` commands deploy and execute bytecode over USB without reflashing. Differential bytecode uploads are implemented; native bindings and component-preserving reload remain implementation tasks.
 
+## Deployment benchmarks
+
+See [measurements and the benchmark command](benchmarks/README.md) for compile and transfer latency.
+
 ## Installable Windows bundle
 
 See [packaging](packaging/README.md) to build the versioned alpha ZIP containing the native CLI, portable VM, resident ESP32 firmware and installer.

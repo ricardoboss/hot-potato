@@ -23,3 +23,9 @@ A physical ESP32 run demonstrated 240 ms for compilation and upload of a 260-byt
 ## Next steps
 
 Debug transfers use a binary patch when it is smaller than the full image. The device reconstructs and validates the complete replacement before activation. Planned: offline target manifests, incremental compilation, flash persistence and component reload. Autonomous application crash and output notifications follow with the component lifecycle and event scheduler. Wi-Fi can reuse the logical protocol. The full wire contract is in `docs/deployment-protocol.md`.
+
+## Measured development latency
+
+On a classic ESP32 using alpha.14 over USB serial (115200 baud), a 32,705-byte application uploaded in 2.92 seconds. Changing one literal sent an 81-byte patch and took 81 ms. Changing a literal across 187 functions sent a 1,942-byte patch in 257 ms.
+
+The current maximum image size is 32 KiB. At the measured transfer rate, a full compile-and-upload would reach ten seconds near 109 KiB if the runtime supported images that large. That threshold is an extrapolation, not a measured device result. Measurements exclude the watch debounce and optional invocation.
