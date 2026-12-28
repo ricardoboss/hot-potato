@@ -13,17 +13,18 @@ internal sealed partial class Declarations
 		var usesInheritance = HasModifier(node, "abstract") ||
 		                      node.Children.Any(child => child.Kind == AstKind.BaseClass) ||
 		                      declaredMethods.Any(method =>
-			                      HasModifier(method, "abstract") || HasModifier(method, "override"));
-		var methods = usesInheritance ? BindClassMethods(node, scope) : declaredMethods;
+			                      HasModifier(method, "abstract") ||
+			                      HasModifier(method, "override") ||
+			                      HasModifier(method, "virtual"));
+		var contracts = usesInheritance ? BindClassMethods(node, scope) : null;
 
-		if (methods is null)
+		if (usesInheritance && contracts is null)
 			return;
 
 		if (HasModifier(node, "abstract"))
 		{
-			if (node.Children.Any(child => child.Kind is AstKind.Field or AstKind.Property or AstKind.Constructor) ||
-			    methods.Any(method => !HasModifier(method, "abstract")))
-				Unsupported(node, "Concrete members on abstract classes");
+			if (node.Children.Any(child => child.Kind is AstKind.Field or AstKind.Property or AstKind.Constructor))
+				Unsupported(node, "Concrete storage on abstract classes");
 
 			return;
 		}
@@ -104,7 +105,11 @@ internal sealed partial class Declarations
 				Unsupported(member, $"Component member '{member.Kind.DisplayName()}'");
 		}
 
-		foreach (var method in methods)
+		var methods = contracts is null
+			? declaredMethods.Select(method => (Method: method, Contract: (ClassMethodContract?)null))
+			: contracts.Select(contract => (Method: contract.Declaration, Contract: (ClassMethodContract?)contract));
+
+		foreach (var (method, contract) in methods)
 		{
 			if (method.Children.Any(child => child is { Kind: AstKind.Modifier, Value: "static", }))
 				continue;
@@ -116,7 +121,10 @@ internal sealed partial class Declarations
 				continue;
 			}
 
-			CollectFunction(method, scope, component);
+			CollectFunction(method,
+				contract is null ? scope : contract.DeclaringType.Scope,
+				component,
+				contract: contract);
 		}
 	}
 }

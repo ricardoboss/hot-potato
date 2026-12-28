@@ -143,8 +143,31 @@ internal sealed partial class FunctionLowerer(
 		return null;
 	}
 
-	private ComponentFieldSymbol? FindField(string? name) =>
-		name is not null && function.Component?.Fields.TryGetValue(name, out var field) == true ? field : null;
+	private ComponentFieldSymbol? FindField(string? name)
+	{
+		if (function.ClassContract is { DeclaringType.Name: var origin, } && origin != function.Component?.Name)
+			return null;
+
+		return name is not null && function.Component?.Fields.TryGetValue(name, out var field) == true ? field : null;
+	}
+
+	private FunctionSymbol? FindComponentMethod(string? name)
+	{
+		if (name is null || function.Component?.Methods.GetValueOrDefault(name) is not { } method)
+			return null;
+
+		if (function.ClassContract is { } source)
+		{
+			if (!source.VisibleMethods.Contains(name))
+				return null;
+
+			if (method.ClassContract is { } target && target.DeclaringType != source.DeclaringType &&
+			    !method.Declaration.Children.Any(child => child.Kind == AstKind.Visibility))
+				return null;
+		}
+
+		return method;
+	}
 
 	private void Declare(LocalBinding binding, AstNode node)
 	{
@@ -160,7 +183,8 @@ internal sealed partial class FunctionLowerer(
 		    PrimitiveTypes.TryParse(node.Value, out var primitive))
 			return primitive;
 
-		if (!declarations.TryValueType(node, node, out var type, function.Scope, allowDescription: true))
+		if (!declarations.TryValueType(node, node, out var type, function.Scope,
+			    allowDescription: true, substitutions: function.ClassContract?.ValueArguments))
 			throw new LoweringException();
 
 		return type;

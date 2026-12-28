@@ -40,6 +40,9 @@ public static partial class AstBuilder
 		if (Has(node, SyntaxTokenKind.KeywordOverride))
 			children.Insert(0, Make(node, AstKind.Modifier, "override"));
 
+		if (Has(node, SyntaxTokenKind.KeywordVirtual))
+			children.Insert(0, Make(node, AstKind.Modifier, "virtual"));
+
 		return Make(node, kind, name, children);
 	}
 

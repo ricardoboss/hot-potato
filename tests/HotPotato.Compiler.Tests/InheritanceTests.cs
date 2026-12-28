@@ -25,6 +25,50 @@ public sealed class InheritanceTests
 	}
 
 	[Test]
+	public void InheritsVirtualInitializerWithVoidAndApplicationErrorTypes()
+	{
+		var result = new CompilerService().Compile("""
+			abstract class Base<E> {
+			    [Initialize, NonBlocking]
+			    public virtual Result<void, E> Initialize() { return Ok(); }
+			}
+			enum ClockError { Unavailable }
+			[Stateless]
+			class Infallible : Base<void> {}
+			[Stateless]
+			class Fallible : Base<ClockError> {
+			    public override Result<void, ClockError> Initialize() { return Error(ClockError.Unavailable); }
+			}
+			""");
+		Assert.That(result.Diagnostics, Is.Empty, string.Join(Environment.NewLine, result.Diagnostics));
+		var infallible = result.Program!.Functions.Single(function => function.Name == "Infallible.Initialize");
+		var fallible = result.Program.Functions.Single(function => function.Name == "Fallible.Initialize");
+		Assert.That(infallible.Initializer!.Cases, Is.Empty);
+		Assert.That(fallible.Initializer!.Cases, Is.EqualTo(new[] { "Unavailable" }));
+	}
+
+	[Test]
+	public void InheritedMethodCallsConcreteOverride()
+	{
+		var result = new CompilerService().Compile("""
+			abstract class Base {
+			    public virtual i32 Read() { return 1; }
+			    [NonBlocking]
+			    public i32 Double() { return Read() * 2; }
+			}
+			[Stateless]
+			class Derived : Base {
+			    public override i32 Read() { return 21; }
+			}
+			""");
+		Assert.That(result.Diagnostics, Is.Empty, string.Join(Environment.NewLine, result.Diagnostics));
+		var caller = result.Program!.Functions.Single(function => function.Name == "Derived.Double");
+		Assert.That(caller.Blocks.SelectMany(block => block.Instructions)
+			.OfType<HotPotato.Compiler.Ir.IrInstruction.Call>()
+			.Single().Function, Is.EqualTo("Derived.Read"));
+	}
+
+	[Test]
 	public void InheritedPureContractRejectsStateMutation()
 	{
 		var result = new CompilerService().Compile("""
@@ -54,7 +98,8 @@ public sealed class InheritanceTests
 		"abstract class B { public abstract i32 Read(); } [Stateful] class A : B { public i32 Read() { return 1; } }",
 		"must explicitly override")]
 	[TestCase(
-		"abstract class B { public abstract i32 Read(); } [Stateful] class A : B { public override u32 Read() { return <u32>1; } }",
+		"abstract class B { public abstract i32 Read(); } " +
+		"[Stateful] class A : B { public override u32 Read() { return <u32>1; } }",
 		"does not match an overridable")]
 	[TestCase("[Stateful] class A { public override i32 Read() { return 1; } }", "has no inherited declaration")]
 	public void RejectsInvalidOverridesAndInheritance(string source, string message)

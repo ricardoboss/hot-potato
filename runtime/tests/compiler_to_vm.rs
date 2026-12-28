@@ -761,6 +761,28 @@ public ComponentDescription Start() {
 		deployment.handle(INVOKE, b"Root.Tick".to_vec()).unwrap(),
 		b"11"
 	);
+
+	let inherited = r#"
+import Core.Components;
+abstract class Base<E> {
+    [Initialize, NonBlocking]
+    public virtual Result<void, E> Initialize() { return Ok(); }
+    public virtual u32 Value() { return 1; }
+    [NonBlocking]
+    public u32 Double() { return Value() * 2; }
+}
+[Stateless]
+class Root : Base<void> {
+    public override u32 Value() { return 21; }
+}
+[EntryPoint, NonBlocking]
+public ComponentDescription Start() { return new Component<Root>(); }
+"#;
+	upload(&mut deployment, inherited).unwrap();
+	assert_eq!(
+		deployment.handle(INVOKE, b"Root.Double".to_vec()).unwrap(),
+		b"42"
+	);
 }
 
 #[test]

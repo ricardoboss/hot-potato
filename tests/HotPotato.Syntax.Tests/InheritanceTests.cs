@@ -47,6 +47,17 @@ public sealed class InheritanceTests
 		Assert.That(method.Children.Any(c => c.Kind == AstKind.Block), Is.True);
 	}
 
+	[Test]
+	public void PreservesVirtualMethodWithBody()
+	{
+		var result = new HotPotatoParserService().Parse("abstract class Base { public virtual void Run() {} }");
+		Assert.That(result.Succeeded, Is.True);
+		var method = AstBuilder.Build(result)!.Children.Single().Children
+			.Single(child => child.Kind == AstKind.Function);
+		Assert.That(method.Children.Any(child => child is { Kind: AstKind.Modifier, Value: "virtual", }), Is.True);
+		Assert.That(method.Children.Any(child => child.Kind == AstKind.Block), Is.True);
+	}
+
 	[TestCase("class Clock : First, Second {}")]
 	[TestCase("struct Clock : Base {}")]
 	[TestCase("abstract class Base { abstract void Run() {} }")]

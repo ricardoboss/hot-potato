@@ -19,7 +19,7 @@ Hot Potato is an experimental toolchain. The syntax baseline is broader than the
 | Attributed scalar-field component classes | Current executable model; SDK-derived descriptions and separate state classes are planned |
 | Inline structs and type-generic struct specialization | Executable: field initialization, access, value copying, parameters and returns |
 | Basic tagged enums, Result and try | Executable: typed payloads, payload-free success, propagation and flat exhaustive matching |
-| Abstract method contracts and explicit overrides | Generic base binding and inherited effect checks; concrete base storage and ordinary class instances are not implemented yet |
+| Abstract and virtual method contracts, explicit overrides | Generic base binding, inherited default implementations and inherited effect checks; concrete base storage and ordinary class instances are not implemented yet |
 | Ordinary classes, arrays, lists, optional value semantics | Grammar/design fixtures |
 | Generated native SDK declarations, symbolic scalar bindings | Implemented for portable scalar functions |
 | Generic functions, lambdas, device-specific native libraries and effect/borrow checking | Grammar/design fixtures; implementation incomplete |

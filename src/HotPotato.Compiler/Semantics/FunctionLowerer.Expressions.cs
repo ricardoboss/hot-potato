@@ -105,7 +105,7 @@ internal sealed partial class FunctionLowerer
 
 	private BoundValue LowerCallback(AstNode node)
 	{
-		var method = node.Value is { } name ? function.Component?.Methods.GetValueOrDefault(name) : null;
+		var method = FindComponentMethod(node.Value);
 		if (method is null ||
 		    !method.ReturnType.IsVoid ||
 		    method.Parameters is not [{ Type.Scalar: PrimitiveType.TimerTick, }] ||
@@ -346,7 +346,7 @@ internal sealed partial class FunctionLowerer
 		if (QualifiedName(node) is not { } name)
 			return null;
 
-		if (function.Component?.Methods.TryGetValue(name, out var method) == true)
+		if (FindComponentMethod(name) is { } method)
 			return method;
 
 		var candidates = declarations.FindFunctions(name, function.Scope);

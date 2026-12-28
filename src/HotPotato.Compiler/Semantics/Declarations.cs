@@ -84,11 +84,13 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 	private void CollectFunction(AstNode node,
 		SourceScope? scope,
 		ComponentSymbol? component = null,
-		bool trustedSdk = false)
+		bool trustedSdk = false,
+		ClassMethodContract? contract = null)
 	{
-		if (HasModifier(node, "abstract") || (component is null && HasModifier(node, "override")))
+		if (HasModifier(node, "abstract") ||
+		    (component is null && (HasModifier(node, "override") || HasModifier(node, "virtual"))))
 		{
-			Report(node, "HP2002", "Abstract and override methods must be declared in a class.");
+			Report(node, "HP2002", "Abstract, virtual and override methods must be declared in a class.");
 
 			return;
 		}
@@ -114,7 +116,8 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 			    node,
 			    out var returnType,
 			    scope,
-			    allowDescription: true))
+			    allowDescription: true,
+			    substitutions: contract?.ValueArguments))
 			return;
 
 		var parameters = new List<ParameterSymbol>();
@@ -137,7 +140,8 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 					return;
 				}
 
-				if (!TryValueType(parameter.Children[0], parameter, out var type, scope, allowDescription: true))
+				if (!TryValueType(parameter.Children[0], parameter, out var type, scope,
+					    allowDescription: true, substitutions: contract?.ValueArguments))
 					return;
 
 				if (type.IsVoid)
@@ -291,6 +295,7 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 				                  .SelectMany(child => child.Children)
 				                  .Any(attribute => attribute.Value == "RuntimeContext"),
 			EntryPoint = entryPoint,
+			ClassContract = contract,
 			Initializer = initialize,
 			InitializationError = initializationError,
 		};

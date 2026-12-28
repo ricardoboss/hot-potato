@@ -21,31 +21,22 @@ internal sealed partial class Declarations
 	private static bool HasModifier(AstNode node, string modifier) =>
 		node.Children.Any(child => child.Kind == AstKind.Modifier && child.Value == modifier);
 
-	private IReadOnlyList<AstNode>? BindClassMethods(AstNode node, SourceScope? scope)
+	private IReadOnlyList<ClassMethodContract>? BindClassMethods(AstNode node, SourceScope? scope)
 	{
 		var definition = classTypes[Key(node, scope)];
-		var placeholders = GenericClassParameters(definition)
-			.ToDictionary(
-				parameter => parameter,
-				parameter => $"!{parameter}",
-				StringComparer.Ordinal);
-		var contracts = BindClassContract(definition, placeholders, []);
+		var placeholders = GenericClassParameters(definition).ToDictionary(
+			parameter => parameter,
+			parameter => $"!{parameter}",
+			StringComparer.Ordinal);
+		var contracts = BindClassContract(definition, placeholders, new Dictionary<string, ValueTypeSymbol>(), []);
 
-		if (contracts is null)
-			return null;
-
-		return
-		[
-			.. contracts.Values.Where(method =>
-					node.Children.Any(child =>
-						child.Kind == AstKind.Function && child.Value == method.Declaration.Value))
-				.Select(method => method.Declaration)
-		];
+		return contracts is null ? null : [.. contracts.Values];
 	}
 
 	private Dictionary<string, ClassMethodContract>? BindClassContract(
 		TypeDefinition definition,
 		IReadOnlyDictionary<string, string> substitutions,
+		IReadOnlyDictionary<string, ValueTypeSymbol> valueArguments,
 		HashSet<string> path)
 	{
 		var node = definition.Declaration;
@@ -59,7 +50,6 @@ internal sealed partial class Declarations
 
 		Dictionary<string, ClassMethodContract> methods = new(StringComparer.Ordinal);
 		var baseClass = node.Children.FirstOrDefault(child => child.Kind == AstKind.BaseClass);
-
 		if (baseClass is not null)
 		{
 			var bases = FindClasses(baseClass.Value!, definition.Scope);
@@ -73,11 +63,9 @@ internal sealed partial class Declarations
 
 			if (!HasModifier(parent.Declaration, "abstract") ||
 			    parent.Declaration.Children.Any(child =>
-				    child.Kind is AstKind.Field or AstKind.Property or AstKind.Constructor) ||
-			    parent.Declaration.Children.Any(child =>
-				    child.Kind == AstKind.Function && !HasModifier(child, "abstract")))
+				    child.Kind is AstKind.Field or AstKind.Property or AstKind.Constructor))
 			{
-				Unsupported(baseClass, "Inheriting concrete class members");
+				Unsupported(baseClass, "Inheriting concrete class storage");
 
 				return null;
 			}
@@ -92,12 +80,29 @@ internal sealed partial class Declarations
 				return null;
 			}
 
-			var bound = parameters.Zip(arguments)
-				.ToDictionary(pair => pair.First,
-					pair => TypeIdentity(pair.Second, definition.Scope, substitutions),
-					StringComparer.Ordinal);
+			Dictionary<string, string> bound = new(StringComparer.Ordinal);
+			Dictionary<string, ValueTypeSymbol> boundValues = new(StringComparer.Ordinal);
+			foreach (var (parameter, argument) in parameters.Zip(arguments))
+			{
+				var identity = TypeIdentity(argument, definition.Scope, substitutions);
+				bound.Add(parameter, identity);
 
-			if (BindClassContract(parent, bound, path) is not { } inherited)
+				if (identity.Contains('!') ||
+				    (argument.Value is { } className && FindClasses(className, definition.Scope).Length != 0))
+					continue;
+
+				if (!TryValueType(argument,
+					    baseClass,
+					    out var value,
+					    definition.Scope,
+					    allowDescription: true,
+					    substitutions: valueArguments))
+					return null;
+
+				boundValues.Add(parameter, value);
+			}
+
+			if (BindClassContract(parent, bound, boundValues, path) is not { } inherited)
 				return null;
 
 			methods = inherited;
@@ -106,11 +111,9 @@ internal sealed partial class Declarations
 		var abstractClass = HasModifier(node, "abstract");
 		var valid = true;
 		HashSet<string> declared = new(StringComparer.Ordinal);
-
 		foreach (var method in node.Children.Where(child => child.Kind == AstKind.Function))
 		{
 			var name = method.Value!;
-
 			if (!declared.Add(name))
 			{
 				Unsupported(method, "Function overloads");
@@ -122,12 +125,21 @@ internal sealed partial class Declarations
 			var signature = MethodSignature(method, definition.Scope, substitutions);
 			var isAbstract = HasModifier(method, "abstract");
 			var isOverride = HasModifier(method, "override");
+			var isVirtual = HasModifier(method, "virtual");
 
 			if (isAbstract && (!abstractClass || HasModifier(method, "static") || Visibility(method) == "private"))
 			{
 				Report(method,
 					"HP2002",
 					"An abstract method must be a non-private instance method of an abstract class.");
+				valid = false;
+
+				continue;
+			}
+
+			if (isVirtual && (HasModifier(method, "static") || Visibility(method) == "private"))
+			{
+				Report(method, "HP2002", "A virtual method must be a non-private instance method.");
 				valid = false;
 
 				continue;
@@ -154,7 +166,13 @@ internal sealed partial class Declarations
 					continue;
 				}
 
-				methods[name] = new(InheritAttributes(method, previous.Declaration), signature, isAbstract, true);
+				methods[name] = new(
+					InheritAttributes(method, previous.Declaration),
+					signature,
+					isAbstract,
+					true,
+					definition,
+					valueArguments);
 			}
 			else
 			{
@@ -166,7 +184,8 @@ internal sealed partial class Declarations
 					continue;
 				}
 
-				methods.Add(name, new(method, signature, isAbstract, isAbstract));
+				methods.Add(name,
+					new(method, signature, isAbstract, isAbstract || isVirtual, definition, valueArguments));
 			}
 		}
 
@@ -176,6 +195,11 @@ internal sealed partial class Declarations
 				Report(node, "HP2002", $"Class '{node.Value}' must override '{method.Declaration.Value}'.");
 				valid = false;
 			}
+
+		var visibleMethods = methods.Keys.ToHashSet(StringComparer.Ordinal);
+		foreach (var name in declared)
+			if (methods.TryGetValue(name, out var method) && method.DeclaringType == definition)
+				methods[name] = method with { VisibleMethods = visibleMethods, };
 
 		_ = path.Remove(definition.Name);
 
