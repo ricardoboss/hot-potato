@@ -1,0 +1,152 @@
+using System.Security.Cryptography;
+using System.Text;
+using HotPotato.Compiler.Ir;
+using HotPotato.Syntax.Ast;
+
+namespace HotPotato.Compiler.Semantics;
+
+internal static class ComponentFingerprint
+{
+	public static byte[] Compute(ComponentSymbol component, IReadOnlyList<IrField> fields, IReadOnlyList<string> methods,
+		IReadOnlyList<IrFunction> functions, IReadOnlyDictionary<string, IrGlobal> globals, Declarations declarations)
+	{
+		var byName = functions.ToDictionary(function => function.Name, StringComparer.Ordinal);
+		var reachable = new HashSet<string>(StringComparer.Ordinal);
+		var pending = new Stack<string>(methods);
+		while (pending.TryPop(out var name))
+		{
+			if (!reachable.Add(name))
+				continue;
+
+			foreach (var call in byName[name].Blocks.SelectMany(block => block.Instructions).OfType<IrInstruction.Call>())
+				pending.Push(call.Function);
+		}
+
+		using var bytes = new MemoryStream();
+		using var writer = new BinaryWriter(bytes, Encoding.UTF8, leaveOpen: true);
+		writer.Write(component.Name);
+		WriteAttributes(writer, component.Declaration);
+		writer.Write(fields.Count);
+		foreach (var field in fields)
+		{
+			writer.Write(field.Name);
+			writer.Write((byte)field.Type);
+			writer.Write(field.InitialBits);
+		}
+
+		writer.Write(reachable.Count);
+		foreach (var name in reachable.Order(StringComparer.Ordinal))
+		{
+			var function = byName[name];
+			writer.Write(function.Name);
+			WriteAttributes(writer, declarations.Functions[name].Declaration);
+			writer.Write((byte)function.ReturnType);
+			writer.Write(function.Parameters.Count);
+			foreach (var parameter in function.Parameters)
+				writer.Write((byte)parameter.Type);
+			writer.Write(function.Slots.Count);
+			foreach (var slot in function.Slots)
+				writer.Write((byte)slot.Type);
+			writer.Write(function.Blocks.Count);
+			foreach (var block in function.Blocks)
+			{
+				writer.Write(block.Id);
+				writer.Write(block.Instructions.Count);
+				foreach (var instruction in block.Instructions)
+					WriteInstruction(writer, instruction, globals);
+				WriteTerminator(writer, block.Terminator);
+			}
+		}
+
+		writer.Flush();
+		return SHA256.HashData(bytes.GetBuffer().AsSpan(0, checked((int)bytes.Length)));
+	}
+
+	private static void WriteAttributes(BinaryWriter writer, AstNode declaration)
+	{
+		var attributes = declaration.Children.Where(child => child.Kind == AstKind.Attributes)
+			.SelectMany(child => child.Children).Select(child => child.Value!).Order(StringComparer.Ordinal).ToList();
+		writer.Write(attributes.Count);
+		foreach (var attribute in attributes)
+			writer.Write(attribute);
+	}
+
+	private static void WriteInstruction(BinaryWriter writer, IrInstruction instruction, IReadOnlyDictionary<string, IrGlobal> globals)
+	{
+		switch (instruction)
+		{
+			case IrInstruction.Constant constant:
+				writer.Write((byte)1);
+				writer.Write(constant.Target.Index);
+				writer.Write(constant.Bits);
+				break;
+			case IrInstruction.LoadGlobal global:
+				writer.Write((byte)2);
+				writer.Write(global.Target.Index);
+				writer.Write(global.Name);
+				writer.Write((byte)globals[global.Name].Type);
+				writer.Write(globals[global.Name].Bits);
+				break;
+			case IrInstruction.Copy copy:
+				writer.Write((byte)3);
+				writer.Write(copy.Target.Index);
+				writer.Write(copy.Source.Index);
+				break;
+			case IrInstruction.Convert convert:
+				writer.Write((byte)4);
+				writer.Write(convert.Target.Index);
+				writer.Write(convert.Source.Index);
+				break;
+			case IrInstruction.Binary binary:
+				writer.Write((byte)5);
+				writer.Write(binary.Target.Index);
+				writer.Write((byte)binary.Operator);
+				writer.Write(binary.Left.Index);
+				writer.Write(binary.Right.Index);
+				break;
+			case IrInstruction.Call call:
+				writer.Write((byte)6);
+				writer.Write(call.Target?.Index ?? -1);
+				writer.Write(call.Function);
+				writer.Write(call.Arguments.Count);
+				foreach (var argument in call.Arguments)
+					writer.Write(argument.Index);
+				break;
+			case IrInstruction.LoadField field:
+				writer.Write((byte)7);
+				writer.Write(field.Target.Index);
+				writer.Write(field.Field.Index);
+				break;
+			case IrInstruction.StoreField field:
+				writer.Write((byte)8);
+				writer.Write(field.Field.Index);
+				writer.Write(field.Source.Index);
+				break;
+			default:
+				throw new InvalidOperationException("Unknown IR instruction.");
+		}
+	}
+
+	private static void WriteTerminator(BinaryWriter writer, IrTerminator terminator)
+	{
+		switch (terminator)
+		{
+			case IrTerminator.Jump jump:
+				writer.Write((byte)1);
+				writer.Write(jump.Target);
+				break;
+			case IrTerminator.Branch branch:
+				writer.Write((byte)2);
+				writer.Write(branch.Condition.Index);
+				writer.Write(branch.TrueTarget);
+				writer.Write(branch.FalseTarget);
+				break;
+			case IrTerminator.Return result:
+				writer.Write((byte)3);
+				writer.Write(result.Value?.Index ?? -1);
+				break;
+			default:
+				throw new InvalidOperationException("Unknown IR terminator.");
+		}
+	}
+}

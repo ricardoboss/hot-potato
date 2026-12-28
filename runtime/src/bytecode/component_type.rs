@@ -4,6 +4,7 @@ use alloc::vec::Vec;
 #[derive(Debug)]
 pub struct ComponentType<'a> {
 	pub(super) name: &'a str,
+	pub(super) code_identity: &'a [u8; 32],
 	pub(super) fields: &'a [u8],
 	pub(super) initializers: &'a [u8],
 }
@@ -11,6 +12,10 @@ pub struct ComponentType<'a> {
 impl ComponentType<'_> {
 	pub fn name(&self) -> &str {
 		self.name
+	}
+
+	pub fn code_identity(&self) -> &[u8; 32] {
+		self.code_identity
 	}
 
 	pub fn field_count(&self) -> usize {

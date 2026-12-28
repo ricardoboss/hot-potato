@@ -43,6 +43,9 @@ public static class BytecodeEmitter
 			var name = Encoding.UTF8.GetBytes(component.Name);
 			output.Write(checked((ushort)name.Length));
 			output.Write(name);
+			if (component.CodeIdentity.Length != 32)
+				throw new InvalidOperationException("Invalid component code identity.");
+			output.Write(component.CodeIdentity);
 			output.Write(checked((ushort)component.Fields.Count));
 			foreach (var field in component.Fields)
 				output.Write((byte)field.Type);

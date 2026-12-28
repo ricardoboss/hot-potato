@@ -26,6 +26,7 @@ After the function table, a u16 component count is followed by component type en
 | Field | Encoding |
 | --- | --- |
 | Stable type name | u16 byte count, then UTF-8 bytes |
+| Code identity | 32-byte SHA-256 of typed component code, layout, and relevant dependencies |
 | Field count | u16 |
 | Field types | One u8 type ID per field |
 | Initial field values | One u64 canonical scalar per field |

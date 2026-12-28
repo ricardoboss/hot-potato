@@ -27,6 +27,12 @@ fn rejects_malformed_bytecode() {
 	corrupt = IMAGE;
 	corrupt[20..25].copy_from_slice(&[7, 1, 0, 0, 0]);
 	assert!(Program::load(&corrupt).is_err());
+
+	let mut duplicate = IMAGE[..31].to_vec();
+	duplicate[6] = 2;
+	duplicate.extend_from_slice(&IMAGE[8..31]);
+	duplicate.extend_from_slice(&[0, 0]);
+	assert!(Program::load(&duplicate).is_err());
 }
 
 #[test]
@@ -142,9 +148,9 @@ fn component_methods_use_independent_persistent_state_and_validate_ownership() {
 	image[16..20].copy_from_slice(&(code.len() as u32).to_le_bytes());
 	image.extend_from_slice(&code);
 	// One component named C, one u32 field, one method (function 0).
-	image.extend_from_slice(&[
-		1, 0, 1, 0, b'C', 1, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0,
-	]);
+	image.extend_from_slice(&[1, 0, 1, 0, b'C']);
+	image.extend_from_slice(&[7; 32]);
+	image.extend_from_slice(&[1, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0]);
 
 	let program = Program::load(&image).unwrap();
 	assert_eq!(program.components()[0].name(), "C");

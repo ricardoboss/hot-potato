@@ -67,12 +67,17 @@ public sealed class CompilerService
 		if (diagnostics.Count != 0)
 			return new(source, null, diagnostics);
 
-		var components = declarations.Components.Values.Select(component => new IrComponent(component.Name,
-			[.. component.Fields.Values.Select(field => field.Field with
+		var components = declarations.Components.Values.Select(component =>
+		{
+			var fields = component.Fields.Values.Select(field => field.Field with
 			{
 				InitialBits = field.Initializer is null ? 0 : evaluated[FieldInitializer(component, field)].Bits,
-			})],
-			[.. component.Methods.Values.Select(method => method.Name)])).ToList();
+			}).ToList();
+			var methods = component.Methods.Values.Select(method => method.Name).ToList();
+			var identity = ComponentFingerprint.Compute(component, fields, methods, functions, evaluated, declarations);
+
+			return new IrComponent(component.Name, fields, methods, identity);
+		}).ToList();
 		var globals = evaluated.Values.Where(global => declarations.Globals.ContainsKey(global.Name)).ToList();
 
 		return new(source, new(functions, globals) { Components = components, }, diagnostics);

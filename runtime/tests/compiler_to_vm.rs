@@ -176,4 +176,43 @@ class Counter {
 		hotpotato_vm::execute_component(&program, 0, tick, &mut b, &[], limits),
 		Ok(Some(12))
 	);
+
+	// Inserting an unrelated function changes image indices, not component identity.
+	let reordered_source = directory.0.join("Reordered.hp");
+	let original = fs::read_to_string(&source).unwrap();
+	fs::write(
+		&reordered_source,
+		format!("i32 Unrelated() {{ return 42; }}\n{original}"),
+	)
+	.unwrap();
+	let reordered_image = directory.0.join("Reordered.hpbc");
+	compile(repository, &reordered_source, &reordered_image);
+	let reordered_bytes = fs::read(reordered_image).unwrap();
+	let reordered = hotpotato_vm::Program::load(&reordered_bytes).unwrap();
+	assert_eq!(
+		program.components()[0].code_identity(),
+		reordered.components()[0].code_identity()
+	);
+	let new_tick = reordered.remap_component_method(&program, tick).unwrap();
+	assert_ne!(new_tick, tick);
+	assert_eq!(
+		hotpotato_vm::execute_component(&reordered, 0, new_tick, &mut a, &[], limits),
+		Ok(Some(16))
+	);
+
+	let changed_source = directory.0.join("Changed.hp");
+	fs::write(
+		&changed_source,
+		original.replace("count = count + step;", "count = count - step;"),
+	)
+	.unwrap();
+	let changed_image = directory.0.join("Changed.hpbc");
+	compile(repository, &changed_source, &changed_image);
+	let changed_bytes = fs::read(changed_image).unwrap();
+	let changed = hotpotato_vm::Program::load(&changed_bytes).unwrap();
+	assert_ne!(
+		program.components()[0].code_identity(),
+		changed.components()[0].code_identity()
+	);
+	assert_eq!(changed.remap_component_method(&program, tick), None);
 }

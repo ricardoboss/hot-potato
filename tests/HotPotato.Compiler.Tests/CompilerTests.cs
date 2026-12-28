@@ -80,4 +80,31 @@ public sealed class CompilerTests
 		var external = new CompilerService().Compile("[Stateful] class Test { i32 Read() { return 1; } } i32 Answer() { return Test.Read(); }");
 		Assert.That(external.Diagnostics.Single().Code, Is.EqualTo("HP2004"));
 	}
+
+	[Test]
+	public void ComponentFingerprintDependsOnRelevantCodeAndConstantsRatherThanSourceOffsets()
+	{
+		const string source = """
+			const i32 Step = 2;
+			i32 Twice(i32 value) { return value * 2; }
+			[Stateful]
+			class Clock {
+				i32 count;
+				i32 Tick() { count = Twice(count) + Step; return count; }
+			}
+			""";
+		byte[] Fingerprint(string text)
+		{
+			var result = new CompilerService().Compile(text);
+			Assert.That(result.Diagnostics, Is.Empty);
+
+			return result.Program!.Components.Single().CodeIdentity;
+		}
+
+		var original = Fingerprint(source);
+		Assert.That(Fingerprint("const i32 Unrelated = 123;\n" + source), Is.EqualTo(original));
+		Assert.That(Fingerprint("// comment\n" + source), Is.EqualTo(original));
+		Assert.That(Fingerprint(source.Replace("Step = 2", "Step = 3")), Is.Not.EqualTo(original));
+		Assert.That(Fingerprint(source.Replace("value * 2", "value * 3")), Is.Not.EqualTo(original));
+	}
 }
