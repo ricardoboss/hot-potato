@@ -105,7 +105,7 @@ public sealed partial class ProjectManifest
 		foreach (var exclude in settings.Exclude)
 			matcher.AddExclude(exclude);
 
-		var paths = matcher.GetResultsInFullPath(root).Where(path => Path.GetExtension(path) == ".hp").Order(StringComparer.Ordinal).ToArray();
+		var paths = matcher.GetResultsInFullPath(root).Where(path => Path.GetExtension(path) == ".hp").Order(StringComparer.Ordinal);
 		var sources = new List<ProjectSource>();
 		foreach (var path in paths)
 		{
@@ -114,7 +114,7 @@ public sealed partial class ProjectManifest
 			if (!segments.All(segment => Identifier().IsMatch(segment)))
 				throw new ProjectException($"{path}: source directory names must be valid namespace identifiers.");
 
-			var ns = string.Join('.', new[] { Namespace }.Concat(segments));
+			var ns = string.Join('.', (string[])[Namespace, .. segments]);
 			sources.Add(new(new SourceText(System.IO.File.ReadAllText(path), path), Name, ns, relative, dependencies));
 		}
 

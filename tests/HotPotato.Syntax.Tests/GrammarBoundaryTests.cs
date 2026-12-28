@@ -34,7 +34,7 @@ public sealed class GrammarBoundaryTests
 		var result = new HotPotatoParserService().Parse("u8 F() { return G<u8, 4>(<u8>1); }");
 		Assert.That(result.Succeeded, Is.True, string.Join(Environment.NewLine, result.Diagnostics));
 		var call = Descendants(AstBuilder.Build(result)!).Single(node => node.Kind == AstKind.Call);
-		Assert.That(call.Children.Single(node => node.Kind == AstKind.GenericArguments).Children.Select(node => node.Value), Is.EqualTo(["u8", "4",]));
+		Assert.That(call.Children.Single(node => node.Kind == AstKind.GenericArguments).Children.Select(node => node.Value), Is.EqualTo(["u8", "4"]));
 	}
 
 	[TestCase("' '")]

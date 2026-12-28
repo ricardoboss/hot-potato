@@ -15,7 +15,7 @@ public sealed class CompilerService
 	public CompilationResult Compile(IReadOnlyList<ProjectSource> sources)
 	{
 		var parser = new HotPotatoParserService();
-		return CompileCore(sources.Select(source => (parser.Parse(source.Source.Text, source.Source.Path), (ProjectSource?)source)).ToArray());
+		return CompileCore([.. sources.Select(source => (parser.Parse(source.Source.Text, source.Source.Path), (ProjectSource?)source))]);
 	}
 
 	private static CompilationResult CompileCore(IReadOnlyList<(ParseResult Parsed, ProjectSource? Project)> units)
@@ -39,7 +39,7 @@ public sealed class CompilerService
 		foreach (var global in declarations.Globals.Values)
 		{
 			var expression = global.Initializer;
-			var body = new AstNode(AstKind.Block, expression.Span, null, [new(AstKind.Return, expression.Span, null, [expression,]),]);
+			var body = new AstNode(AstKind.Block, expression.Span, null, [new(AstKind.Return, expression.Span, null, [expression])]);
 			var symbol = new FunctionSymbol($"$constant:{global.Name}", global.Type, [], global.Declaration, body, global.Scope);
 			if (new FunctionLowerer(symbol, declarations, diagnostics).Lower() is { } initializer)
 				initializers.Add(global.Name, initializer);

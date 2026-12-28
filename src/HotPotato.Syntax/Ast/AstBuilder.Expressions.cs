@@ -8,7 +8,7 @@ public static partial class AstBuilder
 	{
 		var rules = Rules(node).ToArray();
 
-		return Make(node, AstKind.Assignment, Text(rules[1]), [Lower(rules[0]), Lower(rules[2]),]);
+		return Make(node, AstKind.Assignment, Text(rules[1]), [Lower(rules[0]), Lower(rules[2])]);
 	}
 
 	private static AstNode Conditional(SyntaxNode node)
@@ -26,7 +26,7 @@ public static partial class AstBuilder
 		{
 			var op = Text(node.Children[index]);
 			var right = Lower(node.Children[index + 1]);
-			left = new AstNode(AstKind.Binary, Cover(node.Children[0].Span, node.Children[index + 1].Span), op, [left, right,]);
+			left = new AstNode(AstKind.Binary, Cover(node.Children[0].Span, node.Children[index + 1].Span), op, [left, right]);
 		}
 
 		return left;
@@ -38,7 +38,7 @@ public static partial class AstBuilder
 		if (rules.Length == 1 && rules[0].RuleKind == SyntaxRuleKind.PostfixExpression)
 			return Lower(rules[0]);
 		if (rules.Length == 2 && rules[0].RuleKind == SyntaxRuleKind.CastType)
-			return Make(node, AstKind.Cast, Text(rules[0]), [Lower(rules[1]),]);
+			return Make(node, AstKind.Cast, Text(rules[0]), [Lower(rules[1])]);
 
 		return Make(node, AstKind.Unary, string.Join(" ", Tokens(node).Select(token => token.Token!.Text)), rules.Select(Lower));
 	}

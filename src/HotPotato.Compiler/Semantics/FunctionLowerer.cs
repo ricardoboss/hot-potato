@@ -37,7 +37,7 @@ internal sealed partial class FunctionLowerer(FunctionSymbol function, Declarati
 
 			LeaveScope();
 
-			return new(function.Name, function.ReturnType, parameters, [.. slots,], [.. blocks.Select(block => block.Build()),], function.Declaration.Span);
+			return new(function.Name, function.ReturnType, parameters, [.. slots], [.. blocks.Select(block => block.Build())], function.Declaration.Span);
 		}
 		catch (LoweringException)
 		{

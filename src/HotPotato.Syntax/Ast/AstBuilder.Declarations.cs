@@ -15,7 +15,7 @@ public static partial class AstBuilder
 		return declaration with
 		{
 			Span = node.Span,
-			Children = [.. modifiers, .. declaration.Children,],
+			Children = [.. modifiers, .. declaration.Children],
 		};
 	}
 

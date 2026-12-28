@@ -11,7 +11,7 @@ public sealed class HotPotatoParserService
 		var diagnostics = new List<SyntaxDiagnostic>();
 		var (_, tokens) = Lex(source, diagnostics);
 
-		return new TokenizationResult(source, tokens, diagnostics.ToArray());
+		return new TokenizationResult(source, tokens, [.. diagnostics]);
 	}
 
 	public ParseResult Parse(string text, string? path = null)
@@ -29,7 +29,7 @@ public sealed class HotPotatoParserService
 		if (diagnostics.Count == 0)
 			GenericConstraintValidator.Validate(tree, diagnostics);
 
-		return new ParseResult(source, tree, tokens, diagnostics.ToArray());
+		return new ParseResult(source, tree, tokens, [.. diagnostics]);
 	}
 
 	private static (CommonTokenStream Stream, SyntaxToken[] Tokens) Lex(SourceText source, List<SyntaxDiagnostic> diagnostics)

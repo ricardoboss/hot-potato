@@ -29,7 +29,7 @@ internal sealed class ConstantEvaluator(IReadOnlyList<IrFunction> functions, IRe
 			}
 		}
 
-		return [.. values.Values,];
+		return [.. values.Values];
 	}
 
 	private IrGlobal GetGlobal(string name, SourceSpan span, int depth)
@@ -118,7 +118,7 @@ internal sealed class ConstantEvaluator(IReadOnlyList<IrFunction> functions, IRe
 					frame[binary.Target.Index] = IntegerValue.Encode(binary.Target.Type, IntegerValue.Calculate(binary.Operator, left, right));
 					break;
 				case IrInstruction.Call call:
-					var result = Execute(callable[call.Function], [.. call.Arguments.Select(argument => frame[argument.Index]),], depth + 1);
+					var result = Execute(callable[call.Function], [.. call.Arguments.Select(argument => frame[argument.Index])], depth + 1);
 					if (call.Target is { } target)
 						frame[target.Index] = result ?? throw new InvalidOperationException("Call has no result.");
 					break;

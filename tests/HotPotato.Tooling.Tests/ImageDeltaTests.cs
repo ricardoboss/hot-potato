@@ -34,7 +34,7 @@ public sealed class ImageDeltaTests
 				case 0:
 					var offset = reader.ReadUInt16();
 					var length = reader.ReadUInt16();
-					reconstructed.AddRange(previous.AsSpan(offset, length).ToArray());
+					reconstructed.AddRange(previous.AsSpan(offset, length));
 					break;
 				case 1:
 					reconstructed.AddRange(reader.ReadBytes(reader.ReadUInt16()));

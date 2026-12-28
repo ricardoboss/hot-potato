@@ -8,11 +8,11 @@ public sealed class SourceText
 	{
 		Text = text;
 		Path = path;
-		List<int> starts = [0,];
+		List<int> starts = [0];
 		for (var index = 0; index < text.Length; index++)
 			if (text[index] == '\n')
 				starts.Add(index + 1);
-		lineStarts = [.. starts,];
+		lineStarts = [.. starts];
 	}
 
 	public string Text { get; }

@@ -25,7 +25,7 @@ public sealed class ProjectResolver(string? cacheDirectory = null)
 		Visit(root, root.Name, null);
 		var current = new LockDocument
 		{
-			Git = used.Values.OrderBy(entry => entry.Repository, StringComparer.Ordinal).ThenBy(entry => entry.Reference, StringComparer.Ordinal).ToList(),
+			Git = [.. used.Values.OrderBy(entry => entry.Repository, StringComparer.Ordinal).ThenBy(entry => entry.Reference, StringComparer.Ordinal)],
 		};
 		if (overrides.Count != 0)
 		{

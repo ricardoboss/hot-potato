@@ -28,10 +28,10 @@ internal static class CompletionSources
 		var name = prefix[(separator + 1)..];
 		try
 		{
-			return Directory.EnumerateFileSystemEntries(directory.Length == 0 ? "." : directory)
+			return [.. Directory.EnumerateFileSystemEntries(directory.Length == 0 ? "." : directory)
 				.Where(path => Path.GetFileName(path).StartsWith(name, StringComparison.OrdinalIgnoreCase) && (Directory.Exists(path) || (extensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase) && (!Path.GetExtension(path).Equals(".toml", StringComparison.OrdinalIgnoreCase) || Path.GetFileName(path).Equals("hotpotato.toml", StringComparison.OrdinalIgnoreCase)))))
 				.Select(path => directory + Path.GetFileName(path) + (Directory.Exists(path) ? (separator < 0 ? Path.DirectorySeparatorChar : prefix[separator]) : ""))
-				.Order().ToArray();
+				.Order()];
 		}
 		catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
 		{

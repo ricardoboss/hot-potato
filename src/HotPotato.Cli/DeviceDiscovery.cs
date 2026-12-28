@@ -25,12 +25,12 @@ internal static class DeviceDiscovery
 
 		using var data = JsonDocument.Parse(output);
 
-		return data.RootElement.EnumerateArray().Select(item => new DeviceCandidate(
+		return [.. data.RootElement.EnumerateArray().Select(item => new DeviceCandidate(
 			item.GetProperty("port").GetString() ?? "",
 			item.GetProperty("vid").GetUInt16(),
 			item.GetProperty("pid").GetUInt16(),
 			$"{item.GetProperty("manufacturer").GetString()} {item.GetProperty("product").GetString()}".Trim(),
-			item.GetProperty("candidate").GetBoolean())).ToArray();
+			item.GetProperty("candidate").GetBoolean()))];
 	}
 
 	public static string SelectPort(string? port) =>

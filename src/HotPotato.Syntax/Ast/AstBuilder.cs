@@ -102,5 +102,5 @@ public static partial class AstBuilder
 	private static AstNode Children(SyntaxNode node, AstKind kind) => Make(node, kind, children: Rules(node).Select(Lower));
 
 	private static AstNode Make(SyntaxNode source, AstKind kind, string? value = null, IEnumerable<AstNode>? children = null) =>
-		new(kind, source.Span, value, children is null ? [] : [.. children,]);
+		new(kind, source.Span, value, children is null ? [] : [.. children]);
 }

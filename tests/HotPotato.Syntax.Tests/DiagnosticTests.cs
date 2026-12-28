@@ -10,7 +10,7 @@ public sealed class DiagnosticTests
 	{
 		var result = new HotPotatoParserService().Parse("public i32 First() {\n    return 1\n}\npublic i32 Second() {\n    return 2\n}");
 		Assert.That(result.Succeeded, Is.False);
-		Assert.That(result.Diagnostics.Select(d => (d.Span.Line, d.Span.Column)), Is.EqualTo([(3, 1), (6, 1),]));
+		Assert.That(result.Diagnostics.Select(d => (d.Span.Line, d.Span.Column)), Is.EqualTo([(3, 1), (6, 1)]));
 		Assert.That(result.Root.Children.Count(node => node.RuleKind == SyntaxRuleKind.TopLevelDeclaration), Is.EqualTo(2));
 	}
 

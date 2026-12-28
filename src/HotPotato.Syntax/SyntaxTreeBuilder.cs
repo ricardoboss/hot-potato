@@ -18,7 +18,7 @@ internal sealed class SyntaxTreeBuilder(SourceText source)
 		}
 
 		var rule = (ParserRuleContext)tree;
-		var children = Enumerable.Range(0, tree.ChildCount).Select(index => Build(tree.GetChild(index))).ToArray();
+		SyntaxNode[] children = [.. Enumerable.Range(0, tree.ChildCount).Select(index => Build(tree.GetChild(index)))];
 		var start = Math.Max(0, rule.Start?.StartIndex ?? 0);
 		var end = rule.Stop is { StopIndex: >= 0, } stop ? stop.StopIndex + 1 : start;
 

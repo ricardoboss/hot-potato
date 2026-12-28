@@ -12,7 +12,7 @@ internal sealed class Declarations(List<SyntaxDiagnostic> diagnostics)
 
 	public void Collect(AstNode root, ProjectSource? project)
 	{
-		var scope = project is null ? null : new SourceScope(project, root.Children.Where(n => n.Kind == AstKind.Import).Select(n => n.Value!).ToArray());
+		var scope = project is null ? null : new SourceScope(project, [.. root.Children.Where(n => n.Kind == AstKind.Import).Select(n => n.Value!)]);
 		foreach (var node in root.Children)
 		{
 			switch (node.Kind)
@@ -147,7 +147,7 @@ internal sealed class Declarations(List<SyntaxDiagnostic> diagnostics)
 	private static T[] Find<T>(IEnumerable<T> symbols, string name, SourceScope? scope, Func<T, (AstNode Declaration, SourceScope? Scope)> describe)
 	{
 		if (scope is null)
-			return symbols.Where(symbol => describe(symbol).Declaration.Value == name).ToArray();
+			return [.. symbols.Where(symbol => describe(symbol).Declaration.Value == name)];
 
 		var available = symbols.Where(symbol =>
 		{
@@ -165,11 +165,11 @@ internal sealed class Declarations(List<SyntaxDiagnostic> diagnostics)
 		}).ToArray();
 
 		if (name.Contains('.'))
-			return available.Where(symbol =>
+			return [.. available.Where(symbol =>
 			{
 				var (declaration, owner) = describe(symbol);
 				return Qualified(declaration, owner!) == name;
-			}).ToArray();
+			})];
 
 		var local = available.Where(symbol => describe(symbol).Declaration.Value == name && describe(symbol).Scope!.Source.Source.Path == scope.Source.Source.Path).ToArray();
 		if (local.Length > 0)
@@ -179,7 +179,7 @@ internal sealed class Declarations(List<SyntaxDiagnostic> diagnostics)
 		if (sameNamespace.Length > 0)
 			return sameNamespace;
 
-		return available.Where(symbol => describe(symbol).Declaration.Value == name && scope.Imports.Contains(describe(symbol).Scope!.Source.Namespace, StringComparer.Ordinal)).ToArray();
+		return [.. available.Where(symbol => describe(symbol).Declaration.Value == name && scope.Imports.Contains(describe(symbol).Scope!.Source.Namespace, StringComparer.Ordinal))];
 	}
 
 	private bool CheckDuplicate(AstNode node, SourceScope scope)

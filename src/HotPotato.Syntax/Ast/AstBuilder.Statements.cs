@@ -39,7 +39,7 @@ public static partial class AstBuilder
 	{
 		var children = Rules(node).Select(Lower).ToArray();
 		if (Has(node, SyntaxTokenKind.KeywordReturn))
-			return Make(node, AstKind.MatchArm, children: [children[0], Make(node, AstKind.Return, children: children.Skip(1)),]);
+			return Make(node, AstKind.MatchArm, children: [children[0], Make(node, AstKind.Return, children: children.Skip(1))]);
 
 		return Make(node, AstKind.MatchArm, children: children);
 	}
