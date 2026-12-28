@@ -1,5 +1,7 @@
+use hotpotato_vm::ExecutionLimits;
 use hotpotato_vm::application::{
-	ComponentDescription, ComponentError, ComponentLifecycle, ComponentTree,
+	ApplicationLimits, ApplicationRuntime, ComponentDescription, ComponentError,
+	ComponentLifecycle, ComponentTree,
 };
 
 type Description = ComponentDescription<u8, &'static str, u32>;
@@ -21,7 +23,7 @@ struct Fixture {
 	failed: Vec<&'static str>,
 }
 
-impl ComponentLifecycle<u8, &'static str, u32, u32> for Fixture {
+impl ComponentLifecycle<u8, &'static str, u32, u32, u32> for Fixture {
 	type InitializationError = &'static str;
 	type Fault = &'static str;
 
@@ -29,6 +31,7 @@ impl ComponentLifecycle<u8, &'static str, u32, u32> for Fixture {
 		&mut self,
 		id: u64,
 		description: &Description,
+		_: &mut ApplicationRuntime<u32>,
 	) -> Result<u32, Self::InitializationError> {
 		self.initialized.push(id);
 		if description.configuration == 999 {
@@ -55,7 +58,13 @@ impl ComponentLifecycle<u8, &'static str, u32, u32> for Fixture {
 		self.removed.push((id, state));
 	}
 
-	fn child_failed(&mut self, _: u64, description: Description, _: Self::InitializationError) {
+	fn child_failed(
+		&mut self,
+		_: u64,
+		description: Description,
+		_: Self::InitializationError,
+		_: &mut ApplicationRuntime<u32>,
+	) {
 		self.failed.push(description.key.unwrap_or("unkeyed"));
 	}
 }
@@ -70,7 +79,14 @@ fn unchanged_children_survive_parent_replacement_and_keyed_reordering() {
 		..Fixture::default()
 	};
 	let mut tree = ComponentTree::new(8, 4);
-	tree.reconcile(description(0, None, 1, 1), &mut fixture)
+	let mut runtime = ApplicationRuntime::<u32>::new(ApplicationLimits {
+		event_handlers: 8,
+		native_jobs: 2,
+		timers: 4,
+		execution: ExecutionLimits::default(),
+	})
+	.unwrap();
+	tree.reconcile(description(0, None, 1, 1), &mut fixture, &mut runtime)
 		.unwrap();
 	let root = tree.root().unwrap();
 	let prior = root.id;
@@ -79,7 +95,7 @@ fn unchanged_children_survive_parent_replacement_and_keyed_reordering() {
 	*tree.state_mut(clock).unwrap() = 65;
 
 	fixture.desired.swap(0, 1);
-	tree.reconcile(description(0, None, 1, 2), &mut fixture)
+	tree.reconcile(description(0, None, 1, 2), &mut fixture, &mut runtime)
 		.unwrap();
 	let root = tree.root().unwrap();
 	assert_ne!(root.id, prior);
@@ -89,7 +105,7 @@ fn unchanged_children_survive_parent_replacement_and_keyed_reordering() {
 	assert_eq!(fixture.removed, vec![(prior, Some(1))]);
 
 	fixture.desired[0].configuration = 21;
-	tree.reconcile(description(0, None, 1, 2), &mut fixture)
+	tree.reconcile(description(0, None, 1, 2), &mut fixture, &mut runtime)
 		.unwrap();
 	let root = tree.root().unwrap();
 	assert_ne!(root.children()[0].id, battery);
@@ -105,12 +121,19 @@ fn unkeyed_components_match_type_and_position() {
 		..Fixture::default()
 	};
 	let mut tree = ComponentTree::new(8, 4);
-	tree.reconcile(description(0, None, 0, 1), &mut fixture)
+	let mut runtime = ApplicationRuntime::<u32>::new(ApplicationLimits {
+		event_handlers: 8,
+		native_jobs: 2,
+		timers: 4,
+		execution: ExecutionLimits::default(),
+	})
+	.unwrap();
+	tree.reconcile(description(0, None, 0, 1), &mut fixture, &mut runtime)
 		.unwrap();
 	let first = tree.root().unwrap().children()[0].id;
 	let second = tree.root().unwrap().children()[1].id;
 	fixture.desired.swap(0, 1);
-	tree.reconcile(description(0, None, 0, 1), &mut fixture)
+	tree.reconcile(description(0, None, 0, 1), &mut fixture, &mut runtime)
 		.unwrap();
 	assert_ne!(tree.root().unwrap().children()[0].id, second);
 	assert_ne!(tree.root().unwrap().children()[1].id, first);
@@ -128,7 +151,14 @@ fn failed_child_is_cleaned_up_and_other_children_remain_active() {
 		..Fixture::default()
 	};
 	let mut tree = ComponentTree::new(8, 4);
-	tree.reconcile(description(0, None, 0, 1), &mut fixture)
+	let mut runtime = ApplicationRuntime::<u32>::new(ApplicationLimits {
+		event_handlers: 8,
+		native_jobs: 2,
+		timers: 4,
+		execution: ExecutionLimits::default(),
+	})
+	.unwrap();
+	tree.reconcile(description(0, None, 0, 1), &mut fixture, &mut runtime)
 		.unwrap();
 	assert_eq!(fixture.failed, vec!["bad"]);
 	assert_eq!(tree.root().unwrap().children().len(), 1);
@@ -140,7 +170,7 @@ fn failed_child_is_cleaned_up_and_other_children_remain_active() {
 
 	let good = tree.root().unwrap().children()[0].id;
 	fixture.desired.remove(0);
-	tree.reconcile(description(0, None, 999, 1), &mut fixture)
+	tree.reconcile(description(0, None, 999, 1), &mut fixture, &mut runtime)
 		.unwrap_err();
 	assert!(tree.root().is_none());
 	assert!(fixture.removed.contains(&(good, Some(20))));
@@ -157,8 +187,15 @@ fn limits_and_duplicate_keys_stop_the_tree_and_release_state() {
 		..Fixture::default()
 	};
 	let mut tree = ComponentTree::new(8, 4);
+	let mut runtime = ApplicationRuntime::<u32>::new(ApplicationLimits {
+		event_handlers: 8,
+		native_jobs: 2,
+		timers: 4,
+		execution: ExecutionLimits::default(),
+	})
+	.unwrap();
 	assert!(matches!(
-		tree.reconcile(description(0, None, 0, 1), &mut fixture),
+		tree.reconcile(description(0, None, 0, 1), &mut fixture, &mut runtime),
 		Err(ComponentError::DuplicateKey)
 	));
 	assert!(tree.root().is_none());
@@ -166,9 +203,150 @@ fn limits_and_duplicate_keys_stop_the_tree_and_release_state() {
 	fixture.desired.pop();
 	let mut shallow = ComponentTree::new(8, 1);
 	assert!(matches!(
-		shallow.reconcile(description(0, None, 0, 1), &mut fixture),
+		shallow.reconcile(description(0, None, 0, 1), &mut fixture, &mut runtime),
 		Err(ComponentError::LimitExceeded)
 	));
 	assert!(shallow.root().is_none());
 	assert_eq!(fixture.removed.len(), 2);
+}
+
+#[test]
+fn dispatch_mutates_component_state_and_replacement_invalidates_resources() {
+	use hotpotato_vm::scheduler::{
+		AdmissionError, EventKey, Handler, PayloadAccess, Rejected, TimerSpec,
+	};
+
+	let mut fixture = Fixture {
+		desired: vec![description(1, Some("clock"), 10, 1)],
+		..Fixture::default()
+	};
+	let mut tree = ComponentTree::new(8, 4);
+	let mut runtime = ApplicationRuntime::<u32>::new(ApplicationLimits {
+		event_handlers: 4,
+		native_jobs: 1,
+		timers: 1,
+		execution: ExecutionLimits::default(),
+	})
+	.unwrap();
+	tree.reconcile(description(0, None, 0, 1), &mut fixture, &mut runtime)
+		.unwrap();
+	let id = tree.root().unwrap().children()[0].id;
+	let source = EventKey {
+		component: id,
+		event: 0,
+	};
+	let handler = Handler {
+		component: id,
+		function: 0,
+		rank: 0,
+		access: PayloadAccess::Read,
+	};
+	runtime
+		.scheduler()
+		.unwrap()
+		.emit(source, 5, vec![handler], false)
+		.unwrap();
+	tree.dispatch_next(&mut runtime, &mut fixture, |state, _, _, _, _, _| {
+		*state += 5;
+		Ok(())
+	})
+	.unwrap();
+	assert_eq!(tree.root().unwrap().children()[0].state, 15);
+
+	let job = runtime
+		.scheduler()
+		.unwrap()
+		.reserve_job(id, vec![handler])
+		.unwrap();
+	let (timers, scheduler) = runtime.timers().unwrap();
+	timers
+		.schedule(
+			scheduler,
+			TimerSpec {
+				source,
+				deadline: 100,
+				period: None,
+				handlers: vec![handler],
+				coalescing: false,
+			},
+		)
+		.unwrap();
+	assert_eq!(scheduler.reserved(), 2);
+
+	// Replacing the parent alone preserves the unaffected child and its work.
+	tree.reconcile(description(0, None, 0, 2), &mut fixture, &mut runtime)
+		.unwrap();
+	assert_eq!(tree.root().unwrap().children()[0].id, id);
+	assert_eq!(runtime.scheduler().unwrap().reserved(), 2);
+
+	fixture.desired[0].code_identity = [2; 32];
+	tree.reconcile(description(0, None, 0, 2), &mut fixture, &mut runtime)
+		.unwrap();
+	assert_ne!(tree.root().unwrap().children()[0].id, id);
+	assert_eq!(runtime.scheduler().unwrap().reserved(), 0);
+	assert_eq!(runtime.timers().unwrap().0.next_deadline(), None);
+	assert_eq!(
+		runtime.scheduler().unwrap().complete_job(job, 42),
+		Err(Rejected {
+			reason: AdmissionError::InvalidReservation,
+			payload: 42,
+		})
+	);
+}
+
+#[test]
+fn callback_fault_releases_component_tree_without_disabling_runtime() {
+	use hotpotato_vm::{
+		ExecutionError,
+		application::ApplicationState,
+		scheduler::{EventKey, Handler, PayloadAccess},
+	};
+	let mut fixture = Fixture::default();
+	let mut tree = ComponentTree::new(4, 2);
+	let mut runtime = ApplicationRuntime::<u32>::new(ApplicationLimits {
+		event_handlers: 2,
+		native_jobs: 1,
+		timers: 1,
+		execution: ExecutionLimits::default(),
+	})
+	.unwrap();
+	tree.reconcile(description(0, None, 2, 1), &mut fixture, &mut runtime)
+		.unwrap();
+	let id = tree.root().unwrap().id;
+	runtime
+		.scheduler()
+		.unwrap()
+		.emit(
+			EventKey {
+				component: id,
+				event: 0,
+			},
+			0,
+			vec![Handler {
+				component: id,
+				function: 1,
+				rank: 0,
+				access: PayloadAccess::Read,
+			}],
+			false,
+		)
+		.unwrap();
+	let fault = ExecutionError {
+		function_index: 1,
+		offset: 0,
+		message: "instruction limit exceeded",
+	};
+	assert_eq!(
+		tree.dispatch_next(&mut runtime, &mut fixture, |_, _, _, _, _, _| Err::<(), _>(
+			fault
+		)),
+		Err(fault)
+	);
+	assert!(tree.root().is_none());
+	assert_eq!(runtime.state(), ApplicationState::Faulted(fault));
+	assert_eq!(fixture.removed, vec![(id, Some(2))]);
+	tree.reconcile(description(0, None, 3, 1), &mut fixture, &mut runtime)
+		.unwrap();
+	assert_ne!(tree.root().unwrap().id, id);
+	assert_eq!(runtime.state(), ApplicationState::Running);
 }

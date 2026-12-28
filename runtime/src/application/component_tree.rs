@@ -1,6 +1,13 @@
+use crate::{
+	ExecutionError, ExecutionLimits,
+	scheduler::{Delivery, Handler, Scheduler, TimerQueue},
+};
 use alloc::vec::Vec;
 
-use super::{ComponentDescription, ComponentError, ComponentInstance, ComponentLifecycle};
+use super::{
+	ApplicationRuntime, ApplicationState, ComponentDescription, ComponentError, ComponentInstance,
+	ComponentLifecycle,
+};
 
 /// Reconcile at an application event boundary, never while a handler is executing.
 pub struct ComponentTree<T, K, C, S> {
@@ -40,35 +47,85 @@ impl<T: Eq, K: Eq, C: Eq, S> ComponentTree<T, K, C, S> {
 		find(self.root.as_mut()?, id)
 	}
 
-	pub fn reconcile<L: ComponentLifecycle<T, K, C, S>>(
+	pub fn reconcile<P, L: ComponentLifecycle<T, K, C, S, P>>(
 		&mut self,
 		description: ComponentDescription<T, K, C>,
 		lifecycle: &mut L,
+		runtime: &mut ApplicationRuntime<P>,
 	) -> Outcome<T, K, C, (), L::InitializationError, L::Fault> {
+		if runtime.state() != ApplicationState::Running {
+			if let Some(root) = self.root.take() {
+				Self::remove_tree(root, lifecycle, runtime);
+			}
+			runtime.activate();
+		}
 		let mut remaining = self.max_components;
 		let old = self.root.take();
-		self.root = Some(self.reconcile_node(old, description, 0, 0, &mut remaining, lifecycle)?);
-		Ok(())
-	}
-
-	pub fn stop<L: ComponentLifecycle<T, K, C, S>>(&mut self, lifecycle: &mut L) {
-		if let Some(root) = self.root.take() {
-			Self::remove_tree(root, lifecycle);
+		match self.reconcile_node(old, description, (0, 0), &mut remaining, lifecycle, runtime) {
+			Ok(root) => {
+				self.root = Some(root);
+				Ok(())
+			},
+			Err(error) => {
+				runtime.stop();
+				Err(error)
+			},
 		}
 	}
 
-	fn reconcile_node<L: ComponentLifecycle<T, K, C, S>>(
+	pub fn dispatch_next<P, R, L: ComponentLifecycle<T, K, C, S, P>>(
+		&mut self,
+		runtime: &mut ApplicationRuntime<P>,
+		lifecycle: &mut L,
+		execute: impl FnOnce(
+			&mut S,
+			&mut Scheduler<P>,
+			&mut TimerQueue,
+			Handler,
+			Delivery<'_, P>,
+			ExecutionLimits,
+		) -> Result<R, ExecutionError>,
+	) -> Result<Option<R>, ExecutionError> {
+		let result = runtime.dispatch_next(|scheduler, timers, handler, delivery, limits| {
+			let state = self.state_mut(handler.component).ok_or(ExecutionError {
+				function_index: handler.function,
+				offset: 0,
+				message: "component instance not found",
+			})?;
+			execute(state, scheduler, timers, handler, delivery, limits)
+		});
+		if result.is_err()
+			&& let Some(root) = self.root.take()
+		{
+			Self::remove_tree(root, lifecycle, runtime);
+		}
+		result
+	}
+
+	pub fn stop<P, L: ComponentLifecycle<T, K, C, S, P>>(
+		&mut self,
+		lifecycle: &mut L,
+		runtime: &mut ApplicationRuntime<P>,
+	) {
+		if let Some(root) = self.root.take() {
+			Self::remove_tree(root, lifecycle, runtime);
+		}
+		runtime.stop();
+	}
+
+	fn reconcile_node<P, L: ComponentLifecycle<T, K, C, S, P>>(
 		&mut self,
 		old: Option<Node<T, K, C, S>>,
 		description: ComponentDescription<T, K, C>,
-		position: usize,
-		depth: usize,
+		location: (usize, usize),
 		remaining: &mut usize,
 		lifecycle: &mut L,
+		runtime: &mut ApplicationRuntime<P>,
 	) -> NodeOutcome<T, K, C, S, L::InitializationError, L::Fault> {
+		let (position, depth) = location;
 		if *remaining == 0 || depth >= self.max_depth {
 			if let Some(old) = old {
-				Self::remove_tree(old, lifecycle);
+				Self::remove_tree(old, lifecycle, runtime);
 			}
 			return Err(ComponentError::LimitExceeded);
 		}
@@ -81,11 +138,12 @@ impl<T: Eq, K: Eq, C: Eq, S> ComponentTree<T, K, C, S> {
 				if old.description.preserves_instance(&description) {
 					Some((old.id, old.state))
 				} else {
+					runtime.invalidate_component(old.id);
 					lifecycle.remove(old.id, Some(old.state));
 					None
 				}
 			} else {
-				Self::remove_tree(old, lifecycle);
+				Self::remove_tree(old, lifecycle, runtime);
 				None
 			}
 		} else {
@@ -100,11 +158,12 @@ impl<T: Eq, K: Eq, C: Eq, S> ComponentTree<T, K, C, S> {
 				.next_id
 				.checked_add(1)
 				.expect("component identities exhausted");
-			match lifecycle.initialize(id, &description) {
+			match lifecycle.initialize(id, &description, runtime) {
 				Ok(state) => (id, state),
 				Err(error) => {
+					runtime.invalidate_component(id);
 					lifecycle.remove(id, None);
-					Self::remove_children(previous_children, lifecycle);
+					Self::remove_children(previous_children, lifecycle, runtime);
 					return Err(ComponentError::Initialization(description, error));
 				},
 			}
@@ -119,8 +178,8 @@ impl<T: Eq, K: Eq, C: Eq, S> ComponentTree<T, K, C, S> {
 		let desired = match lifecycle.describe_children(id, &node.state, &node.description) {
 			Ok(desired) => desired,
 			Err(error) => {
-				Self::remove_children(previous_children, lifecycle);
-				Self::remove_tree(node, lifecycle);
+				Self::remove_children(previous_children, lifecycle, runtime);
+				Self::remove_tree(node, lifecycle, runtime);
 				return Err(ComponentError::Fault(error));
 			},
 		};
@@ -132,18 +191,18 @@ impl<T: Eq, K: Eq, C: Eq, S> ComponentTree<T, K, C, S> {
 					.any(|other| other.key.as_ref() == Some(key))
 			})
 		}) {
-			Self::remove_children(previous_children, lifecycle);
-			Self::remove_tree(node, lifecycle);
+			Self::remove_children(previous_children, lifecycle, runtime);
+			Self::remove_tree(node, lifecycle, runtime);
 			return Err(ComponentError::DuplicateKey);
 		}
 		if desired.len() > *remaining {
-			Self::remove_children(previous_children, lifecycle);
-			Self::remove_tree(node, lifecycle);
+			Self::remove_children(previous_children, lifecycle, runtime);
+			Self::remove_tree(node, lifecycle, runtime);
 			return Err(ComponentError::LimitExceeded);
 		}
 		if node.children.try_reserve_exact(desired.len()).is_err() {
-			Self::remove_children(previous_children, lifecycle);
-			Self::remove_tree(node, lifecycle);
+			Self::remove_children(previous_children, lifecycle, runtime);
+			Self::remove_tree(node, lifecycle, runtime);
 			return Err(ComponentError::OutOfMemory);
 		}
 
@@ -153,33 +212,46 @@ impl<T: Eq, K: Eq, C: Eq, S> ComponentTree<T, K, C, S> {
 					&& (description.key.is_some() || child.position == position)
 			});
 			let old = matching.map(|index| previous_children.remove(index));
-			match self.reconcile_node(old, description, position, depth + 1, remaining, lifecycle) {
+			match self.reconcile_node(
+				old,
+				description,
+				(position, depth + 1),
+				remaining,
+				lifecycle,
+				runtime,
+			) {
 				Ok(child) => node.children.push(child),
 				Err(ComponentError::Initialization(description, error)) => {
-					lifecycle.child_failed(id, description, error)
+					lifecycle.child_failed(id, description, error, runtime)
 				},
 				Err(error) => {
-					Self::remove_children(previous_children, lifecycle);
-					Self::remove_tree(node, lifecycle);
+					Self::remove_children(previous_children, lifecycle, runtime);
+					Self::remove_tree(node, lifecycle, runtime);
 					return Err(error);
 				},
 			}
 		}
-		Self::remove_children(previous_children, lifecycle);
+		Self::remove_children(previous_children, lifecycle, runtime);
 		Ok(node)
 	}
 
-	fn remove_children<L: ComponentLifecycle<T, K, C, S>>(
+	fn remove_children<P, L: ComponentLifecycle<T, K, C, S, P>>(
 		children: Vec<Node<T, K, C, S>>,
 		lifecycle: &mut L,
+		runtime: &mut ApplicationRuntime<P>,
 	) {
 		for child in children {
-			Self::remove_tree(child, lifecycle);
+			Self::remove_tree(child, lifecycle, runtime);
 		}
 	}
 
-	fn remove_tree<L: ComponentLifecycle<T, K, C, S>>(node: Node<T, K, C, S>, lifecycle: &mut L) {
-		Self::remove_children(node.children, lifecycle);
+	fn remove_tree<P, L: ComponentLifecycle<T, K, C, S, P>>(
+		node: Node<T, K, C, S>,
+		lifecycle: &mut L,
+		runtime: &mut ApplicationRuntime<P>,
+	) {
+		Self::remove_children(node.children, lifecycle, runtime);
+		runtime.invalidate_component(node.id);
 		lifecycle.remove(node.id, Some(node.state));
 	}
 }

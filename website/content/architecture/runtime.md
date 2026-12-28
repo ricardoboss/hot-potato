@@ -37,7 +37,7 @@ The planned application contract requires an entry point for every device-deploy
 
 Queue limits are per application within the runtime's capacity. Emission reserves capacity for all subscribers or returns the payload with a typed error. Opt-in coalescing replaces only an entirely pending emission; current handlers never observe a changed payload mid-dispatch. Callback budgets count VM instructions. Runtime-owned one-shot and fixed-cadence periodic timers provide the first live event source. One-shot timers reserve delivery capacity when armed; periodic ticks use ordinary queue admission. Components own their timers and register typed handlers explicitly; the runtime cancels timers when their owner disappears.
 
-The portable component reconciler matches children by type and position or stable key, preserves unchanged live state, and replaces components whose configuration or code changes. Source-level components and live device dispatch are not yet wired to these primitives.
+The portable component reconciler matches children by type and position or stable key, preserves unchanged live state, and replaces components whose configuration or code changes. The portable dispatcher routes callbacks to live component state and cancels resources when their component is removed. Source-level components and live device dispatch are not yet wired to these primitives.
 
 Debugging will pause application execution at instruction boundaries while preserving the resident runtime connection. The implicit, versioned SDK core library grows alongside lifecycle support, including component descriptions, events, jobs, typed results and timers.
 

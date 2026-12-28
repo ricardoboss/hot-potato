@@ -1,8 +1,8 @@
 use alloc::vec::Vec;
 
-use super::ComponentDescription;
+use super::{ApplicationRuntime, ComponentDescription};
 
-pub trait ComponentLifecycle<T, K, C, S> {
+pub trait ComponentLifecycle<T, K, C, S, P> {
 	type InitializationError;
 	type Fault;
 
@@ -10,6 +10,7 @@ pub trait ComponentLifecycle<T, K, C, S> {
 		&mut self,
 		id: u64,
 		description: &ComponentDescription<T, K, C>,
+		runtime: &mut ApplicationRuntime<P>,
 	) -> Result<S, Self::InitializationError>;
 	fn describe_children(
 		&mut self,
@@ -17,12 +18,13 @@ pub trait ComponentLifecycle<T, K, C, S> {
 		state: &S,
 		description: &ComponentDescription<T, K, C>,
 	) -> Result<Vec<ComponentDescription<T, K, C>>, Self::Fault>;
-	/// Invalidate resources and perform deterministic, nonblocking cleanup.
+	/// Perform deterministic, nonblocking cleanup after runtime resource invalidation.
 	fn remove(&mut self, id: u64, state: Option<S>);
 	fn child_failed(
 		&mut self,
 		parent: u64,
 		description: ComponentDescription<T, K, C>,
 		error: Self::InitializationError,
+		runtime: &mut ApplicationRuntime<P>,
 	);
 }
