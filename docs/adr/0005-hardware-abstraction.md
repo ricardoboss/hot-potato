@@ -15,7 +15,7 @@ Prefer safe Rust hardware APIs, including the ESP-IDF HAL at the pinned ESP-IDF 
 
 ## Consequences
 
-The initial implementation supports and tests one concrete board, not the entire ESP32 family. Board-specific pin mappings and drivers belong behind the HAL. Native capabilities discovered through the manifest may vary by target. Do not design untested adapters for unrelated MCU families in advance. ESP-IDF background tasks and native services consume RAM and flash; measure their resource cost. The ESP32 runtime explicitly reserves an 8192-byte main-task stack and enables the FreeRTOS stack-end watchpoint. Alpha 18's initialization backtrace exceeded the default 3584-byte stack and corrupted the allocator; the guard catches stack-boundary writes before heap corruption.
+The initial implementation supports and tests one concrete board, not the entire ESP32 family. Board-specific pin mappings and drivers belong behind the HAL. Native capabilities discovered through the manifest may vary by target. Do not design untested adapters for unrelated MCU families in advance. ESP-IDF background tasks and native services consume RAM and flash; measure their resource cost. The ESP32 runtime explicitly reserves an 8192-byte main-task stack and enables the FreeRTOS stack-end watchpoint. Alpha 18's initialization backtrace exceeded the default 3584-byte stack and corrupted the allocator; the guard detects writes into its stack-end watchpoint. Alpha 19 with this configuration successfully initialized and ran both the periodic and rearming one-shot applications on hardware.
 
 ## Further decisions
 

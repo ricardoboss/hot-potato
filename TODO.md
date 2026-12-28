@@ -2,7 +2,6 @@
 
 ## 1. Application lifecycle and event scheduling
 
-- [ ] Real autonomous timer dispatch on ESP32, including hot reload and fault handling.
 - [ ] Child descriptions, immutable configuration, keys, declarative event wiring, and explicit rebuilds.
 - [ ] Native worker jobs, typed completion events, cancellation, and cleanup.
 - [ ] Per-application resource limits and runtime enforcement.

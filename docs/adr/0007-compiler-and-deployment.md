@@ -45,7 +45,7 @@ The active device program owns the verified immutable bytecode image and stores 
 
 ### Boot and failure diagnostics (2026-12-28)
 
-The runtime advertises the hardware reset reason and configured main-task stack budget as optional tagged fields in RuntimeStarted and Ping. Developer protocol traces capture bounded host-side unframed UART panic output when available; no flash crash log or periodic heartbeat is required. A power loss is only distinguishable from an ordinary power-on reset if the hardware reports a brownout or power glitch. Decision (2026-12-28): "Yeah, that’s good" to reset reasons, opt-in panic output, and resource diagnostics where available.
+The runtime advertises the hardware reset reason and configured main-task stack budget as optional tagged fields in RuntimeStarted and Ping. Developer protocol traces capture bounded host-side unframed UART panic output when available; no flash crash log or periodic heartbeat is required. A power loss is only distinguishable from an ordinary power-on reset if the hardware reports a brownout or power glitch. Verified on hardware: the traced CLI captured the alpha 18 native panic and full backtrace; with alpha 19 Ping reported the power-on reason and 8192-byte stack. Decision (2026-12-28): "Yeah, that’s good" to reset reasons, opt-in panic output, and resource diagnostics where available.
 
 ### Validation
 
