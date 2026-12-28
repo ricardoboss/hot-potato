@@ -5,4 +5,4 @@ mod machine;
 
 pub use execution_error::ExecutionError;
 pub use execution_limits::ExecutionLimits;
-pub use machine::{execute, execute_component};
+pub use machine::{execute, execute_component, execute_component_words, execute_words};

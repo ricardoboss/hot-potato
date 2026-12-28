@@ -49,8 +49,8 @@ internal sealed class ConstantEvaluator(
 			var initializer = initializers[name];
 			var bits = Execute(initializer, [], depth + 1);
 			var global = new IrGlobal(name,
-				initializer.ReturnType,
-				bits ?? throw new InvalidOperationException("Constant has no result."));
+				initializer.ReturnLayout.Single(),
+				bits.Single());
 			values.Add(name, global);
 
 			return global;
@@ -61,7 +61,7 @@ internal sealed class ConstantEvaluator(
 		}
 	}
 
-	private ulong? Execute(IrFunction function, IReadOnlyList<ulong> arguments, int depth)
+	private IReadOnlyList<ulong> Execute(IrFunction function, IReadOnlyList<ulong> arguments, int depth)
 	{
 		if (depth > CallDepthLimit)
 			throw new ConstantEvaluationException("Compile-time call depth limit exceeded.", function.Span);
@@ -95,7 +95,7 @@ internal sealed class ConstantEvaluator(
 
 					break;
 				case IrTerminator.Return ret:
-					return ret.Value is { } slot ? frame[slot.Index] : null;
+					return [.. ret.Values.Select(slot => frame[slot.Index])];
 				default:
 					throw new InvalidOperationException("Unknown IR terminator.");
 			}
@@ -150,8 +150,11 @@ internal sealed class ConstantEvaluator(
 					var result = Execute(callee,
 						[.. call.Arguments.Select(argument => frame[argument.Index])],
 						depth + 1);
-					if (call.Target is { } target)
-						frame[target.Index] = result ?? throw new InvalidOperationException("Call has no result.");
+					if (call.Targets.Count != result.Count)
+						throw new InvalidOperationException("Call result layout does not match.");
+
+					for (var i = 0; i < result.Count; i++)
+						frame[call.Targets[i].Index] = result[i];
 
 					break;
 				default:

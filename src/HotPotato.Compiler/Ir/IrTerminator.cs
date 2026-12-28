@@ -9,5 +9,5 @@ public abstract record IrTerminator(SourceSpan Span)
 	public sealed record Branch(IrSlot Condition, int TrueTarget, int FalseTarget, SourceSpan Span)
 		: IrTerminator(Span);
 
-	public sealed record Return(IrSlot? Value, SourceSpan Span) : IrTerminator(Span);
+	public sealed record Return(IReadOnlyList<IrSlot> Values, SourceSpan Span) : IrTerminator(Span);
 }

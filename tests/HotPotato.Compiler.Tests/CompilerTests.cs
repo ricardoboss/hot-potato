@@ -17,7 +17,7 @@ public sealed class CompilerTests
 		var program = result.Program!;
 		var function = program.Functions.Single();
 		Assert.That(function.Name, Is.EqualTo("Fibonacci"));
-		Assert.That(function.ReturnType, Is.EqualTo(PrimitiveType.U64));
+		Assert.That(function.ReturnLayout, Is.EqualTo((PrimitiveType[])[PrimitiveType.U64]));
 		Assert.That(function.Parameters.Single().Type, Is.EqualTo(PrimitiveType.U32));
 		Assert.That(function.Blocks.Count, Is.GreaterThanOrEqualTo(5));
 		Assert.That(function.Blocks.Any(block => block.Terminator is IrTerminator.Branch), Is.True);

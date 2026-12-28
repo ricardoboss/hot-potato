@@ -36,7 +36,7 @@ public sealed class NamedArgumentTests
 			.ToList();
 		string[] expectedNames = ["First", "Second", "Third", "Combine"];
 		Assert.That(calls.Select(call => call.Function), Is.EqualTo(expectedNames));
-		IrSlot?[] expectedArguments = [calls[0].Target, calls[2].Target, calls[1].Target];
+		IrSlot[] expectedArguments = [calls[0].Targets.Single(), calls[2].Targets.Single(), calls[1].Targets.Single()];
 		Assert.That(calls[^1].Arguments, Is.EqualTo(expectedArguments));
 	}
 

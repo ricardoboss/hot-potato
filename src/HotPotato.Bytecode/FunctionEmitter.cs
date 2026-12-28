@@ -115,8 +115,8 @@ internal sealed class FunctionEmitter(
 
 				Write(Opcode.Call);
 				writer.Write(checked((ushort)functions[call.Function]));
-				if (call.Target is { } target)
-					Store(target);
+				for (var index = call.Targets.Count - 1; index >= 0; index--)
+					Store(call.Targets[index]);
 
 				break;
 			default:
@@ -139,14 +139,16 @@ internal sealed class FunctionEmitter(
 
 				break;
 			case IrTerminator.Return ret:
-				if (ret.Value is not { } value)
+				if (ret.Values.Count == 0)
 				{
 					Write(Opcode.ReturnVoid);
 
 					return;
 				}
 
-				Load(value);
+				foreach (var value in ret.Values)
+					Load(value);
+
 				Write(Opcode.Return);
 
 				break;

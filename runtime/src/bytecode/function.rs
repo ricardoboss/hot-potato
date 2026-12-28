@@ -5,7 +5,7 @@ use crate::{NativeBinding, ScalarType, instruction::Instruction};
 #[derive(Debug)]
 pub struct Function<'a> {
 	pub(super) name: &'a [u8],
-	pub(super) return_type: ScalarType,
+	pub(super) returns: &'a [u8],
 	pub(super) parameter_count: usize,
 	pub(super) slots: &'a [u8],
 	pub(super) code: &'a [u8],
@@ -19,8 +19,8 @@ impl<'a> Function<'a> {
 		core::str::from_utf8(self.name).expect("verified function name")
 	}
 
-	pub fn return_type(&self) -> ScalarType {
-		self.return_type
+	pub fn return_layout(&self) -> super::ValueLayout<'a> {
+		super::ValueLayout::verified(self.returns)
 	}
 
 	pub fn parameter_count(&self) -> usize {
@@ -49,9 +49,13 @@ impl<'a> Function<'a> {
 			if self.component.is_some() || self.slot_count() != self.parameter_count {
 				return Err("invalid external function");
 			}
-			let mut candidates = bindings.iter().filter(|binding| {
-				binding.matches(self.name(), self.slots, self.return_type, *effects)
-			});
+			let return_type = self
+				.return_layout()
+				.scalar_type()
+				.ok_or("invalid external return layout")?;
+			let mut candidates = bindings
+				.iter()
+				.filter(|binding| binding.matches(self.name(), self.slots, return_type, *effects));
 			let binding = candidates
 				.next()
 				.ok_or("missing or incompatible native binding")?;
@@ -184,11 +188,11 @@ impl<'a> Function<'a> {
 					jumps.push(target);
 				},
 
-				Instruction::Return if self.return_type == ScalarType::Void => {
+				Instruction::Return if self.return_layout().is_empty() => {
 					return Err("invalid return");
 				},
 
-				Instruction::ReturnVoid if self.return_type != ScalarType::Void => {
+				Instruction::ReturnVoid if !self.return_layout().is_empty() => {
 					return Err("invalid return");
 				},
 

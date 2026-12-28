@@ -21,6 +21,9 @@ internal sealed partial class FunctionLowerer(
 		try
 		{
 			EnterScope();
+			IReadOnlyList<PrimitiveType> returns = function.ReturnType == PrimitiveType.Void
+				? []
+				: [function.ReturnType];
 			var parameters = function.Parameters.Select(parameter =>
 				{
 					var slot = NewSlot(parameter.Type, parameter.Name);
@@ -31,7 +34,7 @@ internal sealed partial class FunctionLowerer(
 				.ToArray();
 
 			if (function.ExternalEffects is { } effects)
-				return new(function.Name, function.ReturnType, parameters, [.. slots], [], function.Declaration.Span)
+				return new(function.Name, returns, parameters, [.. slots], [], function.Declaration.Span)
 				{
 					ExternalEffects = effects,
 				};
@@ -44,13 +47,13 @@ internal sealed partial class FunctionLowerer(
 				if (function.ReturnType != PrimitiveType.Void)
 					Fail(function.Body, "HP2006", "Not every path returns a value.");
 
-				Terminate(new IrTerminator.Return(null, function.Body.Span));
+				Terminate(new IrTerminator.Return([], function.Body.Span));
 			}
 
 			LeaveScope();
 
 			return new(function.Name,
-				function.ReturnType,
+				returns,
 				parameters,
 				[.. slots],
 				[.. blocks.Select(block => block.Build())],

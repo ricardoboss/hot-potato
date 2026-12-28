@@ -245,7 +245,10 @@ internal sealed partial class FunctionLowerer
 		}
 
 		var result = target.ReturnType == PrimitiveType.Void ? null : NewSlot(target.ReturnType);
-		Emit(new IrInstruction.Call(result, target.Name, [.. values.Select(value => value!)], node.Span));
+		Emit(new IrInstruction.Call(result is null ? [] : [result],
+			target.Name,
+			[.. values.Select(value => value!)],
+			node.Span));
 
 		return result;
 	}

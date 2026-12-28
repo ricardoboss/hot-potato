@@ -17,7 +17,7 @@ mod scalar;
 pub mod scheduler;
 mod vm;
 
-pub use bytecode::{ComponentType, Function, Program};
+pub use bytecode::{ComponentType, Function, Program, ValueLayout};
 
 pub const BYTECODE_VERSION: u16 = 1;
 
@@ -29,4 +29,7 @@ pub fn product_version() -> &'static str {
 pub use named_invocation::invoke_local;
 pub use native_binding::NativeBinding;
 pub use scalar::ScalarType;
-pub use vm::{ExecutionError, ExecutionLimits, execute, execute_component};
+pub use vm::{
+	ExecutionError, ExecutionLimits, execute, execute_component, execute_component_words,
+	execute_words,
+};

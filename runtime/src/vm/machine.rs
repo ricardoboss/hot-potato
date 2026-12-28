@@ -19,6 +19,16 @@ pub fn execute(
 	arguments: &[u64],
 	limits: ExecutionLimits,
 ) -> Result<Option<u64>, ExecutionError> {
+	require_scalar_return(program, function_index)?;
+	Ok(execute_words(program, function_index, arguments, limits)?.pop())
+}
+
+pub fn execute_words(
+	program: &Program<'_>,
+	function_index: usize,
+	arguments: &[u64],
+	limits: ExecutionLimits,
+) -> Result<Vec<u64>, ExecutionError> {
 	execute_with_state(program, function_index, arguments, limits, None)
 }
 
@@ -30,6 +40,21 @@ pub fn execute_component(
 	arguments: &[u64],
 	limits: ExecutionLimits,
 ) -> Result<Option<u64>, ExecutionError> {
+	require_scalar_return(program, function_index)?;
+	Ok(
+		execute_component_words(program, component, function_index, state, arguments, limits)?
+			.pop(),
+	)
+}
+
+pub fn execute_component_words(
+	program: &Program<'_>,
+	component: usize,
+	function_index: usize,
+	state: &mut [u64],
+	arguments: &[u64],
+	limits: ExecutionLimits,
+) -> Result<Vec<u64>, ExecutionError> {
 	let failure = |message| ExecutionError {
 		function_index,
 		offset: 0,
@@ -62,13 +87,31 @@ pub fn execute_component(
 	)
 }
 
+fn require_scalar_return(
+	program: &Program<'_>,
+	function_index: usize,
+) -> Result<(), ExecutionError> {
+	if program
+		.function(function_index)
+		.is_some_and(|function| function.return_layout().len() > 1)
+	{
+		return Err(ExecutionError {
+			function_index,
+			offset: 0,
+			message: "multi-word result requires word execution",
+		});
+	}
+
+	Ok(())
+}
+
 fn execute_with_state(
 	program: &Program<'_>,
 	function_index: usize,
 	arguments: &[u64],
 	limits: ExecutionLimits,
 	instance: Option<(usize, &mut [u64])>,
-) -> Result<Option<u64>, ExecutionError> {
+) -> Result<Vec<u64>, ExecutionError> {
 	let mut machine = Machine {
 		program,
 		limits,
@@ -199,7 +242,7 @@ impl Machine<'_, '_, '_> {
 		self.stack.pop().ok_or("operand stack underflow")
 	}
 
-	fn run(&mut self) -> Result<Option<u64>, ExecutionError> {
+	fn run(mut self) -> Result<Vec<u64>, ExecutionError> {
 		while let Some(frame) = self.frames.last().copied() {
 			let fault = |message| ExecutionError {
 				function_index: frame.function,
@@ -227,7 +270,7 @@ impl Machine<'_, '_, '_> {
 			self.step(frame, instruction).map_err(fault)?;
 		}
 
-		Ok(self.stack.pop())
+		Ok(self.stack)
 	}
 
 	fn step(&mut self, frame: Frame, instruction: Instruction) -> Result<(), &'static str> {
@@ -302,14 +345,13 @@ impl Machine<'_, '_, '_> {
 			},
 
 			Instruction::Return | Instruction::ReturnVoid => {
-				if function.return_type() == ScalarType::Void {
-					if self.stack.len() != frame.stack_base {
-						return Err("unbalanced operand stack");
-					}
-				} else if self.stack.len() != frame.stack_base + 1
-					|| !function
-						.return_type()
-						.valid_bits(self.stack[frame.stack_base])
+				let layout = function.return_layout();
+				let words = &self.stack[frame.stack_base..];
+				if words.len() != layout.len()
+					|| !words
+						.iter()
+						.zip(layout.words())
+						.all(|(&bits, ty)| ty.valid_bits(bits))
 				{
 					return Err("invalid return value");
 				}

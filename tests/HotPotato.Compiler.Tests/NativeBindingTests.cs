@@ -15,7 +15,7 @@ public sealed class NativeBindingTests
 		Assert.That(result.Diagnostics, Is.Empty, string.Join(Environment.NewLine, result.Diagnostics));
 		var native = result.Program!.Functions.Single(function => function.ExternalEffects.HasValue);
 		Assert.That(native.Name, Is.EqualTo("Core.Bits.LeadingZeroCount"));
-		Assert.That(native.ReturnType, Is.EqualTo(PrimitiveType.U32));
+		Assert.That(native.ReturnLayout, Is.EqualTo((PrimitiveType[])[PrimitiveType.U32]));
 		Assert.That(native.Parameters.Single().Type, Is.EqualTo(PrimitiveType.U32));
 		Assert.That(native.Blocks, Is.Empty);
 		var call = result.Program.Functions.Single(function => function.Name == "Count")

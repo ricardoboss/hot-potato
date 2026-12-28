@@ -23,6 +23,9 @@ public abstract record IrInstruction(SourceSpan Span)
 	public sealed record Binary(IrSlot Target, BinaryOperator Operator, IrSlot Left, IrSlot Right, SourceSpan Span)
 		: IrInstruction(Span);
 
-	public sealed record Call(IrSlot? Target, string Function, IReadOnlyList<IrSlot> Arguments, SourceSpan Span)
-		: IrInstruction(Span);
+	public sealed record Call(
+		IReadOnlyList<IrSlot> Targets,
+		string Function,
+		IReadOnlyList<IrSlot> Arguments,
+		SourceSpan Span) : IrInstruction(Span);
 }

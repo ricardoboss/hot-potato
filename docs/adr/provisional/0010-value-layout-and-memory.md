@@ -8,6 +8,8 @@
 
 Values are statically typed. Structs and payload enums use inline storage, and the VM uses general contiguous multi-slot layouts. Classes own separately allocated state; no general-purpose garbage collector.
 
+Use fixed-width VM arithmetic operands with compact, statically determined storage for local values, component state and aggregate fields/elements. Access packed values using verified byte offsets and widths, not dynamic runtime word sizes. Decision (2026-12-28): "Compact typed aggregate storage".
+
 ## Decisions needed
 
 - Define the concrete layout of composite types, discriminator/payload layout, alignment, padding, reference and span representation, and zero-sized values.

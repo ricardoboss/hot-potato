@@ -2,6 +2,7 @@ use std::{
 	env, fs,
 	path::{Path, PathBuf},
 	process::{Command, Output},
+	sync::OnceLock,
 	time::{SystemTime, UNIX_EPOCH},
 };
 
@@ -27,11 +28,34 @@ impl Drop for FixtureDirectory {
 	}
 }
 
+fn compiler(repository: &Path) -> Command {
+	static BUILT: OnceLock<()> = OnceLock::new();
+	BUILT.get_or_init(|| {
+		let output = Command::new("dotnet")
+			.arg("build")
+			.arg(repository.join("src/HotPotato.Cli"))
+			.args(["-c", "Release", "--disable-build-servers"])
+			.current_dir(repository)
+			.output()
+			.expect("Could not build Hot Potato compiler");
+		assert!(
+			output.status.success(),
+			"{}\n{}",
+			String::from_utf8_lossy(&output.stdout),
+			String::from_utf8_lossy(&output.stderr)
+		);
+	});
+
+	let mut command = Command::new("dotnet");
+	command
+		.arg(repository.join("src/HotPotato.Cli/bin/Release/net11.0/hotpotato.dll"))
+		.current_dir(repository);
+	command
+}
+
 fn compile(repository: &Path, source: &Path, destination: &Path) {
-	let output = Command::new("dotnet")
-		.args(["run", "--project"])
-		.arg(repository.join("src/HotPotato.Cli"))
-		.args(["-c", "Release", "--", "compile"])
+	let output = compiler(repository)
+		.arg("compile")
 		.arg(source)
 		.arg("--output")
 		.arg(destination)
@@ -451,10 +475,8 @@ namespace = "RootApp"
 		original.replace("class Root", "public class Root"),
 	)
 	.unwrap();
-	let build = Command::new("dotnet")
-		.args(["run", "--project"])
-		.arg(repository.join("src/HotPotato.Cli"))
-		.args(["-c", "Release", "--", "build"])
+	let build = compiler(repository)
+		.arg("build")
 		.arg(&project)
 		.args(["--configuration", "Release"])
 		.output()

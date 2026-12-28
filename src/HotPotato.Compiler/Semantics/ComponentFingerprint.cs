@@ -49,7 +49,9 @@ internal static class ComponentFingerprint
 			var function = byName[name];
 			writer.Write(function.Name);
 			WriteAttributes(writer, declarations.Functions[name].Declaration);
-			writer.Write((byte)function.ReturnType);
+			writer.Write(function.ReturnLayout.Count);
+			foreach (var word in function.ReturnLayout)
+				writer.Write((byte)word);
 			writer.Write(function.Parameters.Count);
 			foreach (var parameter in function.Parameters)
 				writer.Write((byte)parameter.Type);
@@ -141,7 +143,9 @@ internal static class ComponentFingerprint
 				break;
 			case IrInstruction.Call call:
 				writer.Write((byte)6);
-				writer.Write(call.Target?.Index ?? -1);
+				writer.Write(call.Targets.Count);
+				foreach (var target in call.Targets)
+					writer.Write(target.Index);
 				writer.Write(call.Function);
 				writer.Write(call.Arguments.Count);
 				foreach (var argument in call.Arguments)
@@ -183,7 +187,9 @@ internal static class ComponentFingerprint
 				break;
 			case IrTerminator.Return result:
 				writer.Write((byte)3);
-				writer.Write(result.Value?.Index ?? -1);
+				writer.Write(result.Values.Count);
+				foreach (var value in result.Values)
+					writer.Write(value.Index);
 
 				break;
 			default:

@@ -64,7 +64,11 @@ fn run() -> Result<(), String> {
 	})?;
 
 	if let Some(bits) = result {
-		match function.return_type() {
+		match function
+			.return_layout()
+			.scalar_type()
+			.ok_or("invalid scalar return")?
+		{
 			ScalarType::Bool => println!("{}", bits != 0),
 			ScalarType::ComponentDescription => {
 				let index = image

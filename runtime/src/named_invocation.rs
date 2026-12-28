@@ -15,6 +15,9 @@ impl NamedInvocation {
 			.enumerate()
 			.find(|(_, function)| function.name() == name)
 			.ok_or("function not found")?;
+		if function.return_layout().scalar_type().is_none() {
+			return Err("multi-word results cannot be displayed by named invocation yet".into());
+		}
 		let mut arguments = Vec::new();
 		arguments
 			.try_reserve_exact(function.parameter_count())
@@ -47,7 +50,11 @@ impl NamedInvocation {
 			.expect("verified function index");
 		Ok(match value {
 			None => String::new(),
-			Some(bits) => match function.return_type() {
+			Some(bits) => match function
+				.return_layout()
+				.scalar_type()
+				.ok_or("invalid scalar return")?
+			{
 				ScalarType::Bool => format!("{}", bits != 0),
 				ScalarType::ComponentDescription => {
 					let index = program

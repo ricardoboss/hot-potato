@@ -1,13 +1,13 @@
 use core::ops::Range;
 
-use crate::{NativeBinding, ScalarType};
+use crate::NativeBinding;
 
 use super::Function;
 
 #[derive(Debug)]
 pub(super) struct FunctionMetadata {
 	pub(super) name: Range<usize>,
-	pub(super) return_type: ScalarType,
+	pub(super) returns: Range<usize>,
 	pub(super) parameter_count: usize,
 	pub(super) slots: Range<usize>,
 	pub(super) code: Range<usize>,
@@ -20,7 +20,7 @@ impl FunctionMetadata {
 	pub(super) fn view<'a>(&self, image: &'a [u8]) -> Function<'a> {
 		Function {
 			name: &image[self.name.clone()],
-			return_type: self.return_type,
+			returns: &image[self.returns.clone()],
 			parameter_count: self.parameter_count,
 			slots: &image[self.slots.clone()],
 			code: &image[self.code.clone()],

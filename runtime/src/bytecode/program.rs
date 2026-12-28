@@ -58,7 +58,24 @@ impl<'a> Program<'a> {
 			let name = reader.range(name_length)?;
 			let text =
 				core::str::from_utf8(&image[name.clone()]).map_err(|_| "invalid function name")?;
-			let return_type = reader.scalar()?;
+			let return_start = reader.offset();
+			let returns = match reader.u8()? {
+				0 => 0..0,
+				255 => {
+					let words = usize::from(reader.u16()?);
+					if words < 2 {
+						return Err("invalid return layout");
+					}
+
+					reader.range(words)?
+				},
+				_ => return_start..reader.offset(),
+			};
+			if image[returns.clone()].iter().any(
+				|&value| !matches!(ScalarType::try_from(value), Ok(ty) if ty != ScalarType::Void),
+			) {
+				return Err("invalid return layout");
+			}
 			let parameter_count = usize::from(reader.u16()?);
 			let slot_count = usize::from(reader.u16()?);
 			let slots = reader.range(slot_count)?;
@@ -78,7 +95,7 @@ impl<'a> Program<'a> {
 
 			functions.push(FunctionMetadata {
 				name,
-				return_type,
+				returns,
 				parameter_count,
 				slots,
 				code,
@@ -168,7 +185,7 @@ impl<'a> Program<'a> {
 			&& (entry_points.next().is_some()
 				|| entry.component().is_some()
 				|| entry.parameter_count() != 0
-				|| entry.return_type() != ScalarType::ComponentDescription
+				|| entry.return_layout().scalar_type() != Some(ScalarType::ComponentDescription)
 				|| (entry.is_release_entry_point()
 					&& program
 						.functions()

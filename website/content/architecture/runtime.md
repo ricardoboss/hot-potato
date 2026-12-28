@@ -21,7 +21,7 @@ The same memory-safe Rust VM core runs on the PC and the ESP32. The device adapt
 
 The operand stack stores temporary scalar values; numbered slots store local variables. A frame tracks a call's instruction pointer and local/stack bases. Instructions push, load, store, compute, branch, invoke and return. A function call creates a VM frame rather than recursing through native Rust calls.
 
-Bytecode uses typed instructions and local-slot declarations; every operand does not need its own dynamic type tag. The active program owns one immutable bytecode buffer with verified offset metadata. It validates and resolves native imports once before activation; invocations and timer callbacks reuse the verified program without copying or reparsing the image. Local execution can borrow the input buffer.
+Bytecode uses typed word slots and verified return layouts; a call can return multiple contiguous words without heap boxing. Source-level composite values are not implemented yet. The active program owns one immutable bytecode buffer with verified offset metadata. It validates and resolves native imports once before activation; invocations and timer callbacks reuse the verified program without copying or reparsing the image. Local execution can borrow the input buffer.
 
 ## Upload and invocation today
 

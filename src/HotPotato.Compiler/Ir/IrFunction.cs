@@ -5,7 +5,7 @@ namespace HotPotato.Compiler.Ir;
 
 public sealed record IrFunction(
 	string Name,
-	PrimitiveType ReturnType,
+	IReadOnlyList<PrimitiveType> ReturnLayout,
 	IReadOnlyList<IrSlot> Parameters,
 	IReadOnlyList<IrSlot> Slots,
 	IReadOnlyList<IrBlock> Blocks,

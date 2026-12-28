@@ -15,9 +15,9 @@ Each function appears in index order:
 | Field | Encoding |
 | --- | --- |
 | Name | u16 byte count, then UTF-8 bytes |
-| Return type | u8 type ID |
-| Parameter count | u16 |
-| Local slot count | u16, including parameters first |
+| Return layout | u8 type ID (0 for no result), or 255 followed by u16 word count (at least two) and one u8 non-void type ID per word |
+| Parameter word count | u16 |
+| Local word slot count | u16, including parameter words first |
 | Slot types | One u8 type ID per slot |
 | Instruction bytes | u32 byte count, then instruction bytes |
 
@@ -37,7 +37,7 @@ After the function table, a u16 component count is followed by component type en
 
 Component methods access the state of their current instance. A function belongs to at most one component type; calls to a component method must have the same component receiver.
 
-Type IDs: void=0, bool=1, i8=2, i16=3, i32=4, i64=5, u8=6, u16=7, u32=8, u64=9, opaque ComponentDescription=10, TimerTick=11. Scalar stack and local values are canonical 64-bit patterns: signed values are sign-extended, unsigned values zero-extended, and bool is 0 or 1.
+Type IDs: void=0, bool=1, i8=2, i16=3, i32=4, i64=5, u8=6, u16=7, u32=8, u64=9, opaque ComponentDescription=10, TimerTick=11. Each stack and local word is a canonical 64-bit pattern: signed values are sign-extended, unsigned values zero-extended, and bool is 0 or 1.
 
 ## Instructions
 
@@ -48,10 +48,10 @@ Type IDs: void=0, bool=1, i8=2, i16=3, i32=4, i64=5, u8=6, u16=7, u32=8, u64=9, 
 | 3 | store.local | slot u16 | Pop into slot |
 | 4 | convert | source type u8, target type u8 | Pop, check, push converted value |
 | 5 | binary | operator u8, operand type u8 | Pop right, pop left, push result |
-| 6 | call | function index u16 | Pop arguments, push result unless void |
+| 6 | call | function index u16 | Pop argument words, push return words in layout order |
 | 7 | jump | byte offset u32 | Jump within current function |
 | 8 | branch.false | byte offset u32 | Pop bool; jump if false |
-| 9 | return | none | Return a value |
+| 9 | return | none | Return all words in the declared layout order |
 | 10 | return.void | none | Return without value |
 | 11 | load.field | field u16 | Push current component field |
 | 12 | store.field | field u16 | Pop into current component field |

@@ -5,8 +5,10 @@ mod function_metadata;
 mod program;
 mod reader;
 mod stack;
+mod value_layout;
 
 pub use component_type::ComponentType;
 pub use function::Function;
 pub use program::Program;
 pub(crate) use reader::Reader;
+pub use value_layout::ValueLayout;

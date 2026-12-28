@@ -1,5 +1,6 @@
 using System.Text;
 using HotPotato.Compiler.Ir;
+using HotPotato.Compiler.Types;
 
 namespace HotPotato.Bytecode;
 
@@ -37,7 +38,7 @@ public static class BytecodeEmitter
 			var name = Encoding.UTF8.GetBytes(function.Name);
 			output.Write(checked((ushort)name.Length));
 			output.Write(name);
-			output.Write((byte)function.ReturnType);
+			WriteLayout(output, function.ReturnLayout);
 			output.Write(checked((ushort)function.Parameters.Count));
 			output.Write(checked((ushort)function.Slots.Count));
 
@@ -82,5 +83,30 @@ public static class BytecodeEmitter
 		}
 
 		return new(image.ToArray(), sourceMap);
+	}
+
+	private static void WriteLayout(BinaryWriter output, IReadOnlyList<PrimitiveType> words)
+	{
+		if (words.Contains(PrimitiveType.Void))
+			throw new InvalidOperationException("Void cannot occupy a value slot.");
+
+		switch (words)
+		{
+			case []:
+				output.Write((byte)PrimitiveType.Void);
+
+				return;
+			case [var scalar]:
+				output.Write((byte)scalar);
+
+				return;
+			default:
+				output.Write(byte.MaxValue);
+				output.Write(checked((ushort)words.Count));
+				foreach (var word in words)
+					output.Write((byte)word);
+
+				return;
+		}
 	}
 }

@@ -170,7 +170,7 @@ internal sealed partial class FunctionLowerer
 			if (node.Children.Count != 0)
 				Fail(node, "HP2002", "A void function cannot return a value.");
 
-			Terminate(new IrTerminator.Return(null, node.Span));
+			Terminate(new IrTerminator.Return([], node.Span));
 
 			return;
 		}
@@ -180,7 +180,7 @@ internal sealed partial class FunctionLowerer
 
 		var expression = node.Children[0];
 		var value = Convert(LowerExpression(expression, function.ReturnType), function.ReturnType, expression);
-		Terminate(new IrTerminator.Return(value, node.Span));
+		Terminate(new IrTerminator.Return([value], node.Span));
 	}
 
 	private void LowerIf(AstNode node)

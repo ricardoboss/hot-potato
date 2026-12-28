@@ -32,7 +32,7 @@ public static class IrTextWriter
 			var parameters = string.Join(", ", function.Parameters.Select(Declaration));
 			_ = text.AppendLine(
 				$"{(function.ExternalEffects is null ? "function" : "external function")} " +
-				$"{function.Name}({parameters}) -> {function.ReturnType.DisplayName()}");
+				$"{function.Name}({parameters}) -> {Layout(function.ReturnLayout)}");
 
 			foreach (var block in function.Blocks)
 			{
@@ -47,6 +47,13 @@ public static class IrTextWriter
 
 		return text.ToString();
 	}
+
+	private static string Layout(IReadOnlyList<PrimitiveType> words) => words switch
+	{
+		[] => "void",
+		[var scalar] => scalar.DisplayName(),
+		_ => $"({string.Join(", ", words.Select(word => word.DisplayName()))})",
+	};
 
 	private static string Declaration(IrSlot slot) => $"{Slot(slot)}: {slot.Type.DisplayName()}";
 
@@ -74,18 +81,25 @@ public static class IrTextWriter
 		IrInstruction.Binary binary =>
 			$"{Declaration(binary.Target)} = {binary.Operator.ToString().ToLowerInvariant()} " +
 			$"{Slot(binary.Left)}, {Slot(binary.Right)}",
-		IrInstruction.Call call =>
-			$"{(call.Target is { } target ? Declaration(target) + " = " : "")}call {call.Function}" +
-			$"({string.Join(", ", call.Arguments.Select(Slot))})",
+		IrInstruction.Call call => DescribeCall(call),
 		_ => throw new InvalidOperationException("Unknown IR instruction."),
 	};
+
+	private static string DescribeCall(IrInstruction.Call call)
+	{
+		var targets = call.Targets.Count == 0 ? "" : string.Join(", ", call.Targets.Select(Declaration)) + " = ";
+
+		return $"{targets}call {call.Function}({string.Join(", ", call.Arguments.Select(Slot))})";
+	}
 
 	private static string Describe(IrTerminator terminator) => terminator switch
 	{
 		IrTerminator.Jump jump => $"jump bb{jump.Target}",
 		IrTerminator.Branch branch =>
 			$"branch {Slot(branch.Condition)} -> bb{branch.TrueTarget}, bb{branch.FalseTarget}",
-		IrTerminator.Return ret => ret.Value is { } value ? $"return {Slot(value)}" : "return",
+		IrTerminator.Return ret => ret.Values.Count == 0
+			? "return"
+			: $"return {string.Join(", ", ret.Values.Select(Slot))}",
 		_ => throw new InvalidOperationException("Unknown IR terminator."),
 	};
 }

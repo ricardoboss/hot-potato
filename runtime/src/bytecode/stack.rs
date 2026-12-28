@@ -106,8 +106,8 @@ pub(super) fn validate(
 							callee.slot_type(slot).ok_or("invalid parameter type")?,
 						)?;
 					}
-					if callee.return_type() != ScalarType::Void {
-						push(&mut stack, callee.return_type())?;
+					for word in callee.return_layout().words() {
+						push(&mut stack, word)?;
 					}
 				},
 				Instruction::Jump(target) => {
@@ -119,8 +119,8 @@ pub(super) fn validate(
 					accept(&entries, &mut states, &mut pending, target, &stack)?;
 				},
 				Instruction::Return | Instruction::ReturnVoid => {
-					if function.return_type() != ScalarType::Void {
-						pop(&mut stack, function.return_type())?;
+					for word in function.return_layout().words().rev() {
+						pop(&mut stack, word)?;
 					}
 					if !stack.is_empty() {
 						return Err("unbalanced operand stack");
