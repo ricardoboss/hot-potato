@@ -3,7 +3,7 @@ title: Organize a project
 description: Start with a source file and structure experiments for growth.
 ---
 
-Compile one `.hp` source file at a time. Multi-file projects, manifests and dependency resolution are planned.
+Compile one `.hp` source file at a time. Multi-file projects and manifests are the next planned developer-tooling feature; dependency resolution remains planned.
 
 ## A minimal project
 

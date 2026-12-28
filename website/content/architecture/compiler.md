@@ -31,7 +31,7 @@ The compiler collects signatures and constants, resolves primitive types and bin
 
 A statically linked image contains a format signature, version, function declarations, typed local-slot metadata and instructions. The VM operates on the encoded instructions, not the AST. Source locations are tracked by the compiler separately.
 
-The compiler currently emits straightforward instructions rather than aggressively optimizing control flow. Incremental compilation, separate library artifacts and offline target manifests are accepted deployment design goals.
+The compiler currently emits straightforward instructions rather than aggressively optimizing control flow. Multi-file project compilation and manifests are the next planned slice. Incremental compilation, separate library artifacts and offline target manifests remain deployment design goals.
 
 ## Project boundaries
 
