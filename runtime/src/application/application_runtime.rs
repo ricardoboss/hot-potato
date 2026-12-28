@@ -44,13 +44,13 @@ impl<T> ApplicationRuntime<T> {
 		(self.state == ApplicationState::Running).then_some(&mut self.scheduler)
 	}
 
-	pub fn timers(&mut self) -> Option<&mut TimerQueue> {
-		(self.state == ApplicationState::Running).then_some(&mut self.timers)
+	pub fn timers(&mut self) -> Option<(&mut TimerQueue, &mut Scheduler<T>)> {
+		(self.state == ApplicationState::Running).then_some((&mut self.timers, &mut self.scheduler))
 	}
 
 	pub fn invalidate_component(&mut self, component: u64) {
-		self.scheduler.invalidate_component(component);
-		self.timers.invalidate_component(component);
+		self.timers
+			.invalidate_component(&mut self.scheduler, component);
 	}
 
 	pub fn dispatch_next<R>(

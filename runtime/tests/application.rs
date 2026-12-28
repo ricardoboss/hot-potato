@@ -2,7 +2,7 @@ use hotpotato_vm::{
 	ExecutionLimits, Program,
 	application::{ApplicationLimits, ApplicationRuntime, ApplicationState},
 	execute,
-	scheduler::{AdmissionError, EventKey, Handler, PayloadAccess, Rejected},
+	scheduler::{AdmissionError, EventKey, Handler, PayloadAccess, Rejected, TimerSpec},
 };
 
 const IMAGE: [u8; 31] = [
@@ -51,7 +51,19 @@ fn application_fault_clears_work_without_disabling_runtime() {
 		.unwrap()
 		.emit(source(1), 0, vec![handler(2, 0), handler(3, 1)], false)
 		.unwrap();
-	app.timers().unwrap().schedule(1, 100, None).unwrap();
+	let (timers, scheduler) = app.timers().unwrap();
+	timers
+		.schedule(
+			scheduler,
+			TimerSpec {
+				source: source(1),
+				deadline: 100,
+				period: None,
+				handlers: vec![],
+				coalescing: false,
+			},
+		)
+		.unwrap();
 
 	let fault = app
 		.dispatch_next(|_, _, handler, _, limits| execute(&program, handler.function, &[], limits))
@@ -64,7 +76,7 @@ fn application_fault_clears_work_without_disabling_runtime() {
 
 	app.activate();
 	assert_eq!(app.scheduler().unwrap().available(), 3);
-	assert_eq!(app.timers().unwrap().next_deadline(), None);
+	assert_eq!(app.timers().unwrap().0.next_deadline(), None);
 	assert_eq!(
 		app.scheduler().unwrap().complete_job(job, 42),
 		Err(Rejected {
@@ -104,4 +116,67 @@ fn each_callback_receives_its_own_instruction_budget() {
 	}
 	app.stop();
 	assert_eq!(app.state(), ApplicationState::Stopped);
+}
+
+#[test]
+fn old_job_and_timer_ids_cannot_target_a_new_application() {
+	let limits = ApplicationLimits {
+		event_handlers: 2,
+		native_jobs: 1,
+		timers: 1,
+		execution: ExecutionLimits::default(),
+	};
+	let mut old = ApplicationRuntime::<u32>::new(limits).unwrap();
+	old.activate();
+	let job = old
+		.scheduler()
+		.unwrap()
+		.reserve_job(1, vec![handler(1, 0)])
+		.unwrap();
+	let (timers, scheduler) = old.timers().unwrap();
+	let timer = timers
+		.schedule(
+			scheduler,
+			TimerSpec {
+				source: source(1),
+				deadline: 100,
+				period: None,
+				handlers: vec![],
+				coalescing: false,
+			},
+		)
+		.unwrap();
+
+	let mut next = ApplicationRuntime::<u32>::new(limits).unwrap();
+	next.activate();
+	let next_job = next
+		.scheduler()
+		.unwrap()
+		.reserve_job(1, vec![handler(1, 0)])
+		.unwrap();
+	let (timers, scheduler) = next.timers().unwrap();
+	let next_timer = timers
+		.schedule(
+			scheduler,
+			TimerSpec {
+				source: source(1),
+				deadline: 100,
+				period: None,
+				handlers: vec![],
+				coalescing: false,
+			},
+		)
+		.unwrap();
+	assert_ne!(job, next_job);
+	assert_ne!(timer, next_timer);
+	let (timers, scheduler) = next.timers().unwrap();
+	assert!(!timers.cancel(scheduler, timer));
+	assert_eq!(
+		next.scheduler().unwrap().complete_job(job, 42),
+		Err(Rejected {
+			reason: AdmissionError::InvalidReservation,
+			payload: 42,
+		})
+	);
+	assert!(next.scheduler().unwrap().complete_job(next_job, 43).is_ok());
 }

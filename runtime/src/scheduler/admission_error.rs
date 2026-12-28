@@ -5,4 +5,5 @@ pub enum AdmissionError {
 	TimerQueueFull,
 	MultipleConsumers,
 	InvalidReservation,
+	OutOfMemory,
 }

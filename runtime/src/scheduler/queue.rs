@@ -2,17 +2,20 @@ use alloc::{collections::TryReserveError, vec::Vec};
 
 use super::{
 	Admission, AdmissionError, Delivery, EventKey, Handler, JobId, PayloadAccess, Rejected,
-	job_reservation::JobReservation, pending_event::PendingEvent,
+	TimerId, job_reservation::JobReservation, pending_event::PendingEvent,
+	timer_reservation::TimerReservation,
 };
 
 /// Bounded, single-dispatcher queue. Capacity counts handler calls, including job reservations.
 pub struct Scheduler<T> {
 	events: Vec<PendingEvent<T>>,
 	jobs: Vec<JobReservation>,
+	timers: Vec<TimerReservation>,
 	capacity: usize,
 	job_capacity: usize,
 	pending: usize,
 	reserved: usize,
+	generation: u32,
 	next_id: u64,
 	dispatching: bool,
 }
@@ -27,10 +30,12 @@ impl<T> Scheduler<T> {
 		Ok(Self {
 			events,
 			jobs,
+			timers: Vec::new(),
 			capacity,
 			job_capacity,
 			pending: 0,
 			reserved: 0,
+			generation: super::generation::next_generation(),
 			next_id: 0,
 			dispatching: false,
 		})
@@ -101,7 +106,7 @@ impl<T> Scheduler<T> {
 			return Err(AdmissionError::QueueFull);
 		}
 
-		let id = JobId(self.allocate_id());
+		let id = JobId(self.generation, self.allocate_id());
 		self.reserved += handlers.len();
 		self.jobs.push(JobReservation {
 			id,
@@ -142,6 +147,50 @@ impl<T> Scheduler<T> {
 		self.reserved -= self.jobs.remove(index).handlers.len();
 
 		true
+	}
+
+	pub(super) fn reserve_timer(
+		&mut self,
+		id: TimerId,
+		source: EventKey,
+		handlers: Vec<Handler>,
+	) -> Result<(), AdmissionError> {
+		Self::validate_handlers(&handlers)?;
+		if handlers.len() > self.available() {
+			return Err(AdmissionError::QueueFull);
+		}
+		self.timers
+			.try_reserve(1)
+			.map_err(|_| AdmissionError::OutOfMemory)?;
+		self.reserved += handlers.len();
+		self.timers.push(TimerReservation {
+			id,
+			source,
+			handlers,
+		});
+		Ok(())
+	}
+
+	pub(super) fn complete_timer(
+		&mut self,
+		id: TimerId,
+		payload: T,
+	) -> Result<Admission, Rejected<T>> {
+		let Some(index) = self.timers.iter().position(|timer| timer.id == id) else {
+			return Err(Rejected {
+				reason: AdmissionError::InvalidReservation,
+				payload,
+			});
+		};
+		let timer = self.timers.remove(index);
+		self.reserved -= timer.handlers.len();
+		Ok(self.enqueue(timer.source, payload, timer.handlers, false))
+	}
+
+	pub(super) fn cancel_timer(&mut self, id: TimerId) {
+		if let Some(index) = self.timers.iter().position(|timer| timer.id == id) {
+			self.reserved -= self.timers.remove(index).handlers.len();
+		}
 	}
 
 	/// The callback may submit additional work, but cannot dispatch another handler recursively.
@@ -208,13 +257,32 @@ impl<T> Scheduler<T> {
 
 			true
 		});
+		self.timers.retain_mut(|timer| {
+			if timer.source.component == component {
+				return false;
+			}
+			timer
+				.handlers
+				.retain(|handler| handler.component != component);
+			true
+		});
 		self.pending = self.events.iter().map(|event| event.handlers.len()).sum();
-		self.reserved = self.jobs.iter().map(|job| job.handlers.len()).sum();
+		self.reserved = self
+			.jobs
+			.iter()
+			.map(|job| job.handlers.len())
+			.sum::<usize>()
+			+ self
+				.timers
+				.iter()
+				.map(|timer| timer.handlers.len())
+				.sum::<usize>();
 	}
 
 	pub fn clear(&mut self) {
 		self.events.clear();
 		self.jobs.clear();
+		self.timers.clear();
 		self.pending = 0;
 		self.reserved = 0;
 	}
@@ -244,7 +312,7 @@ impl<T> Scheduler<T> {
 		Admission::Queued
 	}
 
-	fn validate_handlers(handlers: &[Handler]) -> Result<(), AdmissionError> {
+	pub(super) fn validate_handlers(handlers: &[Handler]) -> Result<(), AdmissionError> {
 		if handlers
 			.iter()
 			.filter(|handler| handler.access == PayloadAccess::Move)
