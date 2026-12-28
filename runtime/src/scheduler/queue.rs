@@ -266,6 +266,26 @@ impl<T> Scheduler<T> {
 				.retain(|handler| handler.component != component);
 			true
 		});
+		self.recount();
+	}
+
+	/// Rebind retained callbacks before activating a replacement image.
+	/// Missing mappings invalidate obsolete callbacks and release their slots.
+	pub(super) fn remap_handlers(&mut self, map: &mut impl FnMut(Handler) -> Option<usize>) {
+		self.events.retain_mut(|event| {
+			super::remap_handlers::remap(&mut event.handlers, map);
+			!event.handlers.is_empty()
+		});
+		for job in &mut self.jobs {
+			super::remap_handlers::remap(&mut job.handlers, map);
+		}
+		for timer in &mut self.timers {
+			super::remap_handlers::remap(&mut timer.handlers, map);
+		}
+		self.recount();
+	}
+
+	fn recount(&mut self) {
 		self.pending = self.events.iter().map(|event| event.handlers.len()).sum();
 		self.reserved = self
 			.jobs

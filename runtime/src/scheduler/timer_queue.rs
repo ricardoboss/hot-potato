@@ -1,8 +1,8 @@
 use alloc::{collections::TryReserveError, vec::Vec};
 
 use super::{
-	Admission, AdmissionError, Rejected, Scheduler, TimerExpiration, TimerId, TimerSpec, TimerTick,
-	timer::Timer,
+	Admission, AdmissionError, Handler, Rejected, Scheduler, TimerExpiration, TimerId, TimerSpec,
+	TimerTick, timer::Timer,
 };
 
 /// Runtime-owned monotonic deadlines; accepted one-shots reserve all subscribers.
@@ -154,6 +154,17 @@ impl TimerQueue {
 				.retain(|handler| handler.component != component);
 			timer.spec.source.component != component
 		});
+	}
+
+	pub(crate) fn remap_handlers<T>(
+		&mut self,
+		scheduler: &mut Scheduler<T>,
+		mut map: impl FnMut(Handler) -> Option<usize>,
+	) {
+		scheduler.remap_handlers(&mut map);
+		for timer in &mut self.timers {
+			super::remap_handlers::remap(&mut timer.spec.handlers, &mut map);
+		}
 	}
 
 	pub(crate) fn clear(&mut self) {

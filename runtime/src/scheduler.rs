@@ -10,6 +10,7 @@ mod payload_access;
 mod pending_event;
 mod queue;
 mod rejected;
+mod remap_handlers;
 mod timer;
 mod timer_expiration;
 mod timer_id;

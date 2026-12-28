@@ -65,6 +65,11 @@ impl<T> ApplicationRuntime<T> {
 		}
 	}
 
+	/// Called at the activation boundary, before initializing replacement components.
+	pub fn remap_handlers(&mut self, map: impl FnMut(Handler) -> Option<usize>) {
+		self.timers.remap_handlers(&mut self.scheduler, map);
+	}
+
 	pub fn dispatch_next<R>(
 		&mut self,
 		execute: impl FnOnce(

@@ -180,3 +180,84 @@ fn old_job_and_timer_ids_cannot_target_a_new_application() {
 	);
 	assert!(next.scheduler().unwrap().complete_job(next_job, 43).is_ok());
 }
+
+#[test]
+fn retained_callback_indices_rebind_and_obsolete_subscribers_release_capacity() {
+	use hotpotato_vm::scheduler::TimerSpec;
+	use std::num::NonZeroU64;
+
+	let mut app = ApplicationRuntime::<u32>::new(ApplicationLimits {
+		event_handlers: 7,
+		native_jobs: 1,
+		timers: 2,
+		execution: ExecutionLimits::default(),
+	})
+	.unwrap();
+	app.activate();
+	let keep = Handler {
+		function: 1,
+		..handler(1, 0)
+	};
+	let obsolete = Handler {
+		function: 2,
+		..handler(2, 0)
+	};
+	let handlers = vec![keep, obsolete];
+	app.scheduler()
+		.unwrap()
+		.emit(source(1), 1, handlers.clone(), false)
+		.unwrap();
+	let job = app
+		.scheduler()
+		.unwrap()
+		.reserve_job(1, handlers.clone())
+		.unwrap();
+	let (timers, scheduler) = app.timers().unwrap();
+	timers
+		.schedule(
+			scheduler,
+			TimerSpec {
+				source: source(1),
+				deadline: 100,
+				period: None,
+				handlers: handlers.clone(),
+				coalescing: false,
+			},
+		)
+		.unwrap();
+	timers
+		.schedule(
+			scheduler,
+			TimerSpec {
+				source: source(1),
+				deadline: 100,
+				period: NonZeroU64::new(100),
+				handlers,
+				coalescing: false,
+			},
+		)
+		.unwrap();
+	assert_eq!(scheduler.reserved(), 4);
+	assert_eq!(scheduler.pending(), 2);
+
+	app.remap_handlers(|handler| (handler.function == 1).then_some(9));
+	assert_eq!(app.scheduler().unwrap().reserved(), 2);
+	assert_eq!(app.scheduler().unwrap().pending(), 1);
+	app.scheduler().unwrap().complete_job(job, 2).unwrap();
+	app.service_timers(
+		100,
+		|_| 3,
+		|expiration| assert!(expiration.admission.is_ok()),
+	);
+	let mut called = Vec::new();
+	while app
+		.dispatch_next(|_, _, handler, _, _| {
+			called.push(handler.function);
+			Ok(())
+		})
+		.unwrap()
+		.is_some()
+	{}
+	assert_eq!(called, vec![9, 9, 9, 9]);
+	assert_eq!(app.scheduler().unwrap().available(), 7);
+}
