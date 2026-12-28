@@ -1,4 +1,5 @@
 use crate::{
+	application::RebuildRequests,
 	memory::ObjectStore,
 	scheduler::{Scheduler, TimerError, TimerQueue, TimerTick},
 };
@@ -12,6 +13,7 @@ pub struct NativeContext<'a> {
 	timers: &'a mut TimerQueue,
 	scheduler: &'a mut Scheduler<TimerTick>,
 	objects: &'a mut ObjectStore,
+	rebuilds: &'a mut RebuildRequests,
 }
 
 impl<'a> NativeContext<'a> {
@@ -21,6 +23,7 @@ impl<'a> NativeContext<'a> {
 		timers: &'a mut TimerQueue,
 		scheduler: &'a mut Scheduler<TimerTick>,
 		objects: &'a mut ObjectStore,
+		rebuilds: &'a mut RebuildRequests,
 	) -> Self {
 		Self {
 			owner,
@@ -29,6 +32,7 @@ impl<'a> NativeContext<'a> {
 			timers,
 			scheduler,
 			objects,
+			rebuilds,
 		}
 	}
 
@@ -46,6 +50,10 @@ impl<'a> NativeContext<'a> {
 			.filter(|tick| tick.owner == self.owner && tick.deadline == deadline)
 			.and_then(|tick| tick.timer_handle)
 			.ok_or("tick has no component-owned timer")
+	}
+
+	pub fn request_rebuild(&mut self) -> Result<(), &'static str> {
+		self.rebuilds.request(self.owner)
 	}
 
 	pub fn component(&self) -> u64 {

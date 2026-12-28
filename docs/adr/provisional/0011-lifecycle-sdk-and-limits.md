@@ -18,7 +18,7 @@ The component description itself is an immutable SDK-derived class; callers cons
 
 ## Decisions needed
 
-- Finalize the exact SDK base class surface and inherited override rules, rebuilds, and parent failure handlers.
+- Finalize the exact SDK base class surface and inherited override rules and parent failure handlers.
 - Finalize immutable configuration/key/connection types, general event sources and job APIs beyond the implemented timer contracts.
 - Define manifest resource-limit fields, advertised limits, measured defaults, and accounting rules for queue, timer, job, and execution budgets.
 - Resolve any remaining code-identity and dependency-granularity cases revealed by real component trees.
@@ -30,4 +30,4 @@ The component description itself is an immutable SDK-derived class; callers cons
 
 ## Implementation evidence
 
-2026-12-28: Direct SDK-derived descriptions, separate state classes, virtual typed initialization and inherited `DescribeChildren()` execute in the portable VM. A child timer survives an unrelated parent replacement, resets when the child's code changes, and a failed child's initialization leaves the sibling active. Unconfigured descriptions are represented compactly; configuration, keys, declarative wiring, explicit rebuilds and native jobs remain open.
+2026-12-28: Direct SDK-derived descriptions, separate state classes, virtual typed initialization and inherited `DescribeChildren()` execute in the portable VM. A child timer survives an unrelated parent replacement, resets when the child's code changes, and a failed child's initialization leaves the sibling active. Unconfigured descriptions are represented compactly; configuration, keys, declarative wiring and native jobs remain open. The inherited `RequestRebuild()` requests a coalesced subtree reconciliation at an event boundary; mutation alone leaves the tree unchanged.

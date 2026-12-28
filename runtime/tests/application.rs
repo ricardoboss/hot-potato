@@ -71,7 +71,7 @@ fn application_fault_clears_work_without_disabling_runtime() {
 		.unwrap();
 
 	let fault = app
-		.dispatch_next(|_, _, _, handler, _, limits| {
+		.dispatch_next(|_, _, _, _, handler, _, limits| {
 			execute(&program, handler.function, &[], limits)
 		})
 		.unwrap_err();
@@ -81,7 +81,7 @@ fn application_fault_clears_work_without_disabling_runtime() {
 	assert!(app.timers().is_none());
 	assert!(app.objects().is_none());
 	assert_eq!(
-		app.dispatch_next(|_, _, _, _, _, _| Ok::<(), _>(())),
+		app.dispatch_next(|_, _, _, _, _, _, _| Ok::<(), _>(())),
 		Ok(None)
 	);
 
@@ -98,7 +98,7 @@ fn application_fault_clears_work_without_disabling_runtime() {
 		})
 	);
 	assert_eq!(
-		app.dispatch_next(|_, _, _, _, _, _| Ok::<(), _>(())),
+		app.dispatch_next(|_, _, _, _, _, _, _| Ok::<(), _>(())),
 		Ok(None)
 	);
 }
@@ -128,7 +128,7 @@ fn each_callback_receives_its_own_instruction_budget() {
 
 	for _ in 0..2 {
 		assert_eq!(
-			app.dispatch_next(|_, _, _, handler, _, limits| {
+			app.dispatch_next(|_, _, _, _, handler, _, limits| {
 				execute(&program, handler.function, &[], limits)
 			}),
 			Ok(Some(Some(42)))
@@ -279,7 +279,7 @@ fn retained_callback_indices_rebind_and_obsolete_subscribers_release_capacity() 
 	);
 	let mut called = Vec::new();
 	while app
-		.dispatch_next(|_, _, _, handler, _, _| {
+		.dispatch_next(|_, _, _, _, handler, _, _| {
 			called.push(handler.function);
 			Ok(())
 		})

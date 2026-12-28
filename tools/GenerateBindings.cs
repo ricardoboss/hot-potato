@@ -24,6 +24,12 @@ foreach (var entry in bindings)
 	var ns = entry.GetProperty("namespace").GetString()!;
 	var name = entry.GetProperty("name").GetString()!;
 	var result = entry.GetProperty("return").GetString()!;
+	var visibility = entry.TryGetProperty("visibility", out var declaredVisibility)
+		? declaredVisibility.GetString()
+		: "public";
+	if (visibility is not ("public" or "internal"))
+		throw new InvalidOperationException($"Invalid binding visibility: {visibility}.");
+
 	var context = entry.TryGetProperty("context", out var contextElement) && contextElement.GetBoolean();
 	var resultLayout = entry.TryGetProperty("returnLayout", out var layout)
 		? layout.EnumerateArray().Select(word => word.GetString()!).ToArray()
@@ -60,7 +66,7 @@ foreach (var entry in bindings)
 		.Select(p => $"{p.Type} {p.Name}" + (p.Default is null ? "" : $" = {p.Default}")).ToArray();
 	if (namedParameters.Length != 0)
 		positional.Add("{" + string.Join(", ", namedParameters) + "}");
-	source.AppendLine($"public external {result} {name}({string.Join(", ", positional)});");
+	source.AppendLine($"{visibility} external {result} {name}({string.Join(", ", positional)});");
 	registry.AppendLine("\tNativeBinding {");
 	registry.AppendLine($"\t\tname: \"{fullName}\",");
 	registry.AppendLine("\t\tparameters: &[" +

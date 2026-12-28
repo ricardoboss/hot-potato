@@ -210,7 +210,12 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 			}
 		}
 
-		var name = component is null ? Key(node, scope) : $"{component.Name}.{node.Value}";
+		var name = (component, external, scope) switch
+		{
+			(null, true, { Source.Package: "$sdk", } sdkScope) => Qualified(node, sdkScope),
+			(null, _, _) => Key(node, scope),
+			_ => $"{component.Name}.{node.Value}",
+		};
 
 		if (component is null && scope is not null && !CheckDuplicate(node, scope))
 			return;
@@ -435,6 +440,7 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 					var (declaration, owner) = describe(symbol);
 
 					return owner?.Source.Package == "$sdk" &&
+					       Visibility(declaration) == "public" &&
 					       (Qualified(declaration, owner) == name ||
 					        declaration.Value == name &&
 					        standaloneImports.Any(import => import.Value == owner.Source.Namespace));

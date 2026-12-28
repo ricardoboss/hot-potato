@@ -1,10 +1,12 @@
 mod application_limits;
 mod application_runtime;
 mod application_state;
+mod rebuild_requests;
 
 pub use application_limits::ApplicationLimits;
 pub use application_runtime::ApplicationRuntime;
 pub use application_state::ApplicationState;
+pub use rebuild_requests::RebuildRequests;
 
 mod component_description;
 mod component_error;

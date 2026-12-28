@@ -134,6 +134,9 @@ impl Deployment {
 				));
 			}
 		});
+		if let Some(error) = application.take_lifecycle_fault() {
+			self.application_fault = Some(error);
+		}
 		match result {
 			Ok(dispatched) => Ok(dispatched),
 			Err(error) => {

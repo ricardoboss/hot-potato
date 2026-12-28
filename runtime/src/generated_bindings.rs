@@ -74,4 +74,12 @@ pub(crate) const BINDINGS: &[NativeBinding] = &[
 		effects: 13,
 		invoke: timer_tick_timer,
 	},
+	NativeBinding {
+		name: "Core.Components.Internal.RequestRebuild",
+		parameters: &[],
+		return_layout: &[],
+		contextual: true,
+		effects: 12,
+		invoke: request_rebuild,
+	},
 ];

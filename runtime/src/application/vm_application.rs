@@ -16,6 +16,7 @@ pub struct VmApplication {
 	limits: ExecutionLimits,
 	release: bool,
 	fault: Option<ExecutionError>,
+	lifecycle_fault: Option<String>,
 	initialization_failed: bool,
 	diagnostics: Vec<String>,
 }
@@ -28,6 +29,7 @@ impl VmApplication {
 			limits: limits.execution,
 			release: false,
 			fault: None,
+			lifecycle_fault: None,
 			initialization_failed: false,
 			diagnostics: Vec::new(),
 		})
@@ -84,6 +86,7 @@ impl VmApplication {
 		self.diagnostics = lifecycle.diagnostics;
 		self.release = program.is_release_application();
 		self.fault = None;
+		self.lifecycle_fault = None;
 		Ok(())
 	}
 
@@ -138,11 +141,31 @@ impl VmApplication {
 		now: u64,
 		report: impl FnMut(TimerExpiration<TimerTick>),
 	) -> Result<bool, ExecutionError> {
+		if let Some(owner) = self.runtime.next_rebuild() {
+			let mut lifecycle = VmLifecycle::new(program, self.limits, now);
+			let result = self.tree.rebuild(owner, &mut lifecycle, &mut self.runtime);
+			self.diagnostics.extend(lifecycle.diagnostics);
+			match result {
+				Ok(rebuilt) => return Ok(rebuilt),
+				Err(error) => {
+					self.lifecycle_fault = Some(match error {
+						ComponentError::Initialization(_, error) => error,
+						ComponentError::Fault(error) => error,
+						ComponentError::LimitExceeded => {
+							String::from("component tree limit exceeded")
+						},
+						ComponentError::DuplicateKey => String::from("duplicate component key"),
+						ComponentError::OutOfMemory => String::from("out of memory"),
+					});
+					return Ok(false);
+				},
+			}
+		}
 		self.runtime.service_timers(now, |tick| tick, report);
 		let result = self.tree.dispatch_next(
 			&mut self.runtime,
 			&mut VmLifecycle::new(program, self.limits, now),
-			|state, scheduler, timers, objects, handler, delivery, limits| {
+			|state, scheduler, timers, objects, rebuilds, handler, delivery, limits| {
 				let tick = match delivery {
 					Delivery::Read(tick) => *tick,
 					Delivery::Mutable(tick) => *tick,
@@ -156,9 +179,15 @@ impl VmApplication {
 						offset: 0,
 						message: "invalid timer handler",
 					})?;
-				let context =
-					NativeContext::new(handler.component, now, timers, scheduler, objects)
-						.for_tick(tick);
+				let context = NativeContext::new(
+					handler.component,
+					now,
+					timers,
+					scheduler,
+					objects,
+					rebuilds,
+				)
+				.for_tick(tick);
 				execute_component_words_with_context(
 					program,
 					component,
@@ -178,6 +207,10 @@ impl VmApplication {
 				Err(error)
 			},
 		}
+	}
+
+	pub(crate) fn take_lifecycle_fault(&mut self) -> Option<String> {
+		self.lifecycle_fault.take()
 	}
 
 	pub(crate) fn take_diagnostic(&mut self) -> Option<String> {
@@ -248,11 +281,11 @@ impl VmApplication {
 		if signature.return_layout().len() > 1 {
 			return Err(error("multi-word result requires word execution"));
 		}
-		let (timers, scheduler, objects) = self
+		let (timers, scheduler, objects, rebuilds) = self
 			.runtime
 			.services()
 			.ok_or_else(|| error("application is stopped"))?;
-		let context = NativeContext::new(id, now, timers, scheduler, objects);
+		let context = NativeContext::new(id, now, timers, scheduler, objects, rebuilds);
 		let result = execute_component_words_with_context(
 			program,
 			component,

@@ -7,7 +7,7 @@ use alloc::vec::Vec;
 
 use super::{
 	ApplicationRuntime, ApplicationState, ComponentDescription, ComponentError, ComponentInstance,
-	ComponentLifecycle,
+	ComponentLifecycle, RebuildRequests,
 };
 
 /// Reconcile at an application event boundary, never while a handler is executing.
@@ -183,20 +183,24 @@ impl<T: Eq, K: Eq, C: Eq, S> ComponentTree<T, K, C, S> {
 			&mut Scheduler<P>,
 			&mut TimerQueue,
 			&mut ObjectStore,
+			&mut RebuildRequests,
 			Handler,
 			Delivery<'_, P>,
 			ExecutionLimits,
 		) -> Result<R, ExecutionError>,
 	) -> Result<Option<R>, ExecutionError> {
-		let result =
-			runtime.dispatch_next(|scheduler, timers, objects, handler, delivery, limits| {
+		let result = runtime.dispatch_next(
+			|scheduler, timers, objects, rebuilds, handler, delivery, limits| {
 				let state = self.state_mut(handler.component).ok_or(ExecutionError {
 					function_index: handler.function,
 					offset: 0,
 					message: "component instance not found",
 				})?;
-				execute(state, scheduler, timers, objects, handler, delivery, limits)
-			});
+				execute(
+					state, scheduler, timers, objects, rebuilds, handler, delivery, limits,
+				)
+			},
+		);
 		if result.is_err()
 			&& let Some(root) = self.root.take()
 		{

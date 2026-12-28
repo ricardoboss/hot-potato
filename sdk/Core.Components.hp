@@ -8,6 +8,11 @@ public abstract class StatelessComponent : ComponentDescription {
 public abstract class StatefulComponent<TState> : ComponentDescription {}
 
 public abstract class ComponentState<TDescription, E> {
+    [NoAlloc, NonBlocking]
+    public void RequestRebuild() {
+        Core.Components.Internal.RequestRebuild();
+    }
+
     [Initialize, NonBlocking]
     public virtual Result<void, E> Initialize() {
         return Ok();

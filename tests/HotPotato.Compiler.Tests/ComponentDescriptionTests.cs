@@ -52,4 +52,30 @@ public sealed class ComponentDescriptionTests
 		Assert.That(result.Diagnostics.Any(diagnostic => diagnostic.Message.Contains("must refer to description")),
 			Is.True);
 	}
+
+	[Test]
+	public void RejectsDirectAccessToInternalRebuildBinding()
+	{
+		var result = new CompilerService().Compile("""
+			void Rebuild() { Core.Components.Internal.RequestRebuild(); }
+			""");
+		Assert.That(result.Diagnostics, Is.Not.Empty);
+	}
+
+	[Test]
+	public void RejectsRebuildDuringPureChildDescription()
+	{
+		var result = new CompilerService().Compile("""
+			import Core.Components;
+			class Root : StatefulComponent<State> {}
+			class State : ComponentState<Root, void> {
+			    public override List<ComponentDescription> DescribeChildren() {
+			        RequestRebuild();
+			        return [];
+			    }
+			}
+			""");
+		Assert.That(result.Diagnostics.Any(diagnostic => diagnostic.Message.Contains("Pure")), Is.True);
+	}
+
 }

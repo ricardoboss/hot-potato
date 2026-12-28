@@ -1088,3 +1088,71 @@ public ComponentDescription Start() { return new Root(); }
 		b"8"
 	);
 }
+
+#[test]
+fn source_rebuild_requests_coalesce_and_update_the_tree_at_a_boundary() {
+	use hotpotato_vm::deployment::{Deployment, INVOKE, UPLOAD};
+	let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+	let directory = FixtureDirectory::new();
+	let source = directory.0.join("Rebuild.hp");
+	let image = directory.0.join("Rebuild.hpbc");
+	fs::write(
+		&source,
+		r#"
+import Core.Components;
+
+class Root : StatefulComponent<RootState> {}
+class RootState : ComponentState<Root, void> {
+    bool showing = true;
+
+    public override List<ComponentDescription> DescribeChildren() {
+        if (showing) { return [new Child()]; }
+        return [];
+    }
+
+    [NonBlocking]
+    public void Hide() { showing = false; }
+
+    [NonBlocking]
+    public void Rebuild() {
+        RequestRebuild();
+        RequestRebuild();
+    }
+}
+
+class Child : StatelessComponent {
+    public override List<ComponentDescription> DescribeChildren() { return []; }
+    [NonBlocking]
+    public u32 Read() { return 42; }
+}
+
+[EntryPoint, NonBlocking]
+public ComponentDescription Start() { return new Root(); }
+"#,
+	)
+	.unwrap();
+	compile(repository, &source, &image);
+	let mut deployment = Deployment::default();
+	deployment
+		.handle_at(UPLOAD, fs::read(&image).unwrap(), 0)
+		.unwrap();
+	assert_eq!(
+		deployment.handle(INVOKE, b"Child.Read".to_vec()).unwrap(),
+		b"42"
+	);
+	deployment.handle(INVOKE, b"Root.Hide".to_vec()).unwrap();
+	assert_eq!(
+		deployment.handle(INVOKE, b"Child.Read".to_vec()).unwrap(),
+		b"42"
+	);
+	assert_eq!(deployment.next_wake(0), None);
+	deployment.handle(INVOKE, b"Root.Rebuild".to_vec()).unwrap();
+	assert_eq!(deployment.next_wake(0), Some(0));
+	assert_eq!(
+		deployment.handle(INVOKE, b"Child.Read".to_vec()).unwrap(),
+		b"42"
+	);
+	assert!(deployment.service(0, |_| {}).unwrap());
+	assert!(deployment.handle(INVOKE, b"Child.Read".to_vec()).is_err());
+	assert_eq!(deployment.next_wake(0), None);
+}

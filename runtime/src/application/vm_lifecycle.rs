@@ -74,9 +74,9 @@ impl ComponentLifecycle<String, (), (), Vec<u8>, TimerTick> for VmLifecycle<'_, 
 			self.program.functions().enumerate().find(|(_, function)| {
 				function.is_initializer() && function.component() == Some(component)
 			}) {
-			let (timers, scheduler, objects) =
+			let (timers, scheduler, objects, rebuilds) =
 				runtime.services().ok_or("application is stopped")?;
-			let context = NativeContext::new(owner, self.now, timers, scheduler, objects);
+			let context = NativeContext::new(owner, self.now, timers, scheduler, objects, rebuilds);
 			let words = execute_component_words_with_context(
 				self.program,
 				component,
@@ -109,8 +109,9 @@ impl ComponentLifecycle<String, (), (), Vec<u8>, TimerTick> for VmLifecycle<'_, 
 			return Ok(Vec::new());
 		};
 
-		let (timers, scheduler, objects) = runtime.services().ok_or("application is stopped")?;
-		let context = NativeContext::new(owner, self.now, timers, scheduler, objects);
+		let (timers, scheduler, objects, rebuilds) =
+			runtime.services().ok_or("application is stopped")?;
+		let context = NativeContext::new(owner, self.now, timers, scheduler, objects, rebuilds);
 		let children = execute_component_descriptions(
 			self.program,
 			component,

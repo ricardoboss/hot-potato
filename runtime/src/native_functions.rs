@@ -125,3 +125,13 @@ pub(crate) fn timer_tick_timer(
 		.tick_timer(arguments[0])?;
 	Ok(())
 }
+
+pub(crate) fn request_rebuild(
+	context: Option<&mut NativeContext<'_>>,
+	_: &[u64],
+	_: &mut [u64],
+) -> Result<(), &'static str> {
+	context
+		.ok_or("rebuild requires an active component")?
+		.request_rebuild()
+}

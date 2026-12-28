@@ -197,6 +197,16 @@
       ],
       "context": true,
       "implementation": "timer_tick_timer"
+    },
+    {
+      "namespace": "Core.Components.Internal",
+      "name": "RequestRebuild",
+      "return": "void",
+      "parameters": [],
+      "effects": ["NoAlloc", "NonBlocking"],
+      "visibility": "internal",
+      "context": true,
+      "implementation": "request_rebuild"
     }
   ]
 }

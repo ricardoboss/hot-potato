@@ -6,7 +6,7 @@ use crate::{
 	scheduler::{Delivery, Handler, Scheduler, TimerExpiration, TimerQueue, TimerTick},
 };
 
-use super::{ApplicationLimits, ApplicationState};
+use super::{ApplicationLimits, ApplicationState, RebuildRequests};
 
 /// Owns application scheduling resources separately from the resident deployment runtime.
 pub struct ApplicationRuntime<T> {
@@ -15,6 +15,7 @@ pub struct ApplicationRuntime<T> {
 	scheduler: Scheduler<T>,
 	timers: TimerQueue,
 	objects: ObjectStore,
+	rebuilds: RebuildRequests,
 }
 
 impl<T> ApplicationRuntime<T> {
@@ -25,6 +26,7 @@ impl<T> ApplicationRuntime<T> {
 			scheduler: Scheduler::new(limits.event_handlers, limits.native_jobs)?,
 			timers: TimerQueue::new(limits.timers)?,
 			objects: ObjectStore::new(limits.objects, limits.object_bytes),
+			rebuilds: RebuildRequests::new(limits.components)?,
 		})
 	}
 
@@ -44,7 +46,8 @@ impl<T> ApplicationRuntime<T> {
 	}
 
 	pub fn has_pending(&self) -> bool {
-		self.state == ApplicationState::Running && self.scheduler.pending() != 0
+		self.state == ApplicationState::Running
+			&& (self.scheduler.pending() != 0 || self.rebuilds.pending())
 	}
 
 	pub fn next_deadline(&self) -> Option<u64> {
@@ -65,11 +68,17 @@ impl<T> ApplicationRuntime<T> {
 
 	pub(crate) fn services(
 		&mut self,
-	) -> Option<(&mut TimerQueue, &mut Scheduler<T>, &mut ObjectStore)> {
+	) -> Option<(
+		&mut TimerQueue,
+		&mut Scheduler<T>,
+		&mut ObjectStore,
+		&mut RebuildRequests,
+	)> {
 		(self.state == ApplicationState::Running).then_some((
 			&mut self.timers,
 			&mut self.scheduler,
 			&mut self.objects,
+			&mut self.rebuilds,
 		))
 	}
 
@@ -77,7 +86,12 @@ impl<T> ApplicationRuntime<T> {
 		(self.state == ApplicationState::Running).then_some(&mut self.objects)
 	}
 
+	pub(crate) fn next_rebuild(&mut self) -> Option<u64> {
+		self.rebuilds.next()
+	}
+
 	pub fn invalidate_component(&mut self, component: u64) {
+		self.rebuilds.cancel(component);
 		self.objects.release_owner(component);
 		self.timers
 			.invalidate_component(&mut self.scheduler, component);
@@ -106,6 +120,7 @@ impl<T> ApplicationRuntime<T> {
 			&mut Scheduler<T>,
 			&mut TimerQueue,
 			&mut ObjectStore,
+			&mut RebuildRequests,
 			Handler,
 			Delivery<'_, T>,
 			ExecutionLimits,
@@ -117,11 +132,14 @@ impl<T> ApplicationRuntime<T> {
 
 		let timers = &mut self.timers;
 		let objects = &mut self.objects;
+		let rebuilds = &mut self.rebuilds;
 		let limits = self.execution;
 		let result = self
 			.scheduler
 			.dispatch_next(|scheduler, handler, delivery| {
-				execute(scheduler, timers, objects, handler, delivery, limits)
+				execute(
+					scheduler, timers, objects, rebuilds, handler, delivery, limits,
+				)
 			});
 
 		match result {
@@ -144,5 +162,6 @@ impl<T> ApplicationRuntime<T> {
 		self.scheduler.clear();
 		self.timers.clear();
 		self.objects.clear();
+		self.rebuilds.clear();
 	}
 }
