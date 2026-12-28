@@ -55,3 +55,5 @@ Decision (2026-12-28): "One typed request (recommended)". Scheduled native calls
 Decision (2026-12-28): "Owned blocking bindings are job-only (recommended)". Blocking native bindings that transfer owned values can only be scheduled as jobs. They receive detached, budget-charged values and restricted worker allocation services, never the live VM or its object store.
 
 2026-12-29: Owned list and list-backed enum requests and results cross the native worker without copying. Source regressions verify explicit move, rejection returning the original request, mutable/read-only/consuming completion chains, optional handle slots, worker-created buffers, and cancellation of obsolete completions. The worker has no live VM context. A real device binding remains to be verified.
+
+2026-12-29: The ESP32 device-only worker regression produced 119 timer ticks, 15 blocking job completions, no rejected requests, and the expected mutated two-element result. Production firmware was restored, rejected the isolated native binding before upload, and continued executing its existing application. Actual device driver APIs remain implementation tasks.
