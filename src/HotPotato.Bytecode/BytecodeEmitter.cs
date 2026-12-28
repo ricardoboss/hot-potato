@@ -112,6 +112,19 @@ public static class BytecodeEmitter
 			}
 		}
 
+		if (program.Components.Any(component => component.Configuration.Count != 0) ||
+		    program.Functions.SelectMany(function => function.Blocks).SelectMany(block => block.Instructions)
+		        .Any(instruction => instruction is IrInstruction.ReleaseDescription))
+		{
+			output.Write("CONF"u8);
+			foreach (var component in program.Components)
+			{
+				output.Write(checked((ushort)component.Configuration.Count));
+				foreach (var field in component.Configuration)
+					output.Write((byte)field.Type);
+			}
+		}
+
 		return new(image.ToArray(), sourceMap);
 	}
 

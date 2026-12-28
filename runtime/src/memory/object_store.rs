@@ -171,12 +171,21 @@ impl ObjectStore {
 		owner: u64,
 		layout: u32,
 	) -> Result<(), ObjectStoreError> {
+		let _ = self.take(handle, owner, layout)?;
+		Ok(())
+	}
+
+	pub(crate) fn take(
+		&mut self,
+		handle: ObjectHandle,
+		owner: u64,
+		layout: u32,
+	) -> Result<Vec<u8>, ObjectStoreError> {
 		self.entry(handle, owner, layout)?;
 		let entry = self.slots[handle.index()].take().expect("checked handle");
 		self.objects -= 1;
 		self.bytes -= entry.bytes.capacity();
-
-		Ok(())
+		Ok(entry.bytes)
 	}
 
 	pub fn release_owner(&mut self, owner: u64) {

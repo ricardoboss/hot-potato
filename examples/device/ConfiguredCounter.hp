@@ -1,0 +1,37 @@
+import Core.Components;
+import Core.Timers;
+
+class Counter : StatefulComponent<CounterState> {
+    public u64 Period { get; init; }
+    public u32 Step { get; init; } = 1;
+
+    public Counter(u64 period) {
+        Period = period;
+    }
+}
+
+class CounterState : ComponentState<Counter, TimerError> {
+    u32 count = 0;
+
+    public override Result<void, TimerError> Initialize() {
+        var timer = try Timer.Create();
+        try timer.Tick.Subscribe(OnTick);
+        try timer.StartPeriodic(Description.Period);
+        return Ok();
+    }
+
+    public override List<ComponentDescription> DescribeChildren() { return []; }
+
+    [NonBlocking]
+    void OnTick(TimerTick tick) {
+        count = count + Description.Step;
+    }
+
+    [NonBlocking]
+    public u32 Count() { return count; }
+}
+
+[EntryPoint, NonBlocking]
+public ComponentDescription Start() {
+    return new Counter(1000) { Step = 2 };
+}

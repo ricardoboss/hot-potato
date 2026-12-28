@@ -29,7 +29,7 @@ impl<'a, 'image> VmLifecycle<'a, 'image> {
 
 	fn index(
 		&self,
-		description: &ComponentDescription<String, (), ()>,
+		description: &ComponentDescription<String, (), Vec<u8>>,
 	) -> Result<usize, &'static str> {
 		let index = self
 			.program
@@ -47,14 +47,16 @@ impl<'a, 'image> VmLifecycle<'a, 'image> {
 	}
 }
 
-impl ComponentLifecycle<String, (), (), Vec<u8>, RuntimeEvent, NativeJob> for VmLifecycle<'_, '_> {
+impl ComponentLifecycle<String, (), Vec<u8>, Vec<u8>, RuntimeEvent, NativeJob>
+	for VmLifecycle<'_, '_>
+{
 	type InitializationError = String;
 	type Fault = String;
 
 	fn initialize(
 		&mut self,
 		owner: u64,
-		description: &ComponentDescription<String, (), ()>,
+		description: &ComponentDescription<String, (), Vec<u8>>,
 		runtime: &mut ApplicationRuntime<RuntimeEvent, NativeJob>,
 	) -> Result<Vec<u8>, String> {
 		let component = self.index(description)?;
@@ -76,7 +78,8 @@ impl ComponentLifecycle<String, (), (), Vec<u8>, RuntimeEvent, NativeJob> for Vm
 			}) {
 			let (timers, scheduler, objects, rebuilds) =
 				runtime.services().ok_or("application is stopped")?;
-			let context = NativeContext::new(owner, self.now, timers, scheduler, objects, rebuilds);
+			let context = NativeContext::new(owner, self.now, timers, scheduler, objects, rebuilds)
+				.for_description(&description.configuration);
 			let words = execute_component_words_with_context(
 				self.program,
 				component,
@@ -99,9 +102,9 @@ impl ComponentLifecycle<String, (), (), Vec<u8>, RuntimeEvent, NativeJob> for Vm
 		&mut self,
 		owner: u64,
 		state: &mut Vec<u8>,
-		description: &ComponentDescription<String, (), ()>,
+		description: &ComponentDescription<String, (), Vec<u8>>,
 		runtime: &mut ApplicationRuntime<RuntimeEvent, NativeJob>,
-	) -> Result<Vec<ComponentDescription<String, (), ()>>, String> {
+	) -> Result<Vec<ComponentDescription<String, (), Vec<u8>>>, String> {
 		let component = self.index(description)?;
 		let Some(index) = self.program.functions().position(|function| {
 			function.is_child_description() && function.component() == Some(component)
@@ -111,7 +114,8 @@ impl ComponentLifecycle<String, (), (), Vec<u8>, RuntimeEvent, NativeJob> for Vm
 
 		let (timers, scheduler, objects, rebuilds) =
 			runtime.services().ok_or("application is stopped")?;
-		let context = NativeContext::new(owner, self.now, timers, scheduler, objects, rebuilds);
+		let context = NativeContext::new(owner, self.now, timers, scheduler, objects, rebuilds)
+			.for_description(&description.configuration);
 		let children = execute_component_descriptions(
 			self.program,
 			component,
@@ -126,11 +130,7 @@ impl ComponentLifecycle<String, (), (), Vec<u8>, RuntimeEvent, NativeJob> for Vm
 			.try_reserve_exact(children.len())
 			.map_err(|_| "out of memory")?;
 		for child in children {
-			let index = self
-				.program
-				.component_description_index(child)
-				.ok_or("invalid child description")?;
-			descriptions.push(PreparedRoot::describe(self.program, index)?);
+			descriptions.push(PreparedRoot::describe(self.program, child)?);
 		}
 
 		Ok(descriptions)
@@ -141,7 +141,7 @@ impl ComponentLifecycle<String, (), (), Vec<u8>, RuntimeEvent, NativeJob> for Vm
 	fn child_failed(
 		&mut self,
 		_: u64,
-		description: ComponentDescription<String, (), ()>,
+		description: ComponentDescription<String, (), Vec<u8>>,
 		error: String,
 		_: &mut ApplicationRuntime<RuntimeEvent, NativeJob>,
 	) {

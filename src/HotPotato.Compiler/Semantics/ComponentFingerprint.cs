@@ -42,6 +42,16 @@ internal static class ComponentFingerprint
 			writer.Write(field.InitialBits);
 		}
 
+		writer.Write(component.Configuration.Count);
+		foreach (var property in component.Configuration.Values)
+		{
+			writer.Write(property.Field.Name);
+			writer.Write((byte)property.Field.Type);
+			writer.Write(property.Initializer is not null);
+			if (property.Initializer is not null)
+				writer.Write(globals[component.ConfigurationDefault(property)].Bits);
+		}
+
 		writer.Write(reachable.Count);
 
 		foreach (var name in reachable.Order(StringComparer.Ordinal))
@@ -165,6 +175,25 @@ internal static class ComponentFingerprint
 				writer.Write((byte)10);
 				writer.Write(deadline.Target.Index);
 				writer.Write(deadline.Tick.Index);
+
+				break;
+			case IrInstruction.ReleaseDescription release:
+				writer.Write((byte)18);
+				writer.Write(release.Description.Index);
+				break;
+			case IrInstruction.DescribeConfigured configured:
+				writer.Write((byte)16);
+				writer.Write(configured.Target.Index);
+				writer.Write(configured.Component);
+				writer.Write(configured.Values.Count);
+				foreach (var value in configured.Values)
+					writer.Write(value.Index);
+
+				break;
+			case IrInstruction.LoadConfiguration configuration:
+				writer.Write((byte)17);
+				writer.Write(configuration.Target.Index);
+				writer.Write(configuration.Field.Index);
 
 				break;
 			case IrInstruction.DescribeComponent description:

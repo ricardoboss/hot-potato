@@ -29,4 +29,7 @@ public enum Opcode : byte
 	ListGet = 25,
 	ListRelease = 26,
 	ChildDescriptions = 27,
+	DescribeConfigured = 28,
+	LoadConfiguration = 29,
+	ReleaseDescription = 30,
 }

@@ -9,6 +9,7 @@ pub(super) struct ComponentMetadata {
 	pub(super) fields: Range<usize>,
 	pub(super) field_layout: PackedLayoutMetadata,
 	pub(super) initializers: Range<usize>,
+	pub(super) configuration: Option<(Range<usize>, PackedLayoutMetadata)>,
 }
 
 impl ComponentMetadata {
@@ -20,6 +21,10 @@ impl ComponentMetadata {
 				.expect("verified component identity"),
 			fields: self.field_layout.view(&image[self.fields.clone()], offsets),
 			initializers: &image[self.initializers.clone()],
+			configuration: self
+				.configuration
+				.as_ref()
+				.map(|(types, layout)| layout.view(&image[types.clone()], offsets)),
 		}
 	}
 }

@@ -269,10 +269,14 @@ fn dispatch_mutates_component_state_and_replacement_invalidates_resources() {
 		.unwrap()
 		.emit(source, 5, vec![handler], false)
 		.unwrap();
-	tree.dispatch_next(&mut runtime, &mut fixture, |state, _, _, _, _, _, _, _| {
-		*state += 5;
-		Ok(())
-	})
+	tree.dispatch_next(
+		&mut runtime,
+		&mut fixture,
+		|state, _, _, _, _, _, _, _, _| {
+			*state += 5;
+			Ok(())
+		},
+	)
 	.unwrap();
 	assert_eq!(tree.root().unwrap().children()[0].state, 15);
 
@@ -372,12 +376,11 @@ fn callback_fault_releases_component_tree_without_disabling_runtime() {
 		message: "instruction limit exceeded",
 	};
 	assert_eq!(
-		tree.dispatch_next(&mut runtime, &mut fixture, |_, _, _, _, _, _, _, _| Err::<
-			(),
-			_,
-		>(
-			fault
-		)),
+		tree.dispatch_next(
+			&mut runtime,
+			&mut fixture,
+			|_, _, _, _, _, _, _, _, _| Err::<(), _>(fault)
+		),
 		Err(fault)
 	);
 	assert!(tree.root().is_none());

@@ -10,6 +10,7 @@ pub struct NativeContext<'a> {
 	owner: u64,
 	now: u64,
 	tick: Option<TimerTick>,
+	description: &'a [u8],
 	timers: &'a mut TimerQueue,
 	scheduler: &'a mut Scheduler<RuntimeEvent, NativeJob>,
 	objects: &'a mut ObjectStore,
@@ -29,6 +30,7 @@ impl<'a> NativeContext<'a> {
 			owner,
 			now,
 			tick: None,
+			description: &[],
 			timers,
 			scheduler,
 			objects,
@@ -38,6 +40,19 @@ impl<'a> NativeContext<'a> {
 
 	pub(crate) fn objects(&mut self) -> &mut ObjectStore {
 		self.objects
+	}
+
+	pub(crate) fn objects_ref(&self) -> &ObjectStore {
+		self.objects
+	}
+
+	pub(crate) fn for_description(mut self, configuration: &'a [u8]) -> Self {
+		self.description = configuration;
+		self
+	}
+
+	pub(crate) fn description(&self) -> &[u8] {
+		self.description
 	}
 
 	pub(crate) fn for_tick(mut self, tick: TimerTick) -> Self {

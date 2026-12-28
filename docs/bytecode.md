@@ -37,7 +37,7 @@ After the function table, a u16 component count is followed by component type en
 
 Component methods access the state of their current instance. A function belongs to at most one component type; calls to a component method must have the same component receiver.
 
-An image using list instructions appends the ASCII tag LIST, a u16 layout count, and each list element layout as a u16 word count followed by its u8 type IDs. Capability tag 10 advertises support for owned lists (feature 1).
+An image using list instructions appends the ASCII tag LIST, a u16 layout count, and each list element layout as a u16 word count followed by its u8 type IDs. Capability tag 10 advertises support for owned lists (feature 1). Images with configured descriptions or description cleanup append the ASCII tag CONF after the optional LIST table. For each component in table order, encode a u16 configuration slot count and that many u8 scalar type IDs. Capability feature 2 advertises configured descriptions. Configuration is separate from mutable component state.
 
 Type IDs: void=0, bool=1, i8=2, i16=3, i32=4, i64=5, u8=6, u16=7, u32=8, u64=9, opaque ComponentDescription=10, TimerTick=11, TimerHandle=12, EventHandle=13, TimerCallback=14, ListHandle=15. Operand stack words are canonical 64-bit patterns: signed values are sign-extended, unsigned values zero-extended, and bool is 0 or 1. Local and component field storage packs individual scalar widths without padding; load-time verification derives byte offsets, and typed reads restore canonical stack values.
 
@@ -72,6 +72,9 @@ Type IDs: void=0, bool=1, i8=2, i16=3, i32=4, i64=5, u8=6, u16=7, u32=8, u64=9, 
 | 25 | list.get | element layout index u16 | Pop u32 index and handle; push element words |
 | 26 | list.release | element layout index u16 | Pop and release the owned list handle |
 | 27 | child.descriptions | none | Mark the read-only, nonblocking component method returning a list of descriptions |
+| 28 | describe.configured | component index u16 | Pop configuration words and push a checked owned description handle |
+| 29 | configuration.load | configuration slot u16 | Read an immutable configuration slot of the current component |
+| 30 | description.release | none | Pop and release an owned description |
 
 Binary operator IDs: add=0, subtract=1, multiply=2, divide=3, remainder=4, equal=5, not equal=6, less=7, less or equal=8, greater=9, greater or equal=10. Comparisons produce bool. Arithmetic and narrowing conversions fault on overflow; division and remainder fault on zero divisors. Branch offsets are absolute relative to the beginning of the function's instruction bytes and must identify instruction boundaries.
 

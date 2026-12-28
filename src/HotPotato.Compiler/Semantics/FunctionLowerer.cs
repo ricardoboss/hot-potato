@@ -45,15 +45,21 @@ internal sealed partial class FunctionLowerer(
 				};
 
 			current = NewBlock();
+			InitializeConstructorStorage();
 			LowerStatement(function.Body);
 
 			if (current is not null)
 			{
-				if (!function.ReturnType.IsVoid)
-					Fail(function.Body, "HP2006", "Not every path returns a value.");
+				if (function.ConfigurationConstructor is not null)
+					FinishConstructor(function.Body);
+				else
+				{
+					if (!function.ReturnType.IsVoid)
+						Fail(function.Body, "HP2006", "Not every path returns a value.");
 
-				ReleaseOwnedBindings(function.Body);
-				Terminate(new IrTerminator.Return([], function.Body.Span));
+					ReleaseOwnedBindings(function.Body);
+					Terminate(new IrTerminator.Return([], function.Body.Span));
+				}
 			}
 
 			LeaveScope();
@@ -71,7 +77,8 @@ internal sealed partial class FunctionLowerer(
 				NonBlocking = function.Declaration.Children.Where(child => child.Kind == AstKind.Attributes)
 					.SelectMany(child => child.Children)
 					.Any(attribute => attribute.Value == "NonBlocking"),
-				DebugCallable = !function.EntryPoint &&
+				DebugCallable = function.ConfigurationConstructor is null &&
+				                !function.EntryPoint &&
 				                !function.Initializer &&
 				                !function.ChildDescriptions &&
 				                function.ReturnType.Scalar is { } resultType &&

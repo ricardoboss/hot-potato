@@ -64,14 +64,104 @@ internal sealed partial class FunctionLowerer
 
 	private BoundValue LowerDirectDescription(AstNode node, ComponentSymbol component)
 	{
-		if (node.Children.Skip(1).Any(child => child.Children.Count != 0))
-			Unsupported(node, "Component description configuration");
+		if (component.Constructor is null &&
+		    node.Children.Any(child => child is { Kind: AstKind.ArgumentList, Children.Count: > 0, }))
+			Fail(node, "HP2005", "This component does not declare a constructor with arguments.");
 
 		var type = new ValueTypeSymbol(PrimitiveType.ComponentDescription, null, DescriptionClass: component.Name);
 		var target = NewValue(type);
-		Emit(new IrInstruction.DescribeComponent(target.Slots.Single(), component.Name, node.Span));
+		List<IrSlot> values = [];
+		var initialized = new HashSet<string>(StringComparer.Ordinal);
+		HashSet<string> overrides = new(StringComparer.Ordinal);
+		if (component.Constructor is { } constructor)
+		{
+			if (!ConstructorAccessible(component, constructor))
+				Fail(node, "HP2004", "The component constructor is inaccessible.");
+
+			if (LowerCall(node, constructor) is { } configuration)
+				values.AddRange(configuration.Slots);
+			initialized.UnionWith(component.Configuration.Keys);
+		}
+		else
+			foreach (var property in component.Configuration.Values)
+				values.Add(NewSlot(property.Field.Type));
+
+		foreach (var initializer in node.Children.FirstOrDefault(child => child.Kind == AstKind.ObjectInitializer)
+		         ?.Children ?? [])
+		{
+			if (!component.Configuration.TryGetValue(initializer.Value!, out var property) ||
+			    !ConfigurationAccessible(component, property, "init"))
+				Fail(initializer, "HP2004", $"Unknown or inaccessible configuration property '{initializer.Value}'.");
+
+			if (!overrides.Add(property.Field.Name))
+				Fail(initializer, "HP2003", $"Duplicate initializer '{property.Field.Name}'.");
+
+			_ = initialized.Add(property.Field.Name);
+			var value = ConvertValue(LowerExpression(initializer.Children.Single(), property.Field.Type),
+				property.Field.Type, initializer);
+			Emit(new IrInstruction.Copy(values[property.Field.Index], Scalar(value, initializer), initializer.Span));
+		}
+
+		foreach (var property in component.Configuration.Values
+		         .Where(property => !initialized.Contains(property.Field.Name)))
+		{
+			if (property.Initializer is null)
+				Fail(node, "HP2002", $"Configuration property '{property.Field.Name}' requires an initializer.");
+
+			Emit(new IrInstruction.LoadGlobal(
+				values[property.Field.Index],
+				component.ConfigurationDefault(property),
+				node.Span));
+		}
+
+		if (values.Count == 0)
+			Emit(new IrInstruction.DescribeComponent(target.Slots.Single(), component.Name, node.Span));
+		else
+			Emit(new IrInstruction.DescribeConfigured(target.Slots.Single(), component.Name, values, node.Span));
 
 		return target;
+	}
+
+	private bool ConstructorAccessible(ComponentSymbol component, FunctionSymbol constructor)
+	{
+		var visibility = constructor.Declaration.Children
+			.FirstOrDefault(child => child.Kind == AstKind.Visibility)?.Value;
+		return visibility == "public" ||
+		       visibility == "internal" && component.Scope?.Source.Package == function.Scope?.Source.Package ||
+		       function.ConfigurationConstructor == component ||
+		       function.Component?.Name == component.Name && component.StateTypeName == component.Name;
+	}
+
+	private bool ConfigurationAccessible(ComponentSymbol component, ComponentFieldSymbol property, string accessor)
+	{
+		var visibility = property.Declaration.Children.FirstOrDefault(child => child.Kind == AstKind.Visibility)?.Value;
+		var accessorVisibility = property.Declaration.Children.First(child => child.Kind == AstKind.Accessor &&
+		    child.Value == accessor).Children.FirstOrDefault(child => child.Kind == AstKind.Visibility)?.Value;
+		return Accessible(visibility) && (accessorVisibility is null || Accessible(accessorVisibility));
+
+		bool Accessible(string? value) => value == "public" ||
+		    value == "internal" && component.Scope?.Source.Package == function.Scope?.Source.Package ||
+		    function.ConfigurationConstructor == component ||
+		    function.Component?.Name == component.Name && component.StateTypeName == component.Name;
+	}
+
+	private ComponentFieldSymbol? FindConfiguration(AstNode node)
+	{
+		if (function.Component is not { } component)
+			return null;
+
+		var name = node switch
+		{
+			{ Kind: AstKind.Identifier, } when component.StateTypeName == component.Name && Find(node.Value) is null =>
+				node.Value,
+			{
+				Kind: AstKind.MemberAccess,
+				Children: [{ Kind: AstKind.Identifier, Value: "Description", }],
+			} when component.StateTypeName != component.Name && Find("Description") is null => node.Value,
+			_ => null,
+		};
+		return name is not null && component.Configuration.TryGetValue(name, out var property) &&
+		       ConfigurationAccessible(component, property, "get") ? property : null;
 	}
 
 	private IrSlot LowerLiteral(AstNode node, PrimitiveType? context)
@@ -111,6 +201,16 @@ internal sealed partial class FunctionLowerer
 
 	private BoundValue LowerIdentifier(AstNode node)
 	{
+		if (FindConstructorProperty(node) is { } constructorProperty)
+			return BoundValue.Scalar(ReadConstructorProperty(constructorProperty, node));
+
+		if (FindConfiguration(node) is { } property)
+		{
+			var value = NewSlot(property.Field.Type);
+			Emit(new IrInstruction.LoadConfiguration(value, property.Field, node.Span));
+			return BoundValue.Scalar(value);
+		}
+
 		if (node.Kind == AstKind.MemberAccess && node.Value == "Length" && NaturalType(node.Children[0])?.ListElement is not null)
 			return LowerListLength(node);
 
@@ -252,16 +352,17 @@ internal sealed partial class FunctionLowerer
 		}
 	}
 
-	private BoundValue? LowerCall(AstNode node)
+	private BoundValue? LowerCall(AstNode node, FunctionSymbol? targetOverride = null)
 	{
 		var callee = node.Children[0];
 		if (callee.Kind == AstKind.MemberAccess && NaturalType(callee.Children[0])?.ListElement is not null)
 			return LowerListCall(node);
 
-		if (QualifiedName(callee) is null || node.Children.Any(child => child.Kind == AstKind.GenericArguments))
+		if (targetOverride is null &&
+		    (QualifiedName(callee) is null || node.Children.Any(child => child.Kind == AstKind.GenericArguments)))
 			Unsupported(node, "Indirect, member or generic calls");
 
-		var target = ResolveFunction(callee);
+		var target = targetOverride ?? ResolveFunction(callee);
 		if (target is null)
 			Fail(callee, "HP2004", $"Unknown function '{QualifiedName(callee)}'.");
 
@@ -391,6 +492,12 @@ internal sealed partial class FunctionLowerer
 
 	private ValueTypeSymbol? NaturalType(AstNode node)
 	{
+		if (FindConstructorProperty(node) is { } constructorProperty)
+			return constructorProperty.Field.Type;
+
+		if (FindConfiguration(node) is { } property)
+			return property.Field.Type;
+
 		if (node.Kind == AstKind.New && declarations.IsListType(node.Children[0], function.Scope))
 			return TypeOf(node.Children[0]);
 

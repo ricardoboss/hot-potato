@@ -75,8 +75,37 @@ pub(super) fn validate(
 					}
 				},
 				Instruction::ListRelease(_) => pop(&mut stack, ScalarType::ListHandle)?,
+				Instruction::ReleaseDescription => {
+					pop(&mut stack, ScalarType::ComponentDescription)?
+				},
 				Instruction::DescribeComponent(_) => {
 					push(&mut stack, ScalarType::ComponentDescription)?
+				},
+				Instruction::DescribeConfigured(index) => {
+					let component = program
+						.component(index)
+						.ok_or("invalid configured component")?;
+					for field in (0..component.configuration_count()).rev() {
+						pop(
+							&mut stack,
+							component
+								.configuration_type(field)
+								.ok_or("invalid configuration type")?,
+						)?;
+					}
+					push(&mut stack, ScalarType::ComponentDescription)?;
+				},
+				Instruction::LoadConfiguration(index) => {
+					let component = function
+						.component()
+						.and_then(|index| program.component(index))
+						.ok_or("configuration requires a component")?;
+					push(
+						&mut stack,
+						component
+							.configuration_type(index)
+							.ok_or("invalid configuration field")?,
+					)?;
 				},
 				Instruction::EntryPoint
 				| Instruction::DebugCallable

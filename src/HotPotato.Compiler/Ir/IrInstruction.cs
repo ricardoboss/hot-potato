@@ -39,6 +39,17 @@ public abstract record IrInstruction(SourceSpan Span)
 
 	public sealed record DescribeComponent(IrSlot Target, string Component, SourceSpan Span) : IrInstruction(Span);
 
+	public sealed record DescribeConfigured(
+		IrSlot Target,
+		string Component,
+		IReadOnlyList<IrSlot> Values,
+		SourceSpan Span)
+		: IrInstruction(Span);
+
+	public sealed record LoadConfiguration(IrSlot Target, IrField Field, SourceSpan Span) : IrInstruction(Span);
+
+	public sealed record ReleaseDescription(IrSlot Description, SourceSpan Span) : IrInstruction(Span);
+
 	public sealed record Constant(IrSlot Target, ulong Bits, SourceSpan Span) : IrInstruction(Span);
 
 	public sealed record LoadGlobal(IrSlot Target, string Name, SourceSpan Span) : IrInstruction(Span);

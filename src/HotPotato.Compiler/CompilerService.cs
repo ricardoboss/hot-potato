@@ -82,6 +82,13 @@ public sealed class CompilerService
 					function.Scope)))
 			.ToDictionary(global => global.Name, StringComparer.Ordinal);
 
+		foreach (var component in declarations.Components.Values)
+		foreach (var property in component.Configuration.Values)
+			if (property.Initializer is { } initializer)
+				defaults.Add(component.ConfigurationDefault(property),
+					new(component.ConfigurationDefault(property), property.Field.Type, property.Declaration,
+						initializer, component.Scope));
+
 		foreach (var global in declarations.Globals.Values.Concat(defaults.Values))
 		{
 			var expression = global.Initializer;
@@ -134,7 +141,10 @@ public sealed class CompilerService
 				var identity =
 					ComponentFingerprint.Compute(component, fields, methods, functions, evaluated, declarations);
 
-				return new IrComponent(component.Name, fields, methods, identity);
+				return new IrComponent(component.Name, fields, methods, identity)
+				{
+					Configuration = [.. component.Configuration.Values.Select(property => property.Field)],
+				};
 			})
 			.ToList();
 		var referencedDefaults = functions.SelectMany(function => function.Blocks)

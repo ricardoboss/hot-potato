@@ -7,6 +7,7 @@ pub struct ComponentType<'a> {
 	pub(super) code_identity: &'a [u8; 32],
 	pub(super) fields: super::packed_layout::PackedLayout<'a>,
 	pub(super) initializers: &'a [u8],
+	pub(super) configuration: Option<super::packed_layout::PackedLayout<'a>>,
 }
 
 impl<'a> ComponentType<'a> {
@@ -41,6 +42,45 @@ impl<'a> ComponentType<'a> {
 		bits: u64,
 	) -> Result<(), &'static str> {
 		self.fields.write(state, index, bits)
+	}
+
+	pub fn configuration_count(&self) -> usize {
+		self.configuration.map_or(0, |layout| layout.len())
+	}
+
+	pub fn configuration_type(&self, index: usize) -> Option<ScalarType> {
+		self.configuration?.type_at(index)
+	}
+
+	pub fn configuration_size(&self) -> usize {
+		self.configuration.map_or(0, |layout| layout.byte_count)
+	}
+
+	pub fn read_configuration(
+		&self,
+		configuration: &[u8],
+		index: usize,
+	) -> Result<u64, &'static str> {
+		self.configuration
+			.ok_or("invalid configuration field")?
+			.read(configuration, index)
+	}
+
+	pub(crate) fn write_configuration(
+		&self,
+		configuration: &mut [u8],
+		index: usize,
+		bits: u64,
+	) -> Result<(), &'static str> {
+		self.configuration
+			.ok_or("invalid configuration field")?
+			.write(configuration, index, bits)
+	}
+
+	pub(crate) fn validate_configuration(&self, configuration: &[u8]) -> bool {
+		configuration.len() == self.configuration_size()
+			&& (0..self.configuration_count())
+				.all(|index| self.read_configuration(configuration, index).is_ok())
 	}
 
 	pub fn allocate_state(&self) -> Result<Vec<u8>, &'static str> {

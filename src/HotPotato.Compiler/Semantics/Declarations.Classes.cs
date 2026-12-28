@@ -18,6 +18,11 @@ internal sealed partial class Declarations
 	private TypeDefinition[] FindClasses(string name, SourceScope? scope) =>
 		Find(classTypes.Values, name, scope, definition => (definition.Declaration, definition.Scope));
 
+	private static bool IsSdkDescriptionProperty(TypeDefinition definition, AstNode member) =>
+		definition.Scope is { Source.Package: "$sdk", } scope &&
+		Qualified(definition.Declaration, scope) == "Core.Components.ComponentState" &&
+		member is { Kind: AstKind.Property, Value: "Description", };
+
 	private static bool HasModifier(AstNode node, string modifier) =>
 		node.Children.Any(child => child.Kind == AstKind.Modifier && child.Value == modifier);
 
@@ -65,7 +70,8 @@ internal sealed partial class Declarations
 
 			if (!HasModifier(parent.Declaration, "abstract") ||
 			    parent.Declaration.Children.Any(child =>
-				    child.Kind is AstKind.Field or AstKind.Property or AstKind.Constructor))
+				    child.Kind is AstKind.Field or AstKind.Property or AstKind.Constructor &&
+				    !IsSdkDescriptionProperty(parent, child)))
 			{
 				Unsupported(baseClass, "Inheriting concrete class storage");
 

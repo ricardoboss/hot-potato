@@ -2,7 +2,7 @@
 
 ## 1. Application lifecycle and event scheduling
 
-- [ ] Immutable component configuration, keys, declarative event wiring and typed parent child-failure handlers.
+- [ ] Extend immutable component configuration to composite and owned values; implement keys, declarative event wiring and typed parent child-failure handlers.
 - [ ] Enforce borrowing, moves, and deterministic cleanup for event payloads and native job inputs and results.
 - [ ] Native worker jobs, typed completion events, cancellation, and cleanup.
 - [ ] Per-application resource limits and runtime enforcement.

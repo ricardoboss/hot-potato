@@ -101,6 +101,19 @@ internal sealed partial class FunctionLowerer
 		var left = node.Children[0];
 		var right = node.Children[1];
 
+		if (FindConstructorProperty(left) is { } property)
+		{
+			if (node.Value != "=")
+				Unsupported(node, $"Assignment operator '{node.Value}'");
+
+			var assigned = ConvertValue(LowerExpression(right, property.Field.Type), property.Field.Type, right);
+			WriteConstructorProperty(property, Scalar(assigned, right), node);
+			return;
+		}
+
+		if (FindConfiguration(left) is not null)
+			Fail(left, "HP2002", "Component configuration is read-only after construction.");
+
 		if (left.Kind == AstKind.Discard && node.Value == "=")
 		{
 			ReleaseOwnedValue(LowerExpression(right), right);
@@ -197,6 +210,15 @@ internal sealed partial class FunctionLowerer
 
 	private void LowerReturn(AstNode node)
 	{
+		if (function.ConfigurationConstructor is not null)
+		{
+			if (node.Children.Count != 0)
+				Fail(node, "HP2002", "A constructor cannot return a value.");
+
+			FinishConstructor(node);
+			return;
+		}
+
 		if (function.ReturnType.IsVoid)
 		{
 			if (node.Children.Count != 0)
@@ -227,12 +249,15 @@ internal sealed partial class FunctionLowerer
 		Terminate(new IrTerminator.Branch(condition, whenTrue.Id, whenFalse.Id, node.Span));
 
 		var before = OwnershipSnapshot();
+		var beforeConfiguration = ConfigurationSnapshot();
 		current = whenTrue;
 		LowerScopedStatement(node.Children[1]);
 		var trueEnd = current;
 		var trueOwnership = OwnershipSnapshot();
+		var trueConfiguration = ConfigurationSnapshot();
 
 		RestoreOwnership(before);
+		RestoreConfiguration(beforeConfiguration);
 		current = whenFalse;
 		if (node.Children.Count > 2)
 			LowerScopedStatement(node.Children[2]);
@@ -242,9 +267,15 @@ internal sealed partial class FunctionLowerer
 			return;
 
 		if (trueEnd is not null && falseEnd is not null)
+		{
 			RequireEquivalentOwnership(trueOwnership, node);
+			initializedConfiguration.IntersectWith(trueConfiguration);
+		}
 		else if (trueEnd is not null)
+		{
 			RestoreOwnership(trueOwnership);
+			RestoreConfiguration(trueConfiguration);
+		}
 
 		var join = NewBlock();
 		if (trueEnd is not null)
@@ -268,6 +299,7 @@ internal sealed partial class FunctionLowerer
 		Terminate(new IrTerminator.Jump(check.Id, node.Span));
 
 		var beforeLoop = OwnershipSnapshot();
+		var loopConfiguration = ConfigurationSnapshot();
 		current = check;
 		var conditionNode = node.Children[1].Children.SingleOrDefault();
 		var condition = conditionNode is null
@@ -292,6 +324,7 @@ internal sealed partial class FunctionLowerer
 		}
 
 		RestoreOwnership(beforeLoop);
+		RestoreConfiguration(loopConfiguration);
 		current = exit;
 		LeaveScope();
 	}

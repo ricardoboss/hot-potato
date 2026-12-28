@@ -100,6 +100,9 @@ internal sealed partial class FunctionLowerer
 	{
 		var borrow = BorrowList(node.Children[0], false);
 		var element = borrow.Value.Type.ListElement!;
+		if (element.IsOwned)
+			Fail(node, "HP2002", "Owned list elements cannot be copied by indexing.");
+
 		var index = Scalar(ConvertValue(LowerExpression(node.Children[1], PrimitiveType.U32),
 			PrimitiveType.U32,
 			node.Children[1]), node.Children[1]);
@@ -173,6 +176,8 @@ internal sealed partial class FunctionLowerer
 	{
 		if (value.Type.ListElement is { } element)
 			Emit(new IrInstruction.ReleaseList(value.Slots.Single(), element.Layout, node.Span));
+		else if (value.Type.Scalar == PrimitiveType.ComponentDescription)
+			Emit(new IrInstruction.ReleaseDescription(value.Slots.Single(), node.Span));
 	}
 
 	private void ReleaseOwnedBindings(AstNode node)

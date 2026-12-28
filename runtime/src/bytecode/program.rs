@@ -164,14 +164,16 @@ impl<'a> Program<'a> {
 				fields,
 				field_layout,
 				initializers,
+				configuration: None,
 			});
 		}
 
 		let mut list_layouts = Vec::new();
-		if reader.offset() != image.len() {
-			if reader.take(4)? != b"LIST" {
-				return Err("trailing bytecode data");
-			}
+		if image
+			.get(reader.offset()..)
+			.is_some_and(|tail| tail.starts_with(b"LIST"))
+		{
+			reader.take(4)?;
 			let count = usize::from(reader.u16()?);
 			if count == 0 || count > (image.len() - reader.offset()) / 3 {
 				return Err("invalid list layout table");
@@ -199,6 +201,23 @@ impl<'a> Program<'a> {
 					layout.push(kind);
 				}
 				list_layouts.push(layout);
+			}
+		}
+		if reader.offset() != image.len() {
+			if reader.take(4)? != b"CONF" {
+				return Err("trailing bytecode data");
+			}
+			for component in &mut components {
+				let count = usize::from(reader.u16()?);
+				let fields = reader.range(count)?;
+				if image[fields.clone()].iter().any(|&value| !matches!(ScalarType::try_from(value), Ok(ty) if ty.is_integer() || ty == ScalarType::Bool)) {
+					return Err("invalid configuration layout");
+				}
+				let layout =
+					PackedLayoutMetadata::build(&image[fields.clone()], &mut storage_offsets)?;
+				if count != 0 {
+					component.configuration = Some((fields, layout));
+				}
 			}
 			if reader.offset() != image.len() {
 				return Err("trailing bytecode data");

@@ -251,6 +251,9 @@ public sealed record RuntimeCapabilities(
 						$"Native binding '{name}' is missing or incompatible on runtime {ProductVersion}.");
 			}
 
+			if (!BytecodeFeatures.Contains((byte)2) && reader.BaseStream.Position < reader.BaseStream.Length)
+				ValidateConfigurationFeature(reader);
+
 			return mode;
 		}
 		catch (Exception exception) when (exception is EndOfStreamException or DecoderFallbackException)
@@ -258,4 +261,37 @@ public sealed record RuntimeCapabilities(
 			throw new IOException("Invalid bytecode function table.", exception);
 		}
 	}
+
+	private void ValidateConfigurationFeature(BinaryReader reader)
+	{
+		var count = reader.ReadUInt16();
+		for (var index = 0; index < count; index++)
+		{
+			_ = ReadExactly(reader, reader.ReadUInt16());
+			_ = ReadExactly(reader, 32);
+			var fields = ReadExactly(reader, reader.ReadUInt16());
+			_ = ReadExactly(reader, fields.Sum(field => ((PrimitiveType)field).StorageWidth()));
+			_ = ReadExactly(reader, reader.ReadUInt16() * 2);
+		}
+
+		if (reader.BaseStream.Position == reader.BaseStream.Length)
+			return;
+
+		var marker = ReadExactly(reader, 4);
+		if (marker.AsSpan().SequenceEqual("LIST"u8))
+		{
+			var layouts = reader.ReadUInt16();
+			for (var index = 0; index < layouts; index++)
+				_ = ReadExactly(reader, reader.ReadUInt16());
+
+			if (reader.BaseStream.Position == reader.BaseStream.Length)
+				return;
+
+			marker = ReadExactly(reader, 4);
+		}
+
+		if (marker.AsSpan().SequenceEqual("CONF"u8))
+			throw new IOException($"Runtime {ProductVersion} does not support configured components.");
+	}
+
 }

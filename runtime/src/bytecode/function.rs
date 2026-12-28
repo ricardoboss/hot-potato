@@ -282,8 +282,36 @@ impl<'a> Function<'a> {
 				{
 					return Err("invalid list layout index");
 				},
-				Instruction::DescribeComponent(index) if index >= component_count => {
+				Instruction::DescribeComponent(index)
+					if index >= component_count
+						|| program
+							.component(index)
+							.is_none_or(|component| component.configuration_count() != 0) =>
+				{
 					return Err("invalid component description");
+				},
+				Instruction::DescribeConfigured(index)
+					if program
+						.component(index)
+						.is_none_or(|component| component.configuration_count() == 0) =>
+				{
+					return Err("invalid configured component");
+				},
+				Instruction::LoadConfiguration(index)
+					if self
+						.component
+						.and_then(|id| program.component(id))
+						.and_then(|component| component.configuration_type(index))
+						.is_none() =>
+				{
+					return Err("invalid configuration field");
+				},
+				Instruction::ListGet(index)
+					if program.list_layout(index).is_some_and(|layout| {
+						layout.contains(&ScalarType::ComponentDescription)
+					}) =>
+				{
+					return Err("owned descriptions cannot be copied from a list");
 				},
 				Instruction::EntryPoint
 				| Instruction::DebugCallable

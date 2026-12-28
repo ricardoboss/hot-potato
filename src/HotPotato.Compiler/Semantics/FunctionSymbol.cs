@@ -19,6 +19,8 @@ internal sealed record FunctionSymbol(
 
 	public ClassMethodContract? ClassContract { get; init; }
 
+	public ComponentSymbol? ConfigurationConstructor { get; init; }
+
 	public bool Initializer { get; init; }
 
 	public bool ChildDescriptions { get; init; }

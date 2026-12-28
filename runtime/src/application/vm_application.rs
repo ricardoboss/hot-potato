@@ -14,7 +14,7 @@ use super::{
 };
 
 pub struct VmApplication {
-	tree: ComponentTree<String, (), (), Vec<u8>>,
+	tree: ComponentTree<String, (), Vec<u8>, Vec<u8>>,
 	runtime: ApplicationRuntime<RuntimeEvent, NativeJob>,
 	limits: ExecutionLimits,
 	release: bool,
@@ -252,7 +252,15 @@ impl VmApplication {
 		let result = self.tree.dispatch_next(
 			&mut self.runtime,
 			&mut VmLifecycle::new(program, self.limits, now),
-			|state, scheduler, timers, objects, rebuilds, handler, delivery, limits| {
+			|state,
+			 configuration,
+			 scheduler,
+			 timers,
+			 objects,
+			 rebuilds,
+			 handler,
+			 delivery,
+			 limits| {
 				let payload = match &delivery {
 					Delivery::Read(payload) => *payload,
 					Delivery::Mutable(payload) => &**payload,
@@ -273,7 +281,8 @@ impl VmApplication {
 					scheduler,
 					objects,
 					rebuilds,
-				);
+				)
+				.for_description(configuration);
 				let timer_arguments;
 				let (context, arguments): (_, &[u64]) = match payload {
 					RuntimeEvent::Timer(tick) => {
@@ -326,7 +335,7 @@ impl VmApplication {
 		self.fault.take()
 	}
 
-	pub fn root(&self) -> Option<&ComponentInstance<String, (), (), Vec<u8>>> {
+	pub fn root(&self) -> Option<&ComponentInstance<String, (), Vec<u8>, Vec<u8>>> {
 		self.tree.root()
 	}
 
@@ -366,9 +375,9 @@ impl VmApplication {
 			})
 			.map_err(error)?
 			.ok_or_else(|| error("component is not active"))?;
-		let state = self
+		let (state, configuration) = self
 			.tree
-			.state_mut(id)
+			.state_and_configuration_mut(id)
 			.ok_or_else(|| error("component is not active"))?;
 		let signature = &program.function(function).expect("verified function index");
 		if arguments.len() != signature.parameter_count()
@@ -386,7 +395,8 @@ impl VmApplication {
 			.runtime
 			.services()
 			.ok_or_else(|| error("application is stopped"))?;
-		let context = NativeContext::new(id, now, timers, scheduler, objects, rebuilds);
+		let context = NativeContext::new(id, now, timers, scheduler, objects, rebuilds)
+			.for_description(configuration);
 		let result = execute_component_words_with_context(
 			program,
 			component,

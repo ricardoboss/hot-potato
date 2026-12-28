@@ -76,9 +76,9 @@ internal sealed partial class Declarations
 		if (sdkStateful)
 		{
 			if (node.Children.Any(child =>
-				    child.Kind is AstKind.Field or AstKind.Property or AstKind.Constructor or AstKind.Function))
+				    child.Kind is AstKind.Field or AstKind.Function))
 			{
-				Unsupported(node, "Component description configuration and members");
+				Unsupported(node, "Component description fields and methods");
 
 				return;
 			}
@@ -117,6 +117,38 @@ internal sealed partial class Declarations
 		}
 
 		CollectComponentInstance(definition, state, sdkStateful, sdkStateless);
+	}
+
+	private void CollectConfiguration(ComponentSymbol component)
+	{
+		foreach (var property in component.Declaration.Children.Where(child => child.Kind == AstKind.Property))
+		{
+			var accessors = property.Children.Where(child => child.Kind == AstKind.Accessor).ToList();
+			if (accessors.Count != 2 || !accessors.Any(accessor => accessor.Value == "get") ||
+			    !accessors.Any(accessor => accessor.Value == "init") ||
+			    accessors.Any(accessor => accessor.Children.Any(child => child.Kind != AstKind.Visibility)))
+			{
+				Report(property, "HP2002",
+					"Component configuration requires auto-properties with get and init accessors.");
+				continue;
+			}
+
+			var typeNode = property.Children.FirstOrDefault(child => child.Kind == AstKind.Type);
+			if (!TryType(typeNode, property, out var type, component.Scope))
+				continue;
+
+			if (!type.IsInteger() && type != PrimitiveType.Bool)
+			{
+				Unsupported(property, "Non-scalar component configuration");
+				continue;
+			}
+
+			var initializer = property.Children.LastOrDefault(child => child.Kind is not
+				(AstKind.Type or AstKind.Visibility or AstKind.Accessor));
+			if (!component.Configuration.TryAdd(property.Value!,
+				new(new(component.Configuration.Count, property.Value!, type), property, initializer)))
+				Report(property, "HP2003", $"Duplicate configuration property '{property.Value}'.");
+		}
 	}
 
 	private void CollectComponentInstance(TypeDefinition description,
@@ -165,11 +197,24 @@ internal sealed partial class Declarations
 			StateScope = state.Scope,
 		};
 
+		CollectConfiguration(component);
+
 		if (!Components.TryAdd(component.Name, component))
 		{
 			Report(node, "HP2003", $"Duplicate component '{node.Value}'.");
 
 			return;
+		}
+
+		var constructors = description.Declaration.Children.Where(child => child.Kind == AstKind.Constructor).ToList();
+		if (constructors.Count > 1)
+			Unsupported(constructors[1], "Constructor overloads");
+		else if (constructors is [var constructor])
+		{
+			if (constructor.Value != description.Declaration.Value)
+				Report(constructor, "HP2002", "A constructor must have the name of its description class.");
+			else
+				CollectFunction(constructor, description.Scope, configurationConstructor: component);
 		}
 
 		foreach (var member in node.Children.Where(child =>
@@ -182,8 +227,18 @@ internal sealed partial class Declarations
 				continue;
 			}
 
+			if (sdkStateless && member.Kind is AstKind.Property or AstKind.Constructor)
+				continue;
+
+			if (sdkStateful && member.Value == "Description")
+			{
+				Report(member, "HP2002", "Description is an inherited read-only property.");
+				continue;
+			}
+
 			if (member.Kind == AstKind.Field)
 			{
+
 				if (sdkStateless)
 				{
 					Report(member, "HP2002", "A stateless component cannot have persistent instance fields.");
@@ -228,7 +283,8 @@ internal sealed partial class Declarations
 			if (method.Children.Any(child => child is { Kind: AstKind.Modifier, Value: "static", }))
 				continue;
 
-			if (component.Fields.ContainsKey(method.Value!))
+			if (component.Fields.ContainsKey(method.Value!) ||
+			    sdkStateless && component.Configuration.ContainsKey(method.Value!))
 			{
 				Report(method, "HP2003", $"Duplicate member '{method.Value}'.");
 

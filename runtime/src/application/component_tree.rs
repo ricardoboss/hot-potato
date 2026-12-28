@@ -63,9 +63,13 @@ impl<T: Eq, K: Eq, C: Eq, S> ComponentTree<T, K, C, S> {
 	}
 
 	pub fn state_mut(&mut self, id: u64) -> Option<&mut S> {
-		fn find<T, K, C, S>(node: &mut Node<T, K, C, S>, id: u64) -> Option<&mut S> {
+		self.state_and_configuration_mut(id).map(|(state, _)| state)
+	}
+
+	pub fn state_and_configuration_mut(&mut self, id: u64) -> Option<(&mut S, &C)> {
+		fn find<T, K, C, S>(node: &mut Node<T, K, C, S>, id: u64) -> Option<(&mut S, &C)> {
 			if node.id == id {
-				return Some(&mut node.state);
+				return Some((&mut node.state, &node.description.configuration));
 			}
 			node.children.iter_mut().find_map(|child| find(child, id))
 		}
@@ -180,6 +184,7 @@ impl<T: Eq, K: Eq, C: Eq, S> ComponentTree<T, K, C, S> {
 		lifecycle: &mut L,
 		execute: impl FnOnce(
 			&mut S,
+			&C,
 			&mut Scheduler<P, J>,
 			&mut TimerQueue,
 			&mut ObjectStore,
@@ -191,13 +196,23 @@ impl<T: Eq, K: Eq, C: Eq, S> ComponentTree<T, K, C, S> {
 	) -> Result<Option<R>, ExecutionError> {
 		let result = runtime.dispatch_next(
 			|scheduler, timers, objects, rebuilds, handler, delivery, limits| {
-				let state = self.state_mut(handler.component).ok_or(ExecutionError {
-					function_index: handler.function,
-					offset: 0,
-					message: "component instance not found",
-				})?;
+				let (state, configuration) = self
+					.state_and_configuration_mut(handler.component)
+					.ok_or(ExecutionError {
+						function_index: handler.function,
+						offset: 0,
+						message: "component instance not found",
+					})?;
 				execute(
-					state, scheduler, timers, objects, rebuilds, handler, delivery, limits,
+					state,
+					configuration,
+					scheduler,
+					timers,
+					objects,
+					rebuilds,
+					handler,
+					delivery,
+					limits,
 				)
 			},
 		);

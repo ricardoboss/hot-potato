@@ -1355,3 +1355,185 @@ public ComponentDescription Start() { return new Root(); }
 	);
 	assert!(application.root().is_none());
 }
+
+#[test]
+fn configuration_object_initializers_and_defaults_control_retained_component_state() {
+	use hotpotato_vm::deployment::{Deployment, INVOKE, UPLOAD};
+	let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+	let directory = FixtureDirectory::new();
+	let source = directory.0.join("Configured.hp");
+	let image = directory.0.join("Configured.hpbc");
+	let original = r#"
+import Core.Components;
+
+class Root : StatefulComponent<RootState> {
+    public u32 StartValue { get; init; } = 5;
+}
+class RootState : ComponentState<Root, void> {
+    u32 count = 0;
+    public override Result<void, void> Initialize() {
+        count = Description.StartValue;
+        return Ok();
+    }
+    public override List<ComponentDescription> DescribeChildren() {
+        return [new Child { Value = Description.StartValue }];
+    }
+    [NonBlocking]
+    public u32 Tick() { count++; return count; }
+}
+class Child : StatefulComponent<ChildState> {
+    public u32 Value { get; init; } = 3;
+}
+class ChildState : ComponentState<Child, void> {
+    u32 count = 0;
+    public override Result<void, void> Initialize() {
+        count = Description.Value;
+        return Ok();
+    }
+    public override List<ComponentDescription> DescribeChildren() { return []; }
+    [NonBlocking]
+    public u32 Tick() { count++; return count; }
+}
+[EntryPoint, NonBlocking]
+public ComponentDescription Start() { return new Root { StartValue = 7 }; }
+"#;
+	let mut deployment = Deployment::default();
+	let upload = |deployment: &mut Deployment, text: &str| {
+		fs::write(&source, text).unwrap();
+		compile(repository, &source, &image);
+		deployment
+			.handle(UPLOAD, fs::read(&image).unwrap())
+			.unwrap();
+	};
+	upload(&mut deployment, original);
+	assert_eq!(
+		deployment.handle(INVOKE, b"Root.Tick".to_vec()).unwrap(),
+		b"8"
+	);
+	assert_eq!(
+		deployment.handle(INVOKE, b"Child.Tick".to_vec()).unwrap(),
+		b"8"
+	);
+	let unrelated = original.replace(
+		"class Root : StatefulComponent",
+		"u32 Unrelated() { return 42; }\nclass Root : StatefulComponent",
+	);
+	upload(&mut deployment, &unrelated);
+	assert_eq!(
+		deployment.handle(INVOKE, b"Root.Tick".to_vec()).unwrap(),
+		b"9"
+	);
+	assert_eq!(
+		deployment.handle(INVOKE, b"Child.Tick".to_vec()).unwrap(),
+		b"9"
+	);
+	let changed = unrelated.replace("StartValue = 7", "StartValue = 11");
+	upload(&mut deployment, &changed);
+	assert_eq!(
+		deployment.handle(INVOKE, b"Root.Tick".to_vec()).unwrap(),
+		b"12"
+	);
+	assert_eq!(
+		deployment.handle(INVOKE, b"Child.Tick".to_vec()).unwrap(),
+		b"12"
+	);
+	let defaults = changed.replace("new Root { StartValue = 11 }", "new Root()");
+	upload(&mut deployment, &defaults);
+	assert_eq!(
+		deployment.handle(INVOKE, b"Root.Tick".to_vec()).unwrap(),
+		b"6"
+	);
+	assert_eq!(
+		deployment.handle(INVOKE, b"Child.Tick".to_vec()).unwrap(),
+		b"6"
+	);
+}
+
+#[test]
+fn configuration_constructor_arguments_and_object_initializers_share_one_packed_description() {
+	use hotpotato_vm::deployment::{Deployment, INVOKE, UPLOAD};
+	let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+	let directory = FixtureDirectory::new();
+	let source = directory.0.join("Constructor.hp");
+	let image = directory.0.join("Constructor.hpbc");
+	let original = r#"
+import Core.Components;
+
+class Root : StatefulComponent<RootState> {
+    public u32 StartValue { get; init; }
+    public u32 Extra { get; init; } = 4;
+    public Root(u32 value, {u32 offset = 1}) {
+        if (value > 0) { this.StartValue = value + offset; }
+        else { this.StartValue = 1; }
+    }
+}
+class RootState : ComponentState<Root, void> {
+    public override List<ComponentDescription> DescribeChildren() { return []; }
+    [NonBlocking]
+    public u32 Total() { return Description.StartValue + Description.Extra; }
+}
+[EntryPoint, NonBlocking]
+public ComponentDescription Start() { return new Root(5, offset: 2) { Extra = 9 }; }
+"#;
+	let mut deployment = Deployment::default();
+	let upload = |deployment: &mut Deployment, text: &str| {
+		fs::write(&source, text).unwrap();
+		compile(repository, &source, &image);
+		deployment
+			.handle(UPLOAD, fs::read(&image).unwrap())
+			.unwrap();
+	};
+	upload(&mut deployment, original);
+	assert_eq!(
+		deployment.handle(INVOKE, b"Root.Total".to_vec()).unwrap(),
+		b"16"
+	);
+	let defaults = original.replace("new Root(5, offset: 2) { Extra = 9 }", "new Root(3)");
+	upload(&mut deployment, &defaults);
+	assert_eq!(
+		deployment.handle(INVOKE, b"Root.Total".to_vec()).unwrap(),
+		b"8"
+	);
+	let alternate = defaults.replace("new Root(3)", "new Root(0)");
+	upload(&mut deployment, &alternate);
+	assert_eq!(
+		deployment.handle(INVOKE, b"Root.Total".to_vec()).unwrap(),
+		b"5"
+	);
+}
+
+#[test]
+fn discarded_configured_descriptions_release_owned_storage_before_scope_exit() {
+	let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+	let directory = FixtureDirectory::new();
+	let source = directory.0.join("DescriptionCleanup.hp");
+	let image = directory.0.join("DescriptionCleanup.hpbc");
+	fs::write(
+		&source,
+		r#"
+import Core.Components;
+class Label : StatelessComponent {
+    public u32 Value { get; init; } = 1;
+    public override List<ComponentDescription> DescribeChildren() { return []; }
+}
+public u32 Run() {
+    for (var index = 0; index < 100; index++) {
+        var description = new Label { Value = 2 };
+        _ = move description;
+        List<ComponentDescription> items = [new Label(), new Label()];
+        _ = move items;
+    }
+    return 100;
+}
+"#,
+	)
+	.unwrap();
+	compile(repository, &source, &image);
+	let bytes = fs::read(image).unwrap();
+	let program = hotpotato_vm::Program::load(&bytes).unwrap();
+	let run = program.functions().position(|f| f.name() == "Run").unwrap();
+	assert_eq!(
+		hotpotato_vm::execute(&program, run, &[], hotpotato_vm::ExecutionLimits::default()),
+		Ok(Some(100))
+	);
+}

@@ -145,6 +145,14 @@ internal sealed class ConstantEvaluator(
 					throw new ConstantEvaluationException(
 						"Timer ticks are available only during event dispatch.",
 						deadline.Span);
+				case IrInstruction.ReleaseDescription release:
+					throw new ConstantEvaluationException("Descriptions require runtime storage.", release.Span);
+				case IrInstruction.DescribeConfigured configured:
+					throw new ConstantEvaluationException(
+						"Configured descriptions require runtime storage.", configured.Span);
+				case IrInstruction.LoadConfiguration configuration:
+					throw new ConstantEvaluationException(
+						"Configuration requires a live component.", configuration.Span);
 				case IrInstruction.DescribeComponent description:
 					throw new ConstantEvaluationException(
 						"Component descriptions cannot be evaluated as scalar constants.",

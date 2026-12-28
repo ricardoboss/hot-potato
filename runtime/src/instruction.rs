@@ -32,6 +32,9 @@ pub(crate) enum Instruction {
 	ListGet(usize),
 	ListRelease(usize),
 	ChildDescriptions,
+	DescribeConfigured(usize),
+	LoadConfiguration(usize),
+	ReleaseDescription,
 	CopyPacked {
 		target: usize,
 		target_offset: usize,
@@ -95,6 +98,9 @@ impl Instruction {
 			25 => Self::ListGet(usize::from(reader.u16()?)),
 			26 => Self::ListRelease(usize::from(reader.u16()?)),
 			27 => Self::ChildDescriptions,
+			28 => Self::DescribeConfigured(usize::from(reader.u16()?)),
+			29 => Self::LoadConfiguration(usize::from(reader.u16()?)),
+			30 => Self::ReleaseDescription,
 			_ => return Err("unknown opcode"),
 		};
 

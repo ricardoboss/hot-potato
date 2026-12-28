@@ -6,7 +6,9 @@ use crate::{
 	memory::{ObjectHandle, ObjectStore, ObjectStoreError, PackedList},
 };
 
-use super::{ExecutionError, ExecutionLimits, execution_output::ExecutionOutput, frame::Frame};
+use super::{
+	ExecutionError, ExecutionLimits, VmDescription, execution_output::ExecutionOutput, frame::Frame,
+};
 
 struct Machine<'a, 'image, 'state, 'services> {
 	program: &'a Program<'image>,
@@ -22,6 +24,7 @@ struct Machine<'a, 'image, 'state, 'services> {
 
 // Only one application callback executes at a time.
 const TEMP_OWNER: u64 = u64::MAX;
+const DESCRIPTION_LAYOUT: u32 = u32::MAX - 1;
 
 pub fn execute(
 	program: &Program<'_>,
@@ -45,8 +48,8 @@ pub fn execute_words(
 		arguments,
 		limits,
 		None,
-		None,
 		ExecutionOutput::Words,
+		|machine| machine.finish_words(function_index),
 	)
 }
 
@@ -63,8 +66,8 @@ pub fn execute_list(
 		arguments,
 		limits,
 		None,
-		None,
 		ExecutionOutput::List(layout),
+		|machine| machine.finish_list(layout),
 	)
 }
 
@@ -117,9 +120,9 @@ pub(crate) fn execute_component_words_with_context(
 		function_index,
 		arguments,
 		limits,
-		Some((component, state)),
-		context,
+		Some((component, state, context)),
 		ExecutionOutput::Words,
+		|machine| machine.finish_words(function_index),
 	)
 }
 
@@ -130,16 +133,37 @@ pub(crate) fn execute_component_descriptions(
 	state: &mut [u8],
 	limits: ExecutionLimits,
 	context: NativeContext<'_>,
-) -> Result<Vec<u64>, ExecutionError> {
+) -> Result<Vec<VmDescription>, ExecutionError> {
 	validate_component_instance(program, component, function_index, state)?;
 	execute_with_state(
 		program,
 		function_index,
 		&[],
 		limits,
-		Some((component, state)),
-		Some(context),
+		Some((component, state, Some(context))),
 		ExecutionOutput::Descriptions,
+		|machine| machine.finish_descriptions(),
+	)
+}
+
+pub(crate) fn execute_root_description(
+	program: &Program<'_>,
+	function_index: usize,
+	limits: ExecutionLimits,
+) -> Result<VmDescription, ExecutionError> {
+	execute_with_state(
+		program,
+		function_index,
+		&[],
+		limits,
+		None,
+		ExecutionOutput::RootDescription,
+		|machine| {
+			let [value] = machine.stack.as_slice() else {
+				return Err("invalid root description");
+			};
+			machine.take_description(*value)
+		},
 	)
 }
 
@@ -190,16 +214,20 @@ fn require_scalar_return(
 	Ok(())
 }
 
-fn execute_with_state(
+fn execute_with_state<R>(
 	program: &Program<'_>,
 	function_index: usize,
 	arguments: &[u64],
 	limits: ExecutionLimits,
-	instance: Option<(usize, &mut [u8])>,
-	context: Option<NativeContext<'_>>,
+	component: Option<(usize, &mut [u8], Option<NativeContext<'_>>)>,
 	output: ExecutionOutput<'_>,
-) -> Result<Vec<u64>, ExecutionError> {
+	finish: impl FnOnce(&mut Machine<'_, '_, '_, '_>) -> Result<R, &'static str>,
+) -> Result<R, ExecutionError> {
 	let list_output = output.list_layout();
+	let (instance, context) = match component {
+		Some((id, state, context)) => (Some((id, state)), context),
+		None => (None, None),
+	};
 	let memory = crate::application::ApplicationLimits::default();
 	let mut machine = Machine {
 		program,
@@ -246,7 +274,7 @@ fn execute_with_state(
 	machine.stack.extend_from_slice(arguments);
 	machine.enter(function_index, 0).map_err(start_error)?;
 
-	machine.run(function_index, list_output)
+	machine.run(function_index, finish)
 }
 
 impl Machine<'_, '_, '_, '_> {
@@ -323,8 +351,7 @@ impl Machine<'_, '_, '_, '_> {
 		for (i, &value) in self.stack[stack_base..].iter().enumerate() {
 			if !function.slot_type(i).is_some_and(|ty| {
 				ty.valid_bits(value)
-					&& (ty != ScalarType::ComponentDescription
-						|| self.program.component_description_index(value).is_some())
+					&& (ty != ScalarType::ComponentDescription || self.description_valid(value))
 			}) {
 				return Err("argument value is outside its type");
 			}
@@ -375,25 +402,123 @@ impl Machine<'_, '_, '_, '_> {
 			.map_or(&mut self.temporary, NativeContext::objects)
 	}
 
-	fn run(
+	fn run<R>(
 		mut self,
 		function_index: usize,
-		list_output: Option<&[ScalarType]>,
-	) -> Result<Vec<u64>, ExecutionError> {
+		finish: impl FnOnce(&mut Self) -> Result<R, &'static str>,
+	) -> Result<R, ExecutionError> {
 		let result = self.run_loop().and_then(|_| {
-			if let Some(layout) = list_output {
-				self.finish_list(layout).map_err(|message| ExecutionError {
-					function_index,
-					offset: 0,
-					message,
-				})
-			} else {
-				Ok(core::mem::take(&mut self.stack))
-			}
+			finish(&mut self).map_err(|message| ExecutionError {
+				function_index,
+				offset: 0,
+				message,
+			})
 		});
 		self.objects().release_owner(TEMP_OWNER);
-
 		result
+	}
+
+	fn finish_words(&mut self, function_index: usize) -> Result<Vec<u64>, &'static str> {
+		if self
+			.program
+			.function(function_index)
+			.is_some_and(|function| {
+				function.return_layout().scalar_type() == Some(ScalarType::ComponentDescription)
+			}) {
+			let [value] = self.stack.as_slice() else {
+				return Err("invalid component description result");
+			};
+			let description = self.take_description(*value)?;
+			self.stack[0] = description.component as u64 + 1;
+		}
+		Ok(core::mem::take(&mut self.stack))
+	}
+
+	fn description_valid(&self, value: u64) -> bool {
+		if let Some(index) = self.program.component_description_index(value) {
+			return self
+				.program
+				.component(index)
+				.is_some_and(|component| component.configuration_count() == 0);
+		}
+		let store = self
+			.context
+			.as_ref()
+			.map_or(&self.temporary, NativeContext::objects_ref);
+		let Ok(bytes) = store.read(
+			ObjectHandle::from_bits(value),
+			TEMP_OWNER,
+			DESCRIPTION_LAYOUT,
+		) else {
+			return false;
+		};
+		let Some(length) = bytes.len().checked_sub(2) else {
+			return false;
+		};
+		let index = u16::from_le_bytes(bytes[length..].try_into().expect("two bytes")) as usize;
+		self.program.component(index).is_some_and(|component| {
+			component.configuration_count() != 0
+				&& component.validate_configuration(&bytes[..length])
+		})
+	}
+
+	fn release_description(&mut self, value: u64) -> Result<(), &'static str> {
+		if !self.description_valid(value) {
+			return Err("invalid component description");
+		}
+		if self.program.component_description_index(value).is_none() {
+			self.objects()
+				.release(
+					ObjectHandle::from_bits(value),
+					TEMP_OWNER,
+					DESCRIPTION_LAYOUT,
+				)
+				.map_err(ObjectStoreError::message)?;
+		}
+		Ok(())
+	}
+
+	fn take_description(&mut self, value: u64) -> Result<VmDescription, &'static str> {
+		if !self.description_valid(value) {
+			return Err("invalid component description");
+		}
+		if let Some(component) = self.program.component_description_index(value) {
+			return Ok(VmDescription {
+				component,
+				configuration: Vec::new(),
+			});
+		}
+		let mut configuration = self
+			.objects()
+			.take(
+				ObjectHandle::from_bits(value),
+				TEMP_OWNER,
+				DESCRIPTION_LAYOUT,
+			)
+			.map_err(ObjectStoreError::message)?;
+		let length = configuration.len() - 2;
+		let component = u16::from_le_bytes(
+			configuration[length..]
+				.try_into()
+				.expect("verified description index"),
+		) as usize;
+		configuration.truncate(length);
+		Ok(VmDescription {
+			component,
+			configuration,
+		})
+	}
+
+	fn finish_descriptions(&mut self) -> Result<Vec<VmDescription>, &'static str> {
+		let handles = self.finish_list(&[ScalarType::ComponentDescription])?;
+		let mut descriptions = Vec::new();
+		descriptions
+			.try_reserve_exact(handles.len())
+			.map_err(|_| "out of memory")?;
+		for handle in handles {
+			descriptions.push(self.take_description(handle)?);
+		}
+		Ok(descriptions)
 	}
 
 	fn finish_list(&mut self, layout: &[ScalarType]) -> Result<Vec<u64>, &'static str> {
@@ -482,8 +607,7 @@ impl Machine<'_, '_, '_, '_> {
 				let handle = ObjectHandle::from_bits(self.stack[base]);
 				let words = &self.stack[base + 1..];
 				if layout.iter().zip(words).any(|(&kind, &value)| {
-					kind == ScalarType::ComponentDescription
-						&& self.program.component_description_index(value).is_none()
+					kind == ScalarType::ComponentDescription && !self.description_valid(value)
 				}) {
 					return Err("invalid component description");
 				}
@@ -540,12 +664,76 @@ impl Machine<'_, '_, '_, '_> {
 				let program = self.program;
 				let layout = program.list_layout(index).ok_or("invalid list layout")?;
 				let handle = ObjectHandle::from_bits(self.pop(frame.stack_base)?);
+				if layout == [ScalarType::ComponentDescription] {
+					let count = PackedList::len(self.objects(), handle, TEMP_OWNER, layout)
+						.map_err(ObjectStoreError::message)?;
+					for index in 0..count {
+						let mut value = [0];
+						PackedList::get(
+							self.objects(),
+							handle,
+							TEMP_OWNER,
+							layout,
+							index,
+							&mut value,
+						)
+						.map_err(ObjectStoreError::message)?;
+						self.release_description(value[0])?;
+					}
+				}
 				PackedList::release(self.objects(), handle, TEMP_OWNER, layout)
 					.map_err(ObjectStoreError::message)?;
+			},
+			Instruction::ReleaseDescription => {
+				let value = self.pop(frame.stack_base)?;
+				self.release_description(value)?;
 			},
 			Instruction::TimerDeadline => {},
 			Instruction::DescribeComponent(index) | Instruction::BindCallback(index) => {
 				self.push(index as u64 + 1)?
+			},
+			Instruction::DescribeConfigured(index) => {
+				let component = self
+					.program
+					.component(index)
+					.ok_or("invalid configured component")?;
+				let count = component.configuration_count();
+				let base = self
+					.stack
+					.len()
+					.checked_sub(count)
+					.filter(|base| *base >= frame.stack_base)
+					.ok_or("operand stack underflow")?;
+				let length = component.configuration_size();
+				let store = self
+					.context
+					.as_mut()
+					.map_or(&mut self.temporary, NativeContext::objects);
+				let handle = store
+					.allocate(TEMP_OWNER, DESCRIPTION_LAYOUT, length + 2)
+					.map_err(ObjectStoreError::message)?;
+				let bytes = store
+					.write(handle, TEMP_OWNER, DESCRIPTION_LAYOUT)
+					.map_err(ObjectStoreError::message)?;
+				for (field, &value) in self.stack[base..].iter().enumerate() {
+					component.write_configuration(&mut bytes[..length], field, value)?;
+				}
+				bytes[length..].copy_from_slice(&(index as u16).to_le_bytes());
+				self.stack.truncate(base);
+				self.push(handle.bits())?;
+			},
+			Instruction::LoadConfiguration(index) => {
+				let component = function
+					.component()
+					.and_then(|id| self.program.component(id))
+					.ok_or("configuration requires component")?;
+				let configuration = self
+					.context
+					.as_ref()
+					.ok_or("configuration requires live component")?
+					.description();
+				let value = component.read_configuration(configuration, index)?;
+				self.push(value)?;
 			},
 			Instruction::EntryPoint
 			| Instruction::DebugCallable

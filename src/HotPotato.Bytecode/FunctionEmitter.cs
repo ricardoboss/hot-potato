@@ -130,6 +130,24 @@ internal sealed class FunctionEmitter(
 				Store(deadline.Target);
 
 				break;
+			case IrInstruction.ReleaseDescription release:
+				Load(release.Description);
+				Write(Opcode.ReleaseDescription);
+				break;
+			case IrInstruction.DescribeConfigured configured:
+				foreach (var value in configured.Values)
+					Load(value);
+				Write(Opcode.DescribeConfigured);
+				writer.Write(checked((ushort)components[configured.Component]));
+				Store(configured.Target);
+
+				break;
+			case IrInstruction.LoadConfiguration configuration:
+				Write(Opcode.LoadConfiguration);
+				writer.Write(checked((ushort)configuration.Field.Index));
+				Store(configuration.Target);
+
+				break;
 			case IrInstruction.DescribeComponent description:
 				Write(Opcode.DescribeComponent);
 				writer.Write(checked((ushort)components[description.Component]));

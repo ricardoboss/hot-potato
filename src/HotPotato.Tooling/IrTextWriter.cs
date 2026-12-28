@@ -76,6 +76,11 @@ public static class IrTextWriter
 		IrInstruction.BindCallback callback => $"{Declaration(callback.Target)} = bind-callback {callback.Function}",
 		IrInstruction.TimerDeadline deadline =>
 			$"{Declaration(deadline.Target)} = timer-deadline {Slot(deadline.Tick)}",
+		IrInstruction.ReleaseDescription release => $"release-description {Slot(release.Description)}",
+		IrInstruction.DescribeConfigured configured => $"{Slot(configured.Target)} = describe {configured.Component} " +
+		                                                        string.Join(", ", configured.Values.Select(Slot)),
+		IrInstruction.LoadConfiguration configuration =>
+			$"{Declaration(configuration.Target)} = load-configuration {configuration.Field.Name}",
 		IrInstruction.DescribeComponent description => $"{Slot(description.Target)} = describe {description.Component}",
 		IrInstruction.Constant constant =>
 			$"{Declaration(constant.Target)} = const {Bits(constant.Target.Type, constant.Bits)}",

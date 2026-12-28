@@ -36,7 +36,7 @@ public static class PrimitiveTypes
 		{
 			PrimitiveType.Void => 0,
 			PrimitiveType.Bool => 1,
-			PrimitiveType.ComponentDescription => 2,
+			PrimitiveType.ComponentDescription => 8,
 			PrimitiveType.TimerTick or PrimitiveType.TimerHandle or PrimitiveType.EventHandle or PrimitiveType.ListHandle => 8,
 			PrimitiveType.TimerCallback => 2,
 			_ => type.BitWidth() / 8,

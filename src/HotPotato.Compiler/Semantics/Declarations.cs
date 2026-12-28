@@ -85,7 +85,8 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 		SourceScope? scope,
 		ComponentSymbol? component = null,
 		bool trustedSdk = false,
-		ClassMethodContract? contract = null)
+		ClassMethodContract? contract = null,
+		ComponentSymbol? configurationConstructor = null)
 	{
 		if (HasModifier(node, "abstract") ||
 		    (component is null && (HasModifier(node, "override") || HasModifier(node, "virtual"))))
@@ -112,12 +113,15 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 			return;
 		}
 
-		if (!TryValueType(node.Children.FirstOrDefault(n => n.Kind == AstKind.Type),
-			    node,
-			    out var returnType,
-			    scope,
-			    allowDescription: true,
-			    substitutions: contract?.ValueArguments))
+		ValueTypeSymbol returnType;
+		if (configurationConstructor is { } constructor)
+		{
+			var layout = new StructSymbol($"$configuration:{constructor.Name}");
+			layout.Layout.AddRange(constructor.Configuration.Values.Select(property => property.Field.Type));
+			returnType = layout.Layout.Count == 0 ? PrimitiveType.Void : new ValueTypeSymbol(null, layout);
+		}
+		else if (!TryValueType(node.Children.FirstOrDefault(n => n.Kind == AstKind.Type),
+			         node, out returnType, scope, allowDescription: true, substitutions: contract?.ValueArguments))
 			return;
 
 		var parameters = new List<ParameterSymbol>();
@@ -210,14 +214,16 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 			}
 		}
 
-		var name = (component, external, scope) switch
+		var name = configurationConstructor is { } configured
+			? $"$constructor:{configured.Name}"
+			: (component, external, scope) switch
 		{
 			(null, true, { Source.Package: "$sdk", } sdkScope) => Qualified(node, sdkScope),
 			(null, _, _) => Key(node, scope),
 			_ => $"{component.Name}.{node.Value}",
 		};
 
-		if (component is null && scope is not null && !CheckDuplicate(node, scope))
+		if (configurationConstructor is null && component is null && scope is not null && !CheckDuplicate(node, scope))
 			return;
 
 		if (Functions.ContainsKey(name))
@@ -347,12 +353,16 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 				                  .Any(attribute => attribute.Value == "RuntimeContext"),
 			EntryPoint = entryPoint,
 			ClassContract = contract,
+			ConfigurationConstructor = configurationConstructor,
 			ChildDescriptions = childDescriptions,
 			Initializer = initialize,
 			InitializationError = initializationError,
 		};
 		Functions.Add(name, symbol);
-		component?.Methods.Add(node.Value!, symbol);
+		if (configurationConstructor is not null)
+			configurationConstructor.Constructor = symbol;
+		else
+			component?.Methods.Add(node.Value!, symbol);
 	}
 
 	private void CollectGlobal(AstNode node, SourceScope? scope)
@@ -410,7 +420,7 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 	}
 
 	public FunctionSymbol[] FindFunctions(string name, SourceScope? scope) =>
-		Find(Functions.Values.Where(symbol => symbol.Component is null),
+		Find(Functions.Values.Where(symbol => symbol.Component is null && symbol.ConfigurationConstructor is null),
 			name,
 			scope,
 			symbol => (symbol.Declaration, symbol.Scope));

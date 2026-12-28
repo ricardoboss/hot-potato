@@ -52,14 +52,15 @@ impl ScalarType {
 		match self {
 			Self::Void => 0,
 			Self::Bool | Self::I8 | Self::U8 => 1,
-			Self::I16 | Self::U16 | Self::ComponentDescription | Self::TimerCallback => 2,
+			Self::I16 | Self::U16 | Self::TimerCallback => 2,
 			Self::I32 | Self::U32 => 4,
 			Self::I64
 			| Self::U64
 			| Self::TimerTick
 			| Self::TimerHandle
 			| Self::EventHandle
-			| Self::ListHandle => 8,
+			| Self::ListHandle
+			| Self::ComponentDescription => 8,
 		}
 	}
 
@@ -119,7 +120,9 @@ impl ScalarType {
 			Self::U8 => u8::try_from(bits).is_ok(),
 			Self::U16 => u16::try_from(bits).is_ok(),
 			Self::U32 => u32::try_from(bits).is_ok(),
-			Self::ComponentDescription => (1..=u64::from(u16::MAX)).contains(&bits),
+			Self::ComponentDescription => {
+				(1..=u64::from(u16::MAX)).contains(&bits) || bits >> 32 != 0
+			},
 			Self::TimerTick => true,
 			Self::TimerHandle | Self::EventHandle => bits != 0,
 			Self::ListHandle => bits >> 32 != 0,
