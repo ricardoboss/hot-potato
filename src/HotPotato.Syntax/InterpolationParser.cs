@@ -89,7 +89,7 @@ internal static class InterpolationParser
 		}
 
 		SourceSpan Span(int start, int length) =>
-			new(token.Span.Start + 2 + start, length, token.Span.Line, token.Span.Column + 2 + start);
+			new(token.Span.Start + 2 + start, length, token.Span.Line, token.Span.Column + 2 + start, token.Span.Path);
 
 		void Report(string code, string message, int start, int length) =>
 			diagnostics.Add(new SyntaxDiagnostic(code, message, Span(start, length)));

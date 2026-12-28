@@ -1,0 +1,9 @@
+import MonitorMath.Units;
+
+internal i32 Battery() {
+    return BatteryPercentage(3800);
+}
+
+internal bool NeedsCharging() {
+    return BatteryLow(3800);
+}

@@ -1,0 +1,5 @@
+[project]
+name = "monitor_math"
+version = "0.1.0"
+type = "library"
+namespace = "MonitorMath"

@@ -1,0 +1,5 @@
+import MonitorMath.Signal;
+
+internal i32 Signal() {
+    return SignalQuality(-58);
+}

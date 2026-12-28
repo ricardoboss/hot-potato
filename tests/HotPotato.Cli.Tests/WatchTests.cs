@@ -11,7 +11,7 @@ public sealed class WatchTests
 		var result = await CliProcess.Run("watch", source, "--port", "unavailable");
 
 		Assert.That(result.ExitCode, Is.EqualTo(1));
-		Assert.That(result.Error, Does.Contain("Watch requires an existing .hp source file."));
+		Assert.That(result.Error, Does.Contain("Watch requires a source file or project."));
 	}
 
 	[Test]

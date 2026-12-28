@@ -10,17 +10,25 @@ public sealed class CompilerService
 	public CompilationResult Compile(string text, string? path = null) =>
 		Compile(new HotPotatoParserService().Parse(text, path));
 
-	public CompilationResult Compile(ParseResult parsed)
-	{
-		var diagnostics = new List<SyntaxDiagnostic>(parsed.Diagnostics);
-		var ast = AstBuilder.Build(parsed);
-		if (ast is null)
-			return new(parsed.Source, null, diagnostics);
+	public CompilationResult Compile(ParseResult parsed) => CompileCore([(parsed, null)]);
 
+	public CompilationResult Compile(IReadOnlyList<ProjectSource> sources)
+	{
+		var parser = new HotPotatoParserService();
+		return CompileCore(sources.Select(source => (parser.Parse(source.Source.Text, source.Source.Path), (ProjectSource?)source)).ToArray());
+	}
+
+	private static CompilationResult CompileCore(IReadOnlyList<(ParseResult Parsed, ProjectSource? Project)> units)
+	{
+		var source = units.Count == 0 ? new SourceText("") : units[0].Parsed.Source;
+		var diagnostics = units.SelectMany(unit => unit.Parsed.Diagnostics).ToList();
 		var declarations = new Declarations(diagnostics);
-		declarations.Collect(ast);
+		foreach (var (parsed, project) in units)
+			if (AstBuilder.Build(parsed) is { } ast)
+				declarations.Collect(ast, project);
+
 		if (diagnostics.Count != 0)
-			return new(parsed.Source, null, diagnostics);
+			return new(source, null, diagnostics);
 
 		var functions = new List<IrFunction>();
 		foreach (var function in declarations.Functions.Values)
@@ -32,19 +40,19 @@ public sealed class CompilerService
 		{
 			var expression = global.Initializer;
 			var body = new AstNode(AstKind.Block, expression.Span, null, [new(AstKind.Return, expression.Span, null, [expression,]),]);
-			var symbol = new FunctionSymbol($"$constant:{global.Name}", global.Type, [], global.Declaration, body);
+			var symbol = new FunctionSymbol($"$constant:{global.Name}", global.Type, [], global.Declaration, body, global.Scope);
 			if (new FunctionLowerer(symbol, declarations, diagnostics).Lower() is { } initializer)
 				initializers.Add(global.Name, initializer);
 		}
 
 		if (diagnostics.Count != 0)
-			return new(parsed.Source, null, diagnostics);
+			return new(source, null, diagnostics);
 
 		var evaluator = new ConstantEvaluator(functions, initializers);
 		var globals = evaluator.Evaluate(diagnostics);
 
 		return diagnostics.Count == 0
-			? new(parsed.Source, new(functions, globals), diagnostics)
-			: new(parsed.Source, null, diagnostics);
+			? new(source, new(functions, globals), diagnostics)
+			: new(source, null, diagnostics);
 	}
 }

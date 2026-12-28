@@ -1,0 +1,13 @@
+public i32 Clamp(i32 value, i32 minimum, i32 maximum) {
+    if (value < minimum) {
+        return minimum;
+    }
+    if (value > maximum) {
+        return maximum;
+    }
+    return value;
+}
+
+public i32 Percentage(i32 value, i32 minimum, i32 maximum) {
+    return Clamp((value - minimum) * 100 / (maximum - minimum), 0, 100);
+}

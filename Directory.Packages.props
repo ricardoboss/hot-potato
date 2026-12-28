@@ -14,6 +14,8 @@
     <PackageVersion Include="Microsoft.AspNetCore.Components.WebAssembly" Version="11.0.1" />
     <PackageVersion Include="Markdig" Version="1.6.0" />
     <PackageVersion Include="Blism.Blazor" Version="3.0.1" />
+    <PackageVersion Include="Tomlyn" Version="2.10.1" />
+    <PackageVersion Include="Microsoft.Extensions.FileSystemGlobbing" Version="11.0.1" />
     <PackageVersion Include="BlazorMonaco" Version="3.5.0" />
   </ItemGroup>
 </Project>

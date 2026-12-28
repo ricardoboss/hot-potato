@@ -20,12 +20,13 @@ Hot Potato is an experimental toolchain. The syntax baseline is broader than the
 | Generics, lambdas, native libraries and effect/borrow checking | Grammar/design fixtures; implementation incomplete |
 | Windows x64 alpha installer, unified CLI, local VM and ESP32 runtime bundle | Built and tested locally |
 | Automatic tool updates, target detection and richer SDK libraries | Planned |
-| Multi-file projects, dependency resolution, target manifests | Planned |
+| Multi-file applications and source libraries, local/Git dependencies, lockfiles, project watch | Implemented |
+| Offline target capability manifests | Planned |
 | Event scheduling, native jobs and component lifecycle | Planned |
 | Automatic compile and complete RAM-image upload on save | Implemented and tested on hardware |
 | Differential binary uploads in RAM | Implemented |
 | Debug incremental builds, component reload, flash persistence, Wi-Fi | Planned |
 
-Check whether a program compiles with `hotpotato compile`.
+Use `hotpotato compile FILE` for individual files and `hotpotato build` for projects.
 
 If you encounter a bug, record a small source file, the exact command and its output. Include the host platform and target chip when relevant.

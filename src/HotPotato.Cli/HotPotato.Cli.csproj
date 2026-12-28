@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../HotPotato.Tooling/HotPotato.Tooling.csproj" />
+    <ProjectReference Include="../HotPotato.Projects/HotPotato.Projects.csproj" />
     <ProjectReference Include="../HotPotato.Bytecode/HotPotato.Bytecode.csproj" />
     <PackageReference Include="Spectre.Console" />
     <PackageReference Include="System.CommandLine" />

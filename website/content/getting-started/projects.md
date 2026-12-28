@@ -1,39 +1,103 @@
 ---
 title: Organize a project
-description: Start with a source file and structure experiments for growth.
+description: Create an application or library with a TOML manifest and multiple source files.
 ---
 
-Compile one `.hp` source file at a time. Multi-file projects and manifests are the next planned developer-tooling feature; dependency resolution remains planned.
-
-## A minimal project
+## Application
 
 ```text
-sensor-math/
+monitor/
+├── hotpotato.toml
+├── hotpotato.lock
 ├── src/
-│   └── Scale.hp
-├── build/
-└── README.md
+│   ├── Main.hp
+│   └── Measurements/
+│       └── Temperature.hp
+└── build/
 ```
 
-Create `build/` yourself. Write a scalar helper in `src/Scale.hp`.
+`hotpotato.toml`:
 
-```hotpotato-run Double 21 | 42
-[Pure, NoAlloc]
-public u32 Double(u32 value) {
-    return value * 2;
+```toml
+[project]
+name = "monitor"
+version = "0.1.0"
+type = "application"
+namespace = "Monitor"
+```
+
+`src/Main.hp`:
+
+```hotpotato
+import Monitor.Measurements;
+
+public i32 Sample() {
+    return Temperature();
+}
+```
+
+`src/Measurements/Temperature.hp`:
+
+```hotpotato
+internal i32 Temperature() {
+    return 42;
 }
 ```
 
 ```sh
-hotpotato format src/Scale.hp --check
-hotpotato compile src/Scale.hp --output build/Scale.hpbc
-hotpotato run build/Scale.hpbc Double 21
+hotpotato build
+hotpotato run Monitor.Sample
+hotpotato watch --invoke Monitor.Sample
 ```
 
-The expected result is 42. Add generated images and the build directory to your project's ignore rules. Keep test inputs and expected results separate from the source.
+Build creates `build/debug/monitor.hpbc` and its source map. Use `--configuration Release` to select the Release output directory; release-specific optimization and persistence are not implemented yet.
 
-## Growing the project
+## Source and namespace rules
 
-Keep related functions together until project compilation supports multiple files. Use named functions with explicit parameter and return types instead of hidden global state. The [runtime architecture](/architecture/runtime/) describes the intended component and native library system.
+By default, every `.hp` under `src/` is included recursively. Set the base namespace in the manifest; directory names define subnamespaces. A declaration is file-private by default, `internal` within the package, or `public` across packages.
 
-The repository examples are grouped by basics, generics, collections, errors, text and embedded patterns. Every example is tested for parsing; only the supported scalar subset can execute today.
+Customize discovery with:
+
+```toml
+[sources]
+root = "src"
+include = ["**/*.hp"]
+exclude = ["Generated/**"]
+```
+
+## Source libraries and dependencies
+
+A library has the same manifest structure with `type = "library"`. Declare dependencies by their project names:
+
+```toml
+[dependencies]
+monitor_math = { path = "../monitor-math" }
+sensors = { git = "https://github.com/example/sensors.git", tag = "v0.2.0" }
+```
+
+Git references may use `branch`, `tag`, or `rev`; `subdir` selects a project inside a repository. Omit the reference to use its default branch.
+
+Build and watch restore dependencies automatically. Git must be installed when fetching an uncached dependency. The user-wide cache stores sources by repository and commit; `hotpotato.lock` pins the resolved commits.
+
+```sh
+hotpotato restore
+hotpotato restore --update
+```
+
+Watch monitors local dependencies in place, including added and removed source files. To develop a Git library locally, create an untracked `hotpotato.override.toml` in the application:
+
+```toml
+[dependencies]
+sensors = { path = "../sensors" }
+```
+
+Commit the manifest and lockfile. Ignore `build/` and `hotpotato.override.toml`.
+
+## Standalone files
+
+```sh
+hotpotato compile Hello.hp
+hotpotato run Hello.hp Answer
+```
+
+See the [command-line reference](/tools/cli/) for project and single-file command forms.

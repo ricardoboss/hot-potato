@@ -1,6 +1,7 @@
 using System.CommandLine;
 using System.Text.Json;
 using HotPotato.Bytecode;
+using HotPotato.Projects;
 using HotPotato.Cli.Deployment;
 
 namespace HotPotato.Cli.Commands;
@@ -9,7 +10,7 @@ internal static class UploadCommand
 {
 	public static Command Create()
 	{
-		var file = new Argument<string>("file") { HelpName = "file", Description = "Source or compiled bytecode file", };
+		var file = new Argument<string>("file") { HelpName = "file", Description = "Source, bytecode file or project", Arity = ArgumentArity.ZeroOrOne, DefaultValueFactory = _ => ".", };
 		file.CompletionSources.Add(CompletionSources.ProgramPaths);
 		var port = DeviceDiscovery.PortOption();
 		var full = new Option<bool>("--full") { Description = "Send the complete image", };
@@ -35,9 +36,9 @@ internal static class UploadCommand
 				return 0;
 			}
 
-			return InspectionCommand.RunCompilation(file, program => Send(DeviceDiscovery.SelectPort(requestedPort), BytecodeEmitter.Emit(program).Bytes, trace, full));
+			return InspectionCommand.RunProgram(file, program => Send(DeviceDiscovery.SelectPort(requestedPort), BytecodeEmitter.Emit(program).Bytes, trace, full));
 		}
-		catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or TimeoutException or InvalidOperationException or ArgumentException or JsonException)
+		catch (Exception exception) when (exception is ProjectException or IOException or UnauthorizedAccessException or TimeoutException or InvalidOperationException or ArgumentException or JsonException)
 		{
 			CliFeedback.Error(exception.Message);
 

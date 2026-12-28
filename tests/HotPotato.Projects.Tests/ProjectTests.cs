@@ -1,0 +1,164 @@
+using System.Diagnostics;
+using HotPotato.Compiler;
+using HotPotato.Compiler.Ir;
+using NUnit.Framework;
+
+namespace HotPotato.Projects.Tests;
+
+public sealed class ProjectTests
+{
+	[Test]
+	public async Task CompilesLocalDependenciesAndWatchesLibraryChanges()
+	{
+		var fixture = Directory.CreateTempSubdirectory("hp-project-");
+		try
+		{
+			var app = Create(fixture.FullName, "app", "App", "application", "[dependencies]\nlib = { path = \"../lib\" }");
+			var lib = Create(fixture.FullName, "lib", "Lib", "library");
+			Write(app, "main.hp", "import Lib.Math; public i32 Answer() { return Twice(Value()); }");
+			Write(app, "value.hp", "internal i32 Value() { return 21; }");
+			Write(lib, "Math/twice.hp", "public i32 Twice(i32 value) { return value * 2; }");
+			Write(lib, "Math/unused.hp", "i32 Value() { return 99; }");
+			var resolver = new ProjectResolver(Path.Combine(fixture.FullName, "cache"));
+			var graph = resolver.Restore(app);
+			var compilation = new CompilerService().Compile(graph.ReadSources());
+			Assert.That(compilation.Diagnostics, Is.Empty, string.Join(Environment.NewLine, compilation.Diagnostics));
+			var calls = compilation.Program!.Functions.Single(function => function.Name == "App.Answer").Blocks.SelectMany(block => block.Instructions).OfType<IrInstruction.Call>().ToArray();
+			Assert.That(calls.Select(call => call.Function), Does.Contain("Lib.Math.Twice"));
+
+			using var watcher = new ProjectWatcher(app);
+			watcher.Update(graph);
+			using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+			await using var changes = watcher.Watch(TimeSpan.FromMilliseconds(30), cancellation.Token).GetAsyncEnumerator();
+			Assert.That(await changes.MoveNextAsync(), Is.True);
+			var pending = changes.MoveNextAsync().AsTask();
+			Write(lib, "Math/twice.hp", "public i32 Twice(i32 value) { return value * 3; }");
+			Assert.That(await pending, Is.True);
+
+			Write(lib, "Math/twice.hp", "internal i32 Twice(i32 value) { return value * 3; }");
+			var rejected = new CompilerService().Compile(resolver.Restore(app).ReadSources());
+			Assert.That(rejected.Diagnostics.Single().Code, Is.EqualTo("HP2004"));
+			Assert.That(rejected.Diagnostics.Single().Span.Path, Is.EqualTo(Path.Combine(app, "src", "main.hp")));
+		}
+		finally
+		{
+			DeleteFixture(fixture);
+		}
+	}
+
+	[Test]
+	public void GitDependenciesRemainPinnedUntilExplicitUpdate()
+	{
+		var fixture = Directory.CreateTempSubdirectory("hp-git-");
+		try
+		{
+			var lib = Create(fixture.FullName, "lib", "Lib", "library");
+			Write(lib, "value.hp", "public i32 Value() { return 42; }");
+			Git(lib, "init", "-b", "main");
+			Git(lib, "config", "user.name", "Hot Potato test");
+			Git(lib, "config", "user.email", "test@example.invalid");
+			Git(lib, "config", "commit.gpgsign", "false");
+			Git(lib, "add", ".");
+			Git(lib, "commit", "-m", "Initial fixture");
+			var first = Git(lib, "rev-parse", "HEAD");
+			var app = Create(fixture.FullName, "app", "App", "application", "[dependencies]\nlib = { git = \"../lib\", branch = \"main\" }");
+			Write(app, "main.hp", "import Lib; public i32 Answer() { return Value(); }");
+			var resolver = new ProjectResolver(Path.Combine(fixture.FullName, "cache"));
+			var graph = resolver.Restore(app);
+			var lockPath = Path.Combine(app, ProjectManifest.LockFileName);
+			Assert.That(File.ReadAllText(lockPath), Does.Contain(first));
+			Assert.That(graph.Projects.Single(project => project.Manifest.Name == "lib").Cached, Is.True);
+			Assert.That(graph.ReadSources().Single(source => source.Package == "lib").Source.Text, Does.Contain("42"));
+
+			Write(lib, "value.hp", "public i32 Value() { return 43; }");
+			Git(lib, "add", ".");
+			Git(lib, "commit", "-m", "Update fixture");
+			var second = Git(lib, "rev-parse", "HEAD");
+			Assert.That(resolver.Restore(app).ReadSources().Single(source => source.Package == "lib").Source.Text, Does.Contain("42"));
+			Assert.That(File.ReadAllText(lockPath), Does.Contain(first).And.Not.Contain(second));
+
+			File.WriteAllText(Path.Combine(app, ProjectManifest.OverrideFileName), "[dependencies]\nlib = { path = \"../lib\" }");
+			Assert.That(resolver.Restore(app).ReadSources().Single(source => source.Package == "lib").Source.Text, Does.Contain("43"));
+			Assert.That(File.ReadAllText(lockPath), Does.Contain(first).And.Not.Contain(second));
+			File.Delete(Path.Combine(app, ProjectManifest.OverrideFileName));
+
+			Assert.That(resolver.Restore(app, update: true).ReadSources().Single(source => source.Package == "lib").Source.Text, Does.Contain("43"));
+			Assert.That(File.ReadAllText(lockPath), Does.Contain(second).And.Not.Contain(first));
+		}
+		finally
+		{
+			DeleteFixture(fixture);
+		}
+	}
+
+	[Test]
+	public void ReportsCyclesWithDependencyChain()
+	{
+		var fixture = Directory.CreateTempSubdirectory("hp-cycle-");
+		try
+		{
+			var app = Create(fixture.FullName, "a", "A", "library", "[dependencies]\nb = { path = \"../b\" }");
+			_ = Create(fixture.FullName, "b", "B", "library", "[dependencies]\na = { path = \"../a\" }");
+			Assert.That(() => new ProjectResolver().Restore(app), Throws.TypeOf<ProjectException>().With.Message.Contains("a -> b -> a"));
+		}
+		finally
+		{
+			DeleteFixture(fixture);
+		}
+	}
+
+	[Test]
+	public void SourceRulesExcludeFilesAndDeriveNamespaces()
+	{
+		var fixture = Directory.CreateTempSubdirectory("hp-glob-");
+		try
+		{
+			var app = Create(fixture.FullName, "app", "App", "application", "[sources]\nroot = \"code\"\nexclude = [\"Ignore/**\"]");
+			Directory.CreateDirectory(Path.Combine(app, "code", "Math"));
+			Directory.CreateDirectory(Path.Combine(app, "code", "Ignore"));
+			File.WriteAllText(Path.Combine(app, "code", "Math", "Value.hp"), "public i32 Value() { return 42; }");
+			File.WriteAllText(Path.Combine(app, "code", "Ignore", "Invalid.hp"), "invalid");
+			var graph = new ProjectResolver().Restore(app);
+			Assert.That(graph.ReadSources().Single().Namespace, Is.EqualTo("App.Math"));
+		}
+		finally
+		{
+			DeleteFixture(fixture);
+		}
+	}
+
+	private static void DeleteFixture(DirectoryInfo fixture)
+	{
+		foreach (var file in fixture.EnumerateFiles("*", SearchOption.AllDirectories))
+			if (file.IsReadOnly)
+				file.IsReadOnly = false;
+		fixture.Delete(true);
+	}
+	private static string Create(string root, string name, string ns, string type, string extra = "")
+	{
+		var directory = Path.Combine(root, name);
+		Directory.CreateDirectory(Path.Combine(directory, "src"));
+		File.WriteAllText(Path.Combine(directory, ProjectManifest.FileName), $"[project]\nname = \"{name}\"\nversion = \"0.1.0\"\ntype = \"{type}\"\nnamespace = \"{ns}\"\n{extra}");
+		return directory;
+	}
+
+	private static void Write(string project, string path, string code)
+	{
+		var file = Path.Combine(project, "src", path);
+		Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+		File.WriteAllText(file, code);
+	}
+
+	private static string Git(string directory, params string[] arguments)
+	{
+		var start = new ProcessStartInfo("git") { WorkingDirectory = directory, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, };
+		foreach (var argument in arguments)
+			start.ArgumentList.Add(argument);
+		using var process = Process.Start(start)!;
+		var output = process.StandardOutput.ReadToEndAsync();
+		var error = process.StandardError.ReadToEndAsync();
+		process.WaitForExit();
+		Assert.That(process.ExitCode, Is.Zero, error.GetAwaiter().GetResult());
+		return output.GetAwaiter().GetResult().Trim();
+	}
+}

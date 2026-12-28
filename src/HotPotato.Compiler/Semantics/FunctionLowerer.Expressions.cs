@@ -16,6 +16,7 @@ internal sealed partial class FunctionLowerer
 			case AstKind.Literal:
 				return LowerLiteral(node, context);
 			case AstKind.Identifier:
+			case AstKind.MemberAccess:
 				return LowerIdentifier(node);
 			case AstKind.Binary:
 				return LowerBinary(node, context);
@@ -55,7 +56,8 @@ internal sealed partial class FunctionLowerer
 
 	private IrSlot LowerIdentifier(AstNode node)
 	{
-		var binding = Find(node.Value);
+		var name = QualifiedName(node);
+		var binding = Find(name);
 		if (binding is not null)
 		{
 			binding.Read = true;
@@ -63,7 +65,7 @@ internal sealed partial class FunctionLowerer
 			return binding.Slot;
 		}
 
-		if (declarations.Globals.TryGetValue(node.Value!, out var global))
+		if (ResolveGlobal(node) is { } global)
 		{
 			var target = NewSlot(global.Type);
 			Emit(new IrInstruction.LoadGlobal(target, global.Name, node.Span));
@@ -71,7 +73,7 @@ internal sealed partial class FunctionLowerer
 			return target;
 		}
 
-		Fail(node, "HP2004", $"Unknown identifier '{node.Value}'.");
+		Fail(node, "HP2004", $"Unknown identifier '{name}'.");
 
 		return null!;
 	}
@@ -134,11 +136,12 @@ internal sealed partial class FunctionLowerer
 	private IrSlot? LowerCall(AstNode node)
 	{
 		var callee = node.Children[0];
-		if (callee.Kind != AstKind.Identifier || node.Children.Any(child => child.Kind == AstKind.GenericArguments))
+		if (QualifiedName(callee) is null || node.Children.Any(child => child.Kind == AstKind.GenericArguments))
 			Unsupported(node, "Indirect, member or generic calls");
 
-		if (!declarations.Functions.TryGetValue(callee.Value!, out var target))
-			Fail(callee, "HP2004", $"Unknown function '{callee.Value}'.");
+		var target = ResolveFunction(callee);
+		if (target is null)
+			Fail(callee, "HP2004", $"Unknown function '{QualifiedName(callee)}'.");
 
 		var arguments = node.Children.FirstOrDefault(child => child.Kind == AstKind.ArgumentList)?.Children ?? [];
 		if (arguments.Count != target.Parameters.Count)
@@ -161,13 +164,44 @@ internal sealed partial class FunctionLowerer
 		return result;
 	}
 
+	private FunctionSymbol? ResolveFunction(AstNode node)
+	{
+		if (QualifiedName(node) is not { } name)
+			return null;
+
+		var candidates = declarations.FindFunctions(name, function.Scope);
+		if (candidates.Length > 1)
+			Fail(node, "HP2004", $"Ambiguous function '{name}'; qualify its namespace.");
+
+		return candidates.SingleOrDefault();
+	}
+
+	private GlobalSymbol? ResolveGlobal(AstNode node)
+	{
+		if (QualifiedName(node) is not { } name)
+			return null;
+
+		var candidates = declarations.FindGlobals(name, function.Scope);
+		if (candidates.Length > 1)
+			Fail(node, "HP2004", $"Ambiguous identifier '{name}'; qualify its namespace.");
+
+		return candidates.SingleOrDefault();
+	}
+
+	private static string? QualifiedName(AstNode node) => node.Kind switch
+	{
+		AstKind.Identifier => node.Value,
+		AstKind.MemberAccess when QualifiedName(node.Children[0]) is { } prefix => $"{prefix}.{node.Value}",
+		_ => null,
+	};
+
 	private PrimitiveType? NaturalType(AstNode node)
 	{
-		if (node.Kind == AstKind.Identifier)
+		if (node.Kind is AstKind.Identifier or AstKind.MemberAccess)
 		{
-			if (Find(node.Value) is { } binding)
+			if (Find(QualifiedName(node)) is { } binding)
 				return binding.Slot.Type;
-			if (declarations.Globals.TryGetValue(node.Value!, out var global))
+			if (ResolveGlobal(node) is { } global)
 				return global.Type;
 		}
 
@@ -175,8 +209,7 @@ internal sealed partial class FunctionLowerer
 			PrimitiveTypes.TryParse(node.Children[0].Value, out var type))
 			return type;
 
-		if (node.Kind == AstKind.Call && node.Children[0].Kind == AstKind.Identifier &&
-			declarations.Functions.TryGetValue(node.Children[0].Value!, out var called))
+		if (node.Kind == AstKind.Call && ResolveFunction(node.Children[0]) is { } called)
 			return called.ReturnType;
 
 		return null;

@@ -4,6 +4,9 @@ using System.Diagnostics;
 using System.Text;
 using HotPotato.Bytecode;
 using HotPotato.Cli.Deployment;
+using HotPotato.Compiler;
+using HotPotato.Compiler.Ir;
+using HotPotato.Projects;
 using HotPotato.Tooling;
 
 namespace HotPotato.Cli.Commands;
@@ -12,8 +15,8 @@ internal static class WatchCommand
 {
 	public static Command Create()
 	{
-		var file = new Argument<string>("file") { HelpName = "file", Description = "Source file to watch", };
-		file.CompletionSources.Add(CompletionSources.SourcePaths);
+		var file = new Argument<string>("file") { HelpName = "file", Description = "Source file or project to watch", Arity = ArgumentArity.ZeroOrOne, DefaultValueFactory = _ => ".", };
+		file.CompletionSources.Add(CompletionSources.WatchPaths);
 		var port = DeviceDiscovery.PortOption();
 		var function = new Option<string?>("--invoke") { Description = "Function to invoke after a successful upload", };
 		var arguments = new Option<string[]>("--arg") { Description = "Arguments for the function (repeat for multiple values)", Arity = ArgumentArity.ZeroOrMore, };
@@ -31,31 +34,40 @@ internal static class WatchCommand
 		return command;
 	}
 
+	private static bool SameSources(IReadOnlyList<ProjectSource> previous, IReadOnlyList<ProjectSource> current) =>
+		previous.Count == current.Count && previous.Zip(current).All(pair =>
+			pair.First.Source.Path == pair.Second.Source.Path &&
+			pair.First.Source.Text == pair.Second.Source.Text &&
+			pair.First.Package == pair.Second.Package &&
+			pair.First.Namespace == pair.Second.Namespace &&
+			pair.First.RelativePath == pair.Second.RelativePath &&
+			pair.First.Dependencies.SetEquals(pair.Second.Dependencies));
+
 	private static async Task<int> Watch(string file, string? requestedPort, string? function, string[] arguments, bool trace, bool full, CancellationToken cancellationToken)
 	{
-		if (!File.Exists(file) || !Path.GetExtension(file).Equals(".hp", StringComparison.OrdinalIgnoreCase))
+		var project = ProjectManifest.IsProjectInput(file);
+		if (!project && (!File.Exists(file) || !Path.GetExtension(file).Equals(".hp", StringComparison.OrdinalIgnoreCase)))
 		{
-			CliFeedback.Error("Watch requires an existing .hp source file.");
-
+			CliFeedback.Error("Watch requires a source file or project.");
 			return 1;
 		}
 
 		if (function is null && arguments.Length > 0)
 		{
 			CliFeedback.Error("--arg requires --invoke.");
-
 			return 1;
 		}
 
 		string port;
 		try
 		{
+			if (project && !ProjectManifest.Load(file).IsApplication)
+				throw new ProjectException("Only application projects can be uploaded.");
 			port = DeviceDiscovery.SelectPort(requestedPort);
 		}
-		catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException or JsonException)
+		catch (Exception exception) when (exception is ProjectException or IOException or UnauthorizedAccessException or InvalidOperationException or JsonException)
 		{
 			CliFeedback.Error(exception.Message);
-
 			return 1;
 		}
 
@@ -65,37 +77,28 @@ internal static class WatchCommand
 		CliFeedback.Watching(file, port);
 		try
 		{
-			await foreach (var source in SourceWatcher.Watch(file, TimeSpan.FromMilliseconds(100), watchStop.Token))
+			if (project)
 			{
-				try
-				{
-					var stopwatch = Stopwatch.StartNew();
-					var status = InspectionCommand.RunCompilation(file, source, program =>
+				using var watcher = new ProjectWatcher(file);
+				IReadOnlyList<ProjectSource>? previous = null;
+				await foreach (var _ in watcher.Watch(TimeSpan.FromMilliseconds(100), watchStop.Token))
+					Rebuild(action =>
 					{
-						var bytes = BytecodeEmitter.Emit(program).Bytes;
-						deployment ??= new(port, trace, watch: true, onDisconnect: () =>
-						{
-							disconnected = true;
-							watchStop.Cancel();
-						});
-						CliFeedback.Success($"{deployment.Upload(bytes, full)} ({stopwatch.ElapsedMilliseconds} ms compile + upload)");
-						if (function is not null)
-						{
-							var result = deployment.Invoke(Encoding.UTF8.GetBytes(string.Join('\0', [function, ..arguments])));
-							if (result.Length > 0)
-								Console.WriteLine(result);
-						}
+						var graph = new ProjectResolver().Restore(file);
+						watcher.Update(graph);
+						if (!graph.Root.IsApplication)
+							throw new ProjectException("Only application projects can be uploaded.");
+						var sources = graph.ReadSources();
+						if (previous is not null && SameSources(previous, sources))
+							return 0;
+
+						previous = sources;
+						return InspectionCommand.RunProject(sources, action);
 					});
-					if (status != 0)
-						CliFeedback.Warning("Compilation failed; the previous application is unchanged.");
-				}
-				catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or TimeoutException or InvalidOperationException or ArgumentException or OverflowException)
-				{
-					CliFeedback.Error(exception.Message);
-					deployment?.Dispose();
-					deployment = null;
-				}
 			}
+			else
+				await foreach (var source in SourceWatcher.Watch(file, TimeSpan.FromMilliseconds(100), watchStop.Token))
+					Rebuild(action => InspectionCommand.RunCompilation(file, source, action));
 		}
 		catch (OperationCanceledException) when (watchStop.IsCancellationRequested)
 		{
@@ -107,5 +110,41 @@ internal static class WatchCommand
 		}
 
 		return disconnected ? 1 : 0;
+
+		void Rebuild(Func<Action<IrProgram>, int> compile)
+		{
+			try
+			{
+				var stopwatch = Stopwatch.StartNew();
+				var status = compile(program =>
+				{
+					var bytes = BytecodeEmitter.Emit(program).Bytes;
+					deployment ??= new(port, trace, watch: true, onDisconnect: () =>
+					{
+						disconnected = true;
+						watchStop.Cancel();
+					});
+					CliFeedback.Success($"{deployment.Upload(bytes, full)} ({stopwatch.ElapsedMilliseconds} ms compile + upload)");
+					if (function is not null)
+					{
+						var result = deployment.Invoke(Encoding.UTF8.GetBytes(string.Join('\0', [function, ..arguments])));
+						if (result.Length > 0)
+							Console.WriteLine(result);
+					}
+				});
+				if (status != 0)
+					CliFeedback.Warning("Compilation failed; the previous application is unchanged.");
+			}
+			catch (ProjectException exception)
+			{
+				CliFeedback.Error(exception.Message);
+			}
+			catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or TimeoutException or InvalidOperationException or ArgumentException or OverflowException)
+			{
+				CliFeedback.Error(exception.Message);
+				deployment?.Dispose();
+				deployment = null;
+			}
+		}
 	}
 }

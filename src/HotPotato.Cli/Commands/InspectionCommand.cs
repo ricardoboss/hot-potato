@@ -1,4 +1,5 @@
 using HotPotato.Compiler;
+using HotPotato.Projects;
 using HotPotato.Compiler.Ir;
 using HotPotato.Syntax;
 using Spectre.Console;
@@ -42,6 +43,39 @@ internal static class InspectionCommand
 			inspect(program);
 
 		return Report(result.Source, result.Diagnostics);
+	}
+
+	public static int RunProgram(string input, Action<IrProgram> inspect)
+	{
+		if (!ProjectManifest.IsProjectInput(input))
+			return RunCompilation(input, inspect);
+
+		var graph = new ProjectResolver().Restore(input);
+		if (!graph.Root.IsApplication)
+			throw new ProjectException("Only application projects can be run or uploaded.");
+
+		return RunProject(graph, inspect);
+	}
+
+	public static int RunProject(ProjectGraph graph, Action<IrProgram> inspect)
+	{
+		return RunProject(graph.ReadSources(), inspect);
+	}
+
+	public static int RunProject(IReadOnlyList<ProjectSource> sources, Action<IrProgram> inspect)
+	{
+		var result = new CompilerService().Compile(sources);
+		if (result.Succeeded && result.Program is { } program)
+			inspect(program);
+
+		var console = AnsiConsole.Create(new AnsiConsoleSettings { Out = new AnsiConsoleOutput(Console.Error), });
+		foreach (var diagnostic in result.Diagnostics)
+		{
+			var source = sources.FirstOrDefault(unit => unit.Source.Path == diagnostic.Span.Path)?.Source ?? result.Source;
+			DiagnosticRenderer.Write(console, source, diagnostic);
+		}
+
+		return result.Diagnostics.Count == 0 ? 0 : 1;
 	}
 
 	private static string? ReadSource(string file)

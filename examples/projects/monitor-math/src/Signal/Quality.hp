@@ -1,0 +1,13 @@
+import MonitorMath;
+
+public i32 SignalQuality(i32 rssi) {
+    return Percentage(rssi, -100, -40);
+}
+
+public i32 DistanceFromReference(i32 value, i32 reference) {
+    var distance = value - reference;
+    if (distance < 0) {
+        return -distance;
+    }
+    return distance;
+}

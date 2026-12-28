@@ -1,0 +1,17 @@
+i32 Minimum(i32 a, i32 b) {
+    if (a < b) {
+        return a;
+    }
+    return b;
+}
+
+i32 Maximum(i32 a, i32 b) {
+    if (a > b) {
+        return a;
+    }
+    return b;
+}
+
+public i32 Spread(i32 a, i32 b, i32 c) {
+    return Maximum(Maximum(a, b), c) - Minimum(Minimum(a, b), c);
+}

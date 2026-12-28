@@ -5,6 +5,7 @@
     <Project Path="src/HotPotato.Compiler/HotPotato.Compiler.csproj" />
     <Project Path="src/HotPotato.Bytecode/HotPotato.Bytecode.csproj" />
     <Project Path="src/HotPotato.Tooling/HotPotato.Tooling.csproj" />
+    <Project Path="src/HotPotato.Projects/HotPotato.Projects.csproj" />
     <Project Path="src/HotPotato.Cli/HotPotato.Cli.csproj" />
   </Folder>
   <Folder Name="/tests/">
@@ -12,6 +13,7 @@
     <Project Path="tests/HotPotato.Compiler.Tests/HotPotato.Compiler.Tests.csproj" />
     <Project Path="tests/HotPotato.Bytecode.Tests/HotPotato.Bytecode.Tests.csproj" />
     <Project Path="tests/HotPotato.Tooling.Tests/HotPotato.Tooling.Tests.csproj" />
+    <Project Path="tests/HotPotato.Projects.Tests/HotPotato.Projects.Tests.csproj" />
     <Project Path="tests/HotPotato.Cli.Tests/HotPotato.Cli.Tests.csproj" />
   </Folder>
   <Folder Name="/docs/">

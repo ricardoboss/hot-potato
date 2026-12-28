@@ -11,7 +11,10 @@ internal static class CompletionSources
 
 	public static IEnumerable<string> BytecodePaths(CompletionContext context) => Paths(context, ".hpbc");
 
-	public static IEnumerable<string> ProgramPaths(CompletionContext context) => Paths(context, ".hp", ".hpbc");
+	public static IEnumerable<string> ProgramPaths(CompletionContext context) => Paths(context, ".hp", ".hpbc", ".toml");
+
+	public static IEnumerable<string> ProjectPaths(CompletionContext context) => Paths(context, ".toml");
+	public static IEnumerable<string> WatchPaths(CompletionContext context) => Paths(context, ".hp", ".toml");
 
 	private static IEnumerable<string> Paths(CompletionContext context, params string[] extensions)
 	{
@@ -26,7 +29,7 @@ internal static class CompletionSources
 		try
 		{
 			return Directory.EnumerateFileSystemEntries(directory.Length == 0 ? "." : directory)
-				.Where(path => Path.GetFileName(path).StartsWith(name, StringComparison.OrdinalIgnoreCase) && (Directory.Exists(path) || extensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase)))
+				.Where(path => Path.GetFileName(path).StartsWith(name, StringComparison.OrdinalIgnoreCase) && (Directory.Exists(path) || (extensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase) && (!Path.GetExtension(path).Equals(".toml", StringComparison.OrdinalIgnoreCase) || Path.GetFileName(path).Equals("hotpotato.toml", StringComparison.OrdinalIgnoreCase)))))
 				.Select(path => directory + Path.GetFileName(path) + (Directory.Exists(path) ? (separator < 0 ? Path.DirectorySeparatorChar : prefix[separator]) : ""))
 				.Order().ToArray();
 		}

@@ -27,7 +27,7 @@ public sealed class SourceText
 		if (line < 0)
 			line = ~line - 1;
 
-		return new SourceSpan(start, length, line + 1, start - lineStarts[line] + 1);
+		return new SourceSpan(start, length, line + 1, start - lineStarts[line] + 1, Path);
 	}
 
 	public SourceSpan SpanAt(int line, int column, int length = 1)

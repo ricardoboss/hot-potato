@@ -31,7 +31,7 @@ The compiler collects signatures and constants, resolves primitive types and bin
 
 A statically linked image contains a format signature, version, function declarations, typed local-slot metadata and instructions. The VM operates on the encoded instructions, not the AST. Source locations are tracked by the compiler separately.
 
-The compiler currently emits straightforward instructions rather than aggressively optimizing control flow. Multi-file project compilation and manifests are the next planned slice. Incremental compilation, separate library artifacts and offline target manifests remain deployment design goals.
+The compiler currently emits straightforward instructions rather than aggressively optimizing control flow. The project resolver restores a dependency graph, discovers sources and derives namespaces from each manifest and directory structure. Semantic binding enforces package and file visibility before statically linking source libraries. Incremental compilation and offline target manifests remain design goals.
 
 ## Project boundaries
 
@@ -40,6 +40,7 @@ The compiler currently emits straightforward instructions rather than aggressive
 | HotPotato.Grammar | Generated ANTLR code |
 | HotPotato.Syntax | Source model, diagnostics, trees |
 | HotPotato.Compiler | Semantic analysis and IR |
+| HotPotato.Projects | TOML manifests, dependency resolution, source discovery and project watch |
 | HotPotato.Bytecode | Image emission |
 | HotPotato.Tooling | Inspection, formatting, graphs |
 | HotPotato.Cli | Developer command interface |

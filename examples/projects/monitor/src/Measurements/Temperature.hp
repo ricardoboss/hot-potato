@@ -1,0 +1,12 @@
+import MonitorMath.Statistics;
+import MonitorMath.Units;
+
+internal i32 Temperature() {
+    var average = Mean3(202, 204, 205);
+    var filtered = WeightedMean(180, average, 4);
+    return Calibrate(filtered, 2);
+}
+
+internal i32 TemperatureSpread() {
+    return Spread(202, 204, 205);
+}

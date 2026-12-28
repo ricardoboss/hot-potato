@@ -9,6 +9,8 @@ internal static class CliApplication
 	{
 		var root = new RootCommand("Hot Potato development tools");
 		root.Subcommands.Add(CompileCommand.Create());
+		root.Subcommands.Add(BuildCommand.Create());
+		root.Subcommands.Add(RestoreCommand.Create());
 		root.Subcommands.Add(RunCommand.Create());
 		root.Subcommands.Add(DeviceCommand.Create());
 		root.Subcommands.Add(UploadCommand.Create());

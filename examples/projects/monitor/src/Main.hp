@@ -1,0 +1,17 @@
+import Monitor.Measurements;
+
+public i32 Sample() {
+    return Temperature() * 10000 + Battery() * 100 + Signal();
+}
+
+public i32 TemperatureNoise() {
+    return TemperatureSpread();
+}
+
+public i32 RefreshInterval() {
+    return NextRefresh();
+}
+
+public bool ShouldCharge() {
+    return NeedsCharging();
+}

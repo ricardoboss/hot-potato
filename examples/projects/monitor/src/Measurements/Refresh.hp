@@ -1,0 +1,5 @@
+import MonitorMath.Time;
+
+internal i32 NextRefresh() {
+    return MinutesUntil(MinutesSinceMidnight(12, 42), MinutesSinceMidnight(12, 45));
+}

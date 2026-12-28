@@ -13,13 +13,15 @@ The `hotpotato` executable is the main development tool. Run `hotpotato help` or
 | `dev ir FILE` | Compile and display typed intermediate instructions. |
 | `dev highlight FILE` | Print syntax-highlighted source. |
 | `format FILE` | Preview normalized formatting. |
-| `compile FILE` | Write executable HPBC bytecode. |
-| `run FILE FUNCTION [ARGS...]` | Compile source or run existing bytecode on the local VM. |
+| `compile FILE` | Write executable HPBC bytecode from one file. |
+| `build [PROJECT]` | Restore and build an application or library project. |
+| `restore [PROJECT] [--update]` | Restore dependencies; optionally resolve Git references again. |
+| `run [INPUT] FUNCTION [ARGS...]` | Run a function from source, bytecode, or an application project. |
 | `device list` | List USB serial board candidates without opening them. |
 | `device setup [--port PORT]` | Install the resident runtime on the selected board. |
-| `upload FILE [--port PORT] [--full]` | Compile source or upload an existing HPBC image into device RAM. |
+| `upload [INPUT] [--port PORT] [--full]` | Compile and upload source or a project, or upload an existing HPBC image. |
 | `invoke NAME [ARGS...] [--port PORT]` | Invoke a named function in the active device application. |
-| `watch FILE [--port PORT] [--full] [--invoke NAME] [--arg VALUE]` | Compile and upload on save; optionally invoke a function. |
+| `watch [INPUT] [--port PORT] [--full] [--invoke NAME] [--arg VALUE]` | Build and upload source or project changes; optionally invoke a function. |
 
 ## Syntax inspection
 
@@ -45,6 +47,18 @@ hotpotato run Fibonacci.hpbc Fibonacci 10
 
 The output defaults to the input's stem with the `.hpbc` extension.
 
+## Project build
+
+```sh
+hotpotato build
+hotpotato restore --update
+hotpotato run Monitor.Sample
+hotpotato upload
+hotpotato watch --invoke Monitor.Sample
+```
+
+Project commands accept a directory or `hotpotato.toml`; the current project is the default. Use fully qualified function names when invoking project functions. Build output goes under `build/debug/` or `build/release/`. See [Organize a project](/getting-started/projects/).
+
 ## Device commands
 
 All device commands use shared discovery: select the only recognized USB serial candidate automatically, prompt when several qualify, or pass --port PORT explicitly. Noninteractive commands with multiple candidates require an explicit port. Use device list to inspect all USB serial adapters.
@@ -54,7 +68,7 @@ hotpotato upload examples/basics/Fibonacci.hp
 hotpotato invoke Fibonacci 10
 ```
 
-Upload accepts a source file or a compiled `.hpbc` file. Invocation arguments are decimal integers; pass 0 or 1 for boolean inputs. Results are printed as signed/unsigned values or booleans. A void result prints nothing.
+Upload accepts a source file, compiled `.hpbc` file, or an application project. Invocation arguments are decimal integers; pass 0 or 1 for boolean inputs. Results are printed as signed/unsigned values or booleans. A void result prints nothing.
 
 ## Protocol debugging
 
@@ -72,10 +86,10 @@ Trace output on stderr shows direction, message type, decoded data and response 
 hotpotato watch Fibonacci.hp --invoke Fibonacci --arg 10
 ```
 
-The command compiles on each save. Uploads send the smallest available transfer on a shared connection; unchanged bytecode sends nothing. Use --full to force a complete transfer. A failed build retains the previous application. Repeat --arg for multiple function arguments. Invoke or upload from another terminal while watch runs; runtime commands share the per-device connection. Stop watch with Ctrl+C. Device setup requires exclusive access.
+The command compiles source changes, including changes in local project dependencies. Uploads send the smallest available transfer on a shared connection; unchanged bytecode sends nothing. Use --full to force a complete transfer. A failed build retains the previous application. Repeat --arg for multiple function arguments. Invoke or upload from another terminal while watch runs; runtime commands share the per-device connection. Stop watch with Ctrl+C. Device setup requires exclusive access.
 
 ## Diagnostics
 
 Syntax and compiler failures use source-highlighted diagnostic cards with identifiers, messages, file names and range markers. Runtime faults report the function and bytecode offset. Exit codes distinguish success from failure.
 
-Project creation, package management and an integrated debugger are planned.
+Project templates, a package registry and an integrated debugger are planned.

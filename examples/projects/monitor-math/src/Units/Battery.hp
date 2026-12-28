@@ -1,0 +1,9 @@
+import MonitorMath;
+
+public i32 BatteryPercentage(i32 millivolts) {
+    return Percentage(millivolts, 3300, 4200);
+}
+
+public bool BatteryLow(i32 millivolts) {
+    return BatteryPercentage(millivolts) < 20;
+}

@@ -1,8 +1,8 @@
 # Hot Potato language examples
 
-These are provisional source-language examples, now exercised by the syntax parser test suite, not executable programs yet. Semantic analysis, bytecode compilation, standard library and runtime entry points are not implemented. The file extension and illustrative library APIs are not final decisions. Expected results describe the intended behavior, not test runs.
+Examples cover executable scalar programs and syntax fixtures for planned language features. The multi-file monitoring example builds and runs using the current toolchain.
 
-Examples are organized by topic: basics, collections, generics, errors, text, and embedded. Future multi-file example projects can live in their own subdirectories (for example projects/ExampleName/src/); syntax and formatting tests recursively discover source files, preserving relative paths. Whole-project compilation and execution tests will be added when package manifests and the compiler are implemented.
+Examples are organized by topic: basics, collections, generics, errors, text, and embedded. Multi-file examples use [project manifests](projects/README.md) and source libraries. Syntax and formatting tests discover source files recursively.
 
 ## Basics
 

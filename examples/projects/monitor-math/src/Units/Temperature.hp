@@ -1,0 +1,7 @@
+public i32 CelsiusToFahrenheit(i32 deciCelsius) {
+    return deciCelsius * 9 / 5 + 320;
+}
+
+public i32 Calibrate(i32 reading, i32 offset) {
+    return reading + offset;
+}

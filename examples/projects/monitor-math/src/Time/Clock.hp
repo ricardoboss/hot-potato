@@ -1,0 +1,11 @@
+public i32 SecondsSinceMidnight(i32 hours, i32 minutes, i32 seconds) {
+    return hours * 3600 + minutes * 60 + seconds;
+}
+
+public i32 MinutesSinceMidnight(i32 hours, i32 minutes) {
+    return SecondsSinceMidnight(hours, minutes, 0) / 60;
+}
+
+public i32 MinutesUntil(i32 current, i32 target) {
+    return (target - current + 1440) % 1440;
+}
