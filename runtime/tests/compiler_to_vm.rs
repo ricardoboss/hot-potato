@@ -144,19 +144,17 @@ class Counter {
 	compile(repository, &source, &image);
 	let bytes = fs::read(image).unwrap();
 	let program = hotpotato_vm::Program::load(&bytes).unwrap();
-	let layout = &program.components()[0];
+	let layout = &program.component(0).expect("verified component index");
 	assert_eq!(layout.name(), "Counter");
 	let mut a = layout.allocate_state().unwrap();
 	let mut b = layout.allocate_state().unwrap();
 	assert_eq!(a, vec![10, 2]);
 	let tick = program
 		.functions()
-		.iter()
 		.position(|function| function.name() == "Counter.Tick")
 		.unwrap();
 	let read = program
 		.functions()
-		.iter()
 		.position(|function| function.name() == "Counter.Read")
 		.unwrap();
 	let limits = hotpotato_vm::ExecutionLimits::default();
@@ -190,8 +188,14 @@ class Counter {
 	let reordered_bytes = fs::read(reordered_image).unwrap();
 	let reordered = hotpotato_vm::Program::load(&reordered_bytes).unwrap();
 	assert_eq!(
-		program.components()[0].code_identity(),
-		reordered.components()[0].code_identity()
+		program
+			.component(0)
+			.expect("verified component index")
+			.code_identity(),
+		reordered
+			.component(0)
+			.expect("verified component index")
+			.code_identity()
 	);
 	let new_tick = reordered.remap_component_method(&program, tick).unwrap();
 	assert_ne!(new_tick, tick);
@@ -211,8 +215,14 @@ class Counter {
 	let changed_bytes = fs::read(changed_image).unwrap();
 	let changed = hotpotato_vm::Program::load(&changed_bytes).unwrap();
 	assert_ne!(
-		program.components()[0].code_identity(),
-		changed.components()[0].code_identity()
+		program
+			.component(0)
+			.expect("verified component index")
+			.code_identity(),
+		changed
+			.component(0)
+			.expect("verified component index")
+			.code_identity()
 	);
 	assert_eq!(changed.remap_component_method(&program, tick), None);
 }
@@ -278,7 +288,6 @@ fn generated_sdk_native_call() {
 	let program = Program::load_with_bindings(&bytes, REORDERED).unwrap();
 	let index = program
 		.functions()
-		.iter()
 		.position(|function| function.name() == "Count")
 		.unwrap();
 	assert_eq!(
@@ -461,7 +470,6 @@ namespace = "RootApp"
 	assert!(
 		!program
 			.functions()
-			.iter()
 			.any(|function| function.is_debug_callable())
 	);
 	deployment.handle(UPLOAD, release).unwrap();
@@ -518,12 +526,10 @@ public ComponentDescription Start() {
 	let program = Program::load(&bytes).unwrap();
 	let callback = program
 		.functions()
-		.iter()
 		.position(|f| f.name() == "Root.OnTick")
 		.unwrap();
 	let read = program
 		.functions()
-		.iter()
 		.position(|f| f.name() == "Root.Read")
 		.unwrap();
 	let mut application = VmApplication::new(ApplicationLimits {
@@ -571,12 +577,10 @@ public ComponentDescription Start() {
 	let replacement = Program::load(&replacement_bytes).unwrap();
 	let new_read = replacement
 		.functions()
-		.iter()
 		.position(|f| f.name() == "Root.Read")
 		.unwrap();
 	let new_callback = replacement
 		.functions()
-		.iter()
 		.position(|f| f.name() == "Root.OnTick")
 		.unwrap();
 	assert_ne!(callback, new_callback);

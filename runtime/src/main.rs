@@ -30,7 +30,6 @@ fn run() -> Result<(), String> {
 	let image = Program::load(&bytes)?;
 	let (index, function) = image
 		.functions()
-		.iter()
 		.enumerate()
 		.find(|(_, candidate)| candidate.name() == name)
 		.ok_or("Function not found")?;
@@ -58,8 +57,7 @@ fn run() -> Result<(), String> {
 
 	let result = execute(&image, index, &values, ExecutionLimits::default()).map_err(|error| {
 		let name = image
-			.functions()
-			.get(error.function_index)
+			.function(error.function_index)
 			.map_or("<unknown>", |function| function.name());
 
 		format!("{name} +{}: {}", error.offset, error.message)
@@ -72,7 +70,13 @@ fn run() -> Result<(), String> {
 				let index = image
 					.component_description_index(bits)
 					.ok_or("invalid component description")?;
-				println!("{}", image.components()[index].name());
+				println!(
+					"{}",
+					image
+						.component(index)
+						.expect("verified component index")
+						.name()
+				);
 			},
 			ty if ty.is_signed() => println!("{}", bits as i64),
 			_ => println!("{bits}"),

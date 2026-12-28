@@ -1,5 +1,7 @@
+mod component_metadata;
 mod component_type;
 mod function;
+mod function_metadata;
 mod program;
 mod reader;
 mod stack;

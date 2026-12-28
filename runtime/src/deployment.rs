@@ -2,7 +2,7 @@ use alloc::{format, string::String, vec::Vec};
 
 use crate::application::{ApplicationLimits, VmApplication};
 use crate::named_invocation::{NamedInvocation, format_fault};
-use crate::{ExecutionLimits, NativeBinding, Program, execute};
+use crate::{ExecutionLimits, Program, execute};
 
 mod capabilities;
 mod deployment_error;
@@ -35,9 +35,8 @@ pub const ERROR: u8 = 255;
 
 #[derive(Default)]
 pub struct Deployment {
-	image: Vec<u8>,
+	program: Option<Program<'static>>,
 	image_hash: [u8; 32],
-	resolved: Vec<(usize, &'static NativeBinding)>,
 	application: Option<VmApplication>,
 	application_fault: Option<String>,
 }
@@ -46,18 +45,21 @@ impl Deployment {
 	pub fn handle(&mut self, command: u8, payload: Vec<u8>) -> Result<Vec<u8>, DeploymentError> {
 		match command {
 			UPLOAD => {
-				let program = Program::load(&payload)?;
-				let resolved = program.resolved_bindings()?;
+				let program = Program::load_owned(payload)?;
+
 				self.activate_application(&program)?;
-				self.image_hash = patch::fingerprint(&payload);
-				self.image = payload;
-				self.resolved = resolved;
+				self.image_hash = patch::fingerprint(program.image());
+				self.program = Some(program);
 
 				Ok(self.image_hash.to_vec())
 			},
 			PATCH => {
-				let (image, hash) = patch::reconstruct(&self.image, &self.image_hash, &payload)?;
-				let program = Program::load(&image)?;
+				let (image, hash) = patch::reconstruct(
+					self.program.as_ref().map_or(&[], Program::image),
+					&self.image_hash,
+					&payload,
+				)?;
+				let program = Program::load_owned(image)?;
 				if program.is_release_application()
 					|| self
 						.application
@@ -66,10 +68,10 @@ impl Deployment {
 				{
 					return Err("release applications require a complete upload".into());
 				}
-				let resolved = program.resolved_bindings()?;
+
 				self.activate_application(&program)?;
-				self.image = image;
-				self.resolved = resolved;
+				self.program = Some(program);
+
 				self.image_hash = hash;
 
 				Ok(self.image_hash.to_vec())
@@ -100,9 +102,9 @@ impl Deployment {
 		if !self.next_wake(now).is_some_and(|deadline| deadline <= now) {
 			return Ok(false);
 		}
-		let program = Program::load_with_resolved(&self.image, &self.resolved)?;
+		let program = self.program.as_ref().ok_or("no application uploaded")?;
 		let application = self.application.as_mut().expect("scheduled application");
-		let result = application.service(&program, now, |expiration| {
+		let result = application.service(program, now, |expiration| {
 			if expiration.missed != 0 {
 				report(&format!(
 					"Timer {:?}: {} missed ticks",
@@ -113,7 +115,7 @@ impl Deployment {
 		match result {
 			Ok(dispatched) => Ok(dispatched),
 			Err(error) => {
-				self.application_fault = Some(format_fault(&program, error));
+				self.application_fault = Some(format_fault(program, error));
 				Ok(false)
 			},
 		}
@@ -132,8 +134,8 @@ impl Deployment {
 			.as_mut()
 			.filter(|application| !program.is_release_application() && !application.is_release())
 		{
-			let previous = Program::load_with_resolved(&self.image, &self.resolved)?;
-			application.replace(program, Some(&previous))?;
+			let previous = self.program.as_ref().expect("active program");
+			application.replace(program, Some(previous))?;
 		} else {
 			let mut application = VmApplication::new(ApplicationLimits {
 				event_handlers: 32,
@@ -148,14 +150,12 @@ impl Deployment {
 	}
 
 	fn invoke(&mut self, payload: &[u8]) -> Result<String, String> {
-		if self.image.is_empty() {
-			return Err("no application uploaded".into());
-		}
-
 		let request = core::str::from_utf8(payload).map_err(|_| "invalid invocation")?;
-		let program = Program::load_with_resolved(&self.image, &self.resolved)?;
-		let invocation = NamedInvocation::parse(&program, request)?;
-		let function = &program.functions()[invocation.index];
+		let program = self.program.as_ref().ok_or("no application uploaded")?;
+		let invocation = NamedInvocation::parse(program, request)?;
+		let function = &program
+			.function(invocation.index)
+			.expect("verified function index");
 		let application = self
 			.application
 			.as_mut()
@@ -165,22 +165,22 @@ impl Deployment {
 			return Err("function is not available for debug invocation".into());
 		}
 		let result = if function.component().is_some() {
-			application.invoke_component(&program, invocation.index, &invocation.arguments)
+			application.invoke_component(program, invocation.index, &invocation.arguments)
 		} else {
 			execute(
-				&program,
+				program,
 				invocation.index,
 				&invocation.arguments,
 				ExecutionLimits::default(),
 			)
 		}
 		.map_err(|error| {
-			let message = format_fault(&program, error);
+			let message = format_fault(program, error);
 			if application.take_fault().is_some() {
 				self.application_fault = Some(message.clone());
 			}
 			message
 		})?;
-		invocation.format_result(&program, result)
+		invocation.format_result(program, result)
 	}
 }

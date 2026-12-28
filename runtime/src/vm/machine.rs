@@ -36,12 +36,10 @@ pub fn execute_component(
 		message,
 	};
 	let layout = program
-		.components()
-		.get(component)
+		.component(component)
 		.ok_or_else(|| failure("invalid component type"))?;
 	if program
-		.functions()
-		.get(function_index)
+		.function(function_index)
 		.and_then(|function| function.component())
 		!= Some(component)
 	{
@@ -87,8 +85,7 @@ fn execute_with_state(
 	};
 
 	let function = program
-		.functions()
-		.get(function_index)
+		.function(function_index)
 		.ok_or_else(|| start_error("invalid function index"))?;
 
 	if arguments.len() != function.parameter_count() {
@@ -117,8 +114,7 @@ impl Machine<'_, '_, '_> {
 
 		let function = self
 			.program
-			.functions()
-			.get(index)
+			.function(index)
 			.ok_or("invalid function index")?;
 		if function.component().is_some()
 			&& function.component() != self.instance.as_ref().map(|(component, _)| *component)
@@ -216,7 +212,11 @@ impl Machine<'_, '_, '_> {
 			}
 
 			self.limits.instructions -= 1;
-			let code = self.program.functions()[frame.function].code();
+			let code = self
+				.program
+				.function(frame.function)
+				.expect("verified function index")
+				.code();
 
 			if frame.pc == code.len() {
 				return Err(fault("execution fell through the function"));
@@ -231,7 +231,10 @@ impl Machine<'_, '_, '_> {
 	}
 
 	fn step(&mut self, frame: Frame, instruction: Instruction) -> Result<(), &'static str> {
-		let function = &self.program.functions()[frame.function];
+		let function = &self
+			.program
+			.function(frame.function)
+			.expect("verified function index");
 
 		match instruction {
 			Instruction::PushConstant(_, bits) => self.push(bits)?,

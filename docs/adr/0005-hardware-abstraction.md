@@ -11,6 +11,8 @@ Use ESP-IDF beneath the HAL for the initial ESP32 port, including chip initializ
 
 Core-only projects are target-independent. Projects using target-specific native APIs must select a target in hotpotato.toml or explicitly with --target. Offline compilation validates the selected target capability manifest; deployment validates the actual connected runtime. Decision (2026-12-28): "Target optional; required for target-specific APIs".
 
+Prefer safe Rust hardware APIs, including the ESP-IDF HAL at the pinned ESP-IDF revision, wherever they satisfy the runtime contract. Keep unavoidable unsafe FFI isolated in platform adapters; the portable VM forbids unsafe code. Decision (2026-12-28): "I just don't want to use unsafe if we don't have to. Like our runtime should be as safe as possible".
+
 ## Consequences
 
 The initial implementation supports and tests one concrete board, not the entire ESP32 family. Board-specific pin mappings and drivers belong behind the HAL. Native capabilities discovered through the manifest may vary by target. Do not design untested adapters for unrelated MCU families in advance. ESP-IDF background tasks and native services consume RAM and flash; measure their resource cost.

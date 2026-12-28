@@ -37,6 +37,8 @@ The primary engineering metric is latency from a source edit to running changed 
 
 V1 assumes a trusted compiler and development host over USB. Check image/patch format, compatibility, section bounds, instruction operands, stack and native imports at load time before activation. Do not duplicate source-level ownership and effect analysis on the device. Required execution-time checks (including checked arithmetic, access bounds and runtime resource budgets) remain in the VM. Full semantic verification of arbitrary third-party bytecode is deferred; V1 is not an untrusted-code sandbox.
 
+The active device program owns the verified immutable bytecode image and stores offset-based metadata into its single buffer. Validate and bind native imports once before activation, then reuse the verified program for event callbacks and invocations. No self-referential container or additional image copy is required. Candidate allocation or validation failures preserve the previous program. Decision (2026-12-28): "Owned image with offset-based metadata".
+
 ### Validation
 
 Use the portable host VM for automated compiler-to-execution tests and native binding test doubles, and the actual ESP32 for deployment, timing and memory measurements. Inspect compilation stages and source-linked execution failures through the CLI. Benchmark cold build, incremental build, transfer, activation, total save-to-output latency and device overhead separately. Validate interrupted or rejected updates and verify normal application changes leave the native firmware intact.

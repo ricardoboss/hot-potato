@@ -1,13 +1,23 @@
-use alloc::vec::Vec;
+use alloc::{borrow::Cow, vec::Vec};
 
 use crate::{NativeBinding, ScalarType};
 
-use super::{ComponentType, Function, Reader};
+use super::{
+	ComponentType, Function, Reader, component_metadata::ComponentMetadata,
+	function_metadata::FunctionMetadata,
+};
 
 #[derive(Debug)]
 pub struct Program<'a> {
-	functions: Vec<Function<'a>>,
-	components: Vec<ComponentType<'a>>,
+	image: Cow<'a, [u8]>,
+	functions: Vec<FunctionMetadata>,
+	components: Vec<ComponentMetadata>,
+}
+
+impl Program<'static> {
+	pub fn load_owned(image: Vec<u8>) -> Result<Self, &'static str> {
+		Self::load_image(Cow::Owned(image), crate::generated_bindings::BINDINGS)
+	}
 }
 
 impl<'a> Program<'a> {
@@ -19,49 +29,14 @@ impl<'a> Program<'a> {
 		image: &'a [u8],
 		bindings: &'static [NativeBinding],
 	) -> Result<Self, &'static str> {
-		Self::load_resolving(image, |_, function| function.bind_native(bindings))
+		Self::load_image(Cow::Borrowed(image), bindings)
 	}
 
-	pub(crate) fn load_with_resolved(
-		image: &'a [u8],
-		resolved: &[(usize, &'static NativeBinding)],
+	fn load_image(
+		image: Cow<'a, [u8]>,
+		bindings: &'static [NativeBinding],
 	) -> Result<Self, &'static str> {
-		let mut remaining = resolved.iter().peekable();
-		let program = Self::load_resolving(image, |index, function| {
-			let binding = if remaining
-				.peek()
-				.is_some_and(|(resolved_index, _)| *resolved_index == index)
-			{
-				remaining.next().map(|(_, binding)| *binding)
-			} else {
-				None
-			};
-			function.bind_resolved(binding)
-		})?;
-		if remaining.next().is_some() {
-			return Err("invalid resolved native binding");
-		}
-		Ok(program)
-	}
-
-	pub(crate) fn resolved_bindings(
-		&self,
-	) -> Result<Vec<(usize, &'static NativeBinding)>, &'static str> {
-		let mut resolved = Vec::new();
-		for (index, function) in self.functions.iter().enumerate() {
-			if let Some(binding) = function.native() {
-				resolved.try_reserve(1).map_err(|_| "out of memory")?;
-				resolved.push((index, binding));
-			}
-		}
-		Ok(resolved)
-	}
-
-	fn load_resolving(
-		image: &'a [u8],
-		mut resolve: impl FnMut(usize, &mut Function<'a>) -> Result<(), &'static str>,
-	) -> Result<Self, &'static str> {
-		let mut reader = Reader::at(image, 0);
+		let mut reader = Reader::at(&image, 0);
 
 		if reader.take(4)? != b"HPBC" || reader.u16()? != crate::BYTECODE_VERSION {
 			return Err("invalid bytecode signature or version");
@@ -73,71 +48,76 @@ impl<'a> Program<'a> {
 			return Err("invalid function table");
 		}
 
-		let mut functions = Vec::new();
+		let mut functions: Vec<FunctionMetadata> = Vec::new();
 		functions
 			.try_reserve_exact(count)
 			.map_err(|_| "out of memory")?;
 
 		for _ in 0..count {
 			let name_length = usize::from(reader.u16()?);
-			let name = core::str::from_utf8(reader.take(name_length)?)
-				.map_err(|_| "invalid function name")?;
+			let name = reader.range(name_length)?;
+			let text =
+				core::str::from_utf8(&image[name.clone()]).map_err(|_| "invalid function name")?;
 			let return_type = reader.scalar()?;
 			let parameter_count = usize::from(reader.u16()?);
 			let slot_count = usize::from(reader.u16()?);
-			let slots = reader.take(slot_count)?;
+			let slots = reader.range(slot_count)?;
 			let code_length = reader.u32()? as usize;
-			let code = reader.take(code_length)?;
+			let code = reader.range(code_length)?;
 
-			if name.is_empty()
+			if text.is_empty()
 				|| functions
 					.iter()
-					.any(|function: &Function<'_>| function.name() == name)
+					.any(|function| function.view(&image).name() == text)
 				|| parameter_count > slot_count
-				|| slots.iter().any(
+				|| image[slots.clone()].iter().any(
 					|&value| !matches!(ScalarType::try_from(value), Ok(ty) if ty != ScalarType::Void),
 				) {
 				return Err("invalid function table");
 			}
 
-			functions.push(Function::new(
+			functions.push(FunctionMetadata {
 				name,
 				return_type,
 				parameter_count,
 				slots,
 				code,
-			));
+				native: None,
+				component: None,
+				fields: 0..0,
+			});
 		}
 
 		let component_count = usize::from(reader.u16()?);
 		if component_count > (image.len() - reader.offset()) / 39 {
 			return Err("invalid component table");
 		}
-		let mut components = Vec::new();
+		let mut components: Vec<ComponentMetadata> = Vec::new();
 		components
 			.try_reserve_exact(component_count)
 			.map_err(|_| "out of memory")?;
 		for index in 0..component_count {
 			let name_length = usize::from(reader.u16()?);
-			let name = core::str::from_utf8(reader.take(name_length)?)
-				.map_err(|_| "invalid component name")?;
-			let code_identity = reader
-				.take(32)?
-				.try_into()
-				.expect("component identity length");
+			let name = reader.range(name_length)?;
+			let text =
+				core::str::from_utf8(&image[name.clone()]).map_err(|_| "invalid component name")?;
+			let code_identity = reader.range(32)?;
 			let field_count = usize::from(reader.u16()?);
-			let fields = reader.take(field_count)?;
-			let initializers = reader.take(field_count * 8)?;
-			if name.is_empty()
+			let fields = reader.range(field_count)?;
+			let initializers = reader.range(field_count * 8)?;
+			if text.is_empty()
 				|| components
 					.iter()
-					.any(|component: &ComponentType<'_>| component.name == name)
-				|| fields.iter().any(
+					.any(|component| component.view(&image).name() == text)
+				|| image[fields.clone()].iter().any(
 					|&value| !matches!(ScalarType::try_from(value), Ok(ty) if !matches!(ty, ScalarType::Void | ScalarType::ComponentDescription | ScalarType::TimerTick)),
 				) {
 				return Err("invalid component table");
 			}
-			for (&ty, bytes) in fields.iter().zip(initializers.as_chunks::<8>().0) {
+			for (&ty, bytes) in image[fields.clone()]
+				.iter()
+				.zip(image[initializers.clone()].as_chunks::<8>().0)
+			{
 				let bits = u64::from_le_bytes(*bytes);
 				if !ScalarType::try_from(ty)?.valid_bits(bits) {
 					return Err("invalid component field initializer");
@@ -149,9 +129,13 @@ impl<'a> Program<'a> {
 				let function = functions
 					.get_mut(method)
 					.ok_or("invalid component method")?;
-				function.bind_component(index, fields)?;
+				if function.component.is_some() {
+					return Err("duplicate component method");
+				}
+				function.component = Some(index);
+				function.fields = fields.clone();
 			}
-			components.push(ComponentType {
+			components.push(ComponentMetadata {
 				name,
 				code_identity,
 				fields,
@@ -163,15 +147,22 @@ impl<'a> Program<'a> {
 			return Err("trailing bytecode data");
 		}
 
-		for (index, function) in functions.iter_mut().enumerate() {
-			resolve(index, function)?;
+		for function in &mut functions {
+			let mut view = function.view(&image);
+			view.bind_native(bindings)?;
+			function.native = view.native();
 		}
-		for function in &functions {
-			function.validate(&functions, components.len())?;
+		let program = Self {
+			image,
+			functions,
+			components,
+		};
+		for function in program.functions() {
+			function.validate(&program, component_count)?;
 		}
 
-		let mut entry_points = functions
-			.iter()
+		let mut entry_points = program
+			.functions()
 			.filter(|function| function.is_entry_point());
 		if let Some(entry) = entry_points.next()
 			&& (entry_points.next().is_some()
@@ -179,15 +170,16 @@ impl<'a> Program<'a> {
 				|| entry.parameter_count() != 0
 				|| entry.return_type() != ScalarType::ComponentDescription
 				|| (entry.is_release_entry_point()
-					&& functions.iter().any(Function::is_debug_callable)))
+					&& program
+						.functions()
+						.any(|function| function.is_debug_callable())))
 		{
 			return Err("invalid application entry point");
 		}
 
-		Ok(Self {
-			functions,
-			components,
-		})
+		drop(entry_points);
+
+		Ok(program)
 	}
 
 	/// Resolve an unchanged component method into the new image's function table.
@@ -197,25 +189,26 @@ impl<'a> Program<'a> {
 		previous: &Program<'_>,
 		old_index: usize,
 	) -> Option<usize> {
-		let old_function = previous.functions.get(old_index)?;
-		let old_type = previous.components.get(old_function.component()?)?;
+		let old_function = previous.function(old_index)?;
+		let old_type = previous.component(old_function.component()?)?;
 		let (index, function) = self
-			.functions
-			.iter()
+			.functions()
 			.enumerate()
 			.find(|(_, function)| function.name() == old_function.name())?;
-		let component = self.components.get(function.component()?)?;
+		let component = self.component(function.component()?)?;
 		(component.name() == old_type.name()
 			&& component.code_identity() == old_type.code_identity())
 		.then_some(index)
 	}
 
 	pub fn is_release_application(&self) -> bool {
-		self.functions.iter().any(Function::is_release_entry_point)
+		self.functions()
+			.any(|function| function.is_release_entry_point())
 	}
 
 	pub fn entry_point(&self) -> Option<usize> {
-		self.functions.iter().position(Function::is_entry_point)
+		self.functions()
+			.position(|function| function.is_entry_point())
 	}
 
 	pub fn component_description_index(&self, value: u64) -> Option<usize> {
@@ -223,11 +216,25 @@ impl<'a> Program<'a> {
 		(index < self.components.len()).then_some(index)
 	}
 
-	pub fn components(&self) -> &[ComponentType<'a>] {
-		&self.components
+	pub fn component(&self, index: usize) -> Option<ComponentType<'_>> {
+		self.components
+			.get(index)
+			.map(|metadata| metadata.view(&self.image))
 	}
 
-	pub fn functions(&self) -> &[Function<'a>] {
-		&self.functions
+	pub fn function(&self, index: usize) -> Option<Function<'_>> {
+		self.functions
+			.get(index)
+			.map(|metadata| metadata.view(&self.image))
+	}
+
+	pub fn functions(&self) -> impl ExactSizeIterator<Item = Function<'_>> + '_ {
+		self.functions
+			.iter()
+			.map(|metadata| metadata.view(&self.image))
+	}
+
+	pub fn image(&self) -> &[u8] {
+		&self.image
 	}
 }

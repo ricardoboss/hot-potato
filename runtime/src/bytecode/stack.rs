@@ -8,7 +8,7 @@ use crate::{
 
 pub(super) fn validate(
 	function: &Function<'_>,
-	functions: &[Function<'_>],
+	program: &super::Program<'_>,
 	mut entries: Vec<usize>,
 ) -> Result<(), &'static str> {
 	entries.try_reserve(1).map_err(|_| "out of memory")?;
@@ -99,7 +99,7 @@ pub(super) fn validate(
 					push(&mut stack, result)?;
 				},
 				Instruction::Call(index) => {
-					let callee = &functions[index];
+					let callee = program.function(index).ok_or("invalid function index")?;
 					for slot in (0..callee.parameter_count()).rev() {
 						pop(
 							&mut stack,

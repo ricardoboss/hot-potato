@@ -1,10 +1,12 @@
-use esp_idf_sys::{CONFIG_FREERTOS_HZ, esp_timer_get_time};
+#![forbid(unsafe_code)]
+
+use esp_idf_sys::CONFIG_FREERTOS_HZ;
 use hotpotato_vm::deployment::{
 	APPLICATION_CHANGED, APPLICATION_CRASHED, Deployment, ERROR, FrameHeader, FrameReadError,
 	FrameReceiver, MAX_PAYLOAD, PATCH, RUNTIME_FAULT, RUNTIME_STARTED, RequestFrame, SUCCESS,
 	UPLOAD,
 };
-use std::io::Write;
+use std::{io::Write, sync::LazyLock, time::Instant};
 
 mod uart;
 use uart::Uart;
@@ -12,7 +14,8 @@ use uart::Uart;
 const INTERBYTE_TIMEOUT_MS: u64 = 1000;
 
 fn milliseconds() -> u64 {
-	unsafe { esp_timer_get_time() }.max(0) as u64 / 1000
+	static START: LazyLock<Instant> = LazyLock::new(Instant::now);
+	START.elapsed().as_millis() as u64
 }
 
 fn wait_ticks(now: u64, deadline: Option<u64>, partial: bool, last_byte: u64) -> u32 {

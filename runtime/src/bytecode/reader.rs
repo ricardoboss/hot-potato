@@ -28,6 +28,13 @@ impl<'a> Reader<'a> {
 		Ok(bytes)
 	}
 
+	pub(crate) fn range(&mut self, length: usize) -> Result<core::ops::Range<usize>, &'static str> {
+		let start = self.offset;
+		self.take(length)?;
+
+		Ok(start..self.offset)
+	}
+
 	fn array<const N: usize>(&mut self) -> Result<[u8; N], &'static str> {
 		self.take(N)?.try_into().map_err(|_| "truncated bytecode")
 	}

@@ -4,38 +4,19 @@ use crate::{NativeBinding, ScalarType, instruction::Instruction};
 
 #[derive(Debug)]
 pub struct Function<'a> {
-	name: &'a str,
-	return_type: ScalarType,
-	parameter_count: usize,
-	slots: &'a [u8],
-	code: &'a [u8],
-	native: Option<&'static NativeBinding>,
-	component: Option<usize>,
-	fields: &'a [u8],
+	pub(super) name: &'a [u8],
+	pub(super) return_type: ScalarType,
+	pub(super) parameter_count: usize,
+	pub(super) slots: &'a [u8],
+	pub(super) code: &'a [u8],
+	pub(super) native: Option<&'static NativeBinding>,
+	pub(super) component: Option<usize>,
+	pub(super) fields: &'a [u8],
 }
 
 impl<'a> Function<'a> {
-	pub(super) fn new(
-		name: &'a str,
-		return_type: ScalarType,
-		parameter_count: usize,
-		slots: &'a [u8],
-		code: &'a [u8],
-	) -> Self {
-		Self {
-			name,
-			return_type,
-			parameter_count,
-			slots,
-			code,
-			native: None,
-			component: None,
-			fields: &[],
-		}
-	}
-
 	pub fn name(&self) -> &'a str {
-		self.name
+		core::str::from_utf8(self.name).expect("verified function name")
 	}
 
 	pub fn return_type(&self) -> ScalarType {
@@ -69,7 +50,7 @@ impl<'a> Function<'a> {
 				return Err("invalid external function");
 			}
 			let mut candidates = bindings.iter().filter(|binding| {
-				binding.matches(self.name, self.slots, self.return_type, *effects)
+				binding.matches(self.name(), self.slots, self.return_type, *effects)
 			});
 			let binding = candidates
 				.next()
@@ -78,24 +59,6 @@ impl<'a> Function<'a> {
 				return Err("ambiguous native binding");
 			}
 			self.native = Some(binding);
-		}
-		Ok(())
-	}
-
-	pub(super) fn bind_resolved(
-		&mut self,
-		binding: Option<&'static NativeBinding>,
-	) -> Result<(), &'static str> {
-		match (self.code, binding) {
-			([0, effects], Some(binding))
-				if self.component.is_none()
-					&& self.slot_count() == self.parameter_count
-					&& binding.matches(self.name, self.slots, self.return_type, *effects) =>
-			{
-				self.native = Some(binding);
-			},
-			([0, _], _) | (_, Some(_)) => return Err("invalid resolved native binding"),
-			_ => {},
 		}
 		Ok(())
 	}
@@ -130,22 +93,9 @@ impl<'a> Function<'a> {
 			.and_then(|&value| ScalarType::try_from(value).ok())
 	}
 
-	pub(super) fn bind_component(
-		&mut self,
-		component: usize,
-		fields: &'a [u8],
-	) -> Result<(), &'static str> {
-		if self.component.is_some() {
-			return Err("duplicate component method");
-		}
-		self.component = Some(component);
-		self.fields = fields;
-		Ok(())
-	}
-
 	pub(super) fn validate(
 		&self,
-		functions: &[Function<'_>],
+		program: &super::Program<'_>,
 		component_count: usize,
 	) -> Result<(), &'static str> {
 		if self.native.is_some() {
@@ -212,13 +162,19 @@ impl<'a> Function<'a> {
 				{
 					return Err("invalid entry point marker");
 				},
-				Instruction::Call(index) if index >= functions.len() => {
+				Instruction::Call(index) if index >= program.functions().len() => {
 					return Err("invalid function index");
 				},
 
 				Instruction::Call(index)
-					if functions[index].component().is_some()
-						&& functions[index].component() != self.component =>
+					if program
+						.function(index)
+						.expect("verified function index")
+						.component()
+						.is_some() && program
+						.function(index)
+						.expect("verified function index")
+						.component() != self.component =>
 				{
 					return Err("invalid component method call");
 				},
@@ -246,6 +202,6 @@ impl<'a> Function<'a> {
 			}
 		}
 
-		super::stack::validate(self, functions, jumps)
+		super::stack::validate(self, program, jumps)
 	}
 }

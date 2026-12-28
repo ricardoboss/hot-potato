@@ -1,45 +1,48 @@
-use esp_idf_sys::{uart_driver_install, uart_port_t_UART_NUM_0, uart_read_bytes, uart_write_bytes};
-use std::{
-	io::{self, Write},
-	ptr,
+use esp_idf_hal::{
+	delay::BLOCK,
+	gpio::{Gpio1, Gpio3},
+	peripherals::Peripherals,
+	uart::{UartDriver, config::Config},
 };
+use esp_idf_sys::ESP_ERR_TIMEOUT;
+use std::io::{self, Write};
 
-pub struct Uart;
+pub struct Uart(UartDriver<'static>);
 
 impl Uart {
 	pub fn open() -> io::Result<Self> {
-		let result =
-			unsafe { uart_driver_install(uart_port_t_UART_NUM_0, 4096, 0, 0, ptr::null_mut(), 0) };
-		if result != 0 {
-			return Err(io::Error::other(format!("UART driver: {result}")));
-		}
-		Ok(Self)
+		let peripherals = Peripherals::take().map_err(io::Error::other)?;
+		let config = Config::new()
+			.rx_fifo_size(4096)
+			.tx_fifo_size(0)
+			.queue_size(0);
+		let driver = UartDriver::new(
+			peripherals.uart0,
+			peripherals.pins.gpio1,
+			peripherals.pins.gpio3,
+			None::<Gpio3>,
+			None::<Gpio1>,
+			&config,
+		)
+		.map_err(io::Error::other)?;
+
+		Ok(Self(driver))
 	}
 
 	pub fn read(&mut self, buffer: &mut [u8], timeout_ticks: u32) -> io::Result<usize> {
-		if buffer.is_empty() {
-			return Ok(0);
+		match self.0.read(buffer, timeout_ticks) {
+			Ok(count) => Ok(count),
+			Err(error) if error.code() == ESP_ERR_TIMEOUT => Ok(0),
+			Err(error) => Err(io::Error::other(error)),
 		}
-		let count = unsafe {
-			uart_read_bytes(
-				uart_port_t_UART_NUM_0,
-				buffer.as_mut_ptr().cast(),
-				buffer.len() as u32,
-				timeout_ticks,
-			)
-		};
-		usize::try_from(count).map_err(|_| io::Error::other("UART read failed"))
 	}
 }
 
 impl Write for Uart {
 	fn write(&mut self, buffer: &[u8]) -> io::Result<usize> {
-		let count = unsafe {
-			uart_write_bytes(uart_port_t_UART_NUM_0, buffer.as_ptr().cast(), buffer.len())
-		};
-		usize::try_from(count).map_err(|_| io::Error::other("UART write failed"))
+		self.0.write(buffer).map_err(io::Error::other)
 	}
 	fn flush(&mut self) -> io::Result<()> {
-		Ok(())
+		self.0.wait_tx_done(BLOCK).map_err(io::Error::other)
 	}
 }

@@ -15,14 +15,17 @@ impl PreparedRoot {
 			.ok_or("missing application entry point")?;
 		let value = execute(program, entry, &[], limits)
 			.map_err(|error| {
-				let name = program.functions()[error.function_index].name();
+				let name = program
+					.function(error.function_index)
+					.expect("verified function index")
+					.name();
 				format!("{name} +{}: {}", error.offset, error.message)
 			})?
 			.ok_or("missing root component description")?;
 		let index = program
 			.component_description_index(value)
 			.ok_or("invalid root component description")?;
-		let layout = &program.components()[index];
+		let layout = &program.component(index).expect("verified component index");
 		let mut name = String::new();
 		name.try_reserve_exact(layout.name().len())
 			.map_err(|_| "out of memory")?;

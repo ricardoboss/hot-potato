@@ -9,12 +9,12 @@ pub struct ComponentType<'a> {
 	pub(super) initializers: &'a [u8],
 }
 
-impl ComponentType<'_> {
-	pub fn name(&self) -> &str {
+impl<'a> ComponentType<'a> {
+	pub fn name(&self) -> &'a str {
 		self.name
 	}
 
-	pub fn code_identity(&self) -> &[u8; 32] {
+	pub fn code_identity(&self) -> &'a [u8; 32] {
 		self.code_identity
 	}
 

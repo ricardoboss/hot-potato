@@ -67,23 +67,20 @@ impl VmApplication {
 		if spec.source.component != root.id
 			|| spec.handlers.iter().any(|handler| {
 				handler.component != root.id
-					|| !program
-						.functions()
-						.get(handler.function)
-						.is_some_and(|function| {
-							function.is_nonblocking()
-								&& function.return_type() == ScalarType::Void
-								&& function.parameter_count() == 1
-								&& function.slot_type(0) == Some(ScalarType::TimerTick)
-								&& function
-									.component()
-									.and_then(|index| program.components().get(index))
-									.is_some_and(|component| {
-										component.name() == root.description.component_type
-											&& component.code_identity()
-												== &root.description.code_identity
-									})
-						})
+					|| !program.function(handler.function).is_some_and(|function| {
+						function.is_nonblocking()
+							&& function.return_type() == ScalarType::Void
+							&& function.parameter_count() == 1
+							&& function.slot_type(0) == Some(ScalarType::TimerTick)
+							&& function
+								.component()
+								.and_then(|index| program.component(index))
+								.is_some_and(|component| {
+									component.name() == root.description.component_type
+										&& component.code_identity()
+											== &root.description.code_identity
+								})
+					})
 			}) {
 			return Err(AdmissionError::InvalidReservation);
 		}
@@ -111,8 +108,7 @@ impl VmApplication {
 					Delivery::Move(tick) => tick,
 				};
 				let component = program
-					.functions()
-					.get(handler.function)
+					.function(handler.function)
 					.and_then(|function| function.component())
 					.ok_or(ExecutionError {
 						function_index: handler.function,
@@ -163,13 +159,11 @@ impl VmApplication {
 			message,
 		};
 		let component = program
-			.functions()
-			.get(function)
+			.function(function)
 			.and_then(|function| function.component())
 			.ok_or_else(|| error("not a component method"))?;
 		let layout = program
-			.components()
-			.get(component)
+			.component(component)
 			.ok_or_else(|| error("invalid component type"))?;
 		let root = self
 			.tree
@@ -184,7 +178,7 @@ impl VmApplication {
 			.tree
 			.state_mut(id)
 			.ok_or_else(|| error("component is not active"))?;
-		let signature = &program.functions()[function];
+		let signature = &program.function(function).expect("verified function index");
 		if arguments.len() != signature.parameter_count()
 			|| arguments.iter().enumerate().any(|(index, &bits)| {
 				!signature

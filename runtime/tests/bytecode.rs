@@ -18,6 +18,22 @@ fn loads_and_executes() {
 }
 
 #[test]
+fn owns_image_without_copying() {
+	let bytes = IMAGE.to_vec();
+	let pointer = bytes.as_ptr();
+	let program = Program::load_owned(bytes).unwrap();
+	assert_eq!(program.image().as_ptr(), pointer);
+	for _ in 0..100 {
+		assert_eq!(
+			execute(&program, 0, &[], ExecutionLimits::default()),
+			Ok(Some(42))
+		);
+	}
+	let function = program.function(0).unwrap();
+	assert_eq!(function.code().as_ptr(), program.image()[20..].as_ptr());
+}
+
+#[test]
 fn rejects_malformed_bytecode() {
 	for end in 0..IMAGE.len() {
 		assert!(Program::load(&IMAGE[..end]).is_err());
@@ -176,9 +192,23 @@ fn component_methods_use_independent_persistent_state_and_validate_ownership() {
 	image.extend_from_slice(&[1, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0]);
 
 	let program = Program::load(&image).unwrap();
-	assert_eq!(program.components()[0].name(), "C");
-	let mut a = program.components()[0].allocate_state().unwrap();
-	let mut b = program.components()[0].allocate_state().unwrap();
+	assert_eq!(
+		program
+			.component(0)
+			.expect("verified component index")
+			.name(),
+		"C"
+	);
+	let mut a = program
+		.component(0)
+		.expect("verified component index")
+		.allocate_state()
+		.unwrap();
+	let mut b = program
+		.component(0)
+		.expect("verified component index")
+		.allocate_state()
+		.unwrap();
 	assert_eq!(
 		execute_component(&program, 0, 0, &mut a, &[], ExecutionLimits::default()),
 		Ok(Some(1))

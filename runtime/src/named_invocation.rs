@@ -12,7 +12,6 @@ impl NamedInvocation {
 		let name = fields.next().ok_or("missing function")?;
 		let (index, function) = program
 			.functions()
-			.iter()
 			.enumerate()
 			.find(|(_, function)| function.name() == name)
 			.ok_or("function not found")?;
@@ -43,7 +42,9 @@ impl NamedInvocation {
 		program: &Program<'_>,
 		value: Option<u64>,
 	) -> Result<String, String> {
-		let function = &program.functions()[self.index];
+		let function = &program
+			.function(self.index)
+			.expect("verified function index");
 		Ok(match value {
 			None => String::new(),
 			Some(bits) => match function.return_type() {
@@ -52,7 +53,11 @@ impl NamedInvocation {
 					let index = program
 						.component_description_index(bits)
 						.ok_or("invalid component description")?;
-					program.components()[index].name().into()
+					program
+						.component(index)
+						.expect("verified component index")
+						.name()
+						.into()
 				},
 				ty if ty.is_signed() => format!("{}", bits as i64),
 				_ => format!("{bits}"),
@@ -62,7 +67,10 @@ impl NamedInvocation {
 }
 
 pub(crate) fn format_fault(program: &Program<'_>, error: ExecutionError) -> String {
-	let name = program.functions()[error.function_index].name();
+	let name = program
+		.function(error.function_index)
+		.expect("verified function index")
+		.name();
 	format!("{name} +{}: {}", error.offset, error.message)
 }
 
