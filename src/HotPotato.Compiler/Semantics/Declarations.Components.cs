@@ -9,10 +9,21 @@ internal sealed partial class Declarations
 
 	private void CollectComponent(AstNode node, SourceScope? scope)
 	{
-		if (node.Children.Any(child => child.Kind == AstKind.BaseClass ||
-		                               child is { Kind: AstKind.Modifier, Value: "abstract", }))
+		var declaredMethods = node.Children.Where(child => child.Kind == AstKind.Function).ToList();
+		var usesInheritance = HasModifier(node, "abstract") ||
+		                      node.Children.Any(child => child.Kind == AstKind.BaseClass) ||
+		                      declaredMethods.Any(method =>
+			                      HasModifier(method, "abstract") || HasModifier(method, "override"));
+		var methods = usesInheritance ? BindClassMethods(node, scope) : declaredMethods;
+
+		if (methods is null)
+			return;
+
+		if (HasModifier(node, "abstract"))
 		{
-			Unsupported(node, "Class inheritance");
+			if (node.Children.Any(child => child.Kind is AstKind.Field or AstKind.Property or AstKind.Constructor) ||
+			    methods.Any(method => !HasModifier(method, "abstract")))
+				Unsupported(node, "Concrete members on abstract classes");
 
 			return;
 		}
@@ -46,7 +57,8 @@ internal sealed partial class Declarations
 		}
 
 		foreach (var member in
-		         node.Children.Where(child => child.Kind is not (AstKind.Attributes or AstKind.Visibility)))
+		         node.Children.Where(child =>
+			         child.Kind is not (AstKind.Attributes or AstKind.Visibility or AstKind.BaseClass)))
 		{
 			if (member.Children.Any(child => child is { Kind: AstKind.Modifier, Value: "static", }))
 			{
@@ -92,7 +104,7 @@ internal sealed partial class Declarations
 				Unsupported(member, $"Component member '{member.Kind.DisplayName()}'");
 		}
 
-		foreach (var method in node.Children.Where(child => child.Kind == AstKind.Function))
+		foreach (var method in methods)
 		{
 			if (method.Children.Any(child => child is { Kind: AstKind.Modifier, Value: "static", }))
 				continue;

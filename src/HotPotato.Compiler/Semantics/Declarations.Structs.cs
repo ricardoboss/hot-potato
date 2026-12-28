@@ -15,6 +15,9 @@ internal sealed partial class Declarations
 			? null
 			: new SourceScope(project, [.. root.Children.Where(n => n.Kind == AstKind.Import).Select(n => n.Value!)]);
 
+		foreach (var node in root.Children.Where(node => node.Kind == AstKind.Class))
+			PredeclareClass(node, scope);
+
 		if (trustedSdk)
 			foreach (var node in root.Children.Where(node => node.Kind is AstKind.Class or AstKind.Struct))
 				_ = sdkTypes.Add(Qualified(node, scope!));

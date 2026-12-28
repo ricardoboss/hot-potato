@@ -86,9 +86,9 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 		ComponentSymbol? component = null,
 		bool trustedSdk = false)
 	{
-		if (node.Children.Any(child => child is { Kind: AstKind.Modifier, Value: "abstract" or "override", }))
+		if (HasModifier(node, "abstract") || (component is null && HasModifier(node, "override")))
 		{
-			Unsupported(node, "Abstract and override methods");
+			Report(node, "HP2002", "Abstract and override methods must be declared in a class.");
 
 			return;
 		}
