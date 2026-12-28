@@ -22,6 +22,7 @@ monitor/
 [project]
 name = "monitor"
 version = "0.1.0"
+sdk = ">=0.1.0-alpha.14 <0.2.0"
 type = "application"
 namespace = "Monitor"
 ```
@@ -51,6 +52,8 @@ hotpotato watch --invoke Monitor.Sample
 ```
 
 Build creates `build/debug/monitor.hpbc` and its source map. Use `--configuration Release` to select the Release output directory; release-specific optimization and persistence are not implemented yet.
+
+Every application and library declares a compatible SDK version range. The active SDK must satisfy the ranges of all projects in the dependency graph. Use comparison ranges such as `>=0.1.0-alpha.14 <0.2.0` or caret ranges such as `^0.1.0`. Automatic SDK selection is planned.
 
 ## Source and namespace rules
 

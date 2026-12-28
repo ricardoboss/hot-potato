@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using HotPotato.Compiler;
 using HotPotato.Syntax;
 using Microsoft.Extensions.FileSystemGlobbing;
+using Semver;
 using Tomlyn;
 
 namespace HotPotato.Projects;
@@ -14,16 +15,19 @@ public sealed partial class ProjectManifest
 
 	private readonly ManifestDocument document;
 
-	private ProjectManifest(string file, ManifestDocument document)
+	private ProjectManifest(string file, ManifestDocument document, SemVersionRange sdkRange)
 	{
 		File = file;
 		this.document = document;
+		SdkRange = sdkRange;
 	}
 
 	public string File { get; }
 	public string Directory => Path.GetDirectoryName(File)!;
 	public string Name => document.Project!.Name!;
 	public string Version => document.Project!.Version!;
+	public string Sdk => document.Project!.Sdk!;
+	internal SemVersionRange SdkRange { get; }
 	public string Namespace => document.Project!.Namespace!;
 	public bool IsApplication => document.Project!.Type == "application";
 	public string SourceRoot => ResolveInside(Directory, document.Sources?.Root ?? "src");
@@ -40,15 +44,18 @@ public sealed partial class ProjectManifest
 		var data = Read(file);
 		var project = data.Project;
 		if (project is null || string.IsNullOrWhiteSpace(project.Name) || !PackageName().IsMatch(project.Name) ||
-			string.IsNullOrWhiteSpace(project.Version) || !VersionName().IsMatch(project.Version) ||
+			string.IsNullOrWhiteSpace(project.Version) || !SemVersion.TryParse(project.Version, SemVersionStyles.Strict, out _) ||
 			project.Type is not ("application" or "library") || string.IsNullOrWhiteSpace(project.Namespace) ||
 			!project.Namespace.Split('.').All(segment => Identifier().IsMatch(segment)))
 			throw new ProjectException($"{file}: expected [project] name, semantic version, type (application or library), and namespace.");
 
+		if (string.IsNullOrWhiteSpace(project.Sdk) || !SemVersionRange.TryParse(project.Sdk, out var sdkRange))
+			throw new ProjectException($"{file}: [project].sdk must be a valid semantic version range.");
+
 		foreach (var (name, spec) in data.Dependencies)
 			ValidateDependency(file, name, spec);
 
-		var manifest = new ProjectManifest(file, data);
+		var manifest = new ProjectManifest(file, data, sdkRange);
 		_ = manifest.SourceRoot;
 
 		return manifest;
@@ -136,7 +143,4 @@ public sealed partial class ProjectManifest
 
 	[GeneratedRegex("^[a-zA-Z_][a-zA-Z0-9_]*$")]
 	private static partial Regex Identifier();
-
-	[GeneratedRegex(@"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$")]
-	private static partial Regex VersionName();
 }

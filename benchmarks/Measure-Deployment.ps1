@@ -10,6 +10,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $hp = (Get-Command $Cli -CommandType Application).Source
+$sdk = ((& $hp --version) -split '\+')[0].Trim()
+if ($LASTEXITCODE -ne 0) { throw 'Could not read the CLI SDK version.' }
 if ($OutputDirectory) {
     $root = [IO.Path]::GetFullPath($OutputDirectory)
     if (Test-Path -LiteralPath $root) { throw "Output directory already exists: $root" }
@@ -23,7 +25,7 @@ function Make-Project([string]$name,[int]$count) {
   $dir=Join-Path $root $name
   $src=Join-Path $dir 'src'
   [void][IO.Directory]::CreateDirectory($src)
-  $manifest="[project]`nname = `"bench`"`nversion = `"0.1.0`"`ntype = `"application`"`nnamespace = `"Bench`"`n"
+  $manifest="[project]`nname = `"bench`"`nversion = `"0.1.0`"`nsdk = `"$sdk`"`ntype = `"application`"`nnamespace = `"Bench`"`n"
   [IO.File]::WriteAllText((Join-Path $dir 'hotpotato.toml'),$manifest)
   [IO.File]::WriteAllText((Join-Path $src 'Main.hp'),'public i32 Answer() { return F0000(1) + 100; }')
   $groups=0..3 | ForEach-Object { [Text.StringBuilder]::new() }

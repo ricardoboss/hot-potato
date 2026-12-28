@@ -2,6 +2,7 @@
   <ItemGroup>
     <ProjectReference Include="../HotPotato.Compiler/HotPotato.Compiler.csproj" />
     <PackageReference Include="Tomlyn" />
+    <PackageReference Include="Semver" />
     <PackageReference Include="Microsoft.Extensions.FileSystemGlobbing" />
   </ItemGroup>
 </Project>

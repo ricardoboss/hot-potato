@@ -11,7 +11,10 @@ public sealed class ProjectBuildTests
 		try
 		{
 			var source = fixture.CreateSubdirectory("src");
-			File.WriteAllText(Path.Combine(fixture.FullName, "hotpotato.toml"), "[project]\nname = \"example\"\nversion = \"0.1.0\"\ntype = \"application\"\nnamespace = \"Example\"");
+			var version = await CliProcess.Run("--version");
+			Assert.That(version.ExitCode, Is.Zero, version.Error);
+			var sdk = version.Output.Trim().Split('+')[0];
+			File.WriteAllText(Path.Combine(fixture.FullName, "hotpotato.toml"),  $"[project]\nname = \"example\"\nversion = \"0.1.0\"\nsdk = \"{sdk}\"\ntype = \"application\"\nnamespace = \"Example\"");
 			File.WriteAllText(Path.Combine(source.FullName, "Main.hp"), "public i32 Answer() { return Value(); }");
 			var value = Path.Combine(source.FullName, "Value.hp");
 			File.WriteAllText(value, "internal i32 Value() { return 42; }");

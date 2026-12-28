@@ -1,10 +1,13 @@
+using System.Reflection;
+using Semver;
 using Tomlyn;
 
 namespace HotPotato.Projects;
 
-public sealed class ProjectResolver(string? cacheDirectory = null)
+public sealed class ProjectResolver(string? cacheDirectory = null, string? sdkVersion = null)
 {
 	private static readonly StringComparer PathComparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+	private readonly SemVersion activeSdk = SemVersion.Parse(sdkVersion ?? typeof(ProjectResolver).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? throw new InvalidOperationException("SDK version unavailable."), SemVersionStyles.Strict);
 	private readonly GitDependencyCache cache = new(cacheDirectory ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HotPotato", "cache", "git"));
 
 	public ProjectGraph Restore(string path, bool update = false)
@@ -40,6 +43,9 @@ public sealed class ProjectResolver(string? cacheDirectory = null)
 
 		void Visit(ProjectManifest manifest, string chain, string? cachedRoot)
 		{
+			if (!manifest.SdkRange.Contains(activeSdk))
+				throw new ProjectException($"{manifest.File}: project '{manifest.Name}' requires Hot Potato SDK {manifest.Sdk}, but the active SDK is {activeSdk}. ({chain})");
+
 			if (visiting.Contains(manifest.Name))
 				throw new ProjectException($"Cyclic project dependency: {chain}");
 

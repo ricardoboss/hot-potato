@@ -19,7 +19,7 @@ public sealed class ProjectTests
 			Write(app, "value.hp", "internal i32 Value() { return 21; }");
 			Write(lib, "Math/twice.hp", "public i32 Twice(i32 value) { return value * 2; }");
 			Write(lib, "Math/unused.hp", "i32 Value() { return 99; }");
-			var resolver = new ProjectResolver(Path.Combine(fixture.FullName, "cache"));
+			var resolver = new ProjectResolver(Path.Combine(fixture.FullName, "cache"), sdkVersion: "1.2.3");
 			var graph = resolver.Restore(app);
 			var compilation = new CompilerService().Compile(graph.ReadSources());
 			Assert.That(compilation.Diagnostics, Is.Empty, string.Join(Environment.NewLine, compilation.Diagnostics));
@@ -63,7 +63,7 @@ public sealed class ProjectTests
 			var first = Git(lib, "rev-parse", "HEAD");
 			var app = Create(fixture.FullName, "app", "App", "application", "[dependencies]\nlib = { git = \"../lib\", branch = \"main\" }");
 			Write(app, "main.hp", "import Lib; public i32 Answer() { return Value(); }");
-			var resolver = new ProjectResolver(Path.Combine(fixture.FullName, "cache"));
+			var resolver = new ProjectResolver(Path.Combine(fixture.FullName, "cache"), sdkVersion: "1.2.3");
 			var graph = resolver.Restore(app);
 			var lockPath = Path.Combine(app, ProjectManifest.LockFileName);
 			Assert.That(File.ReadAllText(lockPath), Does.Contain(first));
@@ -99,7 +99,7 @@ public sealed class ProjectTests
 		{
 			var app = Create(fixture.FullName, "a", "A", "library", "[dependencies]\nb = { path = \"../b\" }");
 			_ = Create(fixture.FullName, "b", "B", "library", "[dependencies]\na = { path = \"../a\" }");
-			Assert.That(() => new ProjectResolver().Restore(app), Throws.TypeOf<ProjectException>().With.Message.Contains("a -> b -> a"));
+			Assert.That(() => new ProjectResolver(sdkVersion: "1.2.3").Restore(app), Throws.TypeOf<ProjectException>().With.Message.Contains("a -> b -> a"));
 		}
 		finally
 		{
@@ -118,8 +118,68 @@ public sealed class ProjectTests
 			Directory.CreateDirectory(Path.Combine(app, "code", "Ignore"));
 			File.WriteAllText(Path.Combine(app, "code", "Math", "Value.hp"), "public i32 Value() { return 42; }");
 			File.WriteAllText(Path.Combine(app, "code", "Ignore", "Invalid.hp"), "invalid");
-			var graph = new ProjectResolver().Restore(app);
+			var graph = new ProjectResolver(sdkVersion: "1.2.3").Restore(app);
 			Assert.That(graph.ReadSources().Single().Namespace, Is.EqualTo("App.Math"));
+		}
+		finally
+		{
+			DeleteFixture(fixture);
+		}
+	}
+
+	[TestCase(">=1.2.0 <2.0.0", "1.2.3+abcdef01", true)]
+	[TestCase("^1.2.0", "1.9.0", true)]
+	[TestCase("^1.2.0", "2.0.0", false)]
+	[TestCase(">=0.1.0-alpha.14 <0.2.0", "0.1.0-alpha.15+abcdef01", true)]
+	[TestCase(">=0.1.0 <0.2.0", "0.1.0-alpha.15", false)]
+	public void EnforcesSdkRangeIgnoringBuildMetadata(string requirement, string sdkVersion, bool compatible)
+	{
+		var fixture = Directory.CreateTempSubdirectory("hp-sdk-");
+		try
+		{
+			var app = Create(fixture.FullName, "app", "App", "application", sdk: requirement);
+			var resolver = new ProjectResolver(sdkVersion: sdkVersion);
+
+			if (compatible)
+				Assert.That(resolver.Restore(app).Root.Name, Is.EqualTo("app"));
+			else
+				Assert.That(() => resolver.Restore(app), Throws.TypeOf<ProjectException>().With.Message.Contains(requirement).And.Message.Contains(sdkVersion));
+		}
+		finally
+		{
+			DeleteFixture(fixture);
+		}
+	}
+
+	[Test]
+	public void RejectsTransitiveLibraryIncompatibleWithActiveSdk()
+	{
+		var fixture = Directory.CreateTempSubdirectory("hp-sdk-dependency-");
+		try
+		{
+			var app = Create(fixture.FullName, "app", "App", "application", "[dependencies]\nlib = { path = \"../lib\" }");
+			_ = Create(fixture.FullName, "lib", "Lib", "library", sdk: "^2.0.0");
+
+			Assert.That(() => new ProjectResolver(sdkVersion: "1.2.3").Restore(app),
+				Throws.TypeOf<ProjectException>().With.Message.Contains("app -> lib").And.Message.Contains("^2.0.0").And.Message.Contains("1.2.3"));
+		}
+		finally
+		{
+			DeleteFixture(fixture);
+		}
+	}
+
+	[Test]
+	public void RequiresExplicitSdkRange()
+	{
+		var fixture = Directory.CreateTempSubdirectory("hp-sdk-missing-");
+		try
+		{
+			var app = Create(fixture.FullName, "app", "App", "application");
+			var path = Path.Combine(app, ProjectManifest.FileName);
+			File.WriteAllText(path, string.Join('\n', File.ReadLines(path).Where(line => !line.StartsWith("sdk", StringComparison.Ordinal))));
+
+			Assert.That(() => ProjectManifest.Load(app), Throws.TypeOf<ProjectException>().With.Message.Contains("[project].sdk"));
 		}
 		finally
 		{
@@ -134,11 +194,11 @@ public sealed class ProjectTests
 				file.IsReadOnly = false;
 		fixture.Delete(true);
 	}
-	private static string Create(string root, string name, string ns, string type, string extra = "")
+	private static string Create(string root, string name, string ns, string type, string extra = "", string sdk = ">=1.0.0 <2.0.0")
 	{
 		var directory = Path.Combine(root, name);
 		Directory.CreateDirectory(Path.Combine(directory, "src"));
-		File.WriteAllText(Path.Combine(directory, ProjectManifest.FileName), $"[project]\nname = \"{name}\"\nversion = \"0.1.0\"\ntype = \"{type}\"\nnamespace = \"{ns}\"\n{extra}");
+		File.WriteAllText(Path.Combine(directory, ProjectManifest.FileName), $"[project]\nname = \"{name}\"\nversion = \"0.1.0\"\nsdk = \"{sdk}\"\ntype = \"{type}\"\nnamespace = \"{ns}\"\n{extra}");
 		return directory;
 	}
 
