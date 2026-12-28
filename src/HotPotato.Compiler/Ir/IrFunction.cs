@@ -12,4 +12,8 @@ public sealed record IrFunction(
 	SourceSpan Span)
 {
 	public byte? ExternalEffects { get; init; }
+
+	public bool EntryPoint { get; init; }
+
+	public bool DebugCallable { get; init; }
 }

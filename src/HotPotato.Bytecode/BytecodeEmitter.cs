@@ -5,11 +5,14 @@ namespace HotPotato.Bytecode;
 
 public static class BytecodeEmitter
 {
-	public static BytecodeImage Emit(IrProgram program)
+	public static BytecodeImage Emit(IrProgram program, bool debug = true)
 	{
 		using var image = new MemoryStream();
 		using var output = new BinaryWriter(image, Encoding.UTF8, leaveOpen: true);
-		var functions = program.Functions.Select((function, index) => (function.Name, index)).ToDictionary(pair => pair.Name, pair => pair.index, StringComparer.Ordinal);
+		var functions = program.Functions.Select((function, index) => (function.Name, index))
+			.ToDictionary(pair => pair.Name, pair => pair.index, StringComparer.Ordinal);
+		var components = program.Components.Select((component, index) => (component.Name, index))
+			.ToDictionary(pair => pair.Name, pair => pair.index, StringComparer.Ordinal);
 		var globals = program.Globals.ToDictionary(global => global.Name, StringComparer.Ordinal);
 		List<BytecodeSourceLocation> sourceMap = [];
 
@@ -35,22 +38,25 @@ public static class BytecodeEmitter
 				output.Write(2u);
 				output.Write((byte)0);
 				output.Write(effects);
+
 				continue;
 			}
 
 			using var code = new MemoryStream();
 			using var writer = new BinaryWriter(code, Encoding.UTF8, leaveOpen: true);
-			new FunctionEmitter(writer, functions, globals, index, sourceMap).Emit(function);
+			new FunctionEmitter(writer, functions, globals, components, index, sourceMap, debug).Emit(function);
 			output.Write(checked((uint)code.Length));
 			output.Write(code.GetBuffer().AsSpan(0, checked((int)code.Length)));
 		}
 
 		output.Write(checked((ushort)program.Components.Count));
+
 		foreach (var component in program.Components)
 		{
 			var name = Encoding.UTF8.GetBytes(component.Name);
 			output.Write(checked((ushort)name.Length));
 			output.Write(name);
+
 			if (component.CodeIdentity.Length != 32)
 				throw new InvalidOperationException("Invalid component code identity.");
 			output.Write(component.CodeIdentity);

@@ -43,6 +43,12 @@ pub(super) fn validate(
 			let (instruction, next) = Instruction::decode(function.code(), offset)?;
 			match instruction {
 				Instruction::PushConstant(ty, _) => push(&mut stack, ty)?,
+				Instruction::DescribeComponent(_) => {
+					push(&mut stack, ScalarType::ComponentDescription)?
+				},
+				Instruction::EntryPoint
+				| Instruction::DebugCallable
+				| Instruction::ReleaseEntryPoint => {},
 				Instruction::LoadLocal(slot) => push(
 					&mut stack,
 					function.slot_type(slot).ok_or("invalid local index")?,

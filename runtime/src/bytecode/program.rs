@@ -133,7 +133,7 @@ impl<'a> Program<'a> {
 					.iter()
 					.any(|component: &ComponentType<'_>| component.name == name)
 				|| fields.iter().any(
-					|&value| !matches!(ScalarType::try_from(value), Ok(ty) if ty != ScalarType::Void),
+					|&value| !matches!(ScalarType::try_from(value), Ok(ty) if !matches!(ty, ScalarType::Void | ScalarType::ComponentDescription)),
 				) {
 				return Err("invalid component table");
 			}
@@ -167,7 +167,21 @@ impl<'a> Program<'a> {
 			resolve(index, function)?;
 		}
 		for function in &functions {
-			function.validate(&functions)?;
+			function.validate(&functions, components.len())?;
+		}
+
+		let mut entry_points = functions
+			.iter()
+			.filter(|function| function.is_entry_point());
+		if let Some(entry) = entry_points.next()
+			&& (entry_points.next().is_some()
+				|| entry.component().is_some()
+				|| entry.parameter_count() != 0
+				|| entry.return_type() != ScalarType::ComponentDescription
+				|| (entry.is_release_entry_point()
+					&& functions.iter().any(Function::is_debug_callable)))
+		{
+			return Err("invalid application entry point");
 		}
 
 		Ok(Self {
@@ -194,6 +208,19 @@ impl<'a> Program<'a> {
 		(component.name() == old_type.name()
 			&& component.code_identity() == old_type.code_identity())
 		.then_some(index)
+	}
+
+	pub fn is_release_application(&self) -> bool {
+		self.functions.iter().any(Function::is_release_entry_point)
+	}
+
+	pub fn entry_point(&self) -> Option<usize> {
+		self.functions.iter().position(Function::is_entry_point)
+	}
+
+	pub fn component_description_index(&self, value: u64) -> Option<usize> {
+		let index = usize::try_from(value.checked_sub(1)?).ok()?;
+		(index < self.components.len()).then_some(index)
 	}
 
 	pub fn components(&self) -> &[ComponentType<'a>] {

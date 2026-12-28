@@ -43,6 +43,9 @@ fn run() -> Result<(), String> {
 				.filter(|_| index < function.parameter_count())
 				.ok_or("invalid argument count")?;
 
+			if ty == ScalarType::ComponentDescription {
+				return Err("component descriptions cannot be invocation arguments".to_string());
+			}
 			let value = if ty.is_signed() {
 				argument.parse::<i64>().map(|value| value as u64)
 			} else {
@@ -65,6 +68,12 @@ fn run() -> Result<(), String> {
 	if let Some(bits) = result {
 		match function.return_type() {
 			ScalarType::Bool => println!("{}", bits != 0),
+			ScalarType::ComponentDescription => {
+				let index = image
+					.component_description_index(bits)
+					.ok_or("invalid component description")?;
+				println!("{}", image.components()[index].name());
+			},
 			ty if ty.is_signed() => println!("{}", bits as i64),
 			_ => println!("{bits}"),
 		}

@@ -10,7 +10,7 @@ namespace HotPotato.Cli.Deployment;
 internal sealed class SerialDeployment : IDisposable
 {
 	private const int MaxPayload = 32 * 1024;
-	private static readonly byte[] Magic = [.."HPD1"u8];
+	private static readonly byte[] Magic = [.. "HPD1"u8];
 	private readonly SerialPort port;
 	private readonly Lock state = new();
 	private readonly CancellationTokenSource stop = new();
@@ -18,6 +18,7 @@ internal sealed class SerialDeployment : IDisposable
 	private readonly Action<DeploymentFrame> notify;
 	private RuntimeCapabilities? capabilities;
 	private byte[]? previousImage;
+	private ImageDeploymentMode previousMode;
 	private uint nextId;
 	private uint pendingId;
 	private byte pendingCommand;
@@ -49,14 +50,20 @@ internal sealed class SerialDeployment : IDisposable
 		}
 	}
 
-	public string Upload(byte[] image, bool full = false, Action<string, string, string, long?>? trace = null, Action<byte[]>? activated = null)
+	public string Upload(byte[] image,
+		bool full = false,
+		Action<string, string, string, long?>? trace = null,
+		Action<byte[]>? activated = null)
 	{
 		capabilities ??= RuntimeCapabilities.Decode(RequestBytes(3, [], trace));
-		capabilities.ValidateImage(image);
+		var mode = capabilities.ValidateImage(image);
 
 		try
 		{
-			if (!full && previousImage is { } previous)
+			if (!full &&
+			    mode != ImageDeploymentMode.Release &&
+			    previousMode != ImageDeploymentMode.Release &&
+			    previousImage is { } previous)
 			{
 				if (previous.AsSpan().SequenceEqual(image))
 					return "Unchanged";
@@ -64,6 +71,7 @@ internal sealed class SerialDeployment : IDisposable
 				if (capabilities.PatchVersions.Contains(ImageDelta.Version))
 				{
 					var patch = ImageDelta.Create(previous, image);
+
 					if (patch.Length < image.Length)
 					{
 						try
@@ -81,12 +89,14 @@ internal sealed class SerialDeployment : IDisposable
 			}
 
 			ConfirmActivation(image, RequestBytes(1, image, trace), activated);
+			previousMode = mode;
 
 			return $"Uploaded {image.Length} bytes";
 		}
 		catch
 		{
 			previousImage = null;
+
 			throw;
 		}
 	}
@@ -96,6 +106,7 @@ internal sealed class SerialDeployment : IDisposable
 		if (!SHA256.HashData(image).AsSpan().SequenceEqual(hash))
 		{
 			Fail(new IOException("Activation returned an unexpected image fingerprint."));
+
 			throw new IOException("Activation returned an unexpected image fingerprint.");
 		}
 
@@ -113,6 +124,7 @@ internal sealed class SerialDeployment : IDisposable
 
 		var completion = new TaskCompletionSource<DeploymentFrame>(TaskCreationOptions.RunContinuationsAsynchronously);
 		uint id;
+
 		lock (state)
 		{
 			if (failed)
@@ -141,6 +153,7 @@ internal sealed class SerialDeployment : IDisposable
 
 		var stopwatch = Stopwatch.StartNew();
 		DeploymentFrame response;
+
 		try
 		{
 			port.Write(header, 0, header.Length);
@@ -150,6 +163,7 @@ internal sealed class SerialDeployment : IDisposable
 		catch (Exception exception) when (exception is IOException or TimeoutException or InvalidOperationException)
 		{
 			Fail(exception);
+
 			throw;
 		}
 		finally
@@ -179,9 +193,11 @@ internal sealed class SerialDeployment : IDisposable
 		{
 			var header = new byte[17];
 			var matched = 0;
+
 			while (!stop.IsCancellationRequested)
 			{
 				int value;
+
 				try
 				{
 					value = port.ReadByte();
@@ -192,27 +208,34 @@ internal sealed class SerialDeployment : IDisposable
 				}
 
 				matched = value == Magic[matched] ? matched + 1 : value == Magic[0] ? 1 : 0;
+
 				if (matched != Magic.Length)
 					continue;
 
 				matched = 0;
 				ReadExactly(header, 4);
 				var length = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(5));
+
 				if (length > MaxPayload)
 					throw new IOException("Invalid response length.");
 
 				var payload = new byte[length];
 				ReadExactly(payload, 0);
+
 				if (Checksum(payload) != BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(9)))
 					throw new IOException("Invalid response checksum.");
 
-				var frame = new DeploymentFrame(header[4], BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(13)), payload);
+				var frame = new DeploymentFrame(header[4],
+					BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(13)),
+					payload);
+
 				if (frame.CorrelationId == 0)
 				{
 					if (frame.Kind == 134 && ShouldInvalidateOnStart())
 						Fail(new IOException("Runtime restarted."));
 
 					notify(frame);
+
 					continue;
 				}
 
@@ -225,7 +248,8 @@ internal sealed class SerialDeployment : IDisposable
 				}
 			}
 		}
-		catch (Exception exception) when (exception is IOException or TimeoutException or InvalidOperationException or UnauthorizedAccessException)
+		catch (Exception exception) when (exception is IOException or TimeoutException or InvalidOperationException
+			                                  or UnauthorizedAccessException)
 		{
 			Fail(exception);
 		}
@@ -247,6 +271,7 @@ internal sealed class SerialDeployment : IDisposable
 			failed = true;
 			_ = pending?.TrySetException(exception);
 		}
+
 		stop.Cancel();
 	}
 
@@ -255,6 +280,7 @@ internal sealed class SerialDeployment : IDisposable
 		while (offset < buffer.Length)
 		{
 			var count = port.Read(buffer, offset, buffer.Length - offset);
+
 			if (count <= 0)
 				throw new IOException("Incomplete frame.");
 
@@ -265,6 +291,7 @@ internal sealed class SerialDeployment : IDisposable
 	private static uint Checksum(ReadOnlySpan<byte> payload)
 	{
 		var crc = uint.MaxValue;
+
 		foreach (var value in payload)
 		{
 			crc ^= value;

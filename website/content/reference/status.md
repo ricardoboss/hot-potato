@@ -26,7 +26,8 @@ Hot Potato is an experimental toolchain. The syntax baseline is broader than the
 | Native binding capability negotiation | Implemented for scalar signatures |
 | Offline target capability manifests | Planned |
 | Portable ranked scheduler, timer queue and application fault boundary | Implemented and tested on the host |
-| Autonomous application lifecycle, native worker and component language bindings | Planned |
+| Source entry point and unconfigured root activation, state preservation and Debug invocation | Implemented and tested on the host |
+| Child descriptions, lifecycle hooks, autonomous event dispatch and native worker | Planned |
 | Automatic compile and complete RAM-image upload on save | Implemented and tested on hardware |
 | Differential binary uploads in RAM | Implemented |
 | Debug incremental builds, component reload, flash persistence, Wi-Fi | Planned |

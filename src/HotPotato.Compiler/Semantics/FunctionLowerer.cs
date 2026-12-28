@@ -6,7 +6,10 @@ using HotPotato.Syntax.Ast;
 
 namespace HotPotato.Compiler.Semantics;
 
-internal sealed partial class FunctionLowerer(FunctionSymbol function, Declarations declarations, List<SyntaxDiagnostic> diagnostics)
+internal sealed partial class FunctionLowerer(
+	FunctionSymbol function,
+	Declarations declarations,
+	List<SyntaxDiagnostic> diagnostics)
 {
 	private readonly List<IrSlot> slots = [];
 	private readonly List<BlockBuilder> blocks = [];
@@ -19,17 +22,23 @@ internal sealed partial class FunctionLowerer(FunctionSymbol function, Declarati
 		{
 			EnterScope();
 			var parameters = function.Parameters.Select(parameter =>
-			{
-				var slot = NewSlot(parameter.Type, parameter.Name);
-				Declare(new(slot, parameter.Declaration, false, parameter: true), parameter.Declaration);
+				{
+					var slot = NewSlot(parameter.Type, parameter.Name);
+					Declare(new(slot, parameter.Declaration, false, parameter: true), parameter.Declaration);
 
-				return slot;
-			}).ToArray();
+					return slot;
+				})
+				.ToArray();
+
 			if (function.ExternalEffects is { } effects)
-				return new(function.Name, function.ReturnType, parameters, [.. slots], [], function.Declaration.Span) { ExternalEffects = effects, };
+				return new(function.Name, function.ReturnType, parameters, [.. slots], [], function.Declaration.Span)
+				{
+					ExternalEffects = effects,
+				};
 
 			current = NewBlock();
 			LowerStatement(function.Body);
+
 			if (current is not null)
 			{
 				if (function.ReturnType != PrimitiveType.Void)
@@ -40,7 +49,21 @@ internal sealed partial class FunctionLowerer(FunctionSymbol function, Declarati
 
 			LeaveScope();
 
-			return new(function.Name, function.ReturnType, parameters, [.. slots], [.. blocks.Select(block => block.Build())], function.Declaration.Span);
+			return new(function.Name,
+				function.ReturnType,
+				parameters,
+				[.. slots],
+				[.. blocks.Select(block => block.Build())],
+				function.Declaration.Span)
+			{
+				EntryPoint = function.EntryPoint,
+				DebugCallable = !function.EntryPoint &&
+				                function.Declaration.Children.Any(child =>
+					                child is { Kind: AstKind.Visibility, Value: "public", }) &&
+				                function.Declaration.Children.Where(child => child.Kind == AstKind.Attributes)
+					                .SelectMany(child => child.Children)
+					                .Any(attribute => attribute.Value == "NonBlocking"),
+			};
 		}
 		catch (LoweringException)
 		{
@@ -78,8 +101,10 @@ internal sealed partial class FunctionLowerer(FunctionSymbol function, Declarati
 	private void LeaveScope()
 	{
 		foreach (var binding in scopes.Pop().Values)
-			if (!binding.Parameter && !binding.Read)
-				diagnostics.Add(new("HP2007", $"Local variable '{binding.Slot.Name}' is unused.", binding.Declaration.Span));
+			if (binding is { Parameter: false, Read: false, })
+				diagnostics.Add(new("HP2007",
+					$"Local variable '{binding.Slot.Name}' is unused.",
+					binding.Declaration.Span));
 	}
 
 	private LocalBinding? Find(string? name)
@@ -107,6 +132,10 @@ internal sealed partial class FunctionLowerer(FunctionSymbol function, Declarati
 
 	private PrimitiveType TypeOf(AstNode node)
 	{
+		if (node is { Kind: AstKind.Type, Children.Count: 0, } &&
+		    declarations.IsSdkType(node.Value, "Core.Components.ComponentDescription", function.Scope))
+			return PrimitiveType.ComponentDescription;
+
 		if (!PrimitiveTypes.TryParse(node.Value, out var type) || node.Children.Count != 0)
 			Unsupported(node, $"Type '{node.Value ?? node.Kind.DisplayName()}'");
 
@@ -121,6 +150,7 @@ internal sealed partial class FunctionLowerer(FunctionSymbol function, Declarati
 	private void Fail(AstNode node, string code, string message)
 	{
 		diagnostics.Add(new(code, message, node.Span));
+
 		throw new LoweringException();
 	}
 }

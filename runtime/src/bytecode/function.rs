@@ -104,6 +104,18 @@ impl<'a> Function<'a> {
 		self.native
 	}
 
+	pub fn is_release_entry_point(&self) -> bool {
+		self.code.first() == Some(&16)
+	}
+
+	pub fn is_debug_callable(&self) -> bool {
+		self.code.first() == Some(&15)
+	}
+
+	pub fn is_entry_point(&self) -> bool {
+		matches!(self.code.first(), Some(14 | 16))
+	}
+
 	pub fn component(&self) -> Option<usize> {
 		self.component
 	}
@@ -127,7 +139,11 @@ impl<'a> Function<'a> {
 		Ok(())
 	}
 
-	pub(super) fn validate(&self, functions: &[Function<'_>]) -> Result<(), &'static str> {
+	pub(super) fn validate(
+		&self,
+		functions: &[Function<'_>],
+		component_count: usize,
+	) -> Result<(), &'static str> {
 		if self.native.is_some() {
 			return Ok(());
 		}
@@ -149,7 +165,9 @@ impl<'a> Function<'a> {
 			offset = next;
 
 			match instruction {
-				Instruction::PushConstant(ty, bits) if !ty.valid_bits(bits) => {
+				Instruction::PushConstant(ty, bits)
+					if ty == ScalarType::ComponentDescription || !ty.valid_bits(bits) =>
+				{
 					return Err("invalid constant");
 				},
 
@@ -165,7 +183,9 @@ impl<'a> Function<'a> {
 					return Err("invalid conversion type");
 				},
 
-				Instruction::Binary(_, ScalarType::Void) => return Err("invalid binary type"),
+				Instruction::Binary(_, ScalarType::Void | ScalarType::ComponentDescription) => {
+					return Err("invalid binary type");
+				},
 
 				Instruction::LoadField(index) | Instruction::StoreField(index)
 					if self.field_type(index).is_none() =>
@@ -173,6 +193,16 @@ impl<'a> Function<'a> {
 					return Err("invalid component field index");
 				},
 
+				Instruction::DescribeComponent(index) if index >= component_count => {
+					return Err("invalid component description");
+				},
+				Instruction::EntryPoint
+				| Instruction::DebugCallable
+				| Instruction::ReleaseEntryPoint
+					if offset != 1 =>
+				{
+					return Err("invalid entry point marker");
+				},
 				Instruction::Call(index) if index >= functions.len() => {
 					return Err("invalid function index");
 				},

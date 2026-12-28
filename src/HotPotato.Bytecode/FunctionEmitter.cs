@@ -7,14 +7,21 @@ internal sealed class FunctionEmitter(
 	BinaryWriter writer,
 	IReadOnlyDictionary<string, int> functions,
 	IReadOnlyDictionary<string, IrGlobal> globals,
+	IReadOnlyDictionary<string, int> components,
 	int functionIndex,
-	List<BytecodeSourceLocation> sourceMap)
+	List<BytecodeSourceLocation> sourceMap,
+	bool debug)
 {
 	private readonly Dictionary<int, uint> blockOffsets = [];
 	private readonly List<(long Position, int Block)> jumps = [];
 
 	public void Emit(IrFunction function)
 	{
+		if (function.EntryPoint)
+			Write(debug ? Opcode.EntryPoint : Opcode.ReleaseEntryPoint);
+		else if (debug && function.DebugCallable)
+			Write(Opcode.DebugCallable);
+
 		foreach (var block in function.Blocks)
 		{
 			blockOffsets.Add(block.Id, checked((uint)writer.BaseStream.Position));
@@ -44,28 +51,39 @@ internal sealed class FunctionEmitter(
 	{
 		switch (instruction)
 		{
+			case IrInstruction.DescribeComponent description:
+				Write(Opcode.DescribeComponent);
+				writer.Write(checked((ushort)components[description.Component]));
+				Store(description.Target);
+
+				break;
 			case IrInstruction.Constant constant:
 				Push(constant.Target.Type, constant.Bits);
 				Store(constant.Target);
+
 				break;
 			case IrInstruction.LoadGlobal global:
 				var constantGlobal = globals[global.Name];
 				Push(constantGlobal.Type, constantGlobal.Bits);
 				Store(global.Target);
+
 				break;
 			case IrInstruction.LoadField field:
 				Write(Opcode.LoadField);
 				writer.Write(checked((ushort)field.Field.Index));
 				Store(field.Target);
+
 				break;
 			case IrInstruction.StoreField field:
 				Load(field.Source);
 				Write(Opcode.StoreField);
 				writer.Write(checked((ushort)field.Field.Index));
+
 				break;
 			case IrInstruction.Copy copy:
 				Load(copy.Source);
 				Store(copy.Target);
+
 				break;
 			case IrInstruction.Convert convert:
 				Load(convert.Source);
@@ -73,6 +91,7 @@ internal sealed class FunctionEmitter(
 				writer.Write((byte)convert.Source.Type);
 				writer.Write((byte)convert.Target.Type);
 				Store(convert.Target);
+
 				break;
 			case IrInstruction.Binary binary:
 				Load(binary.Left);
@@ -81,6 +100,7 @@ internal sealed class FunctionEmitter(
 				writer.Write((byte)binary.Operator);
 				writer.Write((byte)binary.Left.Type);
 				Store(binary.Target);
+
 				break;
 			case IrInstruction.Call call:
 				foreach (var argument in call.Arguments)
@@ -90,6 +110,7 @@ internal sealed class FunctionEmitter(
 				writer.Write(checked((ushort)functions[call.Function]));
 				if (call.Target is { } target)
 					Store(target);
+
 				break;
 			default:
 				throw new InvalidOperationException("Unsupported IR instruction.");
@@ -102,11 +123,13 @@ internal sealed class FunctionEmitter(
 		{
 			case IrTerminator.Jump jump:
 				Jump(Opcode.Jump, jump.Target);
+
 				break;
 			case IrTerminator.Branch branch:
 				Load(branch.Condition);
 				Jump(Opcode.BranchFalse, branch.FalseTarget);
 				Jump(Opcode.Jump, branch.TrueTarget);
+
 				break;
 			case IrTerminator.Return ret:
 				if (ret.Value is not { } value)
@@ -118,6 +141,7 @@ internal sealed class FunctionEmitter(
 
 				Load(value);
 				Write(Opcode.Return);
+
 				break;
 			default:
 				throw new InvalidOperationException("Unsupported IR terminator.");

@@ -20,7 +20,8 @@ public static class IrTextWriter
 				_ = text.AppendLine();
 			_ = text.AppendLine($"component {component.Name}");
 			foreach (var field in component.Fields)
-				_ = text.AppendLine($"  field {field.Name}: {field.Type.DisplayName()} = {Bits(field.Type, field.InitialBits)}");
+				_ = text.AppendLine(
+					$"  field {field.Name}: {field.Type.DisplayName()} = {Bits(field.Type, field.InitialBits)}");
 		}
 
 		foreach (var function in program.Functions)
@@ -29,7 +30,9 @@ public static class IrTextWriter
 				_ = text.AppendLine();
 
 			var parameters = string.Join(", ", function.Parameters.Select(Declaration));
-			_ = text.AppendLine($"{(function.ExternalEffects is null ? "function" : "external function")} {function.Name}({parameters}) -> {function.ReturnType.DisplayName()}");
+			_ = text.AppendLine(
+				$"{(function.ExternalEffects is null ? "function" : "external function")} " +
+				$"{function.Name}({parameters}) -> {function.ReturnType.DisplayName()}");
 
 			foreach (var block in function.Blocks)
 			{
@@ -58,21 +61,28 @@ public static class IrTextWriter
 
 	private static string Describe(IrInstruction instruction) => instruction switch
 	{
-		IrInstruction.Constant constant => $"{Declaration(constant.Target)} = const {Bits(constant.Target.Type, constant.Bits)}",
+		IrInstruction.DescribeComponent description => $"{Slot(description.Target)} = describe {description.Component}",
+		IrInstruction.Constant constant =>
+			$"{Declaration(constant.Target)} = const {Bits(constant.Target.Type, constant.Bits)}",
 		IrInstruction.LoadGlobal global => $"{Declaration(global.Target)} = load-global {global.Name}",
 		IrInstruction.LoadField field => $"{Declaration(field.Target)} = load-field {field.Field.Name}",
 		IrInstruction.StoreField field => $"store-field {field.Field.Name}, {Slot(field.Source)}",
 		IrInstruction.Copy copy => $"{Declaration(copy.Target)} = copy {Slot(copy.Source)}",
 		IrInstruction.Convert convert => $"{Declaration(convert.Target)} = convert {Slot(convert.Source)}",
-		IrInstruction.Binary binary => $"{Declaration(binary.Target)} = {binary.Operator.ToString().ToLowerInvariant()} {Slot(binary.Left)}, {Slot(binary.Right)}",
-		IrInstruction.Call call => $"{(call.Target is { } target ? Declaration(target) + " = " : "")}call {call.Function}({string.Join(", ", call.Arguments.Select(Slot))})",
+		IrInstruction.Binary binary =>
+			$"{Declaration(binary.Target)} = {binary.Operator.ToString().ToLowerInvariant()} " +
+			$"{Slot(binary.Left)}, {Slot(binary.Right)}",
+		IrInstruction.Call call =>
+			$"{(call.Target is { } target ? Declaration(target) + " = " : "")}call {call.Function}" +
+			$"({string.Join(", ", call.Arguments.Select(Slot))})",
 		_ => throw new InvalidOperationException("Unknown IR instruction."),
 	};
 
 	private static string Describe(IrTerminator terminator) => terminator switch
 	{
 		IrTerminator.Jump jump => $"jump bb{jump.Target}",
-		IrTerminator.Branch branch => $"branch {Slot(branch.Condition)} -> bb{branch.TrueTarget}, bb{branch.FalseTarget}",
+		IrTerminator.Branch branch =>
+			$"branch {Slot(branch.Condition)} -> bb{branch.TrueTarget}, bb{branch.FalseTarget}",
 		IrTerminator.Return ret => ret.Value is { } value ? $"return {Slot(value)}" : "return",
 		_ => throw new InvalidOperationException("Unknown IR terminator."),
 	};

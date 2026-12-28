@@ -27,19 +27,44 @@ Bytecode uses typed instructions and local-slot declarations; every operand does
 
 The device receives a full bounded, checksummed image, validates it and atomically replaces the previous RAM image. Invalid or interrupted uploads preserve the previous image. Invocations run one at a time; a checked fault ends the invocation without restarting the VM.
 
-## Planned component lifecycle
+## Component lifecycle
 
 An application will return a declarative tree of explicitly connected stateful or stateless components, inspired by Flutter. Each component owns its own state; no arbitrary shared global state. Rebuild requests are explicit. Stateless components can be optimized, and unchanged component instances may survive a Debug reload. If a component's behavior changes, replace the whole component and discard its old state.
 
 Events carry typed data. Hot Potato handlers execute serially and must be nonblocking. Numeric rank expresses queue priority: smaller numbers run first, with stable ordering as the default. Blocking native functions can run in jobs; completion handlers can receive sequential borrows, with a single ownership-consuming handler at the end. Old jobs must not invoke handlers from newer code versions.
 
-The planned application contract requires an entry point for every device-deployable image. Explicit component descriptions carry structurally comparable configuration and typed event connections; a common opaque description supports heterogeneous child lists and the runtime owns live instances. Local standalone functions remain useful for testing.
+An application entry point returns a root component description. During the current development slice, scalar-only device images are still accepted; requiring an entry point on every device deployment will accompany live event execution. Explicit component descriptions carry structurally comparable configuration and typed event connections; a common opaque description supports heterogeneous child lists and the runtime owns live instances. Local standalone functions remain useful for testing.
 
 Queue limits are per application within the runtime's capacity. Emission reserves capacity for all subscribers or returns the payload with a typed error. Opt-in coalescing replaces only an entirely pending emission; current handlers never observe a changed payload mid-dispatch. Callback budgets count VM instructions. Runtime-owned one-shot and fixed-cadence periodic timers provide the first live event source. One-shot timers reserve delivery capacity when armed. Periodic catch-up uses available queue slots, reports missed ticks together and resumes the original cadence; opt-in coalescing retains the latest tick. Components own their timers and register typed handlers explicitly; the runtime cancels timers when their owner disappears.
 
-The portable component reconciler matches children by type and position or stable key, preserves unchanged live state, and replaces components whose configuration or code changes. Component code fingerprints include relevant callees and constants, not source offsets or function table positions. The portable scheduler can rebind retained callbacks to a replacement image and release obsolete handler reservations. The portable dispatcher routes callbacks to live component state and cancels resources when their component is removed. Attributed stateful classes with scalar fields and instance methods compile into typed component layouts, and the portable VM executes them against independent persistent state. Entry-point descriptions, SDK event APIs and live device dispatch are not yet implemented.
+The portable component reconciler matches children by type and position or stable key, preserves unchanged live state, and replaces components whose configuration or code changes. Component code fingerprints include relevant callees and constants, not source offsets or function table positions. The portable scheduler can rebind retained callbacks to a replacement image and release obsolete handler reservations. The portable dispatcher routes callbacks to live component state and cancels resources when their component is removed. Attributed stateful classes with scalar fields and instance methods compile into typed component layouts, and the portable VM executes them against independent persistent state. A source entry point can execute and create one unconfigured root instance. The deployment runtime preserves that instance when its code is unchanged and replaces it when its code changes. Configuration, child descriptions, lifecycle hooks, SDK event APIs and autonomous dispatch remain implementation tasks.
 
 Debugging will pause application execution at instruction boundaries while preserving the resident runtime connection. The implicit, versioned SDK core library grows alongside lifecycle support, including component descriptions, events, jobs, typed results and timers.
+
+
+### Root entry point
+
+```hotpotato
+import Core.Components;
+
+[Stateful]
+class Counter {
+    i32 count = 10;
+
+    [NonBlocking]
+    public i32 Tick() {
+        count++;
+        return count;
+    }
+}
+
+[EntryPoint, NonBlocking]
+public ComponentDescription Start() {
+    return new Component<Counter>();
+}
+```
+
+The runtime executes `Start()` on activation and creates the root. A Debug invocation of `Counter.Tick` uses its persistent state. A Release build omits debug invocation markers and activates a fresh root.
 
 ## Portable SDK bindings
 

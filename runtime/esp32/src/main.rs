@@ -1,7 +1,7 @@
 use std::io::{Read, Write};
 
 use hotpotato_vm::deployment::{
-	APPLICATION_CHANGED, Deployment, ERROR, FrameHeader, PATCH, RUNTIME_FAULT, RUNTIME_STARTED,
+	APPLICATION_CHANGED, APPLICATION_CRASHED, Deployment, ERROR, FrameHeader, PATCH, RUNTIME_FAULT, RUNTIME_STARTED,
 	SUCCESS, UPLOAD,
 };
 
@@ -93,6 +93,9 @@ fn main() {
 				header.correlation_id,
 				error.message().as_bytes(),
 			),
+		}
+		if let Some(fault) = deployment.take_application_fault() {
+			respond(&mut serial, APPLICATION_CRASHED, 0, fault.as_bytes());
 		}
 	}
 }

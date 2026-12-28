@@ -18,6 +18,10 @@ pub(crate) enum Instruction {
 	ReturnVoid,
 	LoadField(usize),
 	StoreField(usize),
+	DescribeComponent(usize),
+	EntryPoint,
+	DebugCallable,
+	ReleaseEntryPoint,
 }
 
 impl Instruction {
@@ -37,6 +41,10 @@ impl Instruction {
 			10 => Self::ReturnVoid,
 			11 => Self::LoadField(usize::from(reader.u16()?)),
 			12 => Self::StoreField(usize::from(reader.u16()?)),
+			13 => Self::DescribeComponent(usize::from(reader.u16()?)),
+			14 => Self::EntryPoint,
+			15 => Self::DebugCallable,
+			16 => Self::ReleaseEntryPoint,
 			_ => return Err("unknown opcode"),
 		};
 

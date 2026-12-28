@@ -1,5 +1,6 @@
 use alloc::{format, string::String, vec::Vec};
 
+use crate::application::{ApplicationLimits, VmApplication};
 use crate::{ExecutionLimits, NativeBinding, Program, ScalarType, execute};
 
 mod capabilities;
@@ -30,13 +31,17 @@ pub struct Deployment {
 	image: Vec<u8>,
 	image_hash: [u8; 32],
 	resolved: Vec<(usize, &'static NativeBinding)>,
+	application: Option<VmApplication>,
+	application_fault: Option<String>,
 }
 
 impl Deployment {
 	pub fn handle(&mut self, command: u8, payload: Vec<u8>) -> Result<Vec<u8>, DeploymentError> {
 		match command {
 			UPLOAD => {
-				let resolved = Program::load(&payload)?.resolved_bindings()?;
+				let program = Program::load(&payload)?;
+				let resolved = program.resolved_bindings()?;
+				self.activate_application(&program)?;
 				self.image_hash = patch::fingerprint(&payload);
 				self.image = payload;
 				self.resolved = resolved;
@@ -45,7 +50,17 @@ impl Deployment {
 			},
 			PATCH => {
 				let (image, hash) = patch::reconstruct(&self.image, &self.image_hash, &payload)?;
-				let resolved = Program::load(&image)?.resolved_bindings()?;
+				let program = Program::load(&image)?;
+				if program.is_release_application()
+					|| self
+						.application
+						.as_ref()
+						.is_some_and(VmApplication::is_release)
+				{
+					return Err("release applications require a complete upload".into());
+				}
+				let resolved = program.resolved_bindings()?;
+				self.activate_application(&program)?;
 				self.image = image;
 				self.resolved = resolved;
 				self.image_hash = hash;
@@ -61,7 +76,35 @@ impl Deployment {
 		}
 	}
 
-	fn invoke(&self, payload: &[u8]) -> Result<String, String> {
+	pub fn take_application_fault(&mut self) -> Option<String> {
+		self.application_fault.take()
+	}
+
+	fn activate_application(&mut self, program: &Program<'_>) -> Result<(), DeploymentError> {
+		if program.entry_point().is_none() {
+			self.application = None;
+			return Ok(());
+		}
+		if let Some(application) = self
+			.application
+			.as_mut()
+			.filter(|application| !program.is_release_application() && !application.is_release())
+		{
+			application.activate(program)?;
+		} else {
+			let mut application = VmApplication::new(ApplicationLimits {
+				event_handlers: 0,
+				native_jobs: 0,
+				timers: 0,
+				execution: ExecutionLimits::default(),
+			})?;
+			application.activate(program)?;
+			self.application = Some(application);
+		}
+		Ok(())
+	}
+
+	fn invoke(&mut self, payload: &[u8]) -> Result<String, String> {
 		if self.image.is_empty() {
 			return Err("no application uploaded".into());
 		}
@@ -76,6 +119,11 @@ impl Deployment {
 			.enumerate()
 			.find(|(_, function)| function.name() == name)
 			.ok_or("function not found")?;
+		if self.application.is_some()
+			&& (program.is_release_application() || !function.is_debug_callable())
+		{
+			return Err("function is not available for debug invocation".into());
+		}
 		let mut arguments = Vec::new();
 		arguments
 			.try_reserve_exact(function.parameter_count())
@@ -86,6 +134,9 @@ impl Deployment {
 				.slot_type(index)
 				.filter(|_| index < function.parameter_count())
 				.ok_or("invalid argument count")?;
+			if ty == ScalarType::ComponentDescription {
+				return Err("component descriptions cannot be invocation arguments".into());
+			}
 			let value = if ty.is_signed() {
 				field.parse::<i64>().map(|value| value as u64)
 			} else {
@@ -94,17 +145,37 @@ impl Deployment {
 			arguments.push(value.map_err(|_| "invalid argument")?);
 		}
 
-		let result =
-			execute(&program, index, &arguments, ExecutionLimits::default()).map_err(|error| {
-				let name = program.functions()[error.function_index].name();
+		let result = if function.component().is_some() {
+			let application = self.application.as_mut().ok_or("no active application")?;
+			application.invoke_component(&program, index, &arguments)
+		} else {
+			execute(&program, index, &arguments, ExecutionLimits::default())
+		}
+		.map_err(|error| {
+			let name = program.functions()[error.function_index].name();
 
-				format!("{name} +{}: {}", error.offset, error.message)
-			})?;
+			let message = format!("{name} +{}: {}", error.offset, error.message);
+			if self
+				.application
+				.as_mut()
+				.and_then(VmApplication::take_fault)
+				.is_some()
+			{
+				self.application_fault = Some(message.clone());
+			}
+			message
+		})?;
 
 		Ok(match result {
 			None => String::new(),
 			Some(bits) => match function.return_type() {
 				ScalarType::Bool => format!("{}", bits != 0),
+				ScalarType::ComponentDescription => {
+					let index = program
+						.component_description_index(bits)
+						.ok_or("invalid component description")?;
+					program.components()[index].name().into()
+				},
 				ty if ty.is_signed() => format!("{}", bits as i64),
 				_ => format!("{bits}"),
 			},

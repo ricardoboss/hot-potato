@@ -62,6 +62,8 @@ public static class PrimitiveTypes
 				: !type.IsSigned() && to.IsSigned() && type.BitWidth() < to.BitWidth();
 		}
 
-		public string DisplayName() => type.ToString().ToLowerInvariant();
+		public string DisplayName() => type == PrimitiveType.ComponentDescription
+			? "ComponentDescription"
+			: type.ToString().ToLowerInvariant();
 	}
 }

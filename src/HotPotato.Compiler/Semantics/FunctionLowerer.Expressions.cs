@@ -13,6 +13,8 @@ internal sealed partial class FunctionLowerer
 	{
 		switch (node.Kind)
 		{
+			case AstKind.New:
+				return LowerComponentDescription(node);
 			case AstKind.Literal:
 				return LowerLiteral(node, context);
 			case AstKind.Identifier:
@@ -35,8 +37,44 @@ internal sealed partial class FunctionLowerer
 				return result;
 			default:
 				Unsupported(node, $"Expression '{node.Kind.DisplayName()}'");
+
 				return null!;
 		}
+	}
+
+	private IrSlot LowerComponentDescription(AstNode node)
+	{
+		var type = node.Children.FirstOrDefault();
+
+		if (type is not
+		    {
+			    Kind: AstKind.Type,
+			    Children:
+			    [
+				    {
+					    Kind: AstKind.GenericArguments,
+					    Children: [{ Kind: AstKind.Type, Children.Count: 0, } componentType],
+				    }
+			    ],
+		    } ||
+		    !declarations.IsSdkType(type.Value, "Core.Components.Component", function.Scope))
+		{
+			Unsupported(node, "Object construction");
+
+			return null!;
+		}
+
+		if (node.Children.Skip(1).Any(child => child.Children.Count != 0))
+			Unsupported(node, "Component configuration and child connections");
+
+		var components = declarations.FindComponents(componentType.Value!, function.Scope);
+		if (components.Length != 1)
+			Fail(node, "HP2004", $"Unknown or ambiguous component type '{componentType.Value}'.");
+
+		var target = NewSlot(PrimitiveType.ComponentDescription);
+		Emit(new IrInstruction.DescribeComponent(target, components[0].Name, node.Span));
+
+		return target;
 	}
 
 	private IrSlot LowerLiteral(AstNode node, PrimitiveType? context)
@@ -58,6 +96,7 @@ internal sealed partial class FunctionLowerer
 	{
 		var name = QualifiedName(node);
 		var binding = Find(name);
+
 		if (binding is not null)
 		{
 			binding.Read = true;
@@ -117,8 +156,10 @@ internal sealed partial class FunctionLowerer
 	private IrSlot LowerUnary(AstNode node, PrimitiveType? context)
 	{
 		var child = node.Children.Single();
-		if (node.Value == "-" && child.Kind == AstKind.Literal && child.Children.Count == 0 &&
-			IntegerValue.TryParse(child.Value ?? "", out var magnitude))
+
+		if (node.Value == "-" &&
+		    child is { Kind: AstKind.Literal, Children.Count: 0, } &&
+		    IntegerValue.TryParse(child.Value ?? "", out var magnitude))
 		{
 			var type = context is { } expected && expected.IsInteger() ? expected : PrimitiveType.I32;
 
@@ -137,6 +178,7 @@ internal sealed partial class FunctionLowerer
 				return EmitBinary(BinaryOperator.Equal, operand, EmitConstant(PrimitiveType.Bool, 0, node), node);
 			default:
 				Unsupported(node, $"Unary operator '{node.Value}'");
+
 				return null!;
 		}
 	}
@@ -156,6 +198,7 @@ internal sealed partial class FunctionLowerer
 			Fail(node, "HP2005", $"Function '{target.Name}' expects {target.Parameters.Count} arguments.");
 
 		var values = new List<IrSlot>();
+
 		for (var i = 0; i < arguments.Count; i++)
 		{
 			var argument = arguments[i];
@@ -218,8 +261,8 @@ internal sealed partial class FunctionLowerer
 				return global.Type;
 		}
 
-		if (node.Kind == AstKind.Literal && node.Children.Count == 1 &&
-			PrimitiveTypes.TryParse(node.Children[0].Value, out var type))
+		if (node is { Kind: AstKind.Literal, Children: [var literalType], } &&
+		    PrimitiveTypes.TryParse(literalType.Value, out var type))
 			return type;
 
 		if (node.Kind == AstKind.Call && ResolveFunction(node.Children[0]) is { } called)

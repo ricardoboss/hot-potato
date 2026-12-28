@@ -13,4 +13,5 @@ public enum PrimitiveType
 	U16 = 7,
 	U32 = 8,
 	U64 = 9,
+	ComponentDescription = 10,
 }

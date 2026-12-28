@@ -14,4 +14,8 @@ public enum Opcode : byte
 	ReturnVoid = 10,
 	LoadField = 11,
 	StoreField = 12,
+	DescribeComponent = 13,
+	EntryPoint = 14,
+	DebugCallable = 15,
+	ReleaseEntryPoint = 16,
 }

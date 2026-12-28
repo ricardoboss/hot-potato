@@ -37,7 +37,7 @@ After the function table, a u16 component count is followed by component type en
 
 Component methods access the state of their current instance. A function belongs to at most one component type; calls to a component method must have the same component receiver.
 
-Type IDs: void=0, bool=1, i8=2, i16=3, i32=4, i64=5, u8=6, u16=7, u32=8, u64=9. Scalar stack and local values are canonical 64-bit patterns: signed values are sign-extended, unsigned values zero-extended, and bool is 0 or 1.
+Type IDs: void=0, bool=1, i8=2, i16=3, i32=4, i64=5, u8=6, u16=7, u32=8, u64=9, opaque ComponentDescription=10. Scalar stack and local values are canonical 64-bit patterns: signed values are sign-extended, unsigned values zero-extended, and bool is 0 or 1.
 
 ## Instructions
 
@@ -55,6 +55,10 @@ Type IDs: void=0, bool=1, i8=2, i16=3, i32=4, i64=5, u8=6, u16=7, u32=8, u64=9. 
 | 10 | return.void | none | Return without value |
 | 11 | load.field | field u16 | Push current component field |
 | 12 | store.field | field u16 | Pop into current component field |
+| 13 | describe.component | component index u16 | Push an opaque component description |
+| 14 | entry.point | none | Mark the first instruction of a Debug entry point |
+| 15 | debug.callable | none | Mark the first instruction of a public nonblocking Debug function |
+| 16 | release.entry.point | none | Mark the first instruction of a Release entry point |
 
 Binary operator IDs: add=0, subtract=1, multiply=2, divide=3, remainder=4, equal=5, not equal=6, less=7, less or equal=8, greater=9, greater or equal=10. Comparisons produce bool. Arithmetic and narrowing conversions fault on overflow; division and remainder fault on zero divisors. Branch offsets are absolute relative to the beginning of the function's instruction bytes and must identify instruction boundaries.
 

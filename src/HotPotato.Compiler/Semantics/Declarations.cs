@@ -9,6 +9,7 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 	private readonly List<(SourceScope Scope, AstNode Import)> imports = [];
 	private readonly List<ProjectSource> sources = [];
 	private readonly List<AstNode> standaloneImports = [];
+	private readonly HashSet<string> sdkTypes = new(StringComparer.Ordinal);
 
 	public Dictionary<string, FunctionSymbol> Functions { get; } = new(StringComparer.Ordinal);
 
@@ -16,7 +17,9 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 
 	public void Collect(AstNode root, ProjectSource? project, bool trustedSdk = false)
 	{
-		var scope = project is null ? null : new SourceScope(project, [.. root.Children.Where(n => n.Kind == AstKind.Import).Select(n => n.Value!)]);
+		var scope = project is null
+			? null
+			: new SourceScope(project, [.. root.Children.Where(n => n.Kind == AstKind.Import).Select(n => n.Value!)]);
 		if (project is not null)
 			sources.Add(project);
 
@@ -26,21 +29,31 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 			{
 				case AstKind.Import when scope is null:
 					standaloneImports.Add(node);
+
 					break;
 				case AstKind.Import when scope is not null:
 					imports.Add((scope, node));
+
+					break;
+				case AstKind.Class or AstKind.Struct when trustedSdk:
+					_ = sdkTypes.Add(Qualified(node, scope!));
+
 					break;
 				case AstKind.Class:
 					CollectComponent(node, scope);
+
 					break;
 				case AstKind.Function:
 					CollectFunction(node, scope, trustedSdk: trustedSdk);
+
 					break;
 				case AstKind.Constant:
 					CollectGlobal(node, scope);
+
 					break;
 				default:
 					Unsupported(node, $"Top-level declaration '{node.Kind.DisplayName()}'");
+
 					break;
 			}
 		}
@@ -56,15 +69,21 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 		{
 			var name = import.Value!;
 			if (!sources.Any(source =>
-				(source.Package == "$sdk" || source.Package == scope.Source.Package || scope.Source.Dependencies.Contains(source.Package)) &&
-				(source.Namespace == name || source.Namespace.StartsWith(name + ".", StringComparison.Ordinal))))
+				    (source.Package == "$sdk" ||
+				     source.Package == scope.Source.Package ||
+				     scope.Source.Dependencies.Contains(source.Package)) &&
+				    (source.Namespace == name || source.Namespace.StartsWith(name + ".", StringComparison.Ordinal))))
 				Report(import, "HP2004", $"Unknown or inaccessible namespace '{name}'.");
 		}
 	}
 
-	private void CollectFunction(AstNode node, SourceScope? scope, ComponentSymbol? component = null, bool trustedSdk = false)
+	private void CollectFunction(AstNode node,
+		SourceScope? scope,
+		ComponentSymbol? component = null,
+		bool trustedSdk = false)
 	{
-		var external = node.Children.Any(child => child.Kind == AstKind.Modifier && child.Value == "external");
+		var external = node.Children.Any(child => child is { Kind: AstKind.Modifier, Value: "external", });
+
 		if (external && !trustedSdk)
 		{
 			Report(node, "HP2002", "External functions must be declared in a native binding manifest.");
@@ -72,14 +91,19 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 			return;
 		}
 
-		if (node.Children.Any(n => n.Kind is AstKind.GenericParameters or AstKind.GenericConstraintClause or AstKind.AccessMode))
+		if (node.Children.Any(n =>
+			    n.Kind is AstKind.GenericParameters or AstKind.GenericConstraintClause or AstKind.AccessMode))
 		{
 			Unsupported(node, "Generic functions and ownership-qualified returns");
 
 			return;
 		}
 
-		if (!TryType(node.Children.FirstOrDefault(n => n.Kind == AstKind.Type), node, out var returnType))
+		if (!TryType(node.Children.FirstOrDefault(n => n.Kind == AstKind.Type),
+			    node,
+			    out var returnType,
+			    scope,
+			    allowDescription: true))
 			return;
 
 		var parameters = new List<ParameterSymbol>();
@@ -87,14 +111,14 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 
 		foreach (var parameter in parameterList?.Children ?? [])
 		{
-			if (parameter.Kind != AstKind.Parameter || parameter.Children.Count != 1)
+			if (parameter is not { Kind: AstKind.Parameter, Children.Count: 1, })
 			{
 				Unsupported(parameter, "Named, optional or ownership-qualified parameters");
 
 				return;
 			}
 
-			if (!TryType(parameter.Children[0], parameter, out var type))
+			if (!TryType(parameter.Children[0], parameter, out var type, scope, allowDescription: true))
 				return;
 
 			if (type == PrimitiveType.Void)
@@ -115,6 +139,7 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 		}
 
 		var name = component is null ? Key(node, scope) : $"{component.Name}.{node.Value}";
+
 		if (component is null && scope is not null && !CheckDuplicate(node, scope))
 			return;
 
@@ -133,16 +158,51 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 		}
 
 		foreach (var attribute in node.Children.Where(n => n.Kind == AstKind.Attributes).SelectMany(n => n.Children))
-			if (attribute.Value is not ("Pure" or "NoAlloc" or "NonBlocking" or "ReadOnly"))
+			if (attribute.Value is not ("Pure" or "NoAlloc" or "NonBlocking" or "ReadOnly" or "EntryPoint"))
 			{
 				Unsupported(attribute, $"Attribute '{attribute.Value}'");
 
 				return;
 			}
 
-		var symbol = new FunctionSymbol(name, returnType, parameters, node, external ? node : node.Children.Single(n => n.Kind == AstKind.Block), scope, component)
+		var entryPoint = node.Children.Where(child => child.Kind == AstKind.Attributes)
+			.SelectMany(child => child.Children)
+			.Any(attribute => attribute.Value == "EntryPoint");
+
+		if (entryPoint &&
+		    (component is not null ||
+		     external ||
+		     parameters.Count != 0 ||
+		     returnType != PrimitiveType.ComponentDescription ||
+		     !node.Children.Where(child => child.Kind == AstKind.Attributes)
+			     .SelectMany(child => child.Children)
+			     .Any(attribute => attribute.Value == "NonBlocking")))
+		{
+			Report(node,
+				"HP2002",
+				"An entry point must be a nonblocking global function " +
+				"returning ComponentDescription without parameters.");
+
+			return;
+		}
+
+		if (entryPoint && Functions.Values.Any(function => function.EntryPoint))
+		{
+			Report(node, "HP2003", "An application can declare only one entry point.");
+
+			return;
+		}
+
+		var symbol = new FunctionSymbol(name,
+			returnType,
+			parameters,
+			node,
+			external ? node : node.Children.Single(n => n.Kind == AstKind.Block),
+			scope,
+			component)
 		{
 			ExternalEffects = external ? ExternalEffects(node) : null,
+			EntryPoint = entryPoint,
 		};
 		Functions.Add(name, symbol);
 		component?.Methods.Add(node.Value!, symbol);
@@ -151,6 +211,7 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 	private void CollectGlobal(AstNode node, SourceScope? scope)
 	{
 		var typeNode = node.Children.FirstOrDefault(n => n.Kind == AstKind.Type);
+
 		if (!TryType(typeNode, node, out var type))
 			return;
 
@@ -169,8 +230,10 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 		}
 
 		var name = Key(node, scope);
+
 		if (scope is not null && !CheckDuplicate(node, scope))
 			return;
+
 		if (Functions.ContainsKey(name) || Globals.ContainsKey(name))
 		{
 			Report(node, "HP2003", $"Duplicate declaration '{node.Value}'.");
@@ -184,7 +247,8 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 	private static byte ExternalEffects(AstNode node)
 	{
 		var effects = 0;
-		foreach (var attribute in node.Children.Where(child => child.Kind == AstKind.Attributes).SelectMany(child => child.Children))
+		foreach (var attribute in node.Children.Where(child => child.Kind == AstKind.Attributes)
+			         .SelectMany(child => child.Children))
 			effects |= attribute.Value switch
 			{
 				"Pure" => 1,
@@ -198,64 +262,104 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 	}
 
 	public FunctionSymbol[] FindFunctions(string name, SourceScope? scope) =>
-		Find(Functions.Values.Where(symbol => symbol.Component is null), name, scope, symbol => (symbol.Declaration, symbol.Scope));
+		Find(Functions.Values.Where(symbol => symbol.Component is null),
+			name,
+			scope,
+			symbol => (symbol.Declaration, symbol.Scope));
 
 	public GlobalSymbol[] FindGlobals(string name, SourceScope? scope) =>
 		Find(Globals.Values, name, scope, symbol => (symbol.Declaration, symbol.Scope));
 
-	private T[] Find<T>(IEnumerable<T> symbols, string name, SourceScope? scope, Func<T, (AstNode Declaration, SourceScope? Scope)> describe)
+	private T[] Find<T>(IEnumerable<T> symbols,
+		string name,
+		SourceScope? scope,
+		Func<T, (AstNode Declaration, SourceScope? Scope)> describe)
 	{
 		if (scope is null)
 		{
-			var localSymbols = symbols.Where(symbol => describe(symbol).Scope is null && describe(symbol).Declaration.Value == name).ToArray();
+			var localSymbols = symbols
+				.Where(symbol => describe(symbol).Scope is null && describe(symbol).Declaration.Value == name)
+				.ToArray();
+
 			if (localSymbols.Length > 0)
 				return localSymbols;
 
-			return [.. symbols.Where(symbol =>
-			{
-				var (declaration, owner) = describe(symbol);
-				return owner?.Source.Package == "$sdk" && (Qualified(declaration, owner) == name ||
-					declaration.Value == name && standaloneImports.Any(import => import.Value == owner.Source.Namespace));
-			})];
+			return
+			[
+				.. symbols.Where(symbol =>
+				{
+					var (declaration, owner) = describe(symbol);
+
+					return owner?.Source.Package == "$sdk" &&
+					       (Qualified(declaration, owner) == name ||
+					        declaration.Value == name &&
+					        standaloneImports.Any(import => import.Value == owner.Source.Namespace));
+				})
+			];
 		}
 
 		var available = symbols.Where(symbol =>
-		{
-			var (declaration, owner) = describe(symbol);
-			if (owner is null)
-				return false;
-			var sameFile = owner.Source.Source.Path == scope.Source.Source.Path;
-			var samePackage = owner.Source.Package == scope.Source.Package;
-			return sameFile || Visibility(declaration) switch
-			{
-				"public" => owner.Source.Package == "$sdk" || samePackage || scope.Source.Dependencies.Contains(owner.Source.Package),
-				"internal" => samePackage,
-				_ => false,
-			};
-		}).ToArray();
-
-		if (name.Contains('.'))
-			return [.. available.Where(symbol =>
 			{
 				var (declaration, owner) = describe(symbol);
-				return Qualified(declaration, owner!) == name;
-			})];
 
-		var local = available.Where(symbol => describe(symbol).Declaration.Value == name && describe(symbol).Scope!.Source.Source.Path == scope.Source.Source.Path).ToArray();
+				if (owner is null)
+					return false;
+				var sameFile = owner.Source.Source.Path == scope.Source.Source.Path;
+				var samePackage = owner.Source.Package == scope.Source.Package;
+
+				return sameFile ||
+				       Visibility(declaration) switch
+				       {
+					       "public" => owner.Source.Package == "$sdk" ||
+					                   samePackage ||
+					                   scope.Source.Dependencies.Contains(owner.Source.Package),
+					       "internal" => samePackage,
+					       _ => false,
+				       };
+			})
+			.ToArray();
+
+		if (name.Contains('.'))
+			return
+			[
+				.. available.Where(symbol =>
+				{
+					var (declaration, owner) = describe(symbol);
+
+					return Qualified(declaration, owner!) == name;
+				})
+			];
+
+		var local = available.Where(symbol =>
+				describe(symbol).Declaration.Value == name &&
+				describe(symbol).Scope!.Source.Source.Path == scope.Source.Source.Path)
+			.ToArray();
+
 		if (local.Length > 0)
 			return local;
 
-		var sameNamespace = available.Where(symbol => describe(symbol).Declaration.Value == name && describe(symbol).Scope!.Source.Namespace == scope.Source.Namespace).ToArray();
+		var sameNamespace = available.Where(symbol =>
+				describe(symbol).Declaration.Value == name &&
+				describe(symbol).Scope!.Source.Namespace == scope.Source.Namespace)
+			.ToArray();
+
 		if (sameNamespace.Length > 0)
 			return sameNamespace;
 
-		return [.. available.Where(symbol => describe(symbol).Declaration.Value == name && scope.Imports.Contains(describe(symbol).Scope!.Source.Namespace, StringComparer.Ordinal))];
+		return
+		[
+			.. available.Where(symbol =>
+				describe(symbol).Declaration.Value == name &&
+				scope.Imports.Contains(describe(symbol).Scope!.Source.Namespace, StringComparer.Ordinal))
+		];
 	}
 
 	private bool CheckDuplicate(AstNode node, SourceScope scope)
 	{
-		var declarations = Functions.Values.Where(symbol => symbol.Component is null).Select(symbol => (symbol.Declaration, symbol.Scope))
+		var declarations = Functions.Values.Where(symbol => symbol.Component is null)
+			.Select(symbol => (symbol.Declaration, symbol.Scope))
 			.Concat(Globals.Values.Select(symbol => (symbol.Declaration, symbol.Scope)));
+
 		foreach (var (other, owner) in declarations)
 		{
 			if (owner is null || Qualified(other, owner) != Qualified(node, scope))
@@ -264,10 +368,15 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 			var samePackage = owner.Source.Package == scope.Source.Package;
 			var bothVisible = Visibility(other) != "private" && Visibility(node) != "private";
 			var bothPublic = Visibility(other) == "public" && Visibility(node) == "public";
+
 			if (!sameFile && !(samePackage && bothVisible) && !bothPublic)
 				continue;
 
-			Report(node, "HP2003", $"Duplicate declaration '{Qualified(node, scope)}' (also in {other.Span.Path}:{other.Span.Line}:{other.Span.Column}).");
+			Report(node,
+				"HP2003",
+				$"Duplicate declaration '{Qualified(node, scope)}' " +
+				$"(also in {other.Span.Path}:{other.Span.Line}:{other.Span.Column}).");
+
 			return false;
 		}
 
@@ -279,15 +388,47 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 
 	private static string Qualified(AstNode node, SourceScope scope) => $"{scope.Source.Namespace}.{node.Value}";
 
-	private static string Key(AstNode node, SourceScope? scope) => scope is null ? node.Value! : Visibility(node) switch
-	{
-		"public" => Qualified(node, scope),
-		"internal" => $"$internal:{scope.Source.Package}:{Qualified(node, scope)}",
-		_ => $"$private:{scope.Source.Package}:{scope.Source.RelativePath}:{Qualified(node, scope)}",
-	};
+	private static string Key(AstNode node, SourceScope? scope) => scope is null
+		? node.Value!
+		: Visibility(node) switch
+		{
+			"public" => Qualified(node, scope),
+			"internal" => $"$internal:{scope.Source.Package}:{Qualified(node, scope)}",
+			_ => $"$private:{scope.Source.Package}:{scope.Source.RelativePath}:{Qualified(node, scope)}",
+		};
 
-	private bool TryType(AstNode? node, AstNode fallback, out PrimitiveType type)
+	public bool IsSdkType(string? name, string qualified, SourceScope? scope)
 	{
+		if (!sdkTypes.Contains(qualified))
+			return false;
+		if (name == qualified)
+			return true;
+		var separator = qualified.LastIndexOf('.');
+
+		return name == qualified[(separator + 1)..] &&
+		       (scope is null
+			       ? standaloneImports.Any(import => import.Value == qualified[..separator])
+			       : scope.Imports.Contains(qualified[..separator], StringComparer.Ordinal));
+	}
+
+	public ComponentSymbol[] FindComponents(string name, SourceScope? scope) =>
+		Find(Components.Values, name, scope, symbol => (symbol.Declaration, symbol.Scope));
+
+	private bool TryType(AstNode? node,
+		AstNode fallback,
+		out PrimitiveType type,
+		SourceScope? scope = null,
+		bool allowDescription = false)
+	{
+		if (allowDescription &&
+		    node is { Kind: AstKind.Type, Children.Count: 0, } &&
+		    IsSdkType(node.Value, "Core.Components.ComponentDescription", scope))
+		{
+			type = PrimitiveType.ComponentDescription;
+
+			return true;
+		}
+
 		if (node is { Kind: AstKind.Type, Children.Count: 0, } && PrimitiveTypes.TryParse(node.Value, out type))
 			return true;
 		type = default;

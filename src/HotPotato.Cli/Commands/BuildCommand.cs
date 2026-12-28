@@ -9,9 +9,18 @@ internal static class BuildCommand
 {
 	public static Command Create()
 	{
-		var project = new Argument<string>("project") { Description = "Project directory or manifest", Arity = ArgumentArity.ZeroOrOne, DefaultValueFactory = _ => ".", };
+		var project = new Argument<string>("project")
+		{
+			Description = "Project directory or manifest",
+			Arity = ArgumentArity.ZeroOrOne,
+			DefaultValueFactory = _ => ".",
+		};
 		project.CompletionSources.Add(CompletionSources.ProjectPaths);
-		var configuration = new Option<string>("--configuration") { Description = "Build configuration (Debug or Release)", DefaultValueFactory = _ => "Debug", };
+		var configuration = new Option<string>("--configuration")
+		{
+			Description = "Build configuration (Debug or Release)",
+			DefaultValueFactory = _ => "Debug",
+		};
 		configuration.AcceptOnlyFromAmong("Debug", "Release");
 		var command = new Command("build", "Build an application or library project");
 		command.Arguments.Add(project);
@@ -26,44 +35,55 @@ internal static class BuildCommand
 		try
 		{
 			var graph = new ProjectResolver().Restore(path);
-			return InspectionCommand.RunProject(graph, program =>
-			{
-				if (!graph.Root.IsApplication)
+
+			return InspectionCommand.RunProject(graph,
+				program =>
 				{
-					CliFeedback.Success($"Built library {graph.Root.Name}.");
-					return;
-				}
+					if (!graph.Root.IsApplication)
+					{
+						CliFeedback.Success($"Built library {graph.Root.Name}.");
 
-				var directory = Path.Combine(graph.Root.Directory, "build", configuration.ToLowerInvariant());
-				Directory.CreateDirectory(directory);
-				var destination = Path.Combine(directory, graph.Root.Name + ".hpbc");
-				var image = BytecodeEmitter.Emit(program);
-				File.WriteAllBytes(destination, image.Bytes);
+						return;
+					}
 
-				using var stream = File.Create(Path.ChangeExtension(destination, ".map.json"));
-				using var writer = new Utf8JsonWriter(stream, new() { Indented = true, });
-				writer.WriteStartArray();
-				foreach (var location in image.SourceMap)
-				{
-					writer.WriteStartObject();
-					writer.WriteNumber("function", location.FunctionIndex);
-					writer.WriteNumber("offset", location.Offset);
-					if (location.Span.Path is { } source)
-						writer.WriteString("file", Path.GetRelativePath(graph.Root.Directory, source).Replace('\\', '/'));
-					writer.WriteNumber("line", location.Span.Line);
-					writer.WriteNumber("column", location.Span.Column);
-					writer.WriteNumber("length", location.Span.Length);
-					writer.WriteEndObject();
-				}
+					var directory = Path.Combine(graph.Root.Directory, "build", configuration.ToLowerInvariant());
+					Directory.CreateDirectory(directory);
+					var destination = Path.Combine(directory, graph.Root.Name + ".hpbc");
+					var image = BytecodeEmitter.Emit(program, debug: configuration == "Debug");
+					File.WriteAllBytes(destination, image.Bytes);
 
-				writer.WriteEndArray();
-				writer.Flush();
-				CliFeedback.Success($"{destination} ({image.Bytes.Length} bytes)");
-			});
+					using var stream = File.Create(Path.ChangeExtension(destination, ".map.json"));
+					using var writer = new Utf8JsonWriter(stream,
+						new()
+						{
+							Indented = true,
+						});
+					writer.WriteStartArray();
+
+					foreach (var location in image.SourceMap)
+					{
+						writer.WriteStartObject();
+						writer.WriteNumber("function", location.FunctionIndex);
+						writer.WriteNumber("offset", location.Offset);
+						if (location.Span.Path is { } source)
+							writer.WriteString("file",
+								Path.GetRelativePath(graph.Root.Directory, source).Replace('\\', '/'));
+						writer.WriteNumber("line", location.Span.Line);
+						writer.WriteNumber("column", location.Span.Column);
+						writer.WriteNumber("length", location.Span.Length);
+						writer.WriteEndObject();
+					}
+
+					writer.WriteEndArray();
+					writer.Flush();
+					CliFeedback.Success($"{destination} ({image.Bytes.Length} bytes)");
+				});
 		}
-		catch (Exception exception) when (exception is ProjectException or IOException or UnauthorizedAccessException or OverflowException or ArgumentException)
+		catch (Exception exception) when (exception is ProjectException or IOException or UnauthorizedAccessException
+			                                  or OverflowException or ArgumentException)
 		{
 			CliFeedback.Error(exception.Message);
+
 			return 1;
 		}
 	}

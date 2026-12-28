@@ -329,3 +329,145 @@ fn generated_sdk_native_call() {
 		b"31"
 	);
 }
+
+#[test]
+fn application_entry_point_activates_and_retains_root_state() {
+	use hotpotato_vm::deployment::{Deployment, INVOKE, UPLOAD};
+	let runtime = Path::new(env!("CARGO_MANIFEST_DIR"));
+	let repository = runtime.parent().unwrap();
+	let directory = FixtureDirectory::new();
+	let source = directory.0.join("Root.hp");
+	let image = directory.0.join("Root.hpbc");
+	let original = r#"
+import Core.Components;
+
+[Stateful]
+class Root {
+	i32 count = 10;
+
+	[NonBlocking]
+	public i32 Tick() {
+		count++;
+		return count;
+	}
+
+	[NonBlocking]
+	i32 Internal() {
+		return count;
+	}
+}
+
+[EntryPoint, NonBlocking]
+public ComponentDescription Start() {
+	return Create(true);
+}
+
+[Pure, NonBlocking]
+ComponentDescription Create(bool choose) {
+	if (choose) {
+		return new Component<Root>();
+	}
+	return new Component<Root>();
+}
+"#;
+	let mut deployment = Deployment::default();
+	let upload = |deployment: &mut Deployment, text: &str| {
+		fs::write(&source, text).unwrap();
+		compile(repository, &source, &image);
+		deployment.handle(UPLOAD, fs::read(&image).unwrap())
+	};
+	upload(&mut deployment, original).unwrap();
+	assert_eq!(
+		deployment.handle(INVOKE, b"Root.Tick".to_vec()).unwrap(),
+		b"11"
+	);
+	assert!(
+		deployment
+			.handle(INVOKE, b"Root.Internal".to_vec())
+			.is_err()
+	);
+	assert!(deployment.handle(INVOKE, b"Start".to_vec()).is_err());
+
+	let reordered = original.replace("[Stateful]", "i32 Unrelated() { return 42; }\n[Stateful]");
+	upload(&mut deployment, &reordered).unwrap();
+	assert_eq!(
+		deployment.handle(INVOKE, b"Root.Tick".to_vec()).unwrap(),
+		b"12"
+	);
+
+	let changed = original.replace("count++;", "count = count + 2;");
+	upload(&mut deployment, &changed).unwrap();
+	assert_eq!(
+		deployment.handle(INVOKE, b"Root.Tick".to_vec()).unwrap(),
+		b"12"
+	);
+
+	let fault = changed.replace("return Create(true);", "return Create(Divide(0) == 1);")
+		+ "\ni32 Divide(i32 value) { return 1 / value; }";
+	assert!(upload(&mut deployment, &fault).is_err());
+	assert_eq!(
+		deployment.handle(INVOKE, b"Root.Tick".to_vec()).unwrap(),
+		b"14"
+	);
+
+	let crashing = original.replace("return count;", "return count / Divide(count);")
+		+ "\ni32 Divide(i32 value) { return value - value; }";
+	upload(&mut deployment, &crashing).unwrap();
+	assert!(deployment.handle(INVOKE, b"Root.Tick".to_vec()).is_err());
+	assert!(
+		deployment
+			.take_application_fault()
+			.unwrap()
+			.contains("division by zero")
+	);
+	assert!(deployment.take_application_fault().is_none());
+	assert!(deployment.handle(INVOKE, b"Root.Tick".to_vec()).is_err());
+
+	let project = directory.0.join("release-project");
+	fs::create_dir_all(project.join("src")).unwrap();
+	fs::write(
+		project.join("hotpotato.toml"),
+		r#"
+[project]
+name = "rootapp"
+version = "0.1.0"
+sdk = ">=0.1.0-alpha.14 <0.2.0"
+type = "application"
+namespace = "RootApp"
+"#,
+	)
+	.unwrap();
+	fs::write(
+		project.join("src/main.hp"),
+		original.replace("class Root", "public class Root"),
+	)
+	.unwrap();
+	let build = Command::new("dotnet")
+		.args(["run", "--project"])
+		.arg(repository.join("src/HotPotato.Cli"))
+		.args(["-c", "Release", "--", "build"])
+		.arg(&project)
+		.args(["--configuration", "Release"])
+		.output()
+		.unwrap();
+	assert!(
+		build.status.success(),
+		"{}",
+		String::from_utf8_lossy(&build.stderr)
+	);
+	let release = fs::read(project.join("build/release/rootapp.hpbc")).unwrap();
+	let program = hotpotato_vm::Program::load(&release).unwrap();
+	assert!(program.is_release_application());
+	assert!(
+		!program
+			.functions()
+			.iter()
+			.any(|function| function.is_debug_callable())
+	);
+	deployment.handle(UPLOAD, release).unwrap();
+	assert!(
+		deployment
+			.handle(INVOKE, b"RootApp.Root.Tick".to_vec())
+			.is_err()
+	);
+}

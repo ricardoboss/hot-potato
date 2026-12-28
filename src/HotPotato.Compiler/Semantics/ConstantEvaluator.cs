@@ -5,11 +5,14 @@ using HotPotato.Syntax;
 namespace HotPotato.Compiler.Semantics;
 
 /// <summary>Evaluate pure compile-time initializers in typed IR on the development host.</summary>
-internal sealed class ConstantEvaluator(IReadOnlyList<IrFunction> functions, IReadOnlyDictionary<string, IrFunction> initializers)
+internal sealed class ConstantEvaluator(
+	IReadOnlyList<IrFunction> functions,
+	IReadOnlyDictionary<string, IrFunction> initializers)
 {
 	private const int InstructionBudget = 100_000;
 	private const int CallDepthLimit = 128;
-	private readonly Dictionary<string, IrFunction> callable = functions.ToDictionary(f => f.Name, StringComparer.Ordinal);
+	private readonly Dictionary<string, IrFunction> callable =
+		functions.ToDictionary(f => f.Name, StringComparer.Ordinal);
 	private readonly Dictionary<string, IrGlobal> values = new(StringComparer.Ordinal);
 	private readonly HashSet<string> evaluating = new(StringComparer.Ordinal);
 	private int remaining;
@@ -19,6 +22,7 @@ internal sealed class ConstantEvaluator(IReadOnlyList<IrFunction> functions, IRe
 		foreach (var (name, initializer) in initializers)
 		{
 			remaining = InstructionBudget;
+
 			try
 			{
 				_ = GetGlobal(name, initializer.Span, 0);
@@ -44,7 +48,9 @@ internal sealed class ConstantEvaluator(IReadOnlyList<IrFunction> functions, IRe
 		{
 			var initializer = initializers[name];
 			var bits = Execute(initializer, [], depth + 1);
-			var global = new IrGlobal(name, initializer.ReturnType, bits ?? throw new InvalidOperationException("Constant has no result."));
+			var global = new IrGlobal(name,
+				initializer.ReturnType,
+				bits ?? throw new InvalidOperationException("Constant has no result."));
 			values.Add(name, global);
 
 			return global;
@@ -82,9 +88,11 @@ internal sealed class ConstantEvaluator(IReadOnlyList<IrFunction> functions, IRe
 			{
 				case IrTerminator.Jump jump:
 					blockId = jump.Target;
+
 					break;
 				case IrTerminator.Branch branch:
 					blockId = frame[branch.Condition.Index] != 0 ? branch.TrueTarget : branch.FalseTarget;
+
 					break;
 				case IrTerminator.Return ret:
 					return ret.Value is { } slot ? frame[slot.Index] : null;
@@ -102,29 +110,45 @@ internal sealed class ConstantEvaluator(IReadOnlyList<IrFunction> functions, IRe
 			{
 				case IrInstruction.Constant constant:
 					frame[constant.Target.Index] = constant.Bits;
+
 					break;
 				case IrInstruction.LoadGlobal global:
 					frame[global.Target.Index] = GetGlobal(global.Name, global.Span, depth).Bits;
+
 					break;
 				case IrInstruction.Copy copy:
 					frame[copy.Target.Index] = frame[copy.Source.Index];
+
 					break;
 				case IrInstruction.Convert conversion:
-					frame[conversion.Target.Index] = IntegerValue.Encode(conversion.Target.Type, IntegerValue.Decode(conversion.Source.Type, frame[conversion.Source.Index]));
+					frame[conversion.Target.Index] = IntegerValue.Encode(conversion.Target.Type,
+						IntegerValue.Decode(conversion.Source.Type, frame[conversion.Source.Index]));
+
 					break;
 				case IrInstruction.Binary binary:
 					var left = IntegerValue.Decode(binary.Left.Type, frame[binary.Left.Index]);
 					var right = IntegerValue.Decode(binary.Right.Type, frame[binary.Right.Index]);
-					frame[binary.Target.Index] = IntegerValue.Encode(binary.Target.Type, IntegerValue.Calculate(binary.Operator, left, right));
+					frame[binary.Target.Index] = IntegerValue.Encode(binary.Target.Type,
+						IntegerValue.Calculate(binary.Operator, left, right));
+
 					break;
+				case IrInstruction.DescribeComponent description:
+					throw new ConstantEvaluationException(
+						"Component descriptions cannot be evaluated as scalar constants.",
+						description.Span);
 				case IrInstruction.Call call:
 					var callee = callable[call.Function];
-				if (callee.ExternalEffects is not null)
-					throw new ConstantEvaluationException("External functions cannot be evaluated at compile time.", call.Span);
 
-				var result = Execute(callee, [.. call.Arguments.Select(argument => frame[argument.Index])], depth + 1);
+					if (callee.ExternalEffects is not null)
+						throw new ConstantEvaluationException("External functions cannot be evaluated at compile time.",
+							call.Span);
+
+					var result = Execute(callee,
+						[.. call.Arguments.Select(argument => frame[argument.Index])],
+						depth + 1);
 					if (call.Target is { } target)
 						frame[target.Index] = result ?? throw new InvalidOperationException("Call has no result.");
+
 					break;
 				default:
 					throw new InvalidOperationException("Unknown IR instruction.");
@@ -132,7 +156,8 @@ internal sealed class ConstantEvaluator(IReadOnlyList<IrFunction> functions, IRe
 		}
 		catch (ArithmeticException exception)
 		{
-			throw new ConstantEvaluationException($"Compile-time evaluation failed: {exception.Message}", instruction.Span);
+			throw new ConstantEvaluationException($"Compile-time evaluation failed: {exception.Message}",
+				instruction.Span);
 		}
 	}
 

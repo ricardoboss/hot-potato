@@ -156,7 +156,11 @@ impl Machine<'_, '_, '_> {
 			.ok_or("local storage limit exceeded")?;
 
 		for (i, &value) in self.stack[stack_base..].iter().enumerate() {
-			if !function.slot_type(i).is_some_and(|ty| ty.valid_bits(value)) {
+			if !function.slot_type(i).is_some_and(|ty| {
+				ty.valid_bits(value)
+					&& (ty != ScalarType::ComponentDescription
+						|| self.program.component_description_index(value).is_some())
+			}) {
 				return Err("argument value is outside its type");
 			}
 		}
@@ -231,6 +235,10 @@ impl Machine<'_, '_, '_> {
 
 		match instruction {
 			Instruction::PushConstant(_, bits) => self.push(bits)?,
+			Instruction::DescribeComponent(index) => self.push(index as u64 + 1)?,
+			Instruction::EntryPoint
+			| Instruction::DebugCallable
+			| Instruction::ReleaseEntryPoint => {},
 			Instruction::LoadLocal(index) => self.push(self.locals[frame.local_base + index])?,
 
 			Instruction::StoreLocal(index) => {

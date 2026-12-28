@@ -13,6 +13,7 @@ pub enum ScalarType {
 	U16,
 	U32,
 	U64,
+	ComponentDescription,
 }
 
 impl TryFrom<u8> for ScalarType {
@@ -30,6 +31,7 @@ impl TryFrom<u8> for ScalarType {
 			7 => Ok(Self::U16),
 			8 => Ok(Self::U32),
 			9 => Ok(Self::U64),
+			10 => Ok(Self::ComponentDescription),
 			_ => Err("invalid scalar type"),
 		}
 	}
@@ -41,7 +43,7 @@ impl ScalarType {
 	}
 
 	pub fn is_integer(self) -> bool {
-		!matches!(self, Self::Void | Self::Bool)
+		!matches!(self, Self::Void | Self::Bool | Self::ComponentDescription)
 	}
 
 	pub fn valid_bits(self, bits: u64) -> bool {
@@ -55,6 +57,7 @@ impl ScalarType {
 			Self::U8 => u8::try_from(bits).is_ok(),
 			Self::U16 => u16::try_from(bits).is_ok(),
 			Self::U32 => u32::try_from(bits).is_ok(),
+			Self::ComponentDescription => (1..=u64::from(u16::MAX)).contains(&bits),
 		}
 	}
 

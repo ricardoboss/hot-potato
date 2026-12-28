@@ -94,14 +94,18 @@ impl<T> ApplicationRuntime<T> {
 
 		match result {
 			Some(Err(error)) => {
-				self.clear_work();
-				self.state = ApplicationState::Faulted(error);
+				self.fault(error);
 
 				Err(error)
 			},
 			Some(Ok(output)) => Ok(Some(output)),
 			None => Ok(None),
 		}
+	}
+
+	pub(super) fn fault(&mut self, error: ExecutionError) {
+		self.clear_work();
+		self.state = ApplicationState::Faulted(error);
 	}
 
 	fn clear_work(&mut self) {
