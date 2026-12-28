@@ -5,6 +5,7 @@ edition = "2024"
 
 [features]
 native-worker = []
+device-test = ["native-worker"]
 
 [dependencies]
 sha2 = { version = "0.11.3", default-features = false }

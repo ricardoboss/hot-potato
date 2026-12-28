@@ -82,4 +82,13 @@ pub(crate) const BINDINGS: &[NativeBinding] = &[
 		effects: 12,
 		invoke: NativeInvoke::Direct(request_rebuild),
 	},
+	#[cfg(feature = "device-test")]
+	NativeBinding {
+		name: "Test.Device.Transform",
+		parameters: &[ScalarType::ListHandle],
+		return_layout: &[ScalarType::ListHandle],
+		contextual: false,
+		effects: 0,
+		invoke: NativeInvoke::Job(device_test_transform),
+	},
 ];

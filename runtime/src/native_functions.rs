@@ -135,3 +135,14 @@ pub(crate) fn request_rebuild(
 		.ok_or("rebuild requires an active component")?
 		.request_rebuild()
 }
+#[cfg(feature = "device-test")]
+pub(crate) fn device_test_transform(
+	context: &mut crate::application::NativeJobContext<'_>,
+) -> Result<(), &'static str> {
+	let mut buffer = context.take_list(0)?.ok_or("missing device test request")?;
+	std::thread::sleep(std::time::Duration::from_millis(150));
+	let bytes =
+		crate::memory::PackedList::detached_u8_mut(&mut buffer).map_err(|error| error.message())?;
+	bytes[0] = bytes[0].checked_add(1).ok_or("device test byte overflow")?;
+	context.set_result_list(0, buffer)
+}

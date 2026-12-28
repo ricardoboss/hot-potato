@@ -100,7 +100,17 @@ dotnet run --file tools/GenerateBindings.cs
 dotnet run --file tools/GenerateBindings.cs -- --check
 ```
 
-The current portable SDK exposes scalar native bindings. Target-specific manifests and native resource types are planned.
+The current portable SDK exposes scalar native helpers and runtime-owned timers. Blocking native jobs support one typed request and ranked completions; owned bindings run only on the native worker. Target-specific driver bindings and native resource types are planned.
+
+## Device worker regression
+
+Run the isolated ESP32 test fixture against an attached development board with the Windows bundle installed:
+
+```powershell
+.\tools\Test-DeviceJobs.ps1 -Port COM3 -Esptool C:\path\to\esptool.exe -RestoreProject examples/projects/event-monitor
+```
+
+This test temporarily flashes a firmware with a test-only blocking binding, verifies that timers progress while the worker runs and that owned completion payloads reach their handlers, then restores the installed production firmware and specified application. The test-only binding is excluded from normal builds.
 
 ## Deployment benchmarks
 

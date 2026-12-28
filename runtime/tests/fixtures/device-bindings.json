@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "bindings": [
+    {
+      "namespace": "Test.Device",
+      "name": "Transform",
+      "return": "List<u8>",
+      "returnLayout": [
+        "ListHandle"
+      ],
+      "parameters": [
+        {
+          "name": "request",
+          "type": "List<u8>",
+          "access": "move",
+          "layout": [
+            "ListHandle"
+          ]
+        }
+      ],
+      "effects": [],
+      "implementation": "device_test_transform"
+    }
+  ]
+}

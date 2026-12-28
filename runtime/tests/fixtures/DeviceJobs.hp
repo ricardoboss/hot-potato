@@ -1,0 +1,77 @@
+import Core.Components;
+import Core.Events;
+import Core.Jobs;
+import Core.Timers;
+import Test.Device;
+
+class Application : StatefulComponent<State> {}
+
+class State : ComponentState<Application, TimerError> {
+    u32 ticks = 0;
+    u32 completed = 0;
+    u32 rejected = 0;
+    u32 latest = 0;
+    u32 length = 0;
+    bool started = false;
+
+    public override Result<void, TimerError> Initialize() {
+        var timer = try Timer.Create();
+        try timer.Tick.Subscribe(Tick);
+        try timer.StartPeriodic(20);
+
+        return Ok();
+    }
+
+    [NonBlocking]
+    void Tick(TimerTick tick) {
+        ticks++;
+        if (started) { return; }
+
+        started = true;
+        var request = new List<u8>();
+        request.Add(40);
+        u32 status = match Job.Schedule(
+            Transform,
+            move request,
+            completion: Event<List<u8>>.Connect(Complete)
+                .Connect(Mark, rank: 10)
+                .Connect(Observe, rank: 11)
+        ) {
+            Ok => 0,
+            Error(rejection) => Recover(move rejection),
+        };
+        if (status != 0) {
+            rejected++;
+            started = false;
+        }
+    }
+
+    [NonBlocking]
+    u32 Recover(move Rejected<List<u8>, JobError> rejection) {
+        var request = move rejection.Payload;
+        return request[0];
+    }
+
+    [NonBlocking]
+    void Mark(borrow mutable List<u8> result) { result.Add(7); }
+
+    [NonBlocking]
+    void Observe(borrow List<u8> result) { length = result.Length; }
+
+    [NonBlocking]
+    void Complete(move List<u8> result) {
+        latest = result[0];
+        completed++;
+        _ = move result;
+        started = false;
+    }
+
+    [NonBlocking] public u32 Ticks() { return ticks; }
+    [NonBlocking] public u32 Completed() { return completed; }
+    [NonBlocking] public u32 Rejected() { return rejected; }
+    [NonBlocking] public u32 Latest() { return latest; }
+    [NonBlocking] public u32 Length() { return length; }
+}
+
+[EntryPoint, NonBlocking]
+public ComponentDescription Start() { return new Application(); }
