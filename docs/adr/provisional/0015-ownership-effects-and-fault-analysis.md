@@ -8,6 +8,8 @@
 
 Explicit effects are proof obligations. Infer guarantees when possible and conservatively reject unproven requirements. Enforce last-use ownership and borrow lifetimes, deterministic cleanup, callback budgets and application fault isolation.
 
+Implement borrowing and move semantics for event payloads and native job inputs/results during the lifecycle milestone. Extend the same protections to ordinary classes, collections and native resource handles before broadening the device SDK. Order confirmed 2026-12-28.
+
 ## Decisions needed
 
 - Define detailed lifetime inference, disjoint access, reborrowing and returned-reference proof rules.

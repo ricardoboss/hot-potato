@@ -3,6 +3,7 @@
 ## 1. Application lifecycle and event scheduling
 
 - [ ] Child descriptions, immutable configuration, keys, declarative event wiring, and explicit rebuilds.
+- [ ] Enforce borrowing, moves, and deterministic cleanup for event payloads and native job inputs and results.
 - [ ] Native worker jobs, typed completion events, cancellation, and cleanup.
 - [ ] Per-application resource limits and runtime enforcement.
 - [ ] Compiler diagnostics for proven or credible resource-limit violations.
@@ -27,7 +28,7 @@
 
 ## 4. Core language and device SDK
 
-- [ ] Classes, structs, enums, optional values, generic functions and types, ownership and borrow checking.
+- [ ] Classes, structs, enums, optional values, generic functions and types; extend ownership and borrow checking to classes, collections, and native resource handles before expanding the device SDK.
 - [ ] Remaining effect analysis and enforcement.
 - [ ] Floating-point, character, immutable strings, borrowed slices, arrays, and collections.
 - [ ] Offline target capability manifests.
