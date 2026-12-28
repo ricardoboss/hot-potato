@@ -1,10 +1,11 @@
 #![forbid(unsafe_code)]
 
-use esp_idf_sys::CONFIG_FREERTOS_HZ;
+use esp_idf_hal::reset::ResetReason;
+use esp_idf_sys::{CONFIG_ESP_MAIN_TASK_STACK_SIZE, CONFIG_FREERTOS_HZ};
 use hotpotato_vm::deployment::{
-	APPLICATION_CHANGED, APPLICATION_CRASHED, Deployment, ERROR, FrameHeader, FrameReadError,
-	FrameReceiver, MAX_PAYLOAD, PATCH, RUNTIME_FAULT, RUNTIME_STARTED, RequestFrame, SUCCESS,
-	UPLOAD,
+	APPLICATION_CHANGED, APPLICATION_CRASHED, BootDiagnostics, Deployment, ERROR, FrameHeader,
+	FrameReadError, FrameReceiver, MAX_PAYLOAD, PATCH, RUNTIME_FAULT, RUNTIME_STARTED,
+	RequestFrame, ResetCause, SUCCESS, UPLOAD,
 };
 use std::{io::Write, sync::LazyLock, time::Instant};
 
@@ -70,13 +71,38 @@ fn poll_request(
 	Ok(None)
 }
 
+fn reset_cause() -> ResetCause {
+	match ResetReason::get() {
+		ResetReason::Unknown => ResetCause::Unknown,
+		ResetReason::PowerOn => ResetCause::PowerOn,
+		ResetReason::ExternalPin => ResetCause::External,
+		ResetReason::Software => ResetCause::Software,
+		ResetReason::Panic => ResetCause::Panic,
+		ResetReason::InterruptWatchdog => ResetCause::InterruptWatchdog,
+		ResetReason::TaskWatchdog => ResetCause::TaskWatchdog,
+		ResetReason::Watchdog => ResetCause::Watchdog,
+		ResetReason::DeepSleep => ResetCause::DeepSleep,
+		ResetReason::Brownout => ResetCause::Brownout,
+		ResetReason::Sdio => ResetCause::Sdio,
+		ResetReason::USBPeripheral => ResetCause::Usb,
+		ResetReason::JTAG => ResetCause::Jtag,
+		ResetReason::EfuseError => ResetCause::Efuse,
+		ResetReason::PowerGlitch => ResetCause::PowerGlitch,
+		ResetReason::CPULockup => ResetCause::CpuLockup,
+	}
+}
+
 fn main() {
 	esp_idf_sys::link_patches();
 	let mut serial = Uart::open().expect("UART initialization failed");
-	let mut deployment = Deployment::default();
+	let boot = BootDiagnostics {
+		reason: reset_cause(),
+		main_stack_bytes: CONFIG_ESP_MAIN_TASK_STACK_SIZE,
+	};
+	let mut deployment = Deployment::with_boot_diagnostics(boot);
 	let mut receiver = FrameReceiver::default();
 	let mut last_byte = milliseconds();
-	respond(&mut serial, RUNTIME_STARTED, 0, &[]);
+	respond(&mut serial, RUNTIME_STARTED, 0, &boot.encode());
 
 	loop {
 		let now = milliseconds();

@@ -2,7 +2,7 @@ use alloc::vec::Vec;
 
 use super::{MAX_PAYLOAD, patch::PATCH_VERSION};
 
-pub(crate) fn encode() -> Result<Vec<u8>, &'static str> {
+pub(crate) fn encode(boot: Option<super::BootDiagnostics>) -> Result<Vec<u8>, &'static str> {
 	let version = crate::product_version().as_bytes();
 	let mut payload = Vec::new();
 	payload
@@ -62,6 +62,11 @@ pub(crate) fn encode() -> Result<Vec<u8>, &'static str> {
 	field(&mut payload, 5, &bindings)?;
 	if !extended_bindings.is_empty() {
 		field(&mut payload, 6, &extended_bindings)?;
+	}
+
+	if let Some(boot) = boot {
+		payload.try_reserve(11).map_err(|_| "out of memory")?;
+		payload.extend_from_slice(&boot.encode());
 	}
 
 	Ok(payload)

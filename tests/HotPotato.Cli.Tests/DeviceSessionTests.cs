@@ -92,6 +92,7 @@ public sealed class DeviceSessionTests
 			hub.Publish("ApplicationChanged: deadbeef", a);
 			hub.Publish("RuntimeFault: test");
 			hub.Publish(ProtocolTrace.Notification(new(134, 0, [])));
+			hub.Publish("Backtrace: 0x1234", diagnostic: true);
 			await hub.PublishDisconnect("DeviceDisconnected: test");
 
 			Assert.That(await messagesA.Reader.ReadAsync(stop.Token),
@@ -102,6 +103,10 @@ public sealed class DeviceSessionTests
 				Is.EqualTo(new DeviceNotice("RuntimeFault: test")));
 			Assert.That(await messagesA.Reader.ReadAsync(stop.Token), Is.EqualTo(new DeviceNotice("RuntimeStarted")));
 			Assert.That(await messagesB.Reader.ReadAsync(stop.Token), Is.EqualTo(new DeviceNotice("RuntimeStarted")));
+			Assert.That(await messagesA.Reader.ReadAsync(stop.Token),
+				Is.EqualTo(new DeviceNotice("Backtrace: 0x1234", Diagnostic: true)));
+			Assert.That(await messagesB.Reader.ReadAsync(stop.Token),
+				Is.EqualTo(new DeviceNotice("Backtrace: 0x1234", Diagnostic: true)));
 			Assert.That(await messagesA.Reader.ReadAsync(stop.Token),
 				Is.EqualTo(new DeviceNotice("DeviceDisconnected: test", true)));
 			Assert.That(await messagesB.Reader.ReadAsync(stop.Token),

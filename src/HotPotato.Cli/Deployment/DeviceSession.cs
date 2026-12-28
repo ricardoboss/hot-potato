@@ -39,7 +39,8 @@ internal sealed class DeviceSession : IDisposable
 				origin,
 				notice =>
 				{
-					CliFeedback.Trace("←", notice.Message, "yellow");
+					if (!notice.Diagnostic || trace)
+						CliFeedback.Trace("←", notice.Message, "yellow");
 					if (notice.Disconnected)
 						onDisconnect?.Invoke();
 				},
@@ -111,7 +112,7 @@ internal sealed class DeviceSession : IDisposable
 
 		try
 		{
-			serial = new(port, OnNotification);
+			serial = new(port, OnNotification, OnDiagnostic);
 			notifications = new(pipeName + ".events");
 			server = reservation;
 			worker = Task.Run(ProcessQueue);
@@ -208,7 +209,7 @@ internal sealed class DeviceSession : IDisposable
 				if (!serial!.Healthy)
 				{
 					serial.Dispose();
-					serial = new(port, OnNotification);
+					serial = new(port, OnNotification, OnDiagnostic);
 				}
 
 				var result = request.Operation switch
@@ -254,6 +255,8 @@ internal sealed class DeviceSession : IDisposable
 		{
 		}
 	}
+
+	private void OnDiagnostic(string message) => notifications?.Publish(message, diagnostic: true);
 
 	private void OnNotification(DeploymentFrame frame) =>
 		notifications?.Publish(ProtocolTrace.Notification(frame));

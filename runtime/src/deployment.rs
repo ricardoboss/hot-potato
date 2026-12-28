@@ -4,6 +4,7 @@ use crate::application::{ApplicationLimits, VmApplication};
 use crate::named_invocation::{NamedInvocation, format_fault};
 use crate::{ExecutionLimits, Program, execute};
 
+mod boot_diagnostics;
 mod capabilities;
 mod deployment_error;
 mod frame_header;
@@ -11,8 +12,11 @@ mod frame_read_error;
 mod frame_receiver;
 mod patch;
 mod request_frame;
+mod reset_cause;
 
+pub use boot_diagnostics::BootDiagnostics;
 pub use deployment_error::DeploymentError;
+pub use reset_cause::ResetCause;
 
 pub use frame_header::FrameHeader;
 pub use frame_read_error::FrameReadError;
@@ -39,9 +43,17 @@ pub struct Deployment {
 	image_hash: [u8; 32],
 	application: Option<VmApplication>,
 	application_fault: Option<String>,
+	boot: Option<BootDiagnostics>,
 }
 
 impl Deployment {
+	pub fn with_boot_diagnostics(boot: BootDiagnostics) -> Self {
+		Self {
+			boot: Some(boot),
+			..Self::default()
+		}
+	}
+
 	pub fn handle(&mut self, command: u8, payload: Vec<u8>) -> Result<Vec<u8>, DeploymentError> {
 		self.handle_at(command, payload, 0)
 	}
@@ -89,7 +101,7 @@ impl Deployment {
 				.invoke(&payload, now)
 				.map(String::into_bytes)
 				.map_err(Into::into),
-			PING if payload.is_empty() => capabilities::encode().map_err(Into::into),
+			PING if payload.is_empty() => capabilities::encode(self.boot).map_err(Into::into),
 			_ => Err("invalid command".into()),
 		}
 	}

@@ -189,6 +189,17 @@ public sealed class RuntimeCapabilitiesTests
 			Throws.TypeOf<IOException>().With.Message.Contains("missing or incompatible"));
 	}
 
+	[Test]
+	public void DecodesBootDiagnosticsFromPing()
+	{
+		var diagnostics = RuntimeCapabilities.Decode(
+				[.. Payload("test", [1], 1, 32768), 7, 1, 0, 9, 8, 4, 0, 0, 32, 0, 0])
+			.BootDiagnostics;
+		Assert.That(diagnostics.ResetCause, Is.EqualTo(DeviceResetCause.Brownout));
+		Assert.That(diagnostics.MainStackBytes, Is.EqualTo(8192u));
+		Assert.That(diagnostics.Describe(), Does.Contain("brownout"));
+	}
+
 	private static byte[] Payload(string product, ushort[] versions, byte? patch, uint max)
 	{
 		var name = Encoding.UTF8.GetBytes(product);

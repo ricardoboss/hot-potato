@@ -13,3 +13,8 @@
 - Component initialization hooks with typed failure diagnostics and resource cleanup before replacing an instance.
 - Component-owned one-shot and periodic timers with typed subscriptions, per-event coalescing, and rearming through `TimerTick.Timer`.
 - Contextual native SDK bindings with multi-word results and typed capability negotiation.
+- Reset-reason and main-task stack diagnostics in startup and Ping responses; opt-in host capture of hardware panic output.
+
+### Fixed
+
+- Increased the ESP32 main task stack and enabled its stack-end guard after discovering an overrun during application initialization.

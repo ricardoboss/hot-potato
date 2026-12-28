@@ -39,6 +39,7 @@
 - [ ] Editor/IDE support: syntax highlighting, completion, diagnostics, symbol navigation, and manifest-based project/source/dependency model.
 - [ ] IDE tooling integration: build/run, discover devices, upload, watch, protocol diagnostics, and debug the running application, runtime and device.
 - [ ] Source debugger: breakpoints, stepping, stack and local inspection while the resident runtime remains responsive.
+- [ ] Measure and expose stack high-water and heap headroom through safe target APIs; symbolize native panic addresses using the matching firmware debug artifacts.
 - [ ] Flash application storage and automatic startup.
 - [ ] SDK/toolchain version selection and updates.
 - [ ] Wi-Fi deployment, additional supported hosts and targets.

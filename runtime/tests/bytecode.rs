@@ -93,6 +93,21 @@ fn deployed_image_replacement_is_atomic() {
 }
 
 #[test]
+fn runtime_exposes_boot_diagnostics() {
+	use hotpotato_vm::deployment::{BootDiagnostics, Deployment, PING, ResetCause};
+
+	let boot = BootDiagnostics {
+		reason: ResetCause::Brownout,
+		main_stack_bytes: 8192,
+	};
+	assert_eq!(boot.encode(), [7, 1, 0, 9, 8, 4, 0, 0, 32, 0, 0]);
+	let response = Deployment::with_boot_diagnostics(boot)
+		.handle(PING, Vec::new())
+		.unwrap();
+	assert!(response.ends_with(&boot.encode()));
+}
+
+#[test]
 fn checksummed_frames() {
 	use hotpotato_vm::deployment::{FrameHeader, MAX_PAYLOAD, UPLOAD};
 

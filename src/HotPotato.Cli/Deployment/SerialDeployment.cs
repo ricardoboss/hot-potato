@@ -17,6 +17,8 @@ internal sealed class SerialDeployment : IDisposable
 	private readonly CancellationTokenSource stop = new();
 	private readonly Task reader;
 	private readonly Action<DeploymentFrame> notify;
+	private readonly Action<string> diagnostic;
+	private readonly SerialDiagnosticBuffer unframed = new();
 	private RuntimeCapabilities? capabilities;
 	private byte[]? previousImage;
 	private ImageDeploymentMode previousMode;
@@ -24,13 +26,15 @@ internal sealed class SerialDeployment : IDisposable
 	private uint pendingId;
 	private byte pendingCommand;
 	private bool established;
+	private bool pendingTrace;
 	private TaskCompletionSource<DeploymentFrame>? pending;
 	private bool failed;
 	private bool disposed;
 
-	public SerialDeployment(string name, Action<DeploymentFrame> notify)
+	public SerialDeployment(string name, Action<DeploymentFrame> notify, Action<string> diagnostic)
 	{
 		this.notify = notify;
+		this.diagnostic = diagnostic;
 		port = new(name, 115200)
 		{
 			ReadTimeout = 250,
@@ -58,6 +62,7 @@ internal sealed class SerialDeployment : IDisposable
 	{
 		capabilities ??= RuntimeCapabilities.Decode(RequestBytes(3, [], trace));
 		var mode = capabilities.ValidateImage(image);
+
 		if (mode == ImageDeploymentMode.Standalone)
 			throw new IOException(BytecodeEmitter.MissingEntryPoint);
 
@@ -142,6 +147,7 @@ internal sealed class SerialDeployment : IDisposable
 
 			pendingId = id;
 			pendingCommand = command;
+			pendingTrace = trace is not null;
 			pending = completion;
 		}
 
@@ -195,7 +201,6 @@ internal sealed class SerialDeployment : IDisposable
 		try
 		{
 			var header = new byte[17];
-			var matched = 0;
 
 			while (!stop.IsCancellationRequested)
 			{
@@ -210,12 +215,12 @@ internal sealed class SerialDeployment : IDisposable
 					continue;
 				}
 
-				matched = value == Magic[matched] ? matched + 1 : value == Magic[0] ? 1 : 0;
+				if (value < 0)
+					throw new IOException("UART connection closed.");
 
-				if (matched != Magic.Length)
+				if (!unframed.Scan((byte)value, Magic))
 					continue;
 
-				matched = 0;
 				ReadExactly(header, 4);
 				var length = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(5));
 
@@ -235,12 +240,21 @@ internal sealed class SerialDeployment : IDisposable
 				if (frame.CorrelationId == 0)
 				{
 					if (frame.Kind == 134 && ShouldInvalidateOnStart())
-						Fail(new IOException("Runtime restarted."));
+					{
+						var details = ProtocolTrace.StartupDetails(frame.Payload);
+						Fail(new IOException(details.Length == 0
+							? "Runtime restarted."
+							: $"Runtime restarted ({details})."));
+					}
+					else
+						unframed.Clear();
 
 					notify(frame);
 
 					continue;
 				}
+
+				unframed.Clear();
 
 				lock (state)
 				{
@@ -269,13 +283,30 @@ internal sealed class SerialDeployment : IDisposable
 
 	private void Fail(Exception exception)
 	{
+		var raw = unframed.Drain();
+		var report = false;
+
 		lock (state)
 		{
+			if (failed)
+				return;
+
 			failed = true;
+
+			if (raw.Length != 0)
+			{
+				if (pending is not null && pendingTrace)
+					exception = new IOException(exception.Message + Environment.NewLine + raw, exception);
+				else
+					report = true;
+			}
+
 			_ = pending?.TrySetException(exception);
 		}
 
 		stop.Cancel();
+		if (report)
+			diagnostic(raw);
 	}
 
 	private void ReadExactly(byte[] buffer, int offset)

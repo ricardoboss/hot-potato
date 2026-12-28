@@ -78,6 +78,8 @@ hotpotato invoke Fibonacci 10 --trace-protocol
 hotpotato watch examples/device/Fibonacci.hp --invoke Fibonacci --arg 10 --trace-protocol
 ```
 
+On supported hardware, the trace includes the last reset reason and main-task stack budget. When a connected device crashes, traced commands or watchers report available UART panic output, including its native backtrace. Brownout and power-glitch reasons are reported only when the hardware detects them; a complete power loss cannot preserve a serial log.
+
 Trace output on stderr shows direction, message type, decoded data and response time (for example, `→ Upload: 340 bytes (bytecode v1)` or `→ Patch: 83 bytes → 340 bytes`). The first upload negotiates runtime capabilities; subsequent uploads on the same connection reuse them. Every image must be compatible.
 
 ## Watch and upload on save

@@ -11,6 +11,8 @@ public sealed record RuntimeCapabilities(
 {
 	public IReadOnlyList<NativeBindingSignature> NativeBindings { get; init; } = [];
 
+	public RuntimeBootDiagnostics BootDiagnostics { get; init; } = new(null, null);
+
 	public static RuntimeCapabilities Decode(byte[] payload)
 	{
 		try
@@ -80,6 +82,7 @@ public sealed record RuntimeCapabilities(
 			return new(product, versions, (int)maximum, patches)
 			{
 				NativeBindings = bindings,
+				BootDiagnostics = RuntimeBootDiagnostics.Decode(payload),
 			};
 		}
 		catch (Exception exception) when (exception is EndOfStreamException or DecoderFallbackException)

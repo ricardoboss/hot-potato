@@ -1,0 +1,4 @@
+# VM activation and component initialization exceed the default 3584-byte main task stack.
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
+# Detect boundary writes before they can corrupt the heap.
+CONFIG_FREERTOS_WATCHPOINT_END_OF_STACK=y

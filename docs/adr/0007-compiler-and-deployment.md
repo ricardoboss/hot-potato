@@ -43,6 +43,10 @@ V1 assumes a trusted compiler and development host over USB. Check image/patch f
 
 The active device program owns the verified immutable bytecode image and stores offset-based metadata into its single buffer. Validate and bind native imports once before activation, then reuse the verified program for event callbacks and invocations. No self-referential container or additional image copy is required. Candidate allocation or validation failures preserve the previous program. Decision (2026-12-28): "Owned image with offset-based metadata".
 
+### Boot and failure diagnostics (2026-12-28)
+
+The runtime advertises the hardware reset reason and configured main-task stack budget as optional tagged fields in RuntimeStarted and Ping. Developer protocol traces capture bounded host-side unframed UART panic output when available; no flash crash log or periodic heartbeat is required. A power loss is only distinguishable from an ordinary power-on reset if the hardware reports a brownout or power glitch. Decision (2026-12-28): "Yeah, that’s good" to reset reasons, opt-in panic output, and resource diagnostics where available.
+
 ### Validation
 
 Use the portable host VM for automated compiler-to-execution tests and native binding test doubles, and the actual ESP32 for deployment, timing and memory measurements. Inspect compilation stages and source-linked execution failures through the CLI. Benchmark cold build, incremental build, transfer, activation, total save-to-output latency and device overhead separately. Validate interrupted or rejected updates and verify normal application changes leave the native firmware intact.

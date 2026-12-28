@@ -56,9 +56,21 @@ internal static class ProtocolTrace
 		131 => $"RuntimeFault: {Encoding.UTF8.GetString(frame.Payload)}",
 		132 => $"ApplicationCrashed: {Encoding.UTF8.GetString(frame.Payload)}",
 		133 => $"ApplicationOutput: {Encoding.UTF8.GetString(frame.Payload)}",
-		134 => "RuntimeStarted",
+		134 => Message("RuntimeStarted", StartupDetails(frame.Payload)),
 		_ => $"Unknown notification ({frame.Kind})",
 	};
+
+	internal static string StartupDetails(byte[] payload)
+	{
+		try
+		{
+			return RuntimeBootDiagnostics.Decode(payload).Describe();
+		}
+		catch (IOException)
+		{
+			return "Invalid boot diagnostics";
+		}
+	}
 
 	private static string Capabilities(byte[] payload)
 	{
@@ -73,7 +85,8 @@ internal static class ProtocolTrace
 
 			return
 				$"Runtime {capabilities.ProductVersion}; bytecode {versions}{patch}; " +
-				$"max image {capabilities.MaxImageBytes} bytes";
+				$"max image {capabilities.MaxImageBytes} bytes" +
+				(capabilities.BootDiagnostics.Describe() is { Length: > 0, } boot ? $"; {boot}" : "");
 		}
 		catch (IOException)
 		{

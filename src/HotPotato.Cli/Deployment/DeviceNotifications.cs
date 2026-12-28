@@ -19,11 +19,11 @@ internal sealed class DeviceNotifications : IDisposable
 		listener = Task.Run(Listen);
 	}
 
-	public void Publish(string message, Guid except = default)
+	public void Publish(string message, Guid except = default, bool diagnostic = false)
 	{
 		foreach (var (id, queue) in subscribers)
 		{
-			if (id != except && !queue.Writer.TryWrite(new(message)))
+			if (id != except && !queue.Writer.TryWrite(new(message, Diagnostic: diagnostic)))
 				queue.Writer.TryComplete();
 		}
 	}
@@ -124,7 +124,7 @@ internal sealed class DeviceNotifications : IDisposable
 					{
 						var payload = Encoding.UTF8.GetBytes(message.Message);
 						var header = new byte[5];
-						header[0] = message.Disconnected ? (byte)1 : (byte)0;
+						header[0] = message.Disconnected ? (byte)1 : message.Diagnostic ? (byte)2 : (byte)0;
 						BinaryPrimitives.WriteInt32LittleEndian(header.AsSpan(1), payload.Length);
 						await pipe.WriteAsync(header, disconnected.Token);
 						await pipe.WriteAsync(payload, disconnected.Token);
@@ -197,7 +197,7 @@ internal sealed class DeviceNotifications : IDisposable
 
 					var payload = new byte[length];
 					await client.ReadExactlyAsync(payload, stop);
-					receive(new(Encoding.UTF8.GetString(payload), header[0] != 0));
+					receive(new(Encoding.UTF8.GetString(payload), header[0] == 1, Diagnostic: header[0] == 2));
 				}
 			}
 			catch (Exception exception) when

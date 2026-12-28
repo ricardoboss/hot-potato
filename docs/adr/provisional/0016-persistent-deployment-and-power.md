@@ -6,7 +6,7 @@
 
 ## Settled constraints
 
-Debug RAM deployment and Release cold replacement are supported. Both configurations may eventually choose flash storage. The resident runtime owns sleep and native resources. No device heartbeat unless a concrete need arises.
+Debug RAM deployment and Release cold replacement are supported. Both configurations may eventually choose flash storage. The resident runtime owns sleep and native resources. No device heartbeat unless a concrete need arises. Hardware reset reasons and opt-in host-side crash diagnostics are the development baseline; persistent crash logs remain deferred.
 
 ## Decisions needed
 
