@@ -109,7 +109,37 @@ impl<'a> Function<'a> {
 	}
 
 	pub fn is_nonblocking(&self) -> bool {
-		matches!(self.code.first(), Some(14..=17))
+		matches!(self.code.first(), Some(14..=17 | 20))
+	}
+
+	pub fn is_initializer(&self) -> bool {
+		self.code.first() == Some(&20)
+	}
+
+	pub(crate) fn initialization_failure(
+		&self,
+		words: &[u64],
+	) -> Result<Option<alloc::string::String>, &'static str> {
+		let mut reader = super::Reader::at(self.code, 1);
+		let width = reader.u8()?;
+		let error_type = reader.name()?;
+		let count = usize::from(reader.u16()?);
+		match words {
+			[0, ..] => Ok(None),
+			[1, payload, ..] => {
+				let mask = if width == 1 { 0xff } else { 0xffff };
+				let tag = (payload & mask) as usize;
+				if tag >= count {
+					return Err("invalid initializer error case");
+				}
+
+				for _ in 0..tag {
+					reader.name()?;
+				}
+				Ok(Some(alloc::format!("{error_type}.{}", reader.name()?)))
+			},
+			_ => Err("invalid initializer result"),
+		}
 	}
 
 	pub fn is_debug_callable(&self) -> bool {
@@ -152,6 +182,7 @@ impl<'a> Function<'a> {
 
 		while offset < self.code.len() {
 			boundaries[offset] = true;
+			let start = offset;
 			let (instruction, next) = Instruction::decode(self.code, offset)?;
 			offset = next;
 
@@ -217,10 +248,34 @@ impl<'a> Function<'a> {
 				{
 					return Err("invalid entry point marker");
 				},
+				Instruction::Initialize => {
+					let mut words = self.return_layout().words();
+					if start != 0
+						|| self.component.is_none()
+						|| self.parameter_count != 0
+						|| words.next() != Some(ScalarType::U8)
+						|| !words.next().is_some_and(|ty| {
+							matches!(
+								ty,
+								ScalarType::U8
+									| ScalarType::U16 | ScalarType::U32
+									| ScalarType::U64
+							) && ty.storage_width() >= usize::from(self.code[1])
+						}) {
+						return Err("invalid component initializer");
+					}
+				},
 				Instruction::Call(index) if index >= program.functions().len() => {
 					return Err("invalid function index");
 				},
 
+				Instruction::Call(index)
+					if program
+						.function(index)
+						.is_some_and(|function| function.is_initializer()) =>
+				{
+					return Err("invalid initializer call");
+				},
 				Instruction::Call(index)
 					if program
 						.function(index)

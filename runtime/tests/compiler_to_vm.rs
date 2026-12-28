@@ -649,3 +649,83 @@ fn typed_result_success_and_failure_execute() {
 	expect(&image, &["Answer"], "10");
 	expect(&image, &["Failure"], "0");
 }
+
+#[test]
+fn source_initializer_runs_once_and_reports_typed_failure() {
+	use hotpotato_vm::deployment::{Deployment, INVOKE, PING, UPLOAD};
+	let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+	let directory = FixtureDirectory::new();
+	let source = directory.0.join("Root.hp");
+	let image = directory.0.join("Root.hpbc");
+	let original = r#"
+import Core.Components;
+
+enum InitError { Unavailable, InvalidConfiguration }
+
+[Stateful]
+class Root {
+	u32 count = 0;
+
+	[Initialize, NonBlocking]
+	Result<void, InitError> Prepare() {
+		count = 10;
+		return Ok();
+	}
+
+	[NonBlocking]
+	public u32 Tick() {
+		count++;
+		return count;
+	}
+}
+
+[EntryPoint, NonBlocking]
+public ComponentDescription Start() {
+	return new Component<Root>();
+}
+"#;
+	let mut deployment = Deployment::default();
+	let upload = |deployment: &mut Deployment, text: &str| {
+		fs::write(&source, text).unwrap();
+		compile(repository, &source, &image);
+		deployment.handle(UPLOAD, fs::read(&image).unwrap())
+	};
+	upload(&mut deployment, original).unwrap();
+	assert_eq!(
+		deployment.handle(INVOKE, b"Root.Tick".to_vec()).unwrap(),
+		b"11"
+	);
+	let unrelated = original.replace("[Stateful]", "i32 Unrelated() { return 42; }\n[Stateful]");
+	upload(&mut deployment, &unrelated).unwrap();
+	assert_eq!(
+		deployment.handle(INVOKE, b"Root.Tick".to_vec()).unwrap(),
+		b"12"
+	);
+
+	let replacement = original.replace("count = 10;", "count = 20;");
+	upload(&mut deployment, &replacement).unwrap();
+	assert_eq!(
+		deployment.handle(INVOKE, b"Root.Tick".to_vec()).unwrap(),
+		b"21"
+	);
+
+	let failed = original.replace(
+		"return Ok();",
+		"return Error(InitError.InvalidConfiguration);",
+	);
+	assert!(upload(&mut deployment, &failed).is_err());
+	assert!(
+		deployment
+			.take_application_fault()
+			.unwrap()
+			.contains("InitError.InvalidConfiguration")
+	);
+	assert!(deployment.handle(INVOKE, b"Root.Tick".to_vec()).is_err());
+	assert!(deployment.handle(PING, vec![]).is_ok());
+
+	upload(&mut deployment, original).unwrap();
+	assert_eq!(
+		deployment.handle(INVOKE, b"Root.Tick".to_vec()).unwrap(),
+		b"11"
+	);
+}

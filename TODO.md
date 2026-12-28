@@ -2,7 +2,6 @@
 
 ## 1. Application lifecycle and event scheduling
 
-- [ ] Implement component initialization hooks with typed failure reporting; release replaced instances before initialization.
 - [ ] Source-level component-owned timers and typed events, explicit subscriptions, one-shot and periodic operation.
 - [ ] Real autonomous timer dispatch on ESP32, including hot reload and fault handling.
 - [ ] Child descriptions, immutable configuration, keys, declarative event wiring, and explicit rebuilds.

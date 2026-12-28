@@ -58,7 +58,10 @@ internal sealed partial class Declarations
 
 			var symbol = new EnumSymbol(key,
 				IsCoreResult(definition),
-				cases.Count <= byte.MaxValue + 1 ? PrimitiveType.U8 : PrimitiveType.U16);
+				cases.Count <= byte.MaxValue + 1 ? PrimitiveType.U8 : PrimitiveType.U16)
+			{
+				DisplayName = definition.Declaration.Value!,
+			};
 			Dictionary<string, ValueTypeSymbol> substitutions = new(StringComparer.Ordinal);
 			for (var i = 0; i < arguments.Count; i++)
 				substitutions.Add(parameters!.Children[i].Value!, arguments[i]);

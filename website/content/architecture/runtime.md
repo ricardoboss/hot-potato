@@ -37,7 +37,7 @@ Every device-deployable image requires an entry point returning a root component
 
 Queue limits are per application within the runtime's capacity. Emission reserves capacity for all subscribers or returns the payload with a typed error. Opt-in coalescing replaces only an entirely pending emission; current handlers never observe a changed payload mid-dispatch. Callback budgets count VM instructions. Runtime-owned one-shot and fixed-cadence periodic timers provide the first live event source. One-shot timers reserve delivery capacity when armed. Periodic catch-up uses available queue slots, reports missed ticks together and resumes the original cadence; opt-in coalescing retains the latest tick. Components own their timers and register typed handlers explicitly; the runtime cancels timers when their owner disappears.
 
-The portable component reconciler matches children by type and position or stable key, preserves unchanged live state, and replaces components whose configuration or code changes. Component code fingerprints include relevant callees and constants, not source offsets or function table positions. The portable scheduler can rebind retained callbacks to a replacement image and release obsolete handler reservations. The portable dispatcher routes callbacks to live component state and cancels resources when their component is removed. Attributed stateful classes with scalar fields and instance methods compile into typed component layouts, and the portable VM executes them against independent persistent state. A source entry point can execute and create one unconfigured root instance. The deployment runtime preserves that instance when its code is unchanged and replaces it when its code changes. The portable dispatcher executes typed timer callbacks against live component state and preserves their subscriptions across compatible replacement images. The ESP32 event loop uses incremental UART frames and timer deadlines instead of blocking for a whole request. Configuration, child descriptions, lifecycle hooks, and source-level timer creation and subscriptions remain implementation tasks.
+The portable component reconciler matches children by type and position or stable key, preserves unchanged live state, and replaces components whose configuration or code changes. Component code fingerprints include relevant callees and constants, not source offsets or function table positions. The portable scheduler can rebind retained callbacks to a replacement image and release obsolete handler reservations. The portable dispatcher routes callbacks to live component state and cancels resources when their component is removed. Attributed stateful classes with scalar fields and instance methods compile into typed component layouts, and the portable VM executes them against independent persistent state. A source entry point can execute and create one unconfigured root instance. The deployment runtime preserves that instance when its code is unchanged and replaces it when its code changes. The portable dispatcher executes typed timer callbacks against live component state and preserves their subscriptions across compatible replacement images. The ESP32 event loop uses incremental UART frames and timer deadlines instead of blocking for a whole request. A parameterless `[Initialize, NonBlocking]` method returning `Result<void, E>` runs when creating a replacement or new instance. Its error enum case is reported on failure. Configuration, child descriptions, and source-level timer creation and subscriptions remain implementation tasks.
 
 Debugging will pause application execution at instruction boundaries while preserving the resident runtime connection. The implicit, versioned SDK core library grows alongside lifecycle support, including component descriptions, events, jobs, typed results and timers.
 
@@ -47,9 +47,17 @@ Debugging will pause application execution at instruction boundaries while prese
 ```hotpotato
 import Core.Components;
 
+enum InitializationError { Unavailable }
+
 [Stateful]
 class Counter {
-    i32 count = 10;
+    i32 count;
+
+    [Initialize, NonBlocking]
+    Result<void, InitializationError> Initialize() {
+        count = 10;
+        return Ok();
+    }
 
     [NonBlocking]
     public i32 Tick() {
@@ -64,7 +72,7 @@ public ComponentDescription Start() {
 }
 ```
 
-The runtime executes `Start()` on activation and creates the root. A Debug invocation of `Counter.Tick` uses its persistent state. A Release build omits debug invocation markers and activates a fresh root.
+The runtime executes `Start()` on activation, creates the root and runs its initializer. A retained instance is not initialized again. A Debug invocation of `Counter.Tick` uses its persistent state. A Release build omits debug invocation markers and activates a fresh root.
 
 ## Portable SDK bindings
 

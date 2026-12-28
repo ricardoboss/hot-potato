@@ -23,6 +23,7 @@ pub(crate) enum Instruction {
 	DebugCallable,
 	ReleaseEntryPoint,
 	NonBlocking,
+	Initialize,
 	TimerDeadline,
 	CopyPacked {
 		target: usize,
@@ -62,6 +63,19 @@ impl Instruction {
 				source: usize::from(reader.u16()?),
 				source_offset: usize::from(reader.u16()?),
 				count: usize::from(reader.u16()?),
+			},
+			20 => {
+				let width = reader.u8()?;
+				reader.name()?;
+				let count = reader.u16()?;
+				if count == 0 || !matches!(width, 1 | 2) || (width == 1 && count > 256) {
+					return Err("invalid initializer error layout");
+				}
+
+				for _ in 0..count {
+					reader.name()?;
+				}
+				Self::Initialize
 			},
 			_ => return Err("unknown opcode"),
 		};

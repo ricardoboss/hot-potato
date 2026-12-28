@@ -8,9 +8,11 @@
 
 Generate SDK declarations and registrations from one versioned binding manifest. Resolve symbolic native imports with typed signatures and effects at activation. Keep native drivers inside the resident runtime, use safe HAL APIs where available, and isolate unavoidable FFI. Target-independent code does not need a selected target.
 
+External bindings that need runtime-managed services receive a restricted runtime context; native resource operations are not dedicated timer-specific VM instructions. The context carries the owning component identity, monotonic time and access to bounded managed resource operations, without exposing pointers or scheduler internals to Hot Potato code. Decision (2026-12-28): "Restricted context for external bindings".
+
 ## Decisions needed
 
-- Extend the scalar ABI to aggregate values, typed results, opaque resource handles, borrow/ownership lifetimes and contextual runtime services.
+- Extend the scalar ABI to aggregate values, typed results, opaque resource handles, and borrow/ownership lifetimes; implement restricted contextual runtime services.
 - Specify manifest schema evolution and capability/ABI compatibility for target-specific driver APIs.
 - Specify per-board capabilities, resource and pin mappings, explicitly supported peripherals, and admission criteria for new devices.
 - Define hardware rendering and partial-redraw API boundaries based on the e-paper application.

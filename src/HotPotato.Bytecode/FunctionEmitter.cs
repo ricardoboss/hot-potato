@@ -19,6 +19,15 @@ internal sealed class FunctionEmitter(
 	{
 		if (function.EntryPoint)
 			Write(debug ? Opcode.EntryPoint : Opcode.ReleaseEntryPoint);
+		else if (function.Initializer is { } initializer)
+		{
+			Write(Opcode.Initialize);
+			writer.Write((byte)initializer.Tag.StorageWidth());
+			WriteName(initializer.ErrorType);
+			writer.Write(checked((ushort)initializer.Cases.Count));
+			foreach (var name in initializer.Cases)
+				WriteName(name);
+		}
 		else if (debug && function.DebugCallable)
 			Write(Opcode.DebugCallable);
 		else if (function.NonBlocking)
@@ -47,6 +56,13 @@ internal sealed class FunctionEmitter(
 		}
 
 		writer.BaseStream.Position = end;
+	}
+
+	private void WriteName(string name)
+	{
+		var bytes = System.Text.Encoding.UTF8.GetBytes(name);
+		writer.Write(checked((ushort)bytes.Length));
+		writer.Write(bytes);
 	}
 
 	private void EmitInstruction(IrInstruction instruction)

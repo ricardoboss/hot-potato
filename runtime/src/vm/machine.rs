@@ -284,7 +284,8 @@ impl Machine<'_, '_, '_> {
 			Instruction::EntryPoint
 			| Instruction::DebugCallable
 			| Instruction::ReleaseEntryPoint
-			| Instruction::NonBlocking => {},
+			| Instruction::NonBlocking
+			| Instruction::Initialize => {},
 			Instruction::CopyPacked {
 				target,
 				target_offset,

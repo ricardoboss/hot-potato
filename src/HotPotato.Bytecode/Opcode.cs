@@ -21,4 +21,5 @@ public enum Opcode : byte
 	NonBlocking = 17,
 	TimerDeadline = 18,
 	CopyPacked = 19,
+	Initialize = 20,
 }

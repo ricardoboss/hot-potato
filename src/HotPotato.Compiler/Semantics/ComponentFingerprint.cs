@@ -49,6 +49,17 @@ internal static class ComponentFingerprint
 			var function = byName[name];
 			writer.Write(function.Name);
 			WriteAttributes(writer, declarations.Functions[name].Declaration);
+			writer.Write(function.Initializer is not null);
+
+			if (function.Initializer is { } initializer)
+			{
+				writer.Write(initializer.ErrorType);
+				writer.Write((byte)initializer.Tag);
+				writer.Write(initializer.Cases.Count);
+				foreach (var @case in initializer.Cases)
+					writer.Write(@case);
+			}
+
 			writer.Write(function.ReturnLayout.Count);
 			foreach (var word in function.ReturnLayout)
 				writer.Write((byte)word);

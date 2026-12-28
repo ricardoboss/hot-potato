@@ -202,6 +202,17 @@ impl<'a> Program<'a> {
 		}
 
 		drop(entry_points);
+		for component in 0..component_count {
+			if program
+				.functions()
+				.filter(|function| {
+					function.is_initializer() && function.component() == Some(component)
+				})
+				.count() > 1
+			{
+				return Err("duplicate component initializer");
+			}
+		}
 
 		Ok(program)
 	}

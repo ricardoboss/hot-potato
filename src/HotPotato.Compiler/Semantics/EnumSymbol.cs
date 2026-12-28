@@ -6,6 +6,8 @@ internal sealed class EnumSymbol(string name, bool isResult, PrimitiveType tag)
 {
 	public string Name { get; } = name;
 
+	public string DisplayName { get; init; } = name;
+
 	public bool IsResult { get; } = isResult;
 
 	public PrimitiveType TagType { get; } = tag;

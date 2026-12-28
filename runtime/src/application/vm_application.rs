@@ -3,7 +3,7 @@ use crate::{ExecutionError, ExecutionLimits, Program, ScalarType, execute_compon
 use alloc::{string::String, vec::Vec};
 
 use super::{
-	ApplicationLimits, ApplicationRuntime, ComponentInstance, ComponentTree,
+	ApplicationLimits, ApplicationRuntime, ComponentError, ComponentInstance, ComponentTree,
 	prepared_root::PreparedRoot, root_lifecycle::RootLifecycle,
 };
 
@@ -13,6 +13,7 @@ pub struct VmApplication {
 	limits: ExecutionLimits,
 	release: bool,
 	fault: Option<ExecutionError>,
+	initialization_failed: bool,
 }
 
 impl VmApplication {
@@ -23,6 +24,7 @@ impl VmApplication {
 			limits: limits.execution,
 			release: false,
 			fault: None,
+			initialization_failed: false,
 		})
 	}
 
@@ -35,19 +37,40 @@ impl VmApplication {
 		program: &Program<'_>,
 		previous: Option<&Program<'_>>,
 	) -> Result<(), String> {
+		self.initialization_failed = false;
 		let candidate = PreparedRoot::evaluate(program, self.limits)?;
-		if let Some(previous) = previous {
+		if program.is_release_application() || self.release {
+			self.tree.stop(&mut RootLifecycle(None), &mut self.runtime);
+		} else if let Some(previous) = previous {
 			self.runtime.remap_handlers(|handler| {
 				program.remap_component_method(previous, handler.function)
 			});
 		}
-		let mut lifecycle = RootLifecycle(Some(candidate.state));
-		self.tree
-			.reconcile(candidate.description, &mut lifecycle, &mut self.runtime)
-			.map_err(|_| String::from("root component activation failed"))?;
+		let mut lifecycle = RootLifecycle(Some((
+			program,
+			candidate.index,
+			candidate.state,
+			self.limits,
+		)));
+		if let Err(error) =
+			self.tree
+				.reconcile(candidate.description, &mut lifecycle, &mut self.runtime)
+		{
+			self.initialization_failed = true;
+			return Err(match error {
+				ComponentError::Initialization(_, error) => {
+					alloc::format!("root component initialization failed: {error}")
+				},
+				_ => String::from("root component activation failed"),
+			});
+		}
 		self.release = program.is_release_application();
 		self.fault = None;
 		Ok(())
+	}
+
+	pub(crate) fn initialization_failed(&self) -> bool {
+		self.initialization_failed
 	}
 
 	pub fn has_pending(&self) -> bool {

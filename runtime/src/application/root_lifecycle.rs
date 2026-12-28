@@ -1,12 +1,14 @@
 use super::{ApplicationRuntime, ComponentDescription, ComponentLifecycle};
-use crate::scheduler::TimerTick;
-use alloc::{string::String, vec::Vec};
+use crate::{ExecutionLimits, Program, execute_component_words, scheduler::TimerTick};
+use alloc::{format, string::String, vec::Vec};
 use core::convert::Infallible;
 
-pub(super) struct RootLifecycle(pub Option<Vec<u8>>);
+pub(super) struct RootLifecycle<'a, 'image>(
+	pub Option<(&'a Program<'image>, usize, Vec<u8>, ExecutionLimits)>,
+);
 
-impl ComponentLifecycle<String, (), (), Vec<u8>, TimerTick> for RootLifecycle {
-	type InitializationError = Infallible;
+impl ComponentLifecycle<String, (), (), Vec<u8>, TimerTick> for RootLifecycle<'_, '_> {
+	type InitializationError = String;
 	type Fault = Infallible;
 
 	fn initialize(
@@ -14,8 +16,19 @@ impl ComponentLifecycle<String, (), (), Vec<u8>, TimerTick> for RootLifecycle {
 		_: u64,
 		_: &ComponentDescription<String, (), ()>,
 		_: &mut ApplicationRuntime<TimerTick>,
-	) -> Result<Vec<u8>, Infallible> {
-		Ok(self.0.take().expect("prepared root state"))
+	) -> Result<Vec<u8>, String> {
+		let (program, component, mut state, limits) = self.0.take().expect("prepared root state");
+		if let Some((index, function)) = program.functions().enumerate().find(|(_, function)| {
+			function.is_initializer() && function.component() == Some(component)
+		}) {
+			let words = execute_component_words(program, component, index, &mut state, &[], limits)
+				.map_err(|error| crate::named_invocation::format_fault(program, error))?;
+			if let Some(error) = function.initialization_failure(&words)? {
+				return Err(format!("{}: {error}", function.name()));
+			}
+		}
+
+		Ok(state)
 	}
 
 	fn describe_children(
@@ -33,9 +46,8 @@ impl ComponentLifecycle<String, (), (), Vec<u8>, TimerTick> for RootLifecycle {
 		&mut self,
 		_: u64,
 		_: ComponentDescription<String, (), ()>,
-		error: Infallible,
+		_error: String,
 		_: &mut ApplicationRuntime<TimerTick>,
 	) {
-		match error {}
 	}
 }

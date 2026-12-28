@@ -55,6 +55,16 @@ impl<'a> Reader<'a> {
 		Ok(u64::from_le_bytes(self.array()?))
 	}
 
+	pub(crate) fn name(&mut self) -> Result<&'a str, &'static str> {
+		let length = usize::from(self.u16()?);
+		let name = core::str::from_utf8(self.take(length)?).map_err(|_| "invalid name")?;
+		if name.is_empty() {
+			return Err("empty name");
+		}
+
+		Ok(name)
+	}
+
 	pub(crate) fn scalar(&mut self) -> Result<ScalarType, &'static str> {
 		ScalarType::try_from(self.u8()?)
 	}

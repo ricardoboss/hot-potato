@@ -62,9 +62,9 @@ impl Deployment {
 				let program = Program::load_owned(image)?;
 				if program.is_release_application()
 					|| self
-						.application
+						.program
 						.as_ref()
-						.is_some_and(VmApplication::is_release)
+						.is_some_and(Program::is_release_application)
 				{
 					return Err("release applications require a complete upload".into());
 				}
@@ -129,22 +129,20 @@ impl Deployment {
 		if program.entry_point().is_none() {
 			return Err("device deployment requires an application entry point".into());
 		}
-		if let Some(application) = self
-			.application
-			.as_mut()
-			.filter(|application| !program.is_release_application() && !application.is_release())
-		{
-			let previous = self.program.as_ref().expect("active program");
-			application.replace(program, Some(previous))?;
-		} else {
-			let mut application = VmApplication::new(ApplicationLimits {
+		if self.application.is_none() {
+			self.application = Some(VmApplication::new(ApplicationLimits {
 				event_handlers: 32,
 				native_jobs: 4,
 				timers: 16,
 				execution: ExecutionLimits::default(),
-			})?;
-			application.activate(program)?;
-			self.application = Some(application);
+			})?);
+		}
+		let application = self.application.as_mut().expect("application allocated");
+		if let Err(error) = application.replace(program, self.program.as_ref()) {
+			if application.initialization_failed() {
+				self.application_fault = Some(error.clone());
+			}
+			return Err(error.into());
 		}
 		Ok(())
 	}

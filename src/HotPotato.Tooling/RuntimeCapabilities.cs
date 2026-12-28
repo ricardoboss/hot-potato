@@ -156,6 +156,15 @@ public sealed record RuntimeCapabilities(
 			{
 				var name = encoding.GetString(ReadExactly(reader, reader.ReadUInt16()));
 				var result = reader.ReadByte();
+				if (result == byte.MaxValue)
+				{
+					var words = reader.ReadUInt16();
+					if (words < 2)
+						throw new IOException("Invalid return layout.");
+
+					_ = ReadExactly(reader, words);
+				}
+
 				var parameters = reader.ReadUInt16();
 				var slots = ReadExactly(reader, reader.ReadUInt16());
 				var length = reader.ReadUInt32();

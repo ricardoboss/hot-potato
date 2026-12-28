@@ -59,10 +59,16 @@ internal sealed partial class FunctionLowerer(
 				function.Declaration.Span)
 			{
 				EntryPoint = function.EntryPoint,
+				Initializer = function.InitializationError is { } error
+					? new(error.DisplayName,
+						error.TagType,
+						[.. error.Cases.Values.OrderBy(member => member.Tag).Select(member => member.Name)])
+					: null,
 				NonBlocking = function.Declaration.Children.Where(child => child.Kind == AstKind.Attributes)
 					.SelectMany(child => child.Children)
 					.Any(attribute => attribute.Value == "NonBlocking"),
 				DebugCallable = !function.EntryPoint &&
+				                function.InitializationError is null &&
 				                function.ReturnType.Scalar is not null &&
 				                function.Parameters.All(parameter => parameter.Type.Scalar is not null) &&
 				                function.Declaration.Children.Any(child =>

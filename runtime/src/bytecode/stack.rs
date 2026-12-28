@@ -54,6 +54,7 @@ pub(super) fn validate(
 				| Instruction::DebugCallable
 				| Instruction::ReleaseEntryPoint
 				| Instruction::NonBlocking
+				| Instruction::Initialize
 				| Instruction::CopyPacked { .. } => {},
 				Instruction::LoadLocal(slot) => push(
 					&mut stack,

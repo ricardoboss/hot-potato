@@ -188,7 +188,8 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 		}
 
 		foreach (var attribute in node.Children.Where(n => n.Kind == AstKind.Attributes).SelectMany(n => n.Children))
-			if (attribute.Value is not ("Pure" or "NoAlloc" or "NonBlocking" or "ReadOnly" or "EntryPoint"))
+			if (attribute.Value is not ("Pure" or "NoAlloc" or "NonBlocking" or "ReadOnly" or "EntryPoint"
+			    or "Initialize"))
 			{
 				Unsupported(attribute, $"Attribute '{attribute.Value}'");
 
@@ -223,6 +224,42 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 			return;
 		}
 
+		var initialize = node.Children.Where(child => child.Kind == AstKind.Attributes)
+			.SelectMany(child => child.Children)
+			.Any(attribute => attribute.Value == "Initialize");
+		EnumSymbol? initializationError = null;
+
+		if (initialize)
+		{
+			if (component is null ||
+			    external ||
+			    entryPoint ||
+			    parameters.Count != 0 ||
+			    !node.Children.Where(child => child.Kind == AstKind.Attributes)
+				    .SelectMany(child => child.Children)
+				    .Any(attribute => attribute.Value == "NonBlocking") ||
+			    returnType.Enumeration is not { IsResult: true, } result ||
+			    result.Cases["Ok"].Payload.Count != 0 ||
+			    result.Cases["Error"].Payload is not [{ Enumeration: { } error, }])
+			{
+				Report(node,
+					"HP2002",
+					"An initializer must be a nonblocking component method without parameters " +
+					"returning Result<void, E> where E is an enum.");
+
+				return;
+			}
+
+			if (component.Methods.Values.Any(method => method.InitializationError is not null))
+			{
+				Report(node, "HP2003", "A component can declare only one initializer.");
+
+				return;
+			}
+
+			initializationError = error;
+		}
+
 		if (external && (returnType.Scalar is null || parameters.Any(parameter => parameter.Type.Scalar is null)))
 		{
 			Unsupported(node, "Composite native signatures");
@@ -240,6 +277,7 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 		{
 			ExternalEffects = external ? ExternalEffects(node) : null,
 			EntryPoint = entryPoint,
+			InitializationError = initializationError,
 		};
 		Functions.Add(name, symbol);
 		component?.Methods.Add(node.Value!, symbol);

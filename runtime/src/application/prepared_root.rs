@@ -6,6 +6,7 @@ use crate::{ExecutionLimits, Program, execute};
 pub(super) struct PreparedRoot {
 	pub description: ComponentDescription<String, (), ()>,
 	pub state: Vec<u8>,
+	pub index: usize,
 }
 
 impl PreparedRoot {
@@ -39,6 +40,7 @@ impl PreparedRoot {
 				code_identity: *layout.code_identity(),
 			},
 			state,
+			index,
 		})
 	}
 }

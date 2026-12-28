@@ -111,6 +111,36 @@ public sealed class RuntimeCapabilitiesTests
 		Assert.That(() => RuntimeCapabilities.Decode(capabilities[..^1]), Throws.TypeOf<IOException>());
 	}
 
+	[Test]
+	public void ReadsMultiWordReturnLayoutsBeforeEntryPoint()
+	{
+		using var stream = new MemoryStream();
+		using var writer = new BinaryWriter(stream);
+		writer.Write("HPBC"u8);
+		writer.Write((ushort)1);
+		writer.Write((ushort)2);
+		writer.Write((ushort)1);
+		writer.Write("F"u8);
+		writer.Write(byte.MaxValue);
+		writer.Write((ushort)2);
+		writer.Write((byte)6);
+		writer.Write((byte)8);
+		writer.Write((ushort)0);
+		writer.Write((ushort)0);
+		writer.Write(1u);
+		writer.Write((byte)9);
+		writer.Write((ushort)1);
+		writer.Write("S"u8);
+		writer.Write((byte)10);
+		writer.Write((ushort)0);
+		writer.Write((ushort)0);
+		writer.Write(1u);
+		writer.Write((byte)14);
+		writer.Write((ushort)0);
+		var capabilities = RuntimeCapabilities.Decode(Payload("test", [1], 1, 32768));
+		Assert.That(capabilities.ValidateImage(stream.ToArray()), Is.EqualTo(ImageDeploymentMode.Debug));
+	}
+
 	private static byte[] Payload(string product, ushort[] versions, byte? patch, uint max)
 	{
 		var name = Encoding.UTF8.GetBytes(product);
