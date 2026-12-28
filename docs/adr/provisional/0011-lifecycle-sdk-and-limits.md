@@ -12,9 +12,11 @@ Explicit typed component descriptions and event subscriptions, component-owned t
 
 Coalescing is selected once per event, including timer ticks; every subscriber receives the same payload and chooses its own rank. Decision (2026-12-28): "Set coalescing per event". Timer subscriptions may change only while disarmed; a previously admitted emission retains its original recipients. Decision (2026-12-28): "Change subscriptions only while disarmed". A typed `TimerTick.Timer` exposes the originating component-owned timer so the handler can rearm a one-shot without allocating a new timer. The runtime validates component ownership when using the handle. Decision (2026-12-28): "Expose the timer on TimerTick".
 
+Child composition uses a heterogeneous owned `List<ComponentDescription>` returned by an inherited SDK lifecycle method. The SDK base class declares the required abstract `DescribeChildren` method with lifecycle and effect attributes; concrete overrides inherit the contract without repeating the lifecycle attribute. Single inheritance and abstract methods are brought forward for this milestone. Concrete overrides require the explicit `override` keyword; matching a signature without it is not sufficient. Decision (2026-12-28): "Require explicit override". Decision (2026-12-28): "I'd like to make this inheritable".
+
 ## Decisions needed
 
-- Finalize lifecycle attribute names and signatures for child descriptions, rebuilds, and parent failure handlers.
+- Finalize the exact SDK base class surface and inherited override rules, rebuilds, and parent failure handlers.
 - Finalize immutable configuration/key/connection types, general event sources and job APIs beyond the implemented timer contracts.
 - Define manifest resource-limit fields, advertised limits, measured defaults, and accounting rules for queue, timer, job, and execution budgets.
 - Resolve any remaining code-identity and dependency-granularity cases revealed by real component trees.
