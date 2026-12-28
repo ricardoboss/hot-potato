@@ -10,10 +10,12 @@ Values are statically typed. Structs and payload enums use inline storage, and t
 
 Use fixed-width VM arithmetic operands with compact, statically determined storage for local values, component state and aggregate fields/elements. Access packed values using verified byte offsets and widths, not dynamic runtime word sizes. Decision (2026-12-28): "Compact typed aggregate storage".
 
+Use a bounded runtime-owned object store with checked generation-tagged handles, not raw pointers or a custom contiguous heap allocator. Allocation is bounded separately by object count and payload bytes; handles validate owner and layout, and release or transfer invalidates access by the previous owner. Fault and component cleanup release owned allocations. Decision (2026-12-28): "Checked handles with bounded object store".
+
 ## Decisions needed
 
 - Define the concrete layout of composite types, discriminator/payload layout, alignment, padding, reference and span representation, and zero-sized values.
-- Define allocation strategy for persistent objects and temporary values, bounded memory accounting, fragmentation management and deterministic cleanup on VM faults.
+- Define budget defaults and integrating persistent/temporary values, nested ownership, and deterministic cleanup on VM faults; measure allocator overhead and fragmentation.
 - Define the aggregate calling convention and layout identity shared by emitted bytecode and native ABI contracts.
 
 ## Acceptance criteria

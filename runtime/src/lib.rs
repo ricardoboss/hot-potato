@@ -7,6 +7,7 @@ pub mod application;
 mod bytecode;
 pub mod deployment;
 mod instruction;
+pub mod memory;
 mod named_invocation;
 mod native_binding;
 mod native_context;

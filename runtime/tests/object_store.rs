@@ -1,0 +1,70 @@
+use hotpotato_vm::memory::{ObjectHandle, ObjectStore, ObjectStoreError};
+
+#[test]
+fn checked_handles_cannot_alias_reallocated_or_other_store_objects() {
+	let mut store = ObjectStore::new(1, 4);
+	let first = store.allocate(1, 10, 4).unwrap();
+	assert_eq!(ObjectHandle::from_bits(first.bits()), first);
+	store.release(first, 1, 10).unwrap();
+	let second = store.allocate(1, 10, 4).unwrap();
+	assert_ne!(first, second);
+	assert_eq!(
+		store.read(first, 1, 10),
+		Err(ObjectStoreError::InvalidHandle)
+	);
+	let mut other = ObjectStore::new(1, 4);
+	let third = other.allocate(1, 10, 4).unwrap();
+	assert_eq!(
+		store.read(third, 1, 10),
+		Err(ObjectStoreError::InvalidHandle)
+	);
+	store.clear();
+	let fourth = store.allocate(1, 10, 4).unwrap();
+	assert_ne!(second, fourth);
+	assert_eq!(
+		store.read(second, 1, 10),
+		Err(ObjectStoreError::InvalidHandle)
+	);
+}
+
+#[test]
+fn rejects_limits_without_mutating_existing_allocations() {
+	let mut store = ObjectStore::new(2, 4);
+	let first = store.allocate(1, 10, 3).unwrap();
+	store
+		.write(first, 1, 10)
+		.unwrap()
+		.copy_from_slice(&[1, 2, 3]);
+	assert_eq!(store.allocate(1, 10, 2), Err(ObjectStoreError::ByteLimit));
+	let second = store.allocate(2, 20, 1).unwrap();
+	assert_eq!(store.allocate(1, 10, 0), Err(ObjectStoreError::ObjectLimit));
+	assert_eq!(store.read(first, 1, 10).unwrap(), [1, 2, 3]);
+	assert_eq!(store.bytes(), 4);
+	store.release(second, 2, 20).unwrap();
+	assert_eq!(store.bytes(), 3);
+	assert_eq!(store.objects(), 1);
+}
+
+#[test]
+fn move_changes_owner_and_cleanup_leaves_unrelated_objects() {
+	let mut store = ObjectStore::new(3, 10);
+	let first = store.allocate(1, 10, 2).unwrap();
+	let second = store.allocate(1, 10, 3).unwrap();
+	let third = store.allocate(2, 20, 4).unwrap();
+	store.write(first, 1, 10).unwrap().copy_from_slice(&[7, 9]);
+	assert_eq!(store.read(first, 2, 10), Err(ObjectStoreError::WrongOwner));
+	assert_eq!(store.read(first, 1, 20), Err(ObjectStoreError::WrongLayout));
+	store.transfer(first, 1, 10, 2).unwrap();
+	assert_eq!(store.write(first, 1, 10), Err(ObjectStoreError::WrongOwner));
+	store.release_owner(1);
+	assert_eq!(
+		store.read(second, 1, 10),
+		Err(ObjectStoreError::InvalidHandle)
+	);
+	assert_eq!(store.read(first, 2, 10).unwrap(), [7, 9]);
+	assert_eq!(store.read(third, 2, 20).unwrap(), [0; 4]);
+	assert_eq!(store.objects(), 2);
+	store.release_owner(2);
+	assert_eq!(store.objects(), 0);
+	assert_eq!(store.bytes(), 0);
+}
