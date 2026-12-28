@@ -16,11 +16,14 @@ Hot Potato is an experimental toolchain. The syntax baseline is broader than the
 | Complete RAM image upload and named invocation over USB | Implemented and tested on hardware |
 | Shared host queue, correlated USB responses and live deployment notifications | Implemented; autonomous application events not implemented yet |
 | Float, character, string execution | Not implemented yet |
-| Classes, structs, arrays, lists, enums, optional and Result value semantics | Grammar/design fixtures |
-| Generics, lambdas, native libraries and effect/borrow checking | Grammar/design fixtures; implementation incomplete |
+| Attributed scalar-field component classes | Compile and execute against independent VM state |
+| Ordinary classes, structs, arrays, lists, enums, optional and Result value semantics | Grammar/design fixtures |
+| Generated native SDK declarations, symbolic scalar bindings | Implemented for portable scalar functions |
+| Generics, lambdas, device-specific native libraries and effect/borrow checking | Grammar/design fixtures; implementation incomplete |
 | Windows x64 alpha installer, unified CLI, local VM and ESP32 runtime bundle | Built and tested locally |
 | Automatic tool updates, target detection and richer SDK libraries | Planned |
 | Multi-file applications and source libraries, local/Git dependencies, lockfiles, project watch | Implemented |
+| Native binding capability negotiation | Implemented for scalar signatures |
 | Offline target capability manifests | Planned |
 | Portable ranked scheduler, timer queue and application fault boundary | Implemented and tested on the host |
 | Autonomous application lifecycle, native worker and component language bindings | Planned |

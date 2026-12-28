@@ -1,6 +1,6 @@
 use alloc::vec::Vec;
 
-use crate::ScalarType;
+use crate::{NativeBinding, ScalarType};
 
 use super::{ComponentType, Function, Reader};
 
@@ -12,6 +12,55 @@ pub struct Program<'a> {
 
 impl<'a> Program<'a> {
 	pub fn load(image: &'a [u8]) -> Result<Self, &'static str> {
+		Self::load_with_bindings(image, crate::generated_bindings::BINDINGS)
+	}
+
+	pub fn load_with_bindings(
+		image: &'a [u8],
+		bindings: &'static [NativeBinding],
+	) -> Result<Self, &'static str> {
+		Self::load_resolving(image, |_, function| function.bind_native(bindings))
+	}
+
+	pub(crate) fn load_with_resolved(
+		image: &'a [u8],
+		resolved: &[(usize, &'static NativeBinding)],
+	) -> Result<Self, &'static str> {
+		let mut remaining = resolved.iter().peekable();
+		let program = Self::load_resolving(image, |index, function| {
+			let binding = if remaining
+				.peek()
+				.is_some_and(|(resolved_index, _)| *resolved_index == index)
+			{
+				remaining.next().map(|(_, binding)| *binding)
+			} else {
+				None
+			};
+			function.bind_resolved(binding)
+		})?;
+		if remaining.next().is_some() {
+			return Err("invalid resolved native binding");
+		}
+		Ok(program)
+	}
+
+	pub(crate) fn resolved_bindings(
+		&self,
+	) -> Result<Vec<(usize, &'static NativeBinding)>, &'static str> {
+		let mut resolved = Vec::new();
+		for (index, function) in self.functions.iter().enumerate() {
+			if let Some(binding) = function.native() {
+				resolved.try_reserve(1).map_err(|_| "out of memory")?;
+				resolved.push((index, binding));
+			}
+		}
+		Ok(resolved)
+	}
+
+	fn load_resolving(
+		image: &'a [u8],
+		mut resolve: impl FnMut(usize, &mut Function<'a>) -> Result<(), &'static str>,
+	) -> Result<Self, &'static str> {
 		let mut reader = Reader::at(image, 0);
 
 		if reader.take(4)? != b"HPBC" || reader.u16()? != crate::BYTECODE_VERSION {
@@ -114,6 +163,9 @@ impl<'a> Program<'a> {
 			return Err("trailing bytecode data");
 		}
 
+		for (index, function) in functions.iter_mut().enumerate() {
+			resolve(index, function)?;
+		}
 		for function in &functions {
 			function.validate(&functions)?;
 		}

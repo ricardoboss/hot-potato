@@ -52,6 +52,45 @@ public sealed class RuntimeCapabilitiesTests
 		Assert.That(newer.PatchVersions, Is.EqualTo(new byte[] { 1, }));
 	}
 
+	[Test]
+	public void RejectsAbsentOrIncompatibleNativeSignatureBeforeTransfer()
+	{
+		var name = Encoding.UTF8.GetBytes("Core.Bits.LeadingZeroCount");
+		using var imageStream = new MemoryStream();
+		using var imageWriter = new BinaryWriter(imageStream);
+		imageWriter.Write("HPBC"u8);
+		imageWriter.Write((ushort)1);
+		imageWriter.Write((ushort)1);
+		imageWriter.Write((ushort)name.Length);
+		imageWriter.Write(name);
+		imageWriter.Write((byte)8);
+		imageWriter.Write((ushort)1);
+		imageWriter.Write((ushort)1);
+		imageWriter.Write((byte)8);
+		imageWriter.Write(2u);
+		imageWriter.Write((byte)0);
+		imageWriter.Write((byte)13);
+		imageWriter.Write((ushort)0);
+		var image = imageStream.ToArray();
+
+		var basePayload = Payload("test", [1], 1, 32768);
+		Assert.That(() => RuntimeCapabilities.Decode(basePayload).ValidateImage(image), Throws.TypeOf<IOException>().With.Message.Contains("Core.Bits.LeadingZeroCount"));
+		using var signatureStream = new MemoryStream();
+		using var signatureWriter = new BinaryWriter(signatureStream);
+		signatureWriter.Write((ushort)name.Length);
+		signatureWriter.Write(name);
+		signatureWriter.Write((byte)8);
+		signatureWriter.Write((ushort)1);
+		signatureWriter.Write((byte)8);
+		signatureWriter.Write((byte)13);
+		var signature = signatureStream.ToArray();
+		var capabilities = (byte[])[.. basePayload, 5, (byte)(signature.Length + 2), 0, (byte)signature.Length, 0, .. signature];
+		Assert.DoesNotThrow(() => RuntimeCapabilities.Decode(capabilities).ValidateImage(image));
+		capabilities[^1] = 9;
+		Assert.That(() => RuntimeCapabilities.Decode(capabilities).ValidateImage(image), Throws.TypeOf<IOException>().With.Message.Contains("incompatible"));
+		Assert.That(() => RuntimeCapabilities.Decode(capabilities[..^1]), Throws.TypeOf<IOException>());
+	}
+
 	private static byte[] Payload(string product, ushort[] versions, byte? patch, uint max)
 	{
 		var name = Encoding.UTF8.GetBytes(product);

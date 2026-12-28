@@ -21,6 +21,8 @@ Each function appears in index order:
 | Slot types | One u8 type ID per slot |
 | Instruction bytes | u32 byte count, then instruction bytes |
 
+An external function entry has no local slots beyond its parameters. Its two-byte instruction field contains marker 0 and a bitmask of its effect contract (Pure=1, ReadOnly=2, NoAlloc=4, NonBlocking=8). The qualified name, parameter types, return type and effect mask must match a registered binding during activation. Ordinary calls reference the function table index; the runtime caches the resolved binding with the activated image. No runtime registry order is encoded in the image. External bindings currently support scalar values by copy.
+
 After the function table, a u16 component count is followed by component type entries:
 
 | Field | Encoding |

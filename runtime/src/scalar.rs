@@ -1,5 +1,6 @@
 use crate::instruction::BinaryOperator;
 
+#[repr(u8)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ScalarType {
 	Void,

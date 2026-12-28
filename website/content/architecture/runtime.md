@@ -41,13 +41,24 @@ The portable component reconciler matches children by type and position or stabl
 
 Debugging will pause application execution at instruction boundaries while preserving the resident runtime connection. The implicit, versioned SDK core library grows alongside lifecycle support, including component descriptions, events, jobs, typed results and timers.
 
+## Portable SDK bindings
+
+```hotpotato-run Count 1 | 31
+import Core.Bits;
+
+public u32 Count(u32 value) {
+    return LeadingZeroCount(value);
+}
+```
+
+The versioned SDK provides `Core.Bits.LeadingZeroCount` as a native scalar binding. The binding manifest generates both the bodyless `external` declaration and runtime registration. Activation resolves qualified names and ABI signatures; the uploader validates the advertised signatures before transfer.
+
 ## Planned deployment and hot reload
 
 - Debug defaults to volatile RAM. Binary delta uploads are supported; fine-grained code versioning and component-aware hot reload are planned.
 - Release defaults to flash, without hot-reload version machinery.
 - Developers may opt into flash for Debug.
 - Native libraries and firmware remain installed between application updates.
-- Planned native imports identify bindings by qualified name and ABI signature. Activation resolves them to local runtime indices and rejects missing or incompatible imports.
 - Core-only projects need no target. Planned target-specific APIs require a manifest target or an explicit `--target` override. Compile offline against the selected target capability manifest. Generate SDK declarations and runtime registration from the same versioned binding manifest.
 
 See `docs/adr/0002-application-lifecycle.md`, `docs/adr/0003-native-libraries.md` and `docs/adr/0007-compiler-and-deployment.md` for the detailed decisions.

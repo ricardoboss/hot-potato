@@ -14,7 +14,10 @@ typeDeclaration
     ;
 memberDeclaration : attributeList? visibility? 'static'? (functionDeclaration | constantDeclaration | propertyDeclaration | fieldDeclaration | constructorDeclaration) ;
 constantDeclaration : 'const' typeRef Identifier '=' expression ';' ;
-functionDeclaration : (typeRef | accessMode typeRef) Identifier genericParameters? '(' parameterList? ')' genericConstraintClause* block ;
+functionDeclaration
+    : (typeRef | accessMode typeRef) Identifier genericParameters? '(' parameterList? ')' genericConstraintClause* block
+    | 'external' (typeRef | accessMode typeRef) Identifier genericParameters? '(' parameterList? ')' genericConstraintClause* ';'
+    ;
 constructorDeclaration : Identifier '(' parameterList? ')' block ;
 propertyDeclaration : typeRef Identifier '{' accessor+ '}' ('=' expression ';')? ;
 accessor : visibility? ('get' | 'set' | 'init') (';' | block) ;

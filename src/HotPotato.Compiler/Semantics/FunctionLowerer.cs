@@ -25,6 +25,9 @@ internal sealed partial class FunctionLowerer(FunctionSymbol function, Declarati
 
 				return slot;
 			}).ToArray();
+			if (function.ExternalEffects is { } effects)
+				return new(function.Name, function.ReturnType, parameters, [.. slots], [], function.Declaration.Span) { ExternalEffects = effects, };
+
 			current = NewBlock();
 			LowerStatement(function.Body);
 			if (current is not null)

@@ -4,7 +4,7 @@ description: Learn the planned GPIO, debounce and ADC interfaces from parseable 
 ---
 
 :::note
-These examples are language and API design fixtures. Native bindings, typed Result values, collections and the component scheduler are not implemented yet. You can parse, inspect and format the files, but you cannot deploy them as working GPIO programs.
+These examples are language and API design fixtures. GPIO bindings, typed Result values, collections and live component dispatch are not implemented yet. You can parse, inspect and format the files, but you cannot deploy them as working GPIO programs.
 :::
 
 ## A nonblocking blink

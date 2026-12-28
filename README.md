@@ -57,7 +57,7 @@ dotnet run --project src/HotPotato.Cli -- format examples/basics/Fibonacci.hp --
 
 The `dev parse` command displays the grammar-level syntax tree; `dev ast` displays the abstract syntax tree without punctuation or expression-precedence scaffolding. It is syntax-only, not a bound or typed semantic model. Mermaid URLs are generated locally; opening a link can disclose source information to the external viewer. Lexical inspection and highlighting do not require a successful parse. Syntax diagnostics use stderr and include a syntax-highlighted source snippet with marked ranges and the source path. The formatter preserves tokens, comments, and existing line breaks while normalizing horizontal whitespace and four-space indentation. It previews by default; `--check` reports whether a file needs changes, and `--write` explicitly updates it. Invalid syntax is never rewritten. Native AOT publication has been verified on Windows x64; publish for the intended host platform.
 
-The compiler lowers scalar functions to typed local-slot IR and evaluates compile-time-known constants. Use `dev ir` to inspect the IR. TOML projects support multiple source files and source libraries with local or locked Git dependencies. Ownership/effect analysis, component lifecycle and native bindings remain planned. See the [feature status](website/content/reference/status.md).
+The compiler lowers scalar functions to typed local-slot IR and evaluates compile-time-known constants. Use `dev ir` to inspect the IR. TOML projects support multiple source files and source libraries with local or locked Git dependencies. Scalar components and portable scalar native bindings compile to bytecode. Full ownership/effect analysis and live component lifecycle remain planned. See the [feature status](website/content/reference/status.md).
 
 ### Compiling and running bytecode
 
@@ -76,7 +76,18 @@ runtime/target/release/hotpotato-vm.exe runtime/target/Fibonacci.hpbc Fibonacci 
 
 On Unix, omit the `.exe` extension. The result is `55`. Use `cargo test --manifest-path runtime/Cargo.toml --release` for VM unit tests and compiler-to-VM checks, including invalid images, checked overflow, conversions, and function calls.
 
-See the [runtime walkthrough](runtime) and the [bytecode format](docs/bytecode.md). The same library runs on the ESP32 using ESP-IDF resident firmware. Once installed, the `upload` and `invoke` commands deploy and execute bytecode over USB without reflashing. Differential bytecode uploads are implemented; native bindings and component-preserving reload remain implementation tasks.
+See the [runtime walkthrough](runtime) and the [bytecode format](docs/bytecode.md). The same library runs on the ESP32 using ESP-IDF resident firmware. Once installed, the `upload` and `invoke` commands deploy and execute bytecode over USB without reflashing. Differential bytecode uploads and portable scalar native bindings are implemented; device-specific native libraries and component-preserving reload remain implementation tasks.
+
+## SDK bindings
+
+The shared binding catalog is `sdk/native-bindings.json`. Regenerate the SDK declarations and Rust registration from the repository root:
+
+```sh
+dotnet run --file tools/GenerateBindings.cs
+dotnet run --file tools/GenerateBindings.cs -- --check
+```
+
+The current portable SDK exposes scalar native bindings. Target-specific manifests and native resource types are planned.
 
 ## Deployment benchmarks
 

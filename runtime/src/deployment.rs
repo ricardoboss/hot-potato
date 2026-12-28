@@ -1,6 +1,6 @@
 use alloc::{format, string::String, vec::Vec};
 
-use crate::{ExecutionLimits, Program, ScalarType, execute};
+use crate::{ExecutionLimits, NativeBinding, Program, ScalarType, execute};
 
 mod capabilities;
 mod deployment_error;
@@ -29,22 +29,25 @@ pub const ERROR: u8 = 255;
 pub struct Deployment {
 	image: Vec<u8>,
 	image_hash: [u8; 32],
+	resolved: Vec<(usize, &'static NativeBinding)>,
 }
 
 impl Deployment {
 	pub fn handle(&mut self, command: u8, payload: Vec<u8>) -> Result<Vec<u8>, DeploymentError> {
 		match command {
 			UPLOAD => {
-				Program::load(&payload)?;
+				let resolved = Program::load(&payload)?.resolved_bindings()?;
 				self.image_hash = patch::fingerprint(&payload);
 				self.image = payload;
+				self.resolved = resolved;
 
 				Ok(self.image_hash.to_vec())
 			},
 			PATCH => {
 				let (image, hash) = patch::reconstruct(&self.image, &self.image_hash, &payload)?;
-				Program::load(&image)?;
+				let resolved = Program::load(&image)?.resolved_bindings()?;
 				self.image = image;
+				self.resolved = resolved;
 				self.image_hash = hash;
 
 				Ok(self.image_hash.to_vec())
@@ -66,7 +69,7 @@ impl Deployment {
 		let request = core::str::from_utf8(payload).map_err(|_| "invalid invocation")?;
 		let mut fields = request.split('\0');
 		let name = fields.next().ok_or("missing function")?;
-		let program = Program::load(&self.image)?;
+		let program = Program::load_with_resolved(&self.image, &self.resolved)?;
 		let (index, function) = program
 			.functions()
 			.iter()

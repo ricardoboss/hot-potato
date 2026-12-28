@@ -25,7 +25,11 @@ public static partial class AstBuilder
 			? Tokens(node).Select(token => token.Token!).First(token => token.Kind is SyntaxTokenKind.KeywordGet or SyntaxTokenKind.KeywordSet or SyntaxTokenKind.KeywordInit).Text
 			: TokenText(node, SyntaxTokenKind.Identifier);
 
-		return Make(node, kind, name, Rules(node).Select(Lower));
+		var children = Rules(node).Select(Lower).ToList();
+		if (Has(node, SyntaxTokenKind.KeywordExternal))
+			children.Insert(0, Make(node, AstKind.Modifier, "external"));
+
+		return Make(node, kind, name, children);
 	}
 
 	private static AstNode Parameter(SyntaxNode node, AstKind kind)

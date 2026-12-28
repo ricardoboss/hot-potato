@@ -1,6 +1,6 @@
 use alloc::vec::Vec;
 
-use crate::{ScalarType, instruction::Instruction};
+use crate::{NativeBinding, ScalarType, instruction::Instruction};
 
 #[derive(Debug)]
 pub struct Function<'a> {
@@ -9,6 +9,7 @@ pub struct Function<'a> {
 	parameter_count: usize,
 	slots: &'a [u8],
 	code: &'a [u8],
+	native: Option<&'static NativeBinding>,
 	component: Option<usize>,
 	fields: &'a [u8],
 }
@@ -27,6 +28,7 @@ impl<'a> Function<'a> {
 			parameter_count,
 			slots,
 			code,
+			native: None,
 			component: None,
 			fields: &[],
 		}
@@ -58,6 +60,50 @@ impl<'a> Function<'a> {
 		self.code
 	}
 
+	pub(crate) fn bind_native(
+		&mut self,
+		bindings: &'static [NativeBinding],
+	) -> Result<(), &'static str> {
+		if let [0, effects] = self.code {
+			if self.component.is_some() || self.slot_count() != self.parameter_count {
+				return Err("invalid external function");
+			}
+			let mut candidates = bindings.iter().filter(|binding| {
+				binding.matches(self.name, self.slots, self.return_type, *effects)
+			});
+			let binding = candidates
+				.next()
+				.ok_or("missing or incompatible native binding")?;
+			if candidates.next().is_some() {
+				return Err("ambiguous native binding");
+			}
+			self.native = Some(binding);
+		}
+		Ok(())
+	}
+
+	pub(super) fn bind_resolved(
+		&mut self,
+		binding: Option<&'static NativeBinding>,
+	) -> Result<(), &'static str> {
+		match (self.code, binding) {
+			([0, effects], Some(binding))
+				if self.component.is_none()
+					&& self.slot_count() == self.parameter_count
+					&& binding.matches(self.name, self.slots, self.return_type, *effects) =>
+			{
+				self.native = Some(binding);
+			},
+			([0, _], _) | (_, Some(_)) => return Err("invalid resolved native binding"),
+			_ => {},
+		}
+		Ok(())
+	}
+
+	pub(crate) fn native(&self) -> Option<&'static NativeBinding> {
+		self.native
+	}
+
 	pub fn component(&self) -> Option<usize> {
 		self.component
 	}
@@ -82,6 +128,9 @@ impl<'a> Function<'a> {
 	}
 
 	pub(super) fn validate(&self, functions: &[Function<'_>]) -> Result<(), &'static str> {
+		if self.native.is_some() {
+			return Ok(());
+		}
 		if self.code.is_empty() {
 			return Err("empty function");
 		}

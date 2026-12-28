@@ -23,6 +23,18 @@ public sealed class CompilerService
 		var source = units.Count == 0 ? new SourceText("") : units[0].Parsed.Source;
 		var diagnostics = units.SelectMany(unit => unit.Parsed.Diagnostics).ToList();
 		var declarations = new Declarations(diagnostics);
+		var assembly = typeof(CompilerService).Assembly;
+		const string prefix = "HotPotato.Sdk.";
+		foreach (var resource in assembly.GetManifestResourceNames().Where(name => name.StartsWith(prefix, StringComparison.Ordinal)))
+		{
+			var ns = resource[prefix.Length..^".hp".Length];
+			using var stream = assembly.GetManifestResourceStream(resource)!;
+			using var reader = new StreamReader(stream);
+			var parsedSdk = new HotPotatoParserService().Parse(reader.ReadToEnd(), $"sdk/{ns}.hp");
+			diagnostics.AddRange(parsedSdk.Diagnostics);
+			if (AstBuilder.Build(parsedSdk) is { } sdk)
+				declarations.Collect(sdk, new(parsedSdk.Source, "$sdk", ns, $"{ns}.hp", new HashSet<string>()), trustedSdk: true);
+		}
 		foreach (var (parsed, project) in units)
 			if (AstBuilder.Build(parsed) is { } ast)
 				declarations.Collect(ast, project);
@@ -80,6 +92,9 @@ public sealed class CompilerService
 		}).ToList();
 		var globals = evaluated.Values.Where(global => declarations.Globals.ContainsKey(global.Name)).ToList();
 
+		var referenced = functions.SelectMany(function => function.Blocks).SelectMany(block => block.Instructions)
+			.OfType<IrInstruction.Call>().Select(call => call.Function).ToHashSet(StringComparer.Ordinal);
+		functions.RemoveAll(function => function.ExternalEffects is not null && !referenced.Contains(function.Name));
 		return new(source, new(functions, globals) { Components = components, }, diagnostics);
 	}
 

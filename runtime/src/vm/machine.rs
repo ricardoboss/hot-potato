@@ -131,6 +131,24 @@ impl Machine<'_, '_, '_> {
 			.checked_sub(function.parameter_count())
 			.filter(|&base| base >= caller_base)
 			.ok_or("not enough call arguments")?;
+		if let Some(native) = function.native() {
+			let args = &self.stack[stack_base..];
+			if args
+				.iter()
+				.zip(native.parameters)
+				.any(|(&bits, &ty)| !ty.valid_bits(bits))
+			{
+				return Err("invalid native argument");
+			}
+			let result = (native.invoke)(args)?;
+			self.stack.truncate(stack_base);
+			match result {
+				None if native.return_type == ScalarType::Void => {},
+				Some(bits) if native.return_type.valid_bits(bits) => self.push(bits)?,
+				_ => return Err("invalid native return value"),
+			}
+			return Ok(());
+		}
 		let local_base = self.locals.len();
 		let local_end = local_base
 			.checked_add(function.slot_count())

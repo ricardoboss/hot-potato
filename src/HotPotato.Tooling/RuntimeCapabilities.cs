@@ -5,6 +5,8 @@ namespace HotPotato.Tooling;
 
 public sealed record RuntimeCapabilities(string ProductVersion, IReadOnlyList<ushort> BytecodeVersions, int MaxImageBytes, IReadOnlyList<byte> PatchVersions)
 {
+	public IReadOnlyList<NativeBindingSignature> NativeBindings { get; init; } = [];
+
 	public static RuntimeCapabilities Decode(byte[] payload)
 	{
 		try
@@ -14,6 +16,7 @@ public sealed record RuntimeCapabilities(string ProductVersion, IReadOnlyList<us
 			string? product = null;
 			List<ushort> versions = [];
 			byte[] patches = [];
+			List<NativeBindingSignature> bindings = [];
 			var maximum = 0u;
 			HashSet<byte> seen = [];
 
@@ -22,7 +25,7 @@ public sealed record RuntimeCapabilities(string ProductVersion, IReadOnlyList<us
 				var id = reader.ReadByte();
 				var length = reader.ReadUInt16();
 				var value = reader.ReadBytes(length);
-				if (value.Length != length || (id is >= 1 and <= 4 && !seen.Add(id)))
+				if (value.Length != length || (id is >= 1 and <= 5 && !seen.Add(id)))
 					throw InvalidCapabilities();
 
 				switch (id)
@@ -47,6 +50,9 @@ public sealed record RuntimeCapabilities(string ProductVersion, IReadOnlyList<us
 
 						maximum = BinaryPrimitives.ReadUInt32LittleEndian(value);
 						break;
+					case 5:
+						bindings = DecodeBindings(value, encoding);
+						break;
 				}
 			}
 
@@ -54,12 +60,46 @@ public sealed record RuntimeCapabilities(string ProductVersion, IReadOnlyList<us
 				patches.Contains((byte)0) || maximum == 0 || maximum > int.MaxValue)
 				throw InvalidCapabilities();
 
-			return new(product, versions, (int)maximum, patches);
+			return new(product, versions, (int)maximum, patches) { NativeBindings = bindings, };
 		}
 		catch (Exception exception) when (exception is EndOfStreamException or DecoderFallbackException)
 		{
 			throw new IOException("The runtime returned invalid capabilities.", exception);
 		}
+	}
+
+	private static List<NativeBindingSignature> DecodeBindings(byte[] bytes, Encoding encoding)
+	{
+		using var reader = new BinaryReader(new MemoryStream(bytes), encoding);
+		List<NativeBindingSignature> bindings = [];
+		while (reader.BaseStream.Position < reader.BaseStream.Length)
+		{
+			var record = ReadExactly(reader, reader.ReadUInt16());
+			using var signature = new BinaryReader(new MemoryStream(record), encoding);
+			var name = encoding.GetString(ReadExactly(signature, signature.ReadUInt16()));
+			var result = signature.ReadByte();
+			var parameters = ReadExactly(signature, signature.ReadUInt16());
+			var effects = signature.ReadByte();
+			if (name.Length == 0 || signature.BaseStream.Position != signature.BaseStream.Length)
+				throw InvalidCapabilities();
+
+			var binding = new NativeBindingSignature(name, result, parameters, effects);
+			if (bindings.Any(binding.Matches))
+				throw InvalidCapabilities();
+
+			bindings.Add(binding);
+		}
+
+		return bindings;
+	}
+
+	private static byte[] ReadExactly(BinaryReader reader, int length)
+	{
+		var bytes = reader.ReadBytes(length);
+		if (bytes.Length != length)
+			throw new EndOfStreamException();
+
+		return bytes;
 	}
 
 	private static IOException InvalidCapabilities() => new("The runtime returned invalid capabilities.");
@@ -75,5 +115,53 @@ public sealed record RuntimeCapabilities(string ProductVersion, IReadOnlyList<us
 
 		if (image.Length > MaxImageBytes)
 			throw new IOException($"The runtime supports images up to {MaxImageBytes} bytes.");
+
+		if (version == 1)
+			ValidateNativeImports(image);
+	}
+
+	private void ValidateNativeImports(ReadOnlySpan<byte> image)
+	{
+		try
+		{
+			var encoding = new UTF8Encoding(false, true);
+			using var reader = new BinaryReader(new MemoryStream(image.ToArray()), encoding);
+			reader.BaseStream.Position = 6;
+			var count = reader.ReadUInt16();
+			for (var index = 0; index < count; index++)
+			{
+				var name = encoding.GetString(ReadExactly(reader, reader.ReadUInt16()));
+				var result = reader.ReadByte();
+				var parameters = reader.ReadUInt16();
+				var slots = ReadExactly(reader, reader.ReadUInt16());
+				var length = reader.ReadUInt32();
+				if (length > reader.BaseStream.Length - reader.BaseStream.Position)
+					throw new EndOfStreamException();
+
+				if (length != 2)
+				{
+					reader.BaseStream.Position += length;
+					continue;
+				}
+
+				if (reader.ReadByte() != 0)
+				{
+					_ = reader.ReadByte();
+					continue;
+				}
+
+				var effects = reader.ReadByte();
+				if (parameters != slots.Length)
+					throw new IOException("Invalid external function signature.");
+
+				var binding = new NativeBindingSignature(name, result, slots, effects);
+				if (!NativeBindings.Any(binding.Matches))
+					throw new IOException($"Native binding '{name}' is missing or incompatible on runtime {ProductVersion}.");
+			}
+		}
+		catch (Exception exception) when (exception is EndOfStreamException or DecoderFallbackException)
+		{
+			throw new IOException("Invalid bytecode function table.", exception);
+		}
 	}
 }

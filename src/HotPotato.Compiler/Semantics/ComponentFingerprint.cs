@@ -47,6 +47,9 @@ internal static class ComponentFingerprint
 			writer.Write(function.Slots.Count);
 			foreach (var slot in function.Slots)
 				writer.Write((byte)slot.Type);
+			writer.Write(function.ExternalEffects.HasValue);
+			if (function.ExternalEffects is { } effects)
+				writer.Write(effects);
 			writer.Write(function.Blocks.Count);
 			foreach (var block in function.Blocks)
 			{

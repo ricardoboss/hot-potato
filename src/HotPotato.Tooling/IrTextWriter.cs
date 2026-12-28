@@ -29,7 +29,7 @@ public static class IrTextWriter
 				_ = text.AppendLine();
 
 			var parameters = string.Join(", ", function.Parameters.Select(Declaration));
-			_ = text.AppendLine($"function {function.Name}({parameters}) -> {function.ReturnType.DisplayName()}");
+			_ = text.AppendLine($"{(function.ExternalEffects is null ? "function" : "external function")} {function.Name}({parameters}) -> {function.ReturnType.DisplayName()}");
 
 			foreach (var block in function.Blocks)
 			{

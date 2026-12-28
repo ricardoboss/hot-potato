@@ -216,3 +216,116 @@ class Counter {
 	);
 	assert_eq!(changed.remap_component_method(&program, tick), None);
 }
+
+#[test]
+fn generated_sdk_native_call() {
+	use hotpotato_vm::deployment::{Deployment, INVOKE, UPLOAD};
+	use hotpotato_vm::{ExecutionLimits, NativeBinding, Program, ScalarType, execute};
+
+	fn leading_zero_count(arguments: &[u64]) -> Result<Option<u64>, &'static str> {
+		Ok(Some(u64::from((arguments[0] as u32).leading_zeros())))
+	}
+	fn wrong_result(_: &[u64]) -> Result<Option<u64>, &'static str> {
+		Ok(Some(u64::MAX))
+	}
+
+	const BINDING: NativeBinding = NativeBinding {
+		name: "Core.Bits.LeadingZeroCount",
+		parameters: &[ScalarType::U32],
+		return_type: ScalarType::U32,
+		effects: 13,
+		invoke: leading_zero_count,
+	};
+	const OTHER: NativeBinding = NativeBinding {
+		name: "Other",
+		..BINDING
+	};
+	static REORDERED: &[NativeBinding] = &[OTHER, BINDING];
+	static WRONG_SIGNATURE: &[NativeBinding] = &[NativeBinding {
+		return_type: ScalarType::U64,
+		..BINDING
+	}];
+	static WRONG_EFFECTS: &[NativeBinding] = &[NativeBinding {
+		effects: 0,
+		..BINDING
+	}];
+	static WRONG_RESULT: &[NativeBinding] = &[NativeBinding {
+		invoke: wrong_result,
+		..BINDING
+	}];
+	static DUPLICATE: &[NativeBinding] = &[BINDING, BINDING];
+
+	let runtime = Path::new(env!("CARGO_MANIFEST_DIR"));
+	let repository = runtime.parent().unwrap();
+	let directory = FixtureDirectory::new();
+	let source = directory.0.join("Native.hp");
+	fs::write(
+		&source,
+		"import Core.Bits; public u32 Count(u32 value) { return LeadingZeroCount(value); }",
+	)
+	.unwrap();
+	let image = directory.0.join("Native.hpbc");
+	compile(repository, &source, &image);
+
+	expect(&image, &["Count", "0"], "32");
+	expect(&image, &["Count", "1"], "31");
+	expect(&image, &["Count", "2147483648"], "0");
+
+	let bytes = fs::read(image).unwrap();
+	for registry in [&[][..], WRONG_SIGNATURE, WRONG_EFFECTS, DUPLICATE] {
+		assert!(Program::load_with_bindings(&bytes, registry).is_err());
+	}
+	let program = Program::load_with_bindings(&bytes, REORDERED).unwrap();
+	let index = program
+		.functions()
+		.iter()
+		.position(|function| function.name() == "Count")
+		.unwrap();
+	assert_eq!(
+		execute(&program, index, &[1], ExecutionLimits::default()),
+		Ok(Some(31))
+	);
+	let wrong = Program::load_with_bindings(&bytes, WRONG_RESULT).unwrap();
+	assert_eq!(
+		execute(&wrong, index, &[1], ExecutionLimits::default())
+			.unwrap_err()
+			.message,
+		"invalid native return value"
+	);
+
+	let mut deployment = Deployment::default();
+	assert!(deployment.handle(UPLOAD, bytes.clone()).is_ok());
+	assert_eq!(
+		deployment
+			.handle(
+				INVOKE,
+				b"Count\0"
+					.iter()
+					.copied()
+					.chain(b"1".iter().copied())
+					.collect()
+			)
+			.unwrap(),
+		b"31"
+	);
+	let mut invalid = bytes;
+	let offset = invalid
+		.windows(b"Core.Bits.LeadingZeroCount".len())
+		.position(|name| name == b"Core.Bits.LeadingZeroCount")
+		.unwrap();
+	invalid[offset] = b'X';
+	assert!(deployment.handle(UPLOAD, invalid).is_err());
+	assert_eq!(
+		deployment
+			.handle(
+				INVOKE,
+				b"Count\0"
+					.iter()
+					.copied()
+					.chain(b"1".iter().copied())
+					.collect()
+			)
+			.unwrap(),
+		b"31"
+	);
+}

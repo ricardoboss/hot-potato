@@ -7,6 +7,11 @@ pub mod application;
 mod bytecode;
 pub mod deployment;
 mod instruction;
+mod native_binding;
+mod native_functions;
+mod generated_bindings {
+	include!("generated_bindings.rs");
+}
 mod scalar;
 pub mod scheduler;
 mod vm;
@@ -20,5 +25,6 @@ pub fn product_version() -> &'static str {
 		.unwrap_or(include_str!("../../VERSION"))
 		.trim()
 }
+pub use native_binding::NativeBinding;
 pub use scalar::ScalarType;
 pub use vm::{ExecutionError, ExecutionLimits, execute, execute_component};

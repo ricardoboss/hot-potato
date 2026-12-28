@@ -30,6 +30,14 @@ public static class BytecodeEmitter
 			foreach (var slot in function.Slots)
 				output.Write((byte)slot.Type);
 
+			if (function.ExternalEffects is { } effects)
+			{
+				output.Write(2u);
+				output.Write((byte)0);
+				output.Write(effects);
+				continue;
+			}
+
 			using var code = new MemoryStream();
 			using var writer = new BinaryWriter(code, Encoding.UTF8, leaveOpen: true);
 			new FunctionEmitter(writer, functions, globals, index, sourceMap).Emit(function);

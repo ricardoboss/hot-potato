@@ -118,7 +118,11 @@ internal sealed class ConstantEvaluator(IReadOnlyList<IrFunction> functions, IRe
 					frame[binary.Target.Index] = IntegerValue.Encode(binary.Target.Type, IntegerValue.Calculate(binary.Operator, left, right));
 					break;
 				case IrInstruction.Call call:
-					var result = Execute(callable[call.Function], [.. call.Arguments.Select(argument => frame[argument.Index])], depth + 1);
+					var callee = callable[call.Function];
+				if (callee.ExternalEffects is not null)
+					throw new ConstantEvaluationException("External functions cannot be evaluated at compile time.", call.Span);
+
+				var result = Execute(callee, [.. call.Arguments.Select(argument => frame[argument.Index])], depth + 1);
 					if (call.Target is { } target)
 						frame[target.Index] = result ?? throw new InvalidOperationException("Call has no result.");
 					break;

@@ -9,4 +9,7 @@ public sealed record IrFunction(
 	IReadOnlyList<IrSlot> Parameters,
 	IReadOnlyList<IrSlot> Slots,
 	IReadOnlyList<IrBlock> Blocks,
-	SourceSpan Span);
+	SourceSpan Span)
+{
+	public byte? ExternalEffects { get; init; }
+}

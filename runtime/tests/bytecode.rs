@@ -103,7 +103,21 @@ fn runtime_advertises_product_and_bytecode_versions() {
 	);
 	assert_eq!(&remaining[5..9], &[3, 1, 0, 1]);
 	assert_eq!(&remaining[9..12], &[4, 4, 0]);
-	assert_eq!(&remaining[12..], &(32 * 1024u32).to_le_bytes());
+	assert_eq!(&remaining[12..16], &(32 * 1024u32).to_le_bytes());
+	assert_eq!(remaining[16], 5);
+	let length = u16::from_le_bytes(remaining[17..19].try_into().unwrap()) as usize;
+	assert_eq!(remaining.len(), 19 + length);
+	let signature = &remaining[19..];
+	assert_eq!(
+		u16::from_le_bytes(signature[..2].try_into().unwrap()) as usize,
+		length - 2
+	);
+	let name_length = u16::from_le_bytes(signature[2..4].try_into().unwrap()) as usize;
+	assert_eq!(
+		&signature[4..4 + name_length],
+		b"Core.Bits.LeadingZeroCount"
+	);
+	assert_eq!(&signature[4 + name_length..], &[8, 1, 0, 8, 13]);
 }
 
 #[test]

@@ -23,6 +23,13 @@ function Invoke-Checked([string] $Program, [string[]] $Arguments) {
 	if ($LASTEXITCODE -ne 0) { throw "$Program exited with code $LASTEXITCODE." }
 }
 
+Push-Location $root
+try {
+	Invoke-Checked dotnet @('run', '--file', 'tools/GenerateBindings.cs', '--', '--check')
+} finally {
+	Pop-Location
+}
+
 $cache = Join-Path $output 'cache'
 $stage = Join-Path $output ('stage-' + [Guid]::NewGuid().ToString('N'))
 $payload = Join-Path $stage 'payload'

@@ -8,12 +8,13 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 {
 	private readonly List<(SourceScope Scope, AstNode Import)> imports = [];
 	private readonly List<ProjectSource> sources = [];
+	private readonly List<AstNode> standaloneImports = [];
 
 	public Dictionary<string, FunctionSymbol> Functions { get; } = new(StringComparer.Ordinal);
 
 	public Dictionary<string, GlobalSymbol> Globals { get; } = new(StringComparer.Ordinal);
 
-	public void Collect(AstNode root, ProjectSource? project)
+	public void Collect(AstNode root, ProjectSource? project, bool trustedSdk = false)
 	{
 		var scope = project is null ? null : new SourceScope(project, [.. root.Children.Where(n => n.Kind == AstKind.Import).Select(n => n.Value!)]);
 		if (project is not null)
@@ -23,6 +24,9 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 		{
 			switch (node.Kind)
 			{
+				case AstKind.Import when scope is null:
+					standaloneImports.Add(node);
+					break;
 				case AstKind.Import when scope is not null:
 					imports.Add((scope, node));
 					break;
@@ -30,7 +34,7 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 					CollectComponent(node, scope);
 					break;
 				case AstKind.Function:
-					CollectFunction(node, scope);
+					CollectFunction(node, scope, trustedSdk: trustedSdk);
 					break;
 				case AstKind.Constant:
 					CollectGlobal(node, scope);
@@ -44,18 +48,30 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 
 	public void ValidateImports()
 	{
+		foreach (var import in standaloneImports)
+			if (!sources.Any(source => source.Package == "$sdk" && source.Namespace == import.Value))
+				Report(import, "HP2004", $"Unknown or inaccessible namespace '{import.Value}'.");
+
 		foreach (var (scope, import) in imports)
 		{
 			var name = import.Value!;
 			if (!sources.Any(source =>
-				(source.Package == scope.Source.Package || scope.Source.Dependencies.Contains(source.Package)) &&
+				(source.Package == "$sdk" || source.Package == scope.Source.Package || scope.Source.Dependencies.Contains(source.Package)) &&
 				(source.Namespace == name || source.Namespace.StartsWith(name + ".", StringComparison.Ordinal))))
 				Report(import, "HP2004", $"Unknown or inaccessible namespace '{name}'.");
 		}
 	}
 
-	private void CollectFunction(AstNode node, SourceScope? scope, ComponentSymbol? component = null)
+	private void CollectFunction(AstNode node, SourceScope? scope, ComponentSymbol? component = null, bool trustedSdk = false)
 	{
+		var external = node.Children.Any(child => child.Kind == AstKind.Modifier && child.Value == "external");
+		if (external && !trustedSdk)
+		{
+			Report(node, "HP2002", "External functions must be declared in a native binding manifest.");
+
+			return;
+		}
+
 		if (node.Children.Any(n => n.Kind is AstKind.GenericParameters or AstKind.GenericConstraintClause or AstKind.AccessMode))
 		{
 			Unsupported(node, "Generic functions and ownership-qualified returns");
@@ -124,7 +140,10 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 				return;
 			}
 
-		var symbol = new FunctionSymbol(name, returnType, parameters, node, node.Children.Single(n => n.Kind == AstKind.Block), scope, component);
+		var symbol = new FunctionSymbol(name, returnType, parameters, node, external ? node : node.Children.Single(n => n.Kind == AstKind.Block), scope, component)
+		{
+			ExternalEffects = external ? ExternalEffects(node) : null,
+		};
 		Functions.Add(name, symbol);
 		component?.Methods.Add(node.Value!, symbol);
 	}
@@ -162,16 +181,43 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 		Globals.Add(name, new GlobalSymbol(name, type, node, node.Children[^1], scope));
 	}
 
+	private static byte ExternalEffects(AstNode node)
+	{
+		var effects = 0;
+		foreach (var attribute in node.Children.Where(child => child.Kind == AstKind.Attributes).SelectMany(child => child.Children))
+			effects |= attribute.Value switch
+			{
+				"Pure" => 1,
+				"ReadOnly" => 2,
+				"NoAlloc" => 4,
+				"NonBlocking" => 8,
+				_ => throw new InvalidOperationException("Unknown native effect."),
+			};
+
+		return checked((byte)effects);
+	}
+
 	public FunctionSymbol[] FindFunctions(string name, SourceScope? scope) =>
 		Find(Functions.Values.Where(symbol => symbol.Component is null), name, scope, symbol => (symbol.Declaration, symbol.Scope));
 
 	public GlobalSymbol[] FindGlobals(string name, SourceScope? scope) =>
 		Find(Globals.Values, name, scope, symbol => (symbol.Declaration, symbol.Scope));
 
-	private static T[] Find<T>(IEnumerable<T> symbols, string name, SourceScope? scope, Func<T, (AstNode Declaration, SourceScope? Scope)> describe)
+	private T[] Find<T>(IEnumerable<T> symbols, string name, SourceScope? scope, Func<T, (AstNode Declaration, SourceScope? Scope)> describe)
 	{
 		if (scope is null)
-			return [.. symbols.Where(symbol => describe(symbol).Declaration.Value == name)];
+		{
+			var localSymbols = symbols.Where(symbol => describe(symbol).Scope is null && describe(symbol).Declaration.Value == name).ToArray();
+			if (localSymbols.Length > 0)
+				return localSymbols;
+
+			return [.. symbols.Where(symbol =>
+			{
+				var (declaration, owner) = describe(symbol);
+				return owner?.Source.Package == "$sdk" && (Qualified(declaration, owner) == name ||
+					declaration.Value == name && standaloneImports.Any(import => import.Value == owner.Source.Namespace));
+			})];
+		}
 
 		var available = symbols.Where(symbol =>
 		{
@@ -182,7 +228,7 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 			var samePackage = owner.Source.Package == scope.Source.Package;
 			return sameFile || Visibility(declaration) switch
 			{
-				"public" => samePackage || scope.Source.Dependencies.Contains(owner.Source.Package),
+				"public" => owner.Source.Package == "$sdk" || samePackage || scope.Source.Dependencies.Contains(owner.Source.Package),
 				"internal" => samePackage,
 				_ => false,
 			};

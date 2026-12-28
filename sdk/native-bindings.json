@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "bindings": [
+    {
+      "namespace": "Core.Bits",
+      "name": "LeadingZeroCount",
+      "return": "u32",
+      "parameters": [
+        { "name": "value", "type": "u32" }
+      ],
+      "effects": ["Pure", "NoAlloc", "NonBlocking"],
+      "implementation": "leading_zero_count"
+    }
+  ]
+}
