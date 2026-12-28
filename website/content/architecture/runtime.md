@@ -48,6 +48,6 @@ Debugging will pause application execution at instruction boundaries while prese
 - Developers may opt into flash for Debug.
 - Native libraries and firmware remain installed between application updates.
 - Planned native imports identify bindings by qualified name and ABI signature. Activation resolves them to local runtime indices and rejects missing or incompatible imports.
-- Compile offline against a target manifest.
+- Compile offline against a target manifest. Generate SDK declarations and runtime registration from the same versioned binding manifest.
 
 See `docs/adr/0002-application-lifecycle.md`, `docs/adr/0003-native-libraries.md` and `docs/adr/0007-compiler-and-deployment.md` for the detailed decisions.
