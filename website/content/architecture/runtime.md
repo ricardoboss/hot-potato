@@ -33,6 +33,12 @@ An application will return a declarative tree of explicitly connected stateful o
 
 Events carry typed data. Hot Potato handlers execute serially and must be nonblocking. Numeric rank expresses queue priority: smaller numbers run first, with stable ordering as the default. Blocking native functions can run in jobs; completion handlers can receive sequential borrows, with a single ownership-consuming handler at the end. Old jobs must not invoke handlers from newer code versions.
 
+The planned application contract requires an entry point for every device-deployable image. Explicit component descriptions carry structurally comparable configuration and typed event connections; the runtime owns live instances. Local standalone functions remain useful for testing.
+
+Queue limits are per application within the runtime's capacity. Emission reserves capacity for all subscribers or returns the payload with a typed error. Opt-in coalescing replaces only an entirely pending emission; current handlers never observe a changed payload mid-dispatch. Callback budgets count VM instructions. Runtime-owned one-shot and fixed-cadence periodic timers provide the first live event source.
+
+Debugging will pause application execution at instruction boundaries while preserving the resident runtime connection. The core library grows alongside lifecycle support, including component descriptions, events, jobs, typed results and timers.
+
 ## Planned deployment and hot reload
 
 - Debug defaults to volatile RAM. Binary delta uploads are supported; fine-grained code versioning and component-aware hot reload are planned.

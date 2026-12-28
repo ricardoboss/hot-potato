@@ -1,0 +1,94 @@
+use alloc::collections::TryReserveError;
+
+use crate::{
+	ExecutionError, ExecutionLimits,
+	scheduler::{Delivery, Handler, Scheduler, TimerQueue},
+};
+
+use super::{ApplicationLimits, ApplicationState};
+
+/// Owns application scheduling resources separately from the resident deployment runtime.
+pub struct ApplicationRuntime<T> {
+	state: ApplicationState,
+	execution: ExecutionLimits,
+	scheduler: Scheduler<T>,
+	timers: TimerQueue,
+}
+
+impl<T> ApplicationRuntime<T> {
+	pub fn new(limits: ApplicationLimits) -> Result<Self, TryReserveError> {
+		Ok(Self {
+			state: ApplicationState::Stopped,
+			execution: limits.execution,
+			scheduler: Scheduler::new(limits.event_handlers, limits.native_jobs)?,
+			timers: TimerQueue::new(limits.timers)?,
+		})
+	}
+
+	pub fn state(&self) -> ApplicationState {
+		self.state
+	}
+
+	/// Called after an application has been validated and its root is ready to initialize.
+	pub fn activate(&mut self) {
+		self.clear_work();
+		self.state = ApplicationState::Running;
+	}
+
+	pub fn stop(&mut self) {
+		self.clear_work();
+		self.state = ApplicationState::Stopped;
+	}
+
+	pub fn scheduler(&mut self) -> Option<&mut Scheduler<T>> {
+		(self.state == ApplicationState::Running).then_some(&mut self.scheduler)
+	}
+
+	pub fn timers(&mut self) -> Option<&mut TimerQueue> {
+		(self.state == ApplicationState::Running).then_some(&mut self.timers)
+	}
+
+	pub fn invalidate_component(&mut self, component: u64) {
+		self.scheduler.invalidate_component(component);
+		self.timers.invalidate_component(component);
+	}
+
+	pub fn dispatch_next<R>(
+		&mut self,
+		execute: impl FnOnce(
+			&mut Scheduler<T>,
+			&mut TimerQueue,
+			Handler,
+			Delivery<'_, T>,
+			ExecutionLimits,
+		) -> Result<R, ExecutionError>,
+	) -> Result<Option<R>, ExecutionError> {
+		if self.state != ApplicationState::Running {
+			return Ok(None);
+		}
+
+		let timers = &mut self.timers;
+		let limits = self.execution;
+		let result = self
+			.scheduler
+			.dispatch_next(|scheduler, handler, delivery| {
+				execute(scheduler, timers, handler, delivery, limits)
+			});
+
+		match result {
+			Some(Err(error)) => {
+				self.clear_work();
+				self.state = ApplicationState::Faulted(error);
+
+				Err(error)
+			},
+			Some(Ok(output)) => Ok(Some(output)),
+			None => Ok(None),
+		}
+	}
+
+	fn clear_work(&mut self) {
+		self.scheduler.clear();
+		self.timers.clear();
+	}
+}

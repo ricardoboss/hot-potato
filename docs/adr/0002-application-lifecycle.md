@@ -2,7 +2,7 @@
 
 - **Status:** Accepted (provisional)
 - **Date:** 2026-12-26
-- **Updated:** 2026-12-27
+- **Updated:** 2026-12-28
 
 ## Decision
 
@@ -28,6 +28,17 @@ One active application lives on the chip in V1. The resident runtime owns event 
 - Queues are bounded. Scheduling is nonblocking and can return a typed error. Admit a job only when capacity is available for its registered completion handlers; an accepted job must not lose completion notifications because the queue fills later. No silent loss of notifications.
 - Apply a configurable execution budget to callbacks. Exceeding it or encountering an unrecoverable VM fault stops the application, reports diagnostics and releases its resources without taking down the resident runtime.
 
+### Concrete scheduler and lifecycle contract (2026-12-28)
+
+- Every device-deployable image must have exactly one valid entry point and automatically start its application on activation. Standalone source compilation and named function execution remain useful on the local VM and in the playground. Debug invocation of suitable public, nonblocking functions runs at an application event boundary; Release excludes host invocation. Service a pending host command between callbacks before dispatching the next ranked application event; do not introduce a device-side host-command queue.
+- Descriptions are explicit typed values (for example `Component<T>`), separate from live instances. They hold immutable configuration, an optional stable identity key and declarative event connections. Compare configuration structurally by value, including strings and recursively comparable values; live resource handles are not configuration. Use lifecycle attributes and preserve the existing entry-point and effect contracts.
+- Introduce the core library alongside lifecycle support: typed component descriptions, `Event<T>`, jobs, typed results and timers. Add strings, collections and native hardware APIs as real application requirements demand; do not defer the core library until all runtime features are implemented. Events are library objects, not a new declaration keyword.
+- Event and one-shot job-completion payloads share the same ownership contract. Copyable values can be passed by value; owned values are borrowed in scheduled order, and at most one consuming handler becomes eligible last. Reject an emission atomically unless every required handler slot is available. A rejected emission or job admission returns the unconsumed owned payload in the typed error result.
+- Capacity is measured in pending handler calls, including reserved completions. External producers report overflow rather than silently dropping work. Coalescing is opt-in: replace a matching pending emission's payload while keeping its original rank and queue positions, but only before any handler for that emission has started. Never replace a partly dispatched shared payload.
+- Set bounded defaults for queue, timer, job and VM instruction budgets. Application manifests may request different limits within the runtime's advertised capacity; validate requirements before deployment. Count VM instructions across each callback's entire call tree using the existing execution limit. Later compiler resource analyses should report proven violations as errors and credible potential violations as warnings, not replace dynamic enforcement.
+- Runtime-owned timers are the first live event source. One-shot timers express deliberate delays; periodic timers maintain a fixed cadence using monotonic deadlines, independent of handler completion. Deliver expirations using ordinary queue admission, overflow and opt-in coalescing. A delay after a native job is a one-shot timer rearmed by the completion handler.
+- Design Debug execution to support pausing at instruction boundaries, setting source breakpoints, inspecting stack frames/locals, stepping and resuming while the resident runtime and debugger connection stay responsive. Full source debugging is a follow-up to the lifecycle and scheduling milestone, not a prerequisite for the first dispatcher implementation.
+
 ### Debug reload
 
 - Hot reload is Debug-only; Release images omit live code-version tracking and require stop/replace/start with fresh application state. Both modes can be deployed without replacing native firmware.
@@ -41,4 +52,8 @@ The model is inspired by Flutter's declarative composition and instance identity
 
 ## Open
 
-Exact lifecycle attribute spellings (other than the entry-point/effect contracts), component descriptor and event subscription APIs, configuration equality representation, code identity/dependency granularity, buffer sizes and budget metric, external native event admission/coalescing, fault-time cleanup mechanics, deep sleep or persistent state, rendering and partial redraws. These are implementation design questions, not licenses to weaken the agreed guarantees.
+Exact lifecycle attribute spellings (other than the entry-point/effect contracts), component descriptor and event subscription API signatures, code identity/dependency granularity, measured default resource limits, fault-time cleanup mechanics, deep sleep or persistent state, rendering and partial redraws. These are implementation design questions, not licenses to weaken the agreed guarantees.
+
+## Implementation evidence
+
+2026-12-28: The portable Rust scheduler implements bounded atomic admission, ranked FIFO dispatch, explicit coalescing, payload ownership ordering, completion reservations and component invalidation. The timer queue implements monotonic fixed-cadence and one-shot deadlines. An application scheduling boundary applies the existing per-callback instruction limit and clears work on a VM fault. Fourteen focused host regressions pass. Application bytecode entry points, component objects, live device dispatch and the native worker are not yet wired to these primitives.

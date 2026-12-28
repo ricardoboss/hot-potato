@@ -3,10 +3,12 @@
 
 extern crate alloc;
 
+pub mod application;
 mod bytecode;
 pub mod deployment;
 mod instruction;
 mod scalar;
+pub mod scheduler;
 mod vm;
 
 pub use bytecode::{Function, Program};

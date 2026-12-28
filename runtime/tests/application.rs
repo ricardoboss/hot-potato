@@ -1,0 +1,107 @@
+use hotpotato_vm::{
+	ExecutionLimits, Program,
+	application::{ApplicationLimits, ApplicationRuntime, ApplicationState},
+	execute,
+	scheduler::{AdmissionError, EventKey, Handler, PayloadAccess, Rejected},
+};
+
+const IMAGE: [u8; 31] = [
+	b'H', b'P', b'B', b'C', 1, 0, 1, 0, 1, 0, b'F', 8, 0, 0, 0, 0, 11, 0, 0, 0, 1, 8, 42, 0, 0, 0,
+	0, 0, 0, 0, 9,
+];
+
+fn handler(component: u64, rank: i32) -> Handler {
+	Handler {
+		component,
+		function: 0,
+		rank,
+		access: PayloadAccess::Read,
+	}
+}
+
+fn source(component: u64) -> EventKey {
+	EventKey {
+		component,
+		event: 0,
+	}
+}
+
+#[test]
+fn application_fault_clears_work_without_disabling_runtime() {
+	let program = Program::load(&IMAGE).unwrap();
+	let mut app = ApplicationRuntime::<u32>::new(ApplicationLimits {
+		event_handlers: 3,
+		native_jobs: 1,
+		timers: 1,
+		execution: ExecutionLimits {
+			instructions: 1,
+			..ExecutionLimits::default()
+		},
+	})
+	.unwrap();
+	assert_eq!(app.state(), ApplicationState::Stopped);
+	assert!(app.scheduler().is_none());
+	app.activate();
+	let job = app
+		.scheduler()
+		.unwrap()
+		.reserve_job(1, vec![handler(2, 1)])
+		.unwrap();
+	app.scheduler()
+		.unwrap()
+		.emit(source(1), 0, vec![handler(2, 0), handler(3, 1)], false)
+		.unwrap();
+	app.timers().unwrap().schedule(1, 100, None).unwrap();
+
+	let fault = app
+		.dispatch_next(|_, _, handler, _, limits| execute(&program, handler.function, &[], limits))
+		.unwrap_err();
+	assert_eq!(fault.message, "instruction limit exceeded");
+	assert_eq!(app.state(), ApplicationState::Faulted(fault));
+	assert!(app.scheduler().is_none());
+	assert!(app.timers().is_none());
+	assert_eq!(app.dispatch_next(|_, _, _, _, _| Ok::<(), _>(())), Ok(None));
+
+	app.activate();
+	assert_eq!(app.scheduler().unwrap().available(), 3);
+	assert_eq!(app.timers().unwrap().next_deadline(), None);
+	assert_eq!(
+		app.scheduler().unwrap().complete_job(job, 42),
+		Err(Rejected {
+			reason: AdmissionError::InvalidReservation,
+			payload: 42,
+		})
+	);
+	assert_eq!(app.dispatch_next(|_, _, _, _, _| Ok::<(), _>(())), Ok(None));
+}
+
+#[test]
+fn each_callback_receives_its_own_instruction_budget() {
+	let program = Program::load(&IMAGE).unwrap();
+	let mut app = ApplicationRuntime::<u32>::new(ApplicationLimits {
+		event_handlers: 2,
+		native_jobs: 0,
+		timers: 0,
+		execution: ExecutionLimits {
+			instructions: 2,
+			..ExecutionLimits::default()
+		},
+	})
+	.unwrap();
+	app.activate();
+	app.scheduler()
+		.unwrap()
+		.emit(source(1), 0, vec![handler(2, 0), handler(3, 0)], false)
+		.unwrap();
+
+	for _ in 0..2 {
+		assert_eq!(
+			app.dispatch_next(|_, _, handler, _, limits| {
+				execute(&program, handler.function, &[], limits)
+			}),
+			Ok(Some(Some(42)))
+		);
+	}
+	app.stop();
+	assert_eq!(app.state(), ApplicationState::Stopped);
+}

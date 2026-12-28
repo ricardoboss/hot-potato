@@ -1,0 +1,358 @@
+use hotpotato_vm::scheduler::{
+	Admission, AdmissionError, Delivery, EventKey, Handler, PayloadAccess, Rejected, Scheduler,
+};
+
+fn source(component: u64, event: u32) -> EventKey {
+	EventKey { component, event }
+}
+
+fn handler(component: u64, function: usize, rank: i32, access: PayloadAccess) -> Handler {
+	Handler {
+		component,
+		function,
+		rank,
+		access,
+	}
+}
+
+#[test]
+fn ranked_fifo_and_ownership_order() {
+	let mut queue = Scheduler::new(4, 1).unwrap();
+	queue
+		.emit(
+			source(1, 0),
+			String::from("first"),
+			vec![
+				handler(2, 1, 5, PayloadAccess::Read),
+				handler(2, 2, -10, PayloadAccess::Move),
+				handler(2, 3, 1, PayloadAccess::Mutable),
+			],
+			false,
+		)
+		.unwrap();
+	queue
+		.emit(
+			source(3, 0),
+			String::from("second"),
+			vec![handler(4, 4, 1, PayloadAccess::Read)],
+			false,
+		)
+		.unwrap();
+	let mut observed = Vec::new();
+
+	while queue
+		.dispatch_next(|_, handler, payload| {
+			let value = match payload {
+				Delivery::Mutable(value) => {
+					value.push_str(" changed");
+
+					value.clone()
+				},
+				Delivery::Read(value) => value.clone(),
+				Delivery::Move(value) => value,
+			};
+			observed.push((handler.function, value));
+		})
+		.is_some()
+	{}
+
+	assert_eq!(
+		observed,
+		[
+			(3, String::from("first changed")),
+			(4, String::from("second")),
+			(1, String::from("first changed")),
+			(2, String::from("first changed")),
+		]
+	);
+	assert_eq!(queue.available(), 4);
+}
+
+#[test]
+fn emission_rejects_all_handlers_and_returns_payload() {
+	let mut queue = Scheduler::new(2, 1).unwrap();
+	let readers = vec![
+		handler(2, 1, 0, PayloadAccess::Read),
+		handler(3, 2, 0, PayloadAccess::Read),
+	];
+	queue
+		.emit(
+			source(1, 0),
+			String::from("existing"),
+			vec![readers[0]],
+			false,
+		)
+		.unwrap();
+
+	assert_eq!(
+		queue.emit(source(1, 1), String::from("owned"), readers, false),
+		Err(Rejected {
+			reason: AdmissionError::QueueFull,
+			payload: String::from("owned"),
+		})
+	);
+	assert_eq!(queue.pending(), 1);
+	assert_eq!(
+		queue.emit(
+			source(1, 2),
+			String::from("one owner"),
+			vec![
+				handler(2, 1, 0, PayloadAccess::Move),
+				handler(3, 2, 0, PayloadAccess::Move),
+			],
+			false,
+		),
+		Err(Rejected {
+			reason: AdmissionError::MultipleConsumers,
+			payload: String::from("one owner"),
+		})
+	);
+	assert_eq!(queue.pending(), 1);
+}
+
+#[test]
+fn equal_rank_uses_registration_order() {
+	let mut queue = Scheduler::new(3, 0).unwrap();
+	queue
+		.emit(
+			source(1, 0),
+			1u32,
+			vec![
+				handler(2, 10, 0, PayloadAccess::Read),
+				handler(2, 11, 0, PayloadAccess::Read),
+			],
+			false,
+		)
+		.unwrap();
+	queue
+		.emit(
+			source(3, 0),
+			2,
+			vec![handler(4, 12, 0, PayloadAccess::Read)],
+			false,
+		)
+		.unwrap();
+
+	for expected in [10, 11, 12] {
+		assert_eq!(
+			queue.dispatch_next(|_, handler, _| handler.function),
+			Some(expected)
+		);
+	}
+}
+
+#[test]
+fn coalesce_only_before_dispatch_and_retain_positions() {
+	let mut queue = Scheduler::new(4, 1).unwrap();
+	let key = source(1, 0);
+	let readers = vec![
+		handler(2, 10, 1, PayloadAccess::Read),
+		handler(3, 11, 2, PayloadAccess::Read),
+	];
+	assert_eq!(
+		queue.emit(key, 1, readers.clone(), true),
+		Ok(Admission::Queued)
+	);
+	queue
+		.emit(
+			source(4, 0),
+			99,
+			vec![handler(4, 12, 1, PayloadAccess::Read)],
+			false,
+		)
+		.unwrap();
+	assert_eq!(
+		queue.emit(key, 2, readers.clone(), true),
+		Ok(Admission::Coalesced)
+	);
+	assert_eq!(queue.pending(), 3);
+
+	let first = queue.dispatch_next(|_, handler, payload| match payload {
+		Delivery::Read(value) => (handler.function, *value),
+		_ => panic!("expected read delivery"),
+	});
+	assert_eq!(first, Some((10, 2)));
+	assert_eq!(queue.emit(key, 3, readers, true), Ok(Admission::Queued));
+
+	let expected = [(12, 99), (10, 3), (11, 2), (11, 3)];
+	for expected in expected {
+		assert_eq!(
+			queue.dispatch_next(|_, handler, payload| match payload {
+				Delivery::Read(value) => (handler.function, *value),
+				_ => panic!("expected read delivery"),
+			}),
+			Some(expected)
+		);
+	}
+	assert_eq!(queue.pending(), 0);
+}
+
+#[test]
+fn coalescing_reuses_slots_when_queue_is_full() {
+	let mut queue = Scheduler::new(1, 0).unwrap();
+	let key = source(1, 2);
+	let readers = vec![handler(2, 3, 0, PayloadAccess::Read)];
+	queue.emit(key, 1, readers.clone(), true).unwrap();
+	assert_eq!(queue.available(), 0);
+	assert_eq!(
+		queue.emit(key, 2, readers.clone(), true),
+		Ok(Admission::Coalesced)
+	);
+	assert_eq!(
+		queue.emit(source(1, 3), 9, readers, true),
+		Err(Rejected {
+			reason: AdmissionError::QueueFull,
+			payload: 9,
+		})
+	);
+	assert_eq!(
+		queue.dispatch_next(|_, _, payload| match payload {
+			Delivery::Read(value) => *value,
+			_ => panic!("expected read"),
+		}),
+		Some(2)
+	);
+}
+
+#[test]
+fn job_completion_uses_reserved_capacity() {
+	let mut queue = Scheduler::new(3, 1).unwrap();
+	let handlers = vec![
+		handler(2, 1, 2, PayloadAccess::Read),
+		handler(3, 2, 0, PayloadAccess::Move),
+	];
+	let job = queue.reserve_job(1, handlers.clone()).unwrap();
+	assert_eq!(queue.reserved(), 2);
+	assert_eq!(
+		queue.reserve_job(1, vec![]),
+		Err(AdmissionError::JobQueueFull)
+	);
+	queue
+		.emit(
+			source(4, 0),
+			String::from("unrelated"),
+			vec![handler(4, 3, 1, PayloadAccess::Read)],
+			false,
+		)
+		.unwrap();
+	assert_eq!(queue.available(), 0);
+	assert_eq!(
+		queue.emit(source(4, 1), String::from("rejected"), handlers, false),
+		Err(Rejected {
+			reason: AdmissionError::QueueFull,
+			payload: String::from("rejected"),
+		})
+	);
+	assert_eq!(
+		queue.complete_job(job, String::from("completion")),
+		Ok(Admission::Queued)
+	);
+	assert_eq!((queue.pending(), queue.reserved()), (3, 0));
+
+	for expected in [3, 1, 2] {
+		assert_eq!(
+			queue.dispatch_next(|_, handler, _| handler.function),
+			Some(expected)
+		);
+	}
+	assert_eq!(queue.available(), 3);
+}
+
+#[test]
+fn component_removal_invalidates_owned_work_and_subscriptions() {
+	let mut queue = Scheduler::new(6, 2).unwrap();
+	let obsolete = queue
+		.reserve_job(1, vec![handler(2, 1, 0, PayloadAccess::Read)])
+		.unwrap();
+	let unrelated = queue
+		.reserve_job(
+			3,
+			vec![
+				handler(1, 2, 0, PayloadAccess::Read),
+				handler(4, 3, 0, PayloadAccess::Read),
+			],
+		)
+		.unwrap();
+	queue
+		.emit(
+			source(1, 1),
+			10,
+			vec![handler(4, 4, 0, PayloadAccess::Read)],
+			false,
+		)
+		.unwrap();
+	queue
+		.emit(
+			source(3, 1),
+			20,
+			vec![
+				handler(1, 5, 0, PayloadAccess::Read),
+				handler(4, 6, 0, PayloadAccess::Read),
+			],
+			false,
+		)
+		.unwrap();
+
+	queue.invalidate_component(1);
+	assert_eq!((queue.pending(), queue.reserved()), (1, 1));
+	assert_eq!(
+		queue.complete_job(obsolete, 42),
+		Err(Rejected {
+			reason: AdmissionError::InvalidReservation,
+			payload: 42,
+		})
+	);
+	queue.complete_job(unrelated, 43).unwrap();
+
+	assert_eq!(
+		queue.dispatch_next(|_, handler, _| handler.function),
+		Some(6)
+	);
+	assert_eq!(
+		queue.dispatch_next(|_, handler, _| handler.function),
+		Some(3)
+	);
+	assert_eq!(queue.available(), 6);
+}
+
+#[test]
+fn callback_can_submit_but_cannot_dispatch_recursively() {
+	let mut queue = Scheduler::new(1, 1).unwrap();
+	let readers = vec![handler(2, 1, 0, PayloadAccess::Read)];
+	queue
+		.emit(source(1, 0), 42, readers.clone(), false)
+		.unwrap();
+	assert_eq!(
+		queue.dispatch_next(|queue, _, _| {
+			queue.emit(source(1, 0), 43, readers, false).unwrap();
+			assert!(queue.dispatch_next(|_, _, _| ()).is_none());
+			1
+		}),
+		Some(1)
+	);
+	assert_eq!(
+		queue.dispatch_next(|_, _, delivery| match delivery {
+			Delivery::Read(value) => *value,
+			_ => panic!("expected read"),
+		}),
+		Some(43)
+	);
+}
+
+#[test]
+fn cancel_job_releases_slots_and_late_completion_returns_payload() {
+	let mut queue = Scheduler::new(1, 1).unwrap();
+	let job = queue
+		.reserve_job(1, vec![handler(2, 1, 0, PayloadAccess::Read)])
+		.unwrap();
+	assert_eq!(queue.available(), 0);
+	assert!(queue.cancel_job(job));
+	assert_eq!(queue.available(), 1);
+	assert_eq!(
+		queue.complete_job(job, 5),
+		Err(Rejected {
+			reason: AdmissionError::InvalidReservation,
+			payload: 5,
+		})
+	);
+}
