@@ -57,3 +57,5 @@ Decision (2026-12-28): "Owned blocking bindings are job-only (recommended)". Blo
 2026-12-29: Owned list and list-backed enum requests and results cross the native worker without copying. Source regressions verify explicit move, rejection returning the original request, mutable/read-only/consuming completion chains, optional handle slots, worker-created buffers, and cancellation of obsolete completions. The worker has no live VM context. A real device binding remains to be verified.
 
 2026-12-29: The ESP32 device-only worker regression produced 119 timer ticks, 15 blocking job completions, no rejected requests, and the expected mutated two-element result. Production firmware was restored, rejected the isolated native binding before upload, and continued executing its existing application. Actual device driver APIs remain implementation tasks.
+
+2026-12-29: The runtime advertises the thirteen existing application resource maxima as extensible capability records. Host decoding rejects duplicate or incomplete records and preserves backward compatibility with runtimes that omit them; manifest overrides and activation policy remain open.

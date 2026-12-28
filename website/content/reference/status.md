@@ -29,6 +29,7 @@ Hot Potato is an experimental toolchain. The syntax baseline is broader than the
 | Multi-file applications and source libraries, local/Git dependencies, lockfiles, project watch | Implemented |
 | Native binding capability negotiation | Scalar and contextual multi-word signatures implemented |
 | Offline target capability manifests | Planned |
+| Application resource limits | Device maxima are advertised and decoded by the host; manifest-configured limits and compiler diagnostics remain planned |
 | Portable ranked scheduler, timer queue and application fault boundary | Implemented and tested on the host; checked object storage preserves live-owner allocations, cleans up removed owners, and accounts for detached worker-owned memory |
 | Source entry point, root activation, state preservation and Debug invocation | Implemented and tested on the host |
 | Immutable copyable component configuration | Scalar, struct and enum init-only properties, defaults, constructors and `Description.Property` execute on the host |
@@ -39,7 +40,7 @@ Hot Potato is an experimental toolchain. The syntax baseline is broader than the
 | Component initialization hooks with typed error reporting | Implemented and tested on the host |
 | Source-level timer creation, typed subscriptions, one-shot and periodic operation | Implemented and verified on ESP32, including hot reload and failure recovery |
 | Hardware reset diagnostics and opt-in native panic capture | Verified on ESP32 |
-| Heterogeneous child lists and component reconciliation | Verified on ESP32, including explicit rebuilds and retained sibling timers; typed scalar native-job completion dispatches compiled callbacks on the host; source job APIs and general owned payloads remain to be implemented |
+| Heterogeneous child lists and component reconciliation | Verified on ESP32, including explicit rebuilds and retained sibling timers |
 | Automatic compile and complete RAM-image upload on save | Implemented and tested on hardware |
 | Differential binary uploads in RAM | Implemented |
 | Debug incremental builds, component reload, flash persistence, Wi-Fi | Planned |

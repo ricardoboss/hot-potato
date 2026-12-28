@@ -1,6 +1,7 @@
 use alloc::vec::Vec;
 
 use super::{MAX_PAYLOAD, patch::PATCH_VERSION};
+use crate::application::ApplicationLimits;
 
 pub(crate) fn encode(boot: Option<super::BootDiagnostics>) -> Result<Vec<u8>, &'static str> {
 	let version = crate::product_version().as_bytes();
@@ -72,7 +73,44 @@ pub(crate) fn encode(boot: Option<super::BootDiagnostics>) -> Result<Vec<u8>, &'
 	field(&mut payload, 9, &[super::RESTART])?;
 	field(&mut payload, 10, &[1, 2, 3, 4, 5, 6, 7, 8, 9])?;
 
+	advertise_limits(&mut payload, ApplicationLimits::default())?;
+
 	Ok(payload)
+}
+
+fn advertise_limits(payload: &mut Vec<u8>, limits: ApplicationLimits) -> Result<(), &'static str> {
+	let values = [
+		limits.event_handlers,
+		limits.event_sources,
+		limits.event_subscriptions,
+		limits.native_jobs,
+		limits.timers,
+		limits.components,
+		limits.component_depth,
+		limits.objects,
+		limits.object_bytes,
+		limits.execution.instructions,
+		limits.execution.call_depth,
+		limits.execution.stack_values,
+		limits.execution.local_bytes,
+	];
+	let mut encoded = [0; 13 * 5];
+	for (index, (bytes, value)) in encoded
+		.as_chunks_mut::<5>()
+		.0
+		.iter_mut()
+		.zip(values)
+		.enumerate()
+	{
+		bytes[0] = (index + 1) as u8;
+		bytes[1..].copy_from_slice(
+			&u32::try_from(value)
+				.map_err(|_| "invalid resource limit")?
+				.to_le_bytes(),
+		);
+	}
+
+	field(payload, 11, &encoded)
 }
 
 fn field(payload: &mut Vec<u8>, id: u8, value: &[u8]) -> Result<(), &'static str> {

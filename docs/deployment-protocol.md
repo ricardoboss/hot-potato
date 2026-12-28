@@ -59,6 +59,9 @@ Each field is encoded as tag u8, value length u16, then value bytes. Unknown tag
 | 8 | Main-task stack bytes | u32 | No |
 | 9 | Optional supported commands | List of u8 command IDs (5 = Restart) | No |
 | 10 | Optional bytecode features | List of u8 feature IDs (1 = owned lists, 2 = configured component descriptions, 3 = typed component keys, 4 = component events, 5 = chained event connections, 6 = owned enum handle slots, 7 = owned event payloads, 8 = native job submission, 9 = owned native job payloads) | No |
+| 11 | Maximum application resource limits | List of records: resource ID u8, maximum u32 | No |
+
+Resource IDs: 1 = event handler slots, 2 = event sources, 3 = event subscriptions, 4 = native jobs, 5 = timers, 6 = components, 7 = component depth, 8 = object count, 9 = object bytes, 10 = instructions per invocation, 11 = call depth, 12 = operand stack words, 13 = local storage bytes. A limits field contains each known ID exactly once; future unknown IDs may be skipped.
 
 Missing optional fields indicate unsupported features. The format is extensible without accepting obsolete unstructured capability strings.
 

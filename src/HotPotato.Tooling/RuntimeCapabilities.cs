@@ -17,6 +17,8 @@ public sealed record RuntimeCapabilities(
 	public IReadOnlyList<byte> BytecodeFeatures { get; init; } = [];
 
 	public RuntimeBootDiagnostics BootDiagnostics { get; init; } = new(null, null);
+	public IReadOnlyDictionary<ApplicationResourceLimit, uint> ResourceLimits { get; init; } =
+		new Dictionary<ApplicationResourceLimit, uint>();
 
 	public static RuntimeCapabilities Decode(byte[] payload)
 	{
@@ -30,6 +32,7 @@ public sealed record RuntimeCapabilities(
 			byte[] optionalCommands = [];
 			byte[] bytecodeFeatures = [];
 			List<NativeBindingSignature> bindings = [];
+			Dictionary<ApplicationResourceLimit, uint> resourceLimits = [];
 			var maximum = 0u;
 			HashSet<byte> seen = [];
 
@@ -39,7 +42,7 @@ public sealed record RuntimeCapabilities(
 				var length = reader.ReadUInt16();
 				var value = reader.ReadBytes(length);
 
-				if (value.Length != length || (id is (>= 1 and <= 6) or 9 or 10 && !seen.Add(id)))
+				if (value.Length != length || (id is (>= 1 and <= 6) or 9 or 10 or 11 && !seen.Add(id)))
 					throw InvalidCapabilities();
 
 				switch (id)
@@ -83,6 +86,10 @@ public sealed record RuntimeCapabilities(
 						bytecodeFeatures = value;
 
 						break;
+					case 11:
+						resourceLimits = DecodeResourceLimits(value);
+
+						break;
 				}
 			}
 
@@ -100,12 +107,38 @@ public sealed record RuntimeCapabilities(
 				OptionalCommands = optionalCommands,
 				BytecodeFeatures = bytecodeFeatures,
 				BootDiagnostics = RuntimeBootDiagnostics.Decode(payload),
+				ResourceLimits = resourceLimits,
 			};
 		}
 		catch (Exception exception) when (exception is EndOfStreamException or DecoderFallbackException)
 		{
 			throw new IOException("The runtime returned invalid capabilities.", exception);
 		}
+	}
+
+	private static Dictionary<ApplicationResourceLimit, uint> DecodeResourceLimits(ReadOnlySpan<byte> value)
+	{
+		const int recordSize = 1 + sizeof(uint);
+		if (value.Length == 0 || value.Length % recordSize != 0)
+			throw InvalidCapabilities();
+
+		Dictionary<ApplicationResourceLimit, uint> result = [];
+		HashSet<byte> seen = [];
+		for (var offset = 0; offset < value.Length; offset += recordSize)
+		{
+			var id = value[offset];
+			if (id == 0 || !seen.Add(id))
+				throw InvalidCapabilities();
+
+			var limit = (ApplicationResourceLimit)id;
+			if (Enum.IsDefined(limit))
+				result.Add(limit, BinaryPrimitives.ReadUInt32LittleEndian(value[(offset + 1)..]));
+		}
+
+		if (result.Count != Enum.GetValues<ApplicationResourceLimit>().Length)
+			throw InvalidCapabilities();
+
+		return result;
 	}
 
 	private static List<NativeBindingSignature> DecodeBindings(byte[] bytes, Encoding encoding, bool extended)

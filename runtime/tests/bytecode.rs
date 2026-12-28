@@ -92,6 +92,30 @@ fn deployed_image_replacement_is_atomic() {
 	assert_eq!(deployment.handle(INVOKE, b"F".to_vec()).unwrap(), b"9");
 }
 
+fn encoded_resource_limits() -> Vec<u8> {
+	let limits = hotpotato_vm::application::ApplicationLimits::default();
+	let mut encoded = vec![11, 65, 0];
+	for (id, value) in [
+		(1, limits.event_handlers),
+		(2, limits.event_sources),
+		(3, limits.event_subscriptions),
+		(4, limits.native_jobs),
+		(5, limits.timers),
+		(6, limits.components),
+		(7, limits.component_depth),
+		(8, limits.objects),
+		(9, limits.object_bytes),
+		(10, limits.execution.instructions),
+		(11, limits.execution.call_depth),
+		(12, limits.execution.stack_values),
+		(13, limits.execution.local_bytes),
+	] {
+		encoded.push(id);
+		encoded.extend_from_slice(&(value as u32).to_le_bytes());
+	}
+	encoded
+}
+
 #[test]
 fn runtime_exposes_boot_diagnostics() {
 	use hotpotato_vm::deployment::{BootDiagnostics, Deployment, PING, ResetCause};
@@ -108,7 +132,8 @@ fn runtime_exposes_boot_diagnostics() {
 		response.ends_with(
 			&[
 				boot.encode().as_slice(),
-				&[9, 1, 0, 5, 10, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+				&[9, 1, 0, 5, 10, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+				&encoded_resource_limits(),
 			]
 			.concat()
 		)
@@ -171,7 +196,11 @@ fn runtime_advertises_product_and_bytecode_versions() {
 	let length = u16::from_le_bytes(extended[1..3].try_into().unwrap()) as usize;
 	assert_eq!(
 		&extended[3 + length..],
-		&[9, 1, 0, 5, 10, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+		&[
+			&[9, 1, 0, 5, 10, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9][..],
+			&encoded_resource_limits(),
+		]
+		.concat()
 	);
 	let record_length = u16::from_le_bytes(extended[3..5].try_into().unwrap()) as usize;
 	let name_length = u16::from_le_bytes(extended[5..7].try_into().unwrap()) as usize;

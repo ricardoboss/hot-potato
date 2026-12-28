@@ -1,4 +1,5 @@
 using System.Text;
+using HotPotato.Compiler.Types;
 using NUnit.Framework;
 
 namespace HotPotato.Tooling.Tests;
@@ -73,6 +74,34 @@ public sealed class RuntimeCapabilitiesTests
 			{
 				1,
 			}));
+	}
+
+	[Test]
+	public void DecodesResourceLimitsAndRejectsDuplicateOrMissingEntries()
+	{
+		var older = RuntimeCapabilities.Decode(Payload("older", [1], 1, 32768));
+		Assert.That(older.ResourceLimits, Is.Empty);
+
+		using var stream = new MemoryStream();
+		using var writer = new BinaryWriter(stream);
+		writer.Write(Payload("test", [1], 1, 32768));
+		writer.Write((byte)11);
+		writer.Write((ushort)65);
+		foreach (var limit in Enum.GetValues<ApplicationResourceLimit>())
+		{
+			writer.Write((byte)limit);
+			writer.Write((uint)limit * 10);
+		}
+
+		var payload = stream.ToArray();
+		var decoded = RuntimeCapabilities.Decode(payload);
+		Assert.That(decoded.ResourceLimits.Count, Is.EqualTo(13));
+		Assert.That(decoded.ResourceLimits[ApplicationResourceLimit.ObjectBytes], Is.EqualTo(90));
+		var invalid = (byte[])payload.Clone();
+		invalid[^5] = 12;
+		Assert.That(() => RuntimeCapabilities.Decode(invalid), Throws.TypeOf<IOException>());
+		invalid[^5] = 255;
+		Assert.That(() => RuntimeCapabilities.Decode(invalid), Throws.TypeOf<IOException>());
 	}
 
 	[Test]
