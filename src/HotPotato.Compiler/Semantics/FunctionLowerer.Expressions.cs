@@ -267,7 +267,7 @@ internal sealed partial class FunctionLowerer
 		if (target is null)
 			Fail(callee, "HP2004", $"Unknown function '{QualifiedName(callee)}'.");
 
-		if (target.InitializationError is not null)
+		if (target.Initializer)
 			Fail(callee, "HP2002", "Component initializers are called by the runtime.");
 
 		var arguments = node.Children.FirstOrDefault(child => child.Kind == AstKind.ArgumentList)?.Children ?? [];

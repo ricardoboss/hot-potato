@@ -17,5 +17,7 @@ internal sealed record FunctionSymbol(
 
 	public bool EntryPoint { get; init; }
 
+	public bool Initializer { get; init; }
+
 	public EnumSymbol? InitializationError { get; init; }
 }

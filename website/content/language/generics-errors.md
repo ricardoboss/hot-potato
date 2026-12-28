@@ -72,4 +72,4 @@ public u32 Answer(u32 first) {
 }
 ```
 
-`try` propagates a typed error through normal function return, not an exception. `Result<void, E>` represents a fallible operation with no useful success payload. Use `match` when you need to handle outcomes differently.
+`try` propagates a typed error through normal function return, not an exception. `Result<void, E>` represents a fallible operation with no useful success payload. `Result<T, void>` has only an `Ok` case; an `Error` cannot be constructed or propagated into it. `Result<void, void>` has payload-free success only. Use `match` when you need to handle outcomes differently.

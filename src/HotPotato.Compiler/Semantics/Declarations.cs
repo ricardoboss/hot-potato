@@ -247,25 +247,34 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 				    .SelectMany(child => child.Children)
 				    .Any(attribute => attribute.Value == "NonBlocking") ||
 			    returnType.Enumeration is not { IsResult: true, } result ||
-			    result.Cases["Ok"].Payload.Count != 0 ||
-			    result.Cases["Error"].Payload is not [{ Enumeration: { } error, }])
+			    result.Cases["Ok"].Payload.Count != 0)
 			{
 				Report(node,
 					"HP2002",
 					"An initializer must be a nonblocking component method without parameters " +
-					"returning Result<void, E> where E is an enum.");
+					"returning Result<void, E> where E is an enum or void.");
 
 				return;
 			}
 
-			if (component.Methods.Values.Any(method => method.InitializationError is not null))
+			if (result.Cases.TryGetValue("Error", out var errorCase))
+			{
+				if (errorCase.Payload is not [{ Enumeration: { } error, }])
+				{
+					Report(node, "HP2002", "Initializer errors must be an enum or void.");
+
+					return;
+				}
+
+				initializationError = error;
+			}
+
+			if (component.Methods.Values.Any(method => method.Initializer))
 			{
 				Report(node, "HP2003", "A component can declare only one initializer.");
 
 				return;
 			}
-
-			initializationError = error;
 		}
 
 		var symbol = new FunctionSymbol(name,
@@ -282,6 +291,7 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 				                  .SelectMany(child => child.Children)
 				                  .Any(attribute => attribute.Value == "RuntimeContext"),
 			EntryPoint = entryPoint,
+			Initializer = initialize,
 			InitializationError = initializationError,
 		};
 		Functions.Add(name, symbol);

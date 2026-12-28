@@ -68,6 +68,9 @@ internal sealed partial class Declarations
 
 			foreach (var member in cases)
 			{
+				if (symbol.IsResult && member.Value == "Error" && arguments[1].IsVoid)
+					continue;
+
 				var payload = new List<ValueTypeSymbol>();
 
 				if (member.Children is [{ Kind: AstKind.ParameterList, } list])

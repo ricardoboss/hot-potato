@@ -60,16 +60,12 @@ internal sealed partial class FunctionLowerer(
 				function.Declaration.Span)
 			{
 				EntryPoint = function.EntryPoint,
-				Initializer = function.InitializationError is { } error
-					? new(error.DisplayName,
-						error.TagType,
-						[.. error.Cases.Values.OrderBy(member => member.Tag).Select(member => member.Name)])
-					: null,
+				Initializer = Initializer(function),
 				NonBlocking = function.Declaration.Children.Where(child => child.Kind == AstKind.Attributes)
 					.SelectMany(child => child.Children)
 					.Any(attribute => attribute.Value == "NonBlocking"),
 				DebugCallable = !function.EntryPoint &&
-				                function.InitializationError is null &&
+				                !function.Initializer &&
 				                function.ReturnType.Scalar is { } resultType &&
 				                resultType.AllowsDebugInvocation() &&
 				                function.Parameters.All(parameter =>
@@ -85,6 +81,18 @@ internal sealed partial class FunctionLowerer(
 		{
 			return null;
 		}
+	}
+
+	private static IrInitializer? Initializer(FunctionSymbol function)
+	{
+		if (!function.Initializer)
+			return null;
+
+		return function.InitializationError is { } error
+			? new(error.DisplayName,
+				error.TagType,
+				[.. error.Cases.Values.OrderBy(member => member.Tag).Select(member => member.Name)])
+			: new("void", PrimitiveType.U8, []);
 	}
 
 	private IrSlot NewSlot(PrimitiveType type, string? name = null)

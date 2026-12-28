@@ -50,6 +50,32 @@ public sealed class ResultTests
 		Assert.That(result.Program.Globals.Single(global => global.Name == "Bad").Bits, Is.Zero);
 	}
 
+	[Test]
+	public void VoidErrorHasOnlySuccessAndCanPropagateInfallibly()
+	{
+		var result = new CompilerService().Compile("""
+			Result<void, void> Check() { return Ok(); }
+			Result<u32, void> Read() {
+				try Check();
+				return Ok(42);
+			}
+			u32 Answer() { return match Read() { Ok(value) => value }; }
+			const u32 Good = Answer();
+			""");
+		Assert.That(result.Diagnostics, Is.Empty, string.Join(Environment.NewLine, result.Diagnostics));
+		Assert.That(result.Program!.Globals.Single(global => global.Name == "Good").Bits, Is.EqualTo(42UL));
+	}
+
+	[TestCase("Result<void, void> F() { return Error(); }")]
+	[TestCase("Result<u32, void> F() { return Error(42); }")]
+	[TestCase("Result<u32, void> F() { return Ok(42); } u32 G() { return match F() { Ok(v) => v, Error => 0 }; }")]
+	[TestCase(
+		"enum E { Bad } Result<void, E> F() { return Error(E.Bad); } Result<void, void> G() { try F(); return Ok(); }")]
+	public void RejectsUnrepresentableErrors(string source)
+	{
+		Assert.That(new CompilerService().Compile(source).Succeeded, Is.False);
+	}
+
 	[TestCase("enum E { Bad } Result<i32, E> F() { return Ok(1); } i32 G() { return try F(); }", "HP2002")]
 	[TestCase("enum E { Bad } Result<i32, E> F() { return Ok(1); } i32 G() { return match F() { Ok(v) => v }; }",
 		"HP2002")]

@@ -755,7 +755,8 @@ public ComponentDescription Start() {
 	assert!(deployment.handle(INVOKE, b"Root.Tick".to_vec()).is_err());
 	assert!(deployment.handle(PING, vec![]).is_ok());
 
-	upload(&mut deployment, original).unwrap();
+	let infallible = original.replace("Result<void, InitError>", "Result<void, void>");
+	upload(&mut deployment, &infallible).unwrap();
 	assert_eq!(
 		deployment.handle(INVOKE, b"Root.Tick".to_vec()).unwrap(),
 		b"11"

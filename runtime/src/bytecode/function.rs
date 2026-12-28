@@ -279,19 +279,29 @@ impl<'a> Function<'a> {
 					return Err("invalid entry point marker");
 				},
 				Instruction::Initialize => {
+					let mut metadata = super::Reader::at(self.code, 1);
+					let width = metadata.u8()?;
+					metadata.name()?;
+					let error_count = metadata.u16()?;
 					let mut words = self.return_layout().words();
 					if start != 0
 						|| self.component.is_none()
 						|| self.parameter_count != 0
 						|| words.next() != Some(ScalarType::U8)
-						|| !words.next().is_some_and(|ty| {
-							matches!(
-								ty,
-								ScalarType::U8
-									| ScalarType::U16 | ScalarType::U32
-									| ScalarType::U64
-							) && ty.storage_width() >= usize::from(self.code[1])
-						}) {
+					{
+						return Err("invalid component initializer");
+					}
+					let payload = words.next();
+					if (error_count == 0 && payload.is_some())
+						|| (error_count != 0
+							&& !payload.is_some_and(|ty| {
+								matches!(
+									ty,
+									ScalarType::U8
+										| ScalarType::U16 | ScalarType::U32
+										| ScalarType::U64
+								) && ty.storage_width() >= usize::from(width)
+							})) {
 						return Err("invalid component initializer");
 					}
 				},

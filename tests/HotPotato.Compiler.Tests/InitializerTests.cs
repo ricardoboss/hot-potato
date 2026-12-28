@@ -5,6 +5,7 @@ namespace HotPotato.Compiler.Tests;
 public sealed class InitializerTests
 {
 	[TestCase("[Initialize, NonBlocking] Result<void, E> Setup() { return Ok(); }", false)]
+	[TestCase("[Initialize, NonBlocking] Result<void, void> Setup() { return Ok(); }", false)]
 	[TestCase("[Initialize] Result<void, E> Setup() { return Ok(); }", true)]
 	[TestCase("[Initialize, NonBlocking] Result<i32, E> Setup() { return Ok(1); }", true)]
 	[TestCase("[Initialize, NonBlocking] Result<void, u32> Setup() { return Ok(); }", true)]
@@ -14,6 +15,20 @@ public sealed class InitializerTests
 		var source = "enum E { Bad } [Stateless] class Root { " + method + " }";
 		var result = new CompilerService().Compile(source);
 		Assert.That(result.Diagnostics.Any(diagnostic => diagnostic.Code == "HP2002"), Is.EqualTo(invalid));
+	}
+
+	[Test]
+	public void RejectsDirectCallToInfallibleInitializer()
+	{
+		var result = new CompilerService().Compile("""
+			[Stateless]
+			class Root {
+				[Initialize, NonBlocking]
+				Result<void, void> Setup() { return Ok(); }
+				void InvokeSetup() { _ = Setup(); }
+			}
+			""");
+		Assert.That(result.Diagnostics.Any(diagnostic => diagnostic.Code == "HP2002"), Is.True);
 	}
 
 	[Test]

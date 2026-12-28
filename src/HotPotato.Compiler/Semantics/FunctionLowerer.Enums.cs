@@ -124,8 +124,12 @@ internal sealed partial class FunctionLowerer
 			Fail(node, "HP2002", "try requires a Result value in a function returning Result.");
 
 		var ok = input.Cases["Ok"];
-		var error = input.Cases["Error"];
-		var outputError = output.Cases["Error"];
+
+		if (!input.Cases.TryGetValue("Error", out var error))
+			return UnpackEnum(value, ok, node).SingleOrDefault() ?? new(PrimitiveType.Void, []);
+
+		if (!output.Cases.TryGetValue("Error", out var outputError))
+			Fail(node, "HP2002", "A fallible result cannot propagate into Result<T, void>.");
 		var succeeded = NewBlock();
 		var failed = NewBlock();
 		Terminate(new IrTerminator.Branch(IsCase(value, ok, node), succeeded.Id, failed.Id, node.Span));
@@ -152,8 +156,12 @@ internal sealed partial class FunctionLowerer
 		foreach (var arm in arms)
 		{
 			var pattern = arm.Children[0];
-			if (!enumeration.Cases.TryGetValue(pattern.Value!, out var @case) ||
-			    pattern.Children.Count != @case.Payload.Count ||
+			if (!enumeration.Cases.TryGetValue(pattern.Value!, out var @case))
+				Fail(pattern,
+					"HP2002",
+					$"Enum case '{pattern.Value}' is not available in '{enumeration.DisplayName}'.");
+
+			if (pattern.Children.Count != @case.Payload.Count ||
 			    pattern.Children.Any(child => child.Kind != AstKind.Pattern || child.Children.Count != 0))
 				Unsupported(pattern, "Nested and guarded enum match patterns");
 

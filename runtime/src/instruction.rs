@@ -67,9 +67,13 @@ impl Instruction {
 			},
 			20 => {
 				let width = reader.u8()?;
-				reader.name()?;
+				let error_type = reader.name()?;
 				let count = reader.u16()?;
-				if count == 0 || !matches!(width, 1 | 2) || (width == 1 && count > 256) {
+				if (count == 0) != (error_type == "void")
+					|| !matches!(width, 1 | 2)
+					|| (width == 1 && count > 256)
+					|| (count == 0 && width != 1)
+				{
 					return Err("invalid initializer error layout");
 				}
 
