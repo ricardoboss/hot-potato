@@ -2,7 +2,7 @@ use hotpotato_vm::scheduler::{
 	Admission, AdmissionError, Delivery, EventKey, Handler, PayloadAccess, Rejected, Scheduler,
 };
 
-fn source(component: u64, event: u32) -> EventKey {
+fn source(component: u64, event: u64) -> EventKey {
 	EventKey { component, event }
 }
 

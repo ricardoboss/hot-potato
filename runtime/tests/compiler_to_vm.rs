@@ -603,6 +603,8 @@ public ComponentDescription Start() {
 		.unwrap();
 	let mut application = VmApplication::new(ApplicationLimits {
 		event_handlers: 4,
+		event_sources: 0,
+		event_subscriptions: 0,
 		native_jobs: 0,
 		timers: 2,
 		components: 16,

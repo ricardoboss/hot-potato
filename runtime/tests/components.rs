@@ -84,6 +84,8 @@ fn unchanged_children_survive_parent_replacement_and_keyed_reordering() {
 	let mut tree = ComponentTree::new(8, 4);
 	let mut runtime = ApplicationRuntime::<u32>::new(ApplicationLimits {
 		event_handlers: 8,
+		event_sources: 0,
+		event_subscriptions: 0,
 		native_jobs: 2,
 		timers: 4,
 		components: 16,
@@ -130,6 +132,8 @@ fn unkeyed_components_match_type_and_position() {
 	let mut tree = ComponentTree::new(8, 4);
 	let mut runtime = ApplicationRuntime::<u32>::new(ApplicationLimits {
 		event_handlers: 8,
+		event_sources: 0,
+		event_subscriptions: 0,
 		native_jobs: 2,
 		timers: 4,
 		components: 16,
@@ -164,6 +168,8 @@ fn failed_child_is_cleaned_up_and_other_children_remain_active() {
 	let mut tree = ComponentTree::new(8, 4);
 	let mut runtime = ApplicationRuntime::<u32>::new(ApplicationLimits {
 		event_handlers: 8,
+		event_sources: 0,
+		event_subscriptions: 0,
 		native_jobs: 2,
 		timers: 4,
 		components: 16,
@@ -204,6 +210,8 @@ fn limits_and_duplicate_keys_stop_the_tree_and_release_state() {
 	let mut tree = ComponentTree::new(8, 4);
 	let mut runtime = ApplicationRuntime::<u32>::new(ApplicationLimits {
 		event_handlers: 8,
+		event_sources: 0,
+		event_subscriptions: 0,
 		native_jobs: 2,
 		timers: 4,
 		components: 16,
@@ -242,6 +250,8 @@ fn dispatch_mutates_component_state_and_replacement_invalidates_resources() {
 	let mut tree = ComponentTree::new(8, 4);
 	let mut runtime = ApplicationRuntime::<u32>::new(ApplicationLimits {
 		event_handlers: 4,
+		event_sources: 0,
+		event_subscriptions: 0,
 		native_jobs: 1,
 		timers: 1,
 		components: 16,
@@ -340,6 +350,8 @@ fn callback_fault_releases_component_tree_without_disabling_runtime() {
 	let mut tree = ComponentTree::new(4, 2);
 	let mut runtime = ApplicationRuntime::<u32>::new(ApplicationLimits {
 		event_handlers: 2,
+		event_sources: 0,
+		event_subscriptions: 0,
 		native_jobs: 1,
 		timers: 1,
 		components: 16,

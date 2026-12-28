@@ -31,6 +31,8 @@ fn application_fault_clears_work_without_disabling_runtime() {
 	let program = Program::load(&IMAGE).unwrap();
 	let mut app = ApplicationRuntime::<u32>::new(ApplicationLimits {
 		event_handlers: 3,
+		event_sources: 0,
+		event_subscriptions: 0,
 		native_jobs: 1,
 		timers: 1,
 		components: 16,
@@ -108,6 +110,8 @@ fn each_callback_receives_its_own_instruction_budget() {
 	let program = Program::load(&IMAGE).unwrap();
 	let mut app = ApplicationRuntime::<u32>::new(ApplicationLimits {
 		event_handlers: 2,
+		event_sources: 0,
+		event_subscriptions: 0,
 		native_jobs: 0,
 		timers: 0,
 		components: 16,
@@ -142,6 +146,8 @@ fn each_callback_receives_its_own_instruction_budget() {
 fn old_job_and_timer_ids_cannot_target_a_new_application() {
 	let limits = ApplicationLimits {
 		event_handlers: 2,
+		event_sources: 0,
+		event_subscriptions: 0,
 		native_jobs: 1,
 		timers: 1,
 		components: 16,
@@ -213,6 +219,8 @@ fn retained_callback_indices_rebind_and_obsolete_subscribers_release_capacity() 
 
 	let mut app = ApplicationRuntime::<u32>::new(ApplicationLimits {
 		event_handlers: 7,
+		event_sources: 0,
+		event_subscriptions: 0,
 		native_jobs: 1,
 		timers: 2,
 		components: 16,

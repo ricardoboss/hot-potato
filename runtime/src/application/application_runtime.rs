@@ -4,8 +4,8 @@ use crate::{
 	ExecutionError, ExecutionLimits,
 	memory::ObjectStore,
 	scheduler::{
-		Admission, Delivery, Handler, JobId, Rejected, Scheduler, TimerExpiration, TimerQueue,
-		TimerTick,
+		Admission, Delivery, EventRegistry, Handler, JobId, Rejected, Scheduler, TimerExpiration,
+		TimerQueue, TimerTick,
 	},
 };
 
@@ -17,6 +17,7 @@ pub struct ApplicationRuntime<T, J = ()> {
 	execution: ExecutionLimits,
 	scheduler: Scheduler<T, J>,
 	timers: TimerQueue,
+	events: EventRegistry,
 	objects: ObjectStore,
 	rebuilds: RebuildRequests,
 }
@@ -38,6 +39,7 @@ impl<T, J> ApplicationRuntime<T, J> {
 			execution: limits.execution,
 			scheduler: Scheduler::with_job_payloads(limits.event_handlers, limits.native_jobs)?,
 			timers: TimerQueue::new(limits.timers)?,
+			events: EventRegistry::new(limits.event_sources, limits.event_subscriptions),
 			objects: ObjectStore::new(limits.objects, limits.object_bytes),
 			rebuilds: RebuildRequests::new(limits.components)?,
 		})
@@ -93,6 +95,10 @@ impl<T, J> ApplicationRuntime<T, J> {
 		(self.state == ApplicationState::Running).then_some((&mut self.timers, &mut self.scheduler))
 	}
 
+	pub fn events(&mut self) -> Option<(&mut EventRegistry, &mut Scheduler<T, J>)> {
+		(self.state == ApplicationState::Running).then_some((&mut self.events, &mut self.scheduler))
+	}
+
 	pub(crate) fn services(
 		&mut self,
 	) -> Option<(
@@ -119,6 +125,7 @@ impl<T, J> ApplicationRuntime<T, J> {
 
 	pub fn invalidate_component(&mut self, component: u64) {
 		self.rebuilds.cancel(component);
+		self.events.invalidate_component(component);
 		self.objects.release_owner(component);
 		self.timers
 			.invalidate_component(&mut self.scheduler, component);
@@ -137,8 +144,9 @@ impl<T, J> ApplicationRuntime<T, J> {
 	}
 
 	/// Called at the activation boundary, before initializing replacement components.
-	pub fn remap_handlers(&mut self, map: impl FnMut(Handler) -> Option<usize>) {
-		self.timers.remap_handlers(&mut self.scheduler, map);
+	pub fn remap_handlers(&mut self, mut map: impl FnMut(Handler) -> Option<usize>) {
+		self.timers.remap_handlers(&mut self.scheduler, &mut map);
+		self.events.remap_handlers(map);
 	}
 
 	pub fn dispatch_next<R>(
@@ -188,6 +196,7 @@ impl<T, J> ApplicationRuntime<T, J> {
 	fn clear_work(&mut self) {
 		self.scheduler.clear();
 		self.timers.clear();
+		self.events.clear();
 		self.objects.clear();
 		self.rebuilds.clear();
 	}

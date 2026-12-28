@@ -39,3 +39,5 @@ The component description itself is an immutable SDK-derived class; callers cons
 2026-12-28: Retained configuration capacity is charged to the application object budget until its component is invalidated. Rebuilding an existing subtree uses the original description and state instead of cloning packed configuration; reconciliation with equivalent values keeps the original allocation.
 
 2026-12-28: The host compiler-to-VM regression reorders siblings with distinct typed value keys, preserving both component identities and timers. Duplicate sibling keys are rejected. Key values support copyable scalar and composite layouts.
+
+2026-12-28: The portable application runtime owns a bounded persistent event registry. Checked source handles distinguish timer and general events; rank, atomic admission, coalescing, mutable and moving deliveries, retained handler remapping and component invalidation share the scheduler. Source-level connection binding remains open.

@@ -196,7 +196,7 @@ impl TimerQueue {
 		let spec = TimerSpec {
 			source: super::EventKey {
 				component: owner,
-				event: handle as u32,
+				event: handle,
 			},
 			deadline,
 			period,
