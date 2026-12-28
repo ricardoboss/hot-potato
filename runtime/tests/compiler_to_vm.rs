@@ -2095,16 +2095,17 @@ fn timer_driven_source_events_are_autonomous_and_failed_wiring_cleans_up_only_th
 	let image = directory.0.join("TimerEvents.hpbc");
 	let original = include_str!("../../examples/device/Events.hp");
 	let crowded = original.replace(
-		"return [new Sensor { Changed = Event<u32>.Connect(OnReading) }];",
-		"return [new Sensor { Changed = Event<u32>.Connect(OnReading) }, new Sensor { Changed = Event<u32>.Connect(OnReading) }];"
+		"return [new Sensor { Changed = Event<u32>.Connect(OnReading).Connect(OnReceived, rank: 10) }];",
+		"return [new Sensor { Changed = Event<u32>.Connect(OnReading).Connect(OnReceived, rank: 10) }, new Sensor { Changed = Event<u32>.Connect(OnReading).Connect(OnReceived, rank: 10) }];"
 	);
+	assert_ne!(original, crowded);
 	fs::write(&source, crowded).unwrap();
 	compile(repository, &source, &image);
 	let bytes = fs::read(&image).unwrap();
 	let program = Program::load(&bytes).unwrap();
 	let mut application = VmApplication::new(ApplicationLimits {
 		event_sources: 1,
-		event_subscriptions: 1,
+		event_subscriptions: 2,
 		..ApplicationLimits::default()
 	})
 	.unwrap();
@@ -2259,4 +2260,151 @@ public ComponentDescription Start() { return new Root(); }
 			.unwrap(),
 		Some(1)
 	);
+}
+
+#[test]
+fn chained_source_connections_rank_coalesce_and_rewire_atomically() {
+	use hotpotato_vm::{
+		Program,
+		application::{ApplicationLimits, VmApplication},
+	};
+	let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+	let directory = FixtureDirectory::new();
+	let source = directory.0.join("Multicast.hp");
+	let image = directory.0.join("Multicast.hpbc");
+	fs::write(
+		&source,
+		r#"
+import Core.Components;
+import Core.Events;
+
+class Sensor : StatefulComponent<SensorState> {
+    [Coalescing] public event u32 Changed;
+    public event u32 Other;
+}
+class SensorState : ComponentState<Sensor, void> {
+    [NonBlocking] public u32 Send(u32 value) {
+        return match Description.Changed.Emit(value) {
+            Ok => 0,
+            Error(rejected) => rejected.Payload,
+        };
+    }
+    [NonBlocking] public u32 SendOther(u32 value) {
+        return match Description.Other.Emit(value) {
+            Ok => 0,
+            Error(rejected) => rejected.Payload,
+        };
+    }
+}
+class Root : StatefulComponent<State> {}
+class State : ComponentState<Root, void> {
+    bool alternate = false;
+    u32 observed = 0;
+    protected override List<ComponentDescription> DescribeChildren() {
+        if (alternate) {
+            return [new Sensor {
+                Changed = Event<u32>.Connect(OnA, rank: 10),
+                Other = Event<u32>.Connect(OnC, rank: 5).Connect(OnB),
+            }];
+        }
+        return [new Sensor {
+            Changed = Event<u32>.Connect(OnA, rank: 10).Connect(OnB),
+            Other = Event<u32>.Connect(OnC, rank: 5),
+        }];
+    }
+    [NonBlocking] void OnA(u32 value) { observed = value * 10 + 1; }
+    [NonBlocking] void OnB(u32 value) { observed = value * 10 + 2; }
+    [NonBlocking] void OnC(u32 value) { observed = value * 10 + 3; }
+    [NonBlocking] public void Toggle() { alternate = !alternate; RequestRebuild(); }
+    [NonBlocking] public u32 Read() { return observed; }
+}
+[EntryPoint, NonBlocking] public ComponentDescription Start() { return new Root(); }
+"#,
+	)
+	.unwrap();
+	compile(repository, &source, &image);
+	let bytes = fs::read(&image).unwrap();
+	assert!(bytes.windows(4).any(|window| window == b"EVN2"));
+	let program = Program::load(&bytes).unwrap();
+	let mut application = VmApplication::new(ApplicationLimits {
+		event_handlers: 3,
+		event_sources: 2,
+		event_subscriptions: 3,
+		..ApplicationLimits::default()
+	})
+	.unwrap();
+	application.activate(&program).unwrap();
+	let child = application.root().unwrap().children()[0].id;
+	let find = |name| program.functions().position(|f| f.name() == name).unwrap();
+	let send = find("Sensor.Send");
+	let other = find("Sensor.SendOther");
+	let toggle = find("Root.Toggle");
+	let read = find("Root.Read");
+	let dispatch = |application: &mut VmApplication, expected| {
+		assert!(application.service(&program, 0, |_| {}).unwrap());
+		assert_eq!(
+			application.invoke_component(&program, read, &[]).unwrap(),
+			Some(expected)
+		);
+	};
+
+	assert_eq!(
+		application.invoke_component(&program, send, &[1]).unwrap(),
+		Some(0)
+	);
+	assert_eq!(
+		application.invoke_component(&program, other, &[9]).unwrap(),
+		Some(0)
+	);
+	assert_eq!(
+		application.invoke_component(&program, send, &[2]).unwrap(),
+		Some(0)
+	);
+	dispatch(&mut application, 22);
+	assert_eq!(
+		application.invoke_component(&program, send, &[3]).unwrap(),
+		Some(3)
+	);
+	dispatch(&mut application, 93);
+	dispatch(&mut application, 21);
+	assert!(!application.service(&program, 0, |_| {}).unwrap());
+
+	assert_eq!(
+		application.invoke_component(&program, send, &[4]).unwrap(),
+		Some(0)
+	);
+	dispatch(&mut application, 42);
+	assert_eq!(
+		application.invoke_component(&program, send, &[5]).unwrap(),
+		Some(0)
+	);
+	dispatch(&mut application, 52);
+	dispatch(&mut application, 41);
+	dispatch(&mut application, 51);
+
+	assert_eq!(
+		application.invoke_component(&program, send, &[6]).unwrap(),
+		Some(0)
+	);
+	assert_eq!(
+		application.invoke_component(&program, other, &[8]).unwrap(),
+		Some(0)
+	);
+	application.invoke_component(&program, toggle, &[]).unwrap();
+	assert!(application.service(&program, 0, |_| {}).unwrap());
+	assert_eq!(application.root().unwrap().children()[0].id, child);
+	dispatch(&mut application, 83);
+	dispatch(&mut application, 61);
+	assert!(!application.service(&program, 0, |_| {}).unwrap());
+
+	application.invoke_component(&program, toggle, &[]).unwrap();
+	assert!(application.service(&program, 0, |_| {}).unwrap());
+	assert_eq!(application.root().unwrap().children()[0].id, child);
+	assert_eq!(
+		application.invoke_component(&program, send, &[7]).unwrap(),
+		Some(0)
+	);
+	dispatch(&mut application, 72);
+	dispatch(&mut application, 71);
+	assert!(!application.service(&program, 0, |_| {}).unwrap());
 }

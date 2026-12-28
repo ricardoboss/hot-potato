@@ -8,6 +8,8 @@
 
 ### Added
 
+- Chain declarative event connections, with independent handler ranks and atomic queue admission.
+
 - Protected class members and inherited protected component composition and rebuild methods; overrides retain their base visibility.
 
 - Inline and type-generic structs with nested values, field initialization, copy semantics and function parameters/returns.

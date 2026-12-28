@@ -139,8 +139,9 @@ public sealed class RuntimeCapabilitiesTests
 		var newer = RuntimeCapabilities.Decode([.. Payload("newer", [1], 1, 32768), 10, 3, 0, 1, 2, 3]);
 		Assert.DoesNotThrow(() => newer.ValidateImage(image));
 	}
-	[Test]
-	public void RequiresEventCapabilityAfterKeyMetadata()
+	[TestCase(false)]
+	[TestCase(true)]
+	public void RequiresEventCapabilityAfterKeyMetadata(bool chained)
 	{
 		using var stream = new MemoryStream();
 		using var writer = new BinaryWriter(stream);
@@ -159,7 +160,7 @@ public sealed class RuntimeCapabilitiesTests
 		writer.Write("K"u8);
 		writer.Write((ushort)1);
 		writer.Write((byte)8);
-		writer.Write("EVNT"u8);
+		writer.Write(chained ? "EVN2"u8 : "EVNT"u8);
 		writer.Write((ushort)1);
 		writer.Write((byte)0);
 		writer.Write((ushort)1);
@@ -168,7 +169,14 @@ public sealed class RuntimeCapabilitiesTests
 		var older = RuntimeCapabilities.Decode([.. Payload("older", [1], 1, 32768), 10, 3, 0, 1, 2, 3]);
 		Assert.That(() => older.ValidateImage(image),
 			Throws.TypeOf<IOException>().With.Message.Contains("component events"));
-		var newer = RuntimeCapabilities.Decode([.. Payload("newer", [1], 1, 32768), 10, 4, 0, 1, 2, 3, 4]);
+		var single = RuntimeCapabilities.Decode([.. Payload("single", [1], 1, 32768), 10, 4, 0, 1, 2, 3, 4]);
+		if (chained)
+			Assert.That(() => single.ValidateImage(image),
+				Throws.TypeOf<IOException>().With.Message.Contains("chained event connections"));
+		else
+			Assert.DoesNotThrow(() => single.ValidateImage(image));
+
+		var newer = RuntimeCapabilities.Decode([.. Payload("newer", [1], 1, 32768), 10, 5, 0, 1, 2, 3, 4, 5]);
 		Assert.DoesNotThrow(() => newer.ValidateImage(image));
 	}
 

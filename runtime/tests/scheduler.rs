@@ -69,6 +69,55 @@ fn ranked_fifo_and_ownership_order() {
 }
 
 #[test]
+fn a_consumer_waits_for_borrowers_without_preempting_unrelated_higher_rank_work() {
+	let mut queue = Scheduler::new(3, 0).unwrap();
+	queue
+		.emit(
+			source(1, 0),
+			String::from("owned"),
+			vec![
+				handler(2, 1, 10, PayloadAccess::Mutable),
+				handler(2, 2, 0, PayloadAccess::Move),
+			],
+			false,
+		)
+		.unwrap();
+	queue
+		.emit(
+			source(3, 0),
+			String::from("unrelated"),
+			vec![handler(4, 3, 5, PayloadAccess::Read)],
+			false,
+		)
+		.unwrap();
+
+	let mut observed = Vec::new();
+	while queue
+		.dispatch_next(|_, handler, payload| {
+			let value = match payload {
+				Delivery::Mutable(value) => {
+					value.push_str(" changed");
+					value.clone()
+				},
+				Delivery::Read(value) => value.clone(),
+				Delivery::Move(value) => value,
+			};
+			observed.push((handler.function, value));
+		})
+		.is_some()
+	{}
+
+	assert_eq!(
+		observed,
+		[
+			(3, String::from("unrelated")),
+			(1, String::from("owned changed")),
+			(2, String::from("owned changed")),
+		]
+	);
+}
+
+#[test]
 fn emission_rejects_all_handlers_and_returns_payload() {
 	let mut queue = Scheduler::new(2, 1).unwrap();
 	let readers = vec![

@@ -510,7 +510,7 @@ impl Machine<'_, '_, '_, '_> {
 					.as_chunks::<16>()
 					.0
 					.iter()
-					.any(|prior| prior[..2] == record[..2])
+					.any(|prior| prior[..4] == record[..4] && prior[8..16] == record[8..16])
 			{
 				return None;
 			}
@@ -792,8 +792,11 @@ impl Machine<'_, '_, '_, '_> {
 						.as_chunks::<16>()
 						.0
 						.iter()
-						.any(|record| u16::from_le_bytes([record[0], record[1]]) == event as u16)
-				{
+						.any(|record| {
+							record[..2] == (event as u16).to_le_bytes()
+								&& record[2..4] == (handler as u16).to_le_bytes()
+								&& record[8..16] == owner.to_le_bytes()
+						}) {
 					return Err("invalid or duplicate event connection");
 				}
 				let size = bytes

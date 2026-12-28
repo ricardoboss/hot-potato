@@ -149,7 +149,11 @@ public static class BytecodeEmitter
 
 		if (program.Components.Any(component => component.Events.Count != 0))
 		{
-			output.Write("EVNT"u8);
+			var chained = program.Functions.Any(function => function.Blocks.SelectMany(block => block.Instructions)
+				.OfType<IrInstruction.ConnectEvent>()
+				.GroupBy(connection => (connection.Description, connection.Event))
+				.Any(group => group.Skip(1).Any()));
+			output.Write(chained ? "EVN2"u8 : "EVNT"u8);
 			foreach (var component in program.Components)
 			{
 				output.Write(checked((ushort)component.Events.Count));

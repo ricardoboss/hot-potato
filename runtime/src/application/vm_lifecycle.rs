@@ -77,40 +77,64 @@ impl ComponentLifecycle<String, Vec<u8>, Vec<u8>, Vec<u8>, RuntimeEvent, NativeJ
 			}
 		}
 
-		for connection in connections {
-			let (coalescing, payload) = self
-				.program
-				.event_layout(component, connection.event as usize)
-				.ok_or("invalid event declaration")?;
-			let mut handlers = Vec::new();
-			handlers.try_reserve_exact(1).map_err(|_| "out of memory")?;
-			handlers.push(connection.handler);
-			if let Some(handle) =
-				events.find(owner, |layout| layout.declaration == Some(connection.event))
-			{
-				events
-					.rebind(scheduler, owner, handle, handlers)
-					.map_err(|error| error.message())?;
-			} else {
-				let mut words = Vec::new();
-				words
-					.try_reserve_exact(payload.len())
-					.map_err(|_| "out of memory")?;
-				for &ty in payload {
-					words.push(ScalarType::try_from(ty)?);
+		// Release subscriptions before growing other outputs so the final routing
+		// can fit even when the previous routing used the entire budget.
+		for grow in [false, true] {
+			for event in 0.. {
+				let Some((coalescing, payload)) = self.program.event_layout(component, event)
+				else {
+					break;
+				};
+				let event = event as u16;
+				let count = connections
+					.iter()
+					.filter(|connection| connection.event == event)
+					.count();
+				if count == 0 {
+					continue;
 				}
 
-				events
-					.register(
-						owner,
-						handlers,
-						coalescing,
-						InlineEventLayout {
-							declaration: Some(connection.event),
-							words,
-						},
-					)
-					.map_err(|error| error.message())?;
+				let handle = events.find(owner, |layout| layout.declaration == Some(event));
+				let previous = handle.map_or(0, |handle| events.handler_count(owner, handle));
+				if (count > previous) != grow {
+					continue;
+				}
+
+				let mut handlers = Vec::new();
+				handlers
+					.try_reserve_exact(count)
+					.map_err(|_| "out of memory")?;
+				handlers.extend(
+					connections
+						.iter()
+						.filter(|connection| connection.event == event)
+						.map(|connection| connection.handler),
+				);
+				if let Some(handle) = handle {
+					events
+						.rebind(scheduler, owner, handle, handlers)
+						.map_err(|error| error.message())?;
+				} else {
+					let mut words = Vec::new();
+					words
+						.try_reserve_exact(payload.len())
+						.map_err(|_| "out of memory")?;
+					for &ty in payload {
+						words.push(ScalarType::try_from(ty)?);
+					}
+
+					events
+						.register(
+							owner,
+							handlers,
+							coalescing,
+							InlineEventLayout {
+								declaration: Some(event),
+								words,
+							},
+						)
+						.map_err(|error| error.message())?;
+				}
 			}
 		}
 

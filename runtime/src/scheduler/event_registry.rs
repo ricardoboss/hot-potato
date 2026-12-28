@@ -99,6 +99,13 @@ impl<D> EventRegistry<D> {
 			.map(|event| &event.data)
 	}
 
+	pub(crate) fn handler_count(&self, owner: u64, handle: u64) -> usize {
+		self.resources
+			.iter()
+			.find(|event| event.source.component == owner && event.source.event == handle)
+			.map_or(0, |event| event.handlers.len())
+	}
+
 	pub fn emit<T, J>(
 		&self,
 		scheduler: &mut Scheduler<T, J>,

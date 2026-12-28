@@ -89,11 +89,12 @@ Watch transfers a binary patch when it is smaller than the full image and valida
 
 ## Connect events between components
 
-Upload `examples/device/Events.hp`. Its child sensor owns a timer and emits `Changed`; the parent receives the reading through a declarative connection.
+Upload `examples/device/Events.hp`. Its child sensor owns a timer and emits `Changed`; the parent receives each reading through chained declarative connections. The reading handler runs at rank 0 and the independent receipt counter at rank 10.
 
 ```powershell
 hotpotato upload examples/device/Events.hp
 hotpotato invoke Application.Latest
+hotpotato invoke Application.Received
 hotpotato invoke Sensor.Count
 hotpotato invoke Application.EnableAlarm
 hotpotato invoke Application.Latest

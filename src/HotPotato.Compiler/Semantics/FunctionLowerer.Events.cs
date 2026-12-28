@@ -6,33 +6,37 @@ namespace HotPotato.Compiler.Semantics;
 
 internal sealed partial class FunctionLowerer
 {
-	private (ComponentEventSymbol Event, FunctionSymbol Handler, IrSlot Rank) LowerEventConnection(
+	private void LowerEventConnections(
 		AstNode initializer,
 		ComponentSymbol component,
-		ComponentEventSymbol member)
+		ComponentEventSymbol member,
+		List<(ComponentEventSymbol Event, FunctionSymbol Handler, IrSlot Rank)> connections)
 	{
 		var expression = initializer.Children.Single();
-		if (expression is not
+		var calls = new Stack<(AstNode Call, IReadOnlyList<AstNode> Arguments)>();
+		while (expression is
+		       {
+			       Kind: AstKind.Call,
+			       Children:
+			       [
+				       { Kind: AstKind.MemberAccess, Value: "Connect", Children: [var receiver] },
+				       { Kind: AstKind.ArgumentList, Children: var arguments },
+			       ],
+		       })
+		{
+			calls.Push((expression, arguments));
+			expression = receiver;
+		}
+
+		if (calls.Count == 0 || expression is not
 		    {
-			    Kind: AstKind.Call,
-			    Children: [
-				    {
-					    Kind: AstKind.MemberAccess,
-					    Value: "Connect",
-					    Children: [
-						    {
-							    Kind: AstKind.Type,
-							    Value: { } eventType,
-							    Children: [{ Kind: AstKind.GenericArguments, Children: [var payload] }],
-						    },
-					    ],
-				    },
-				    { Kind: AstKind.ArgumentList, Children: var arguments },
-			    ],
+			    Kind: AstKind.Type,
+			    Value: { } eventType,
+			    Children: [{ Kind: AstKind.GenericArguments, Children: [var payload] }],
 		    } ||
 		    !declarations.IsSdkType(eventType, "Core.Events.Event", function.Scope))
-			{
-			Fail(expression, "HP2002", "An event initializer requires Event<T>.Connect(handler).");
+		{
+			Fail(initializer, "HP2002", "An event initializer requires Event<T>.Connect(handler).");
 			throw new LoweringException();
 		}
 
@@ -45,35 +49,44 @@ internal sealed partial class FunctionLowerer
 		    function.Component != component)
 			Fail(initializer, "HP2004", $"Event '{member.Name}' is inaccessible.");
 
-		if (arguments.Count is < 1 or > 2 ||
-		    arguments[0] is not { Value: null, Children: [{ Kind: AstKind.Identifier }] })
-			Fail(expression, "HP2005", "Connect requires a method name and an optional named rank.");
-
-		var callback = arguments[0].Children[0];
-		var handler = FindComponentMethod(callback.Value);
-		if (handler is null ||
-		    !handler.ReturnType.IsVoid ||
-		    (member.Payload.IsVoid
-			    ? handler.Parameters.Count != 0
-			    : handler.Parameters is not [{ Access: ParameterAccess.Copy, Type: var parameter }] ||
-			      parameter != member.Payload) ||
-		    !handler.Declaration.Children.Where(child => child.Kind == AstKind.Attributes)
-			    .SelectMany(child => child.Children).Any(attribute => attribute.Value == "NonBlocking"))
-			Fail(callback, "HP2002", "An event callback must be a nonblocking instance method with the event payload.");
-
-		IrSlot rank;
-		if (arguments.Count == 2)
+		HashSet<string> handlers = new(StringComparer.Ordinal);
+		foreach (var (call, arguments) in calls)
 		{
-			if (arguments[1] is not { Value: "rank", Children.Count: 1 })
-				Fail(arguments[1], "HP2005", "Expected named rank argument.");
+			if (arguments.Count is < 1 or > 2 ||
+			    arguments[0] is not { Value: null, Children: [{ Kind: AstKind.Identifier }] })
+				Fail(call, "HP2005", "Connect requires a method name and an optional named rank.");
 
-			var value = arguments[1].Children[0];
-			rank = Scalar(ConvertValue(LowerExpression(value, PrimitiveType.I32), PrimitiveType.I32, value), value);
+			var callback = arguments[0].Children[0];
+			var handler = FindComponentMethod(callback.Value);
+			if (handler is null ||
+			    !handler.ReturnType.IsVoid ||
+			    (member.Payload.IsVoid
+				    ? handler.Parameters.Count != 0
+				    : handler.Parameters is not [{ Access: ParameterAccess.Copy, Type: var parameter }] ||
+				      parameter != member.Payload) ||
+			    !handler.Declaration.Children.Where(child => child.Kind == AstKind.Attributes)
+				    .SelectMany(child => child.Children).Any(attribute => attribute.Value == "NonBlocking"))
+				Fail(callback,
+					"HP2002",
+					"An event callback must be a nonblocking instance method with the event payload.");
+
+			if (!handlers.Add(handler.Name))
+				Fail(callback, "HP2003", $"Duplicate event subscription '{callback.Value}'.");
+
+			IrSlot rank;
+			if (arguments.Count == 2)
+			{
+				if (arguments[1] is not { Value: "rank", Children.Count: 1 })
+					Fail(arguments[1], "HP2005", "Expected named rank argument.");
+
+				var value = arguments[1].Children[0];
+				rank = Scalar(ConvertValue(LowerExpression(value, PrimitiveType.I32), PrimitiveType.I32, value), value);
+			}
+			else
+				rank = EmitConstant(PrimitiveType.I32, 0, call);
+
+			connections.Add((member, handler, rank));
 		}
-		else
-			rank = EmitConstant(PrimitiveType.I32, 0, expression);
-
-		return (member, handler, rank);
 	}
 
 	private ComponentEventSymbol? FindEvent(AstNode node)

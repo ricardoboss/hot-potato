@@ -111,7 +111,7 @@ internal sealed partial class FunctionLowerer
 				if (!overrides.Add(member.Name))
 					Fail(initializer, "HP2003", $"Duplicate event initializer '{member.Name}'.");
 
-				connections.Add(LowerEventConnection(initializer, component, member));
+				LowerEventConnections(initializer, component, member, connections);
 
 				continue;
 			}

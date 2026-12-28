@@ -31,6 +31,57 @@ public sealed class ComponentEventTests
 	}
 
 	[Test]
+	public void ChainedConnectionsPreserveWrittenRegistrationOrder()
+	{
+		var result = new CompilerService().Compile("""
+			import Core.Components;
+			import Core.Events;
+			class Sensor : StatelessComponent { public event u32 Changed; }
+			class Root : StatelessComponent {
+			    [NonBlocking] void First(u32 value) {}
+			    [NonBlocking] void Second(u32 value) {}
+			    protected override List<ComponentDescription> DescribeChildren() {
+			        return [new Sensor { Changed = Event<u32>.Connect(First, rank: 10).Connect(Second) }];
+			    }
+			}
+			""");
+		Assert.That(result.Diagnostics, Is.Empty, string.Join(Environment.NewLine, result.Diagnostics));
+		IReadOnlyList<HotPotato.Compiler.Ir.IrInstruction.ConnectEvent> connections =
+		[
+			.. result.Program!.Functions.Single(function => function.ChildDescriptions)
+				.Blocks.SelectMany(block => block.Instructions)
+				.OfType<HotPotato.Compiler.Ir.IrInstruction.ConnectEvent>()
+		];
+		Assert.That(connections.Select(connection => connection.Handler),
+			Is.EqualTo(new[] { "Root.First", "Root.Second" }));
+		Assert.That(connections.Select(connection => connection.Event), Is.EqualTo(new[] { 0, 0 }));
+	}
+
+	[TestCase("Event<u32>.Connect(First).Connect(First, rank: 1)", "HP2003")]
+	[TestCase("Event<u32>.Connect(First).Connect(Wrong)", "HP2002")]
+	[TestCase("Event<u32>.Connect(First).Connect(Second, 1)", "HP2005")]
+	[TestCase("Event<u32>.Connect(First).Other(Second)", "HP2002")]
+	[TestCase("Event<void>.Connect(First).Connect(Second)", "HP2002")]
+	public void RejectsInvalidConnectionChains(string initializer, string code)
+	{
+		var result = new CompilerService().Compile($$"""
+			import Core.Components;
+			import Core.Events;
+			class Sensor : StatelessComponent { public event u32 Changed; }
+			class Root : StatelessComponent {
+			    [NonBlocking] void First(u32 value) {}
+			    [NonBlocking] void Second(u32 value) {}
+			    [NonBlocking] void Wrong() {}
+			    protected override List<ComponentDescription> DescribeChildren() {
+			        return [new Sensor { Changed = {{initializer}} }];
+			    }
+			}
+			""");
+		Assert.That(result.Diagnostics.Any(diagnostic => diagnostic.Code == code), Is.True,
+			string.Join(Environment.NewLine, result.Diagnostics));
+	}
+
+	[Test]
 	public void RejectedValuePreservesPayloadAndError()
 	{
 		var result = new CompilerService().Compile("""
