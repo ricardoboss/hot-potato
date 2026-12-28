@@ -12,6 +12,8 @@
 - Expose typed functions and opaque resource handles rather than raw C++ pointers.
 - Native bindings appear in ordinary source namespaces and use the same import syntax, types, ownership modes, effect contracts, and typed errors as application functions. Native dependencies and compatible versions are declared in the manifest, not in source-level package qualifiers. Exact namespaces and APIs remain open.
 
+- Bytecode declares native imports by qualified symbolic name and ABI signature. Resolve and verify them once at activation against the installed registry, then call by the resolved local index. Registry order is not a wire or bytecode compatibility contract. Reject missing or incompatible imports before replacing the running application. Decision (2026-12-28): "Symbolic imports, resolved at activation".
+
 ## Consequences
 
 Normal application reloads are separate from rare firmware updates when native capabilities change. App-level code can use C++ libraries through a controlled binding boundary without depending on C++ object layout.
