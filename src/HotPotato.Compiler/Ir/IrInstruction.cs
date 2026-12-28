@@ -8,6 +8,10 @@ public abstract record IrInstruction(SourceSpan Span)
 
 	public sealed record LoadGlobal(IrSlot Target, string Name, SourceSpan Span) : IrInstruction(Span);
 
+	public sealed record LoadField(IrSlot Target, IrField Field, SourceSpan Span) : IrInstruction(Span);
+
+	public sealed record StoreField(IrField Field, IrSlot Source, SourceSpan Span) : IrInstruction(Span);
+
 	public sealed record Copy(IrSlot Target, IrSlot Source, SourceSpan Span) : IrInstruction(Span);
 
 	public sealed record Convert(IrSlot Target, IrSlot Source, SourceSpan Span) : IrInstruction(Span);

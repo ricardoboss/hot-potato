@@ -53,6 +53,16 @@ internal sealed class FunctionEmitter(
 				Push(constantGlobal.Type, constantGlobal.Bits);
 				Store(global.Target);
 				break;
+			case IrInstruction.LoadField field:
+				Write(Opcode.LoadField);
+				writer.Write(checked((ushort)field.Field.Index));
+				Store(field.Target);
+				break;
+			case IrInstruction.StoreField field:
+				Load(field.Source);
+				Write(Opcode.StoreField);
+				writer.Write(checked((ushort)field.Field.Index));
+				break;
 			case IrInstruction.Copy copy:
 				Load(copy.Source);
 				Store(copy.Target);

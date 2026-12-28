@@ -1,9 +1,9 @@
 use hotpotato_vm::deployment::{BASE_MISMATCH, Deployment, INVOKE, PATCH, UPLOAD};
 use sha2::{Digest, Sha256};
 
-const IMAGE: [u8; 31] = [
+const IMAGE: [u8; 33] = [
 	b'H', b'P', b'B', b'C', 1, 0, 1, 0, 1, 0, b'F', 8, 0, 0, 0, 0, 11, 0, 0, 0, 1, 8, 42, 0, 0, 0,
-	0, 0, 0, 0, 9,
+	0, 0, 0, 0, 9, 0, 0,
 ];
 
 fn patch(base: &[u8], result: &[u8], operations: &[u8]) -> Vec<u8> {
@@ -36,7 +36,7 @@ fn patch_is_atomic_and_rejects_wrong_base_or_result() {
 	let delta = patch(
 		&IMAGE,
 		&changed,
-		&[0, 0, 0, 22, 0, 1, 1, 0, 9, 0, 23, 0, 8, 0],
+		&[0, 0, 0, 22, 0, 1, 1, 0, 9, 0, 23, 0, 10, 0],
 	);
 
 	let mut wrong_base = delta.clone();
@@ -78,17 +78,20 @@ fn patch_can_grow_and_shrink_image() {
 	);
 	let mut grown = IMAGE.to_vec();
 	grown[6] = 2;
-	let mut second = IMAGE[8..].to_vec();
+	let mut second = IMAGE[8..31].to_vec();
 	second[2] = b'G';
+	grown.truncate(31);
 	grown.extend_from_slice(&second);
+	grown.extend_from_slice(&[0, 0]);
 	let mut operations = vec![0, 0, 0, 6, 0, 1, 1, 0, 2, 0, 7, 0, 24, 0];
 	operations.extend_from_slice(&literal(&second));
+	operations.extend_from_slice(&[0, 31, 0, 2, 0]);
 	deployment
 		.handle(PATCH, patch(&IMAGE, &grown, &operations))
 		.unwrap();
 	assert_eq!(deployment.handle(INVOKE, b"G".to_vec()).unwrap(), b"42");
 
-	let shrink = [0, 0, 0, 6, 0, 1, 1, 0, 1, 0, 7, 0, 24, 0];
+	let shrink = [0, 0, 0, 6, 0, 1, 1, 0, 1, 0, 7, 0, 24, 0, 0, 54, 0, 2, 0];
 	deployment
 		.handle(PATCH, patch(&grown, &IMAGE, &shrink))
 		.unwrap();

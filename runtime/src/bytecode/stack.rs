@@ -51,6 +51,18 @@ pub(super) fn validate(
 					&mut stack,
 					function.slot_type(slot).ok_or("invalid local index")?,
 				)?,
+				Instruction::LoadField(field) => push(
+					&mut stack,
+					function
+						.field_type(field)
+						.ok_or("invalid component field index")?,
+				)?,
+				Instruction::StoreField(field) => pop(
+					&mut stack,
+					function
+						.field_type(field)
+						.ok_or("invalid component field index")?,
+				)?,
 				Instruction::Convert(from, to) => {
 					if from != to && (!from.is_integer() || !to.is_integer()) {
 						return Err("invalid conversion type");

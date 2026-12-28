@@ -57,4 +57,27 @@ public sealed class CompilerTests
 		Assert.That(result.Program, Is.Null);
 		Assert.That(result.Diagnostics.Select(d => d.Code), Does.Contain(code), string.Join(Environment.NewLine, result.Diagnostics));
 	}
+
+	[Test]
+	public void RejectsTransitiveMutationInReadOnlyComponentMethods()
+	{
+		var result = new CompilerService().Compile("""
+			[Stateful]
+			class Counter {
+				i32 count;
+				void Change() { count++; }
+				[ReadOnly] void Invalid() { Change(); }
+			}
+			""");
+		Assert.That(result.Diagnostics.Single().Code, Is.EqualTo("HP2012"));
+	}
+
+	[Test]
+	public void RejectsStateOnStatelessComponentsAndExternalInstanceCalls()
+	{
+		var stateless = new CompilerService().Compile("[Stateless] class Bad { i32 count; }");
+		Assert.That(stateless.Diagnostics.Single().Code, Is.EqualTo("HP2002"));
+		var external = new CompilerService().Compile("[Stateful] class Test { i32 Read() { return 1; } } i32 Answer() { return Test.Read(); }");
+		Assert.That(external.Diagnostics.Single().Code, Is.EqualTo("HP2004"));
+	}
 }

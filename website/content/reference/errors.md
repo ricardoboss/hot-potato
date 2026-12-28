@@ -288,3 +288,27 @@ Break the dependency cycle.
 - const i32 B = A;
 + const i32 B = 42;
 ```
+
+## HP2012 — Component state effect violation {#hp2012}
+
+A function marked Pure or ReadOnly modifies component state directly or through another function.
+
+```hotpotato-error HP2012
+[Stateful]
+class Counter {
+    i32 count;
+    [ReadOnly]
+    void Reset() { count = 0; }
+}
+```
+
+Remove the guarantee if mutation is intentional, or make the function read-only.
+
+```diff HP2012
+  [Stateful]
+  class Counter {
+      i32 count;
+-     [ReadOnly]
+      void Reset() { count = 0; }
+  }
+```

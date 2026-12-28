@@ -1,0 +1,92 @@
+using HotPotato.Compiler.Types;
+using HotPotato.Syntax.Ast;
+
+namespace HotPotato.Compiler.Semantics;
+
+internal sealed partial class Declarations
+{
+	public Dictionary<string, ComponentSymbol> Components { get; } = new(StringComparer.Ordinal);
+
+	private void CollectComponent(AstNode node, SourceScope? scope)
+	{
+		var attributes = node.Children.Where(child => child.Kind == AstKind.Attributes).SelectMany(child => child.Children).Select(child => child.Value).ToList();
+		if (attributes.Count != 1 || attributes[0] is not ("Stateful" or "Stateless"))
+		{
+			Unsupported(node, "Ordinary classes");
+
+			return;
+		}
+
+		if (node.Children.Any(child => child.Kind is AstKind.GenericParameters or AstKind.GenericConstraintClause))
+		{
+			Unsupported(node, "Generic component classes");
+
+			return;
+		}
+
+		var component = new ComponentSymbol(Key(node, scope), node, scope);
+		if (!Components.TryAdd(component.Name, component))
+		{
+			Report(node, "HP2003", $"Duplicate component '{node.Value}'.");
+
+			return;
+		}
+
+		foreach (var member in node.Children.Where(child => child.Kind is not (AstKind.Attributes or AstKind.Visibility)))
+		{
+			if (member.Children.Any(child => child.Kind == AstKind.Modifier && child.Value == "static"))
+			{
+				Unsupported(member, "Static component members");
+
+				continue;
+			}
+
+			if (member.Kind == AstKind.Field)
+			{
+				if (attributes[0] == "Stateless")
+				{
+					Report(member, "HP2002", "A stateless component cannot have persistent instance fields.");
+
+					continue;
+				}
+
+				var typeNode = member.Children.FirstOrDefault(child => child.Kind == AstKind.Type);
+				if (!TryType(typeNode, member, out var type))
+					continue;
+
+				if (type == PrimitiveType.Void)
+				{
+					Report(member, "HP2002", "A field cannot have type void.");
+
+					continue;
+				}
+
+				if (member.Children.Any(child => child.Kind == AstKind.Attributes))
+				{
+					Unsupported(member, "Attributes on fields");
+
+					continue;
+				}
+
+				var initializer = member.Children[^1] == typeNode ? null : member.Children[^1];
+				if (!component.Fields.TryAdd(member.Value!, new(new(component.Fields.Count, member.Value!, type), member, initializer)))
+					Report(member, "HP2003", $"Duplicate field '{member.Value}'.");
+			}
+			else if (member.Kind != AstKind.Function)
+				Unsupported(member, $"Component member '{member.Kind.DisplayName()}'");
+		}
+
+		foreach (var method in node.Children.Where(child => child.Kind == AstKind.Function))
+		{
+			if (method.Children.Any(child => child.Kind == AstKind.Modifier && child.Value == "static"))
+				continue;
+			if (component.Fields.ContainsKey(method.Value!))
+			{
+				Report(method, "HP2003", $"Duplicate member '{method.Value}'.");
+
+				continue;
+			}
+			CollectFunction(method, scope, component);
+		}
+	}
+}

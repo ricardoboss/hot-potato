@@ -37,6 +37,22 @@ public static class BytecodeEmitter
 			output.Write(code.GetBuffer().AsSpan(0, checked((int)code.Length)));
 		}
 
+		output.Write(checked((ushort)program.Components.Count));
+		foreach (var component in program.Components)
+		{
+			var name = Encoding.UTF8.GetBytes(component.Name);
+			output.Write(checked((ushort)name.Length));
+			output.Write(name);
+			output.Write(checked((ushort)component.Fields.Count));
+			foreach (var field in component.Fields)
+				output.Write((byte)field.Type);
+			foreach (var field in component.Fields)
+				output.Write(field.InitialBits);
+			output.Write(checked((ushort)component.Methods.Count));
+			foreach (var method in component.Methods)
+				output.Write(checked((ushort)functions[method]));
+		}
+
 		return new(image.ToArray(), sourceMap);
 	}
 }

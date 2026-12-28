@@ -91,6 +91,9 @@ internal sealed partial class FunctionLowerer(FunctionSymbol function, Declarati
 		return null;
 	}
 
+	private ComponentFieldSymbol? FindField(string? name) =>
+		name is not null && function.Component?.Fields.TryGetValue(name, out var field) == true ? field : null;
+
 	private void Declare(LocalBinding binding, AstNode node)
 	{
 		if (Find(binding.Slot.Name) is not null)

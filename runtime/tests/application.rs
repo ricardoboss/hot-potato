@@ -5,9 +5,9 @@ use hotpotato_vm::{
 	scheduler::{AdmissionError, EventKey, Handler, PayloadAccess, Rejected, TimerSpec},
 };
 
-const IMAGE: [u8; 31] = [
+const IMAGE: [u8; 33] = [
 	b'H', b'P', b'B', b'C', 1, 0, 1, 0, 1, 0, b'F', 8, 0, 0, 0, 0, 11, 0, 0, 0, 1, 8, 42, 0, 0, 0,
-	0, 0, 0, 0, 9,
+	0, 0, 0, 0, 9, 0, 0,
 ];
 
 fn handler(component: u64, rank: i32) -> Handler {

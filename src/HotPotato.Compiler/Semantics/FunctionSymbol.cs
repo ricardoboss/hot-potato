@@ -3,4 +3,4 @@ using HotPotato.Syntax.Ast;
 
 namespace HotPotato.Compiler.Semantics;
 
-internal sealed record FunctionSymbol(string Name, PrimitiveType ReturnType, IReadOnlyList<ParameterSymbol> Parameters, AstNode Declaration, AstNode Body, SourceScope? Scope = null);
+internal sealed record FunctionSymbol(string Name, PrimitiveType ReturnType, IReadOnlyList<ParameterSymbol> Parameters, AstNode Declaration, AstNode Body, SourceScope? Scope = null, ComponentSymbol? Component = null);

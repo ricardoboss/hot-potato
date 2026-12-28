@@ -14,6 +14,15 @@ public static class IrTextWriter
 		foreach (var global in program.Globals)
 			_ = text.AppendLine($"const {global.Name}: {global.Type.DisplayName()} = {Bits(global.Type, global.Bits)}");
 
+		foreach (var component in program.Components)
+		{
+			if (text.Length != 0)
+				_ = text.AppendLine();
+			_ = text.AppendLine($"component {component.Name}");
+			foreach (var field in component.Fields)
+				_ = text.AppendLine($"  field {field.Name}: {field.Type.DisplayName()} = {Bits(field.Type, field.InitialBits)}");
+		}
+
 		foreach (var function in program.Functions)
 		{
 			if (text.Length != 0)
@@ -51,6 +60,8 @@ public static class IrTextWriter
 	{
 		IrInstruction.Constant constant => $"{Declaration(constant.Target)} = const {Bits(constant.Target.Type, constant.Bits)}",
 		IrInstruction.LoadGlobal global => $"{Declaration(global.Target)} = load-global {global.Name}",
+		IrInstruction.LoadField field => $"{Declaration(field.Target)} = load-field {field.Field.Name}",
+		IrInstruction.StoreField field => $"store-field {field.Field.Name}, {Slot(field.Source)}",
 		IrInstruction.Copy copy => $"{Declaration(copy.Target)} = copy {Slot(copy.Source)}",
 		IrInstruction.Convert convert => $"{Declaration(convert.Target)} = convert {Slot(convert.Source)}",
 		IrInstruction.Binary binary => $"{Declaration(binary.Target)} = {binary.Operator.ToString().ToLowerInvariant()} {Slot(binary.Left)}, {Slot(binary.Right)}",

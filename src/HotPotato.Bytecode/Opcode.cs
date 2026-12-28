@@ -12,4 +12,6 @@ public enum Opcode : byte
 	BranchFalse = 8,
 	Return = 9,
 	ReturnVoid = 10,
+	LoadField = 11,
+	StoreField = 12,
 }

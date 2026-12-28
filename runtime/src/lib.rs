@@ -11,7 +11,7 @@ mod scalar;
 pub mod scheduler;
 mod vm;
 
-pub use bytecode::{Function, Program};
+pub use bytecode::{ComponentType, Function, Program};
 
 pub const BYTECODE_VERSION: u16 = 1;
 
@@ -21,4 +21,4 @@ pub fn product_version() -> &'static str {
 		.trim()
 }
 pub use scalar::ScalarType;
-pub use vm::{ExecutionError, ExecutionLimits, execute};
+pub use vm::{ExecutionError, ExecutionLimits, execute, execute_component};

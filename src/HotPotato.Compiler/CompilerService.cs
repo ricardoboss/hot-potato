@@ -37,6 +37,7 @@ public sealed class CompilerService
 			if (new FunctionLowerer(function, declarations, diagnostics).Lower() is { } lowered)
 				functions.Add(lowered);
 
+		ComponentEffects.Validate(functions, declarations, diagnostics);
 		var initializers = new Dictionary<string, IrFunction>(StringComparer.Ordinal);
 		foreach (var global in declarations.Globals.Values)
 		{
@@ -47,14 +48,35 @@ public sealed class CompilerService
 				initializers.Add(global.Name, initializer);
 		}
 
+		foreach (var component in declarations.Components.Values)
+			foreach (var field in component.Fields.Values)
+				if (field.Initializer is { } expression)
+				{
+					var body = new AstNode(AstKind.Block, expression.Span, null, [new(AstKind.Return, expression.Span, null, [expression])]);
+					var name = FieldInitializer(component, field);
+					var symbol = new FunctionSymbol(name, field.Field.Type, [], field.Declaration, body, component.Scope);
+					if (new FunctionLowerer(symbol, declarations, diagnostics).Lower() is { } initializer)
+						initializers.Add(name, initializer);
+				}
+
 		if (diagnostics.Count != 0)
 			return new(source, null, diagnostics);
 
 		var evaluator = new ConstantEvaluator(functions, initializers);
-		var globals = evaluator.Evaluate(diagnostics);
+		var evaluated = evaluator.Evaluate(diagnostics).ToDictionary(global => global.Name, StringComparer.Ordinal);
+		if (diagnostics.Count != 0)
+			return new(source, null, diagnostics);
 
-		return diagnostics.Count == 0
-			? new(source, new(functions, globals), diagnostics)
-			: new(source, null, diagnostics);
+		var components = declarations.Components.Values.Select(component => new IrComponent(component.Name,
+			[.. component.Fields.Values.Select(field => field.Field with
+			{
+				InitialBits = field.Initializer is null ? 0 : evaluated[FieldInitializer(component, field)].Bits,
+			})],
+			[.. component.Methods.Values.Select(method => method.Name)])).ToList();
+		var globals = evaluated.Values.Where(global => declarations.Globals.ContainsKey(global.Name)).ToList();
+
+		return new(source, new(functions, globals) { Components = components, }, diagnostics);
 	}
+
+	private static string FieldInitializer(ComponentSymbol component, ComponentFieldSymbol field) => $"$field:{component.Name}:{field.Field.Name}";
 }

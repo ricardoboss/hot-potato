@@ -2,11 +2,12 @@ use alloc::vec::Vec;
 
 use crate::ScalarType;
 
-use super::{Function, Reader};
+use super::{ComponentType, Function, Reader};
 
 #[derive(Debug)]
 pub struct Program<'a> {
 	functions: Vec<Function<'a>>,
+	components: Vec<ComponentType<'a>>,
 }
 
 impl<'a> Program<'a> {
@@ -56,6 +57,51 @@ impl<'a> Program<'a> {
 			));
 		}
 
+		let component_count = usize::from(reader.u16()?);
+		if component_count > (image.len() - reader.offset()) / 7 {
+			return Err("invalid component table");
+		}
+		let mut components = Vec::new();
+		components
+			.try_reserve_exact(component_count)
+			.map_err(|_| "out of memory")?;
+		for index in 0..component_count {
+			let name_length = usize::from(reader.u16()?);
+			let name = core::str::from_utf8(reader.take(name_length)?)
+				.map_err(|_| "invalid component name")?;
+			let field_count = usize::from(reader.u16()?);
+			let fields = reader.take(field_count)?;
+			let initializers = reader.take(field_count * 8)?;
+			if name.is_empty()
+				|| components
+					.iter()
+					.any(|component: &ComponentType<'_>| component.name == name)
+				|| fields.iter().any(
+					|&value| !matches!(ScalarType::try_from(value), Ok(ty) if ty != ScalarType::Void),
+				) {
+				return Err("invalid component table");
+			}
+			for (&ty, bytes) in fields.iter().zip(initializers.as_chunks::<8>().0) {
+				let bits = u64::from_le_bytes(*bytes);
+				if !ScalarType::try_from(ty)?.valid_bits(bits) {
+					return Err("invalid component field initializer");
+				}
+			}
+			let method_count = usize::from(reader.u16()?);
+			for _ in 0..method_count {
+				let method = usize::from(reader.u16()?);
+				let function = functions
+					.get_mut(method)
+					.ok_or("invalid component method")?;
+				function.bind_component(index, fields)?;
+			}
+			components.push(ComponentType {
+				name,
+				fields,
+				initializers,
+			});
+		}
+
 		if reader.offset() != image.len() {
 			return Err("trailing bytecode data");
 		}
@@ -64,7 +110,14 @@ impl<'a> Program<'a> {
 			function.validate(&functions)?;
 		}
 
-		Ok(Self { functions })
+		Ok(Self {
+			functions,
+			components,
+		})
+	}
+
+	pub fn components(&self) -> &[ComponentType<'a>] {
+		&self.components
 	}
 
 	pub fn functions(&self) -> &[Function<'a>] {

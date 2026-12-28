@@ -85,6 +85,16 @@ internal sealed partial class FunctionLowerer
 			return;
 		}
 
+		if (left.Kind == AstKind.Identifier && Find(left.Value) is null && FindField(left.Value) is { } field)
+		{
+			if (node.Value != "=")
+				Unsupported(node, $"Assignment operator '{node.Value}'");
+			var assigned = Convert(LowerExpression(right, field.Field.Type), field.Field.Type, right);
+			Emit(new IrInstruction.StoreField(field.Field, assigned, node.Span));
+
+			return;
+		}
+
 		var local = MutableLocal(left);
 		if (node.Value != "=")
 			Unsupported(node, $"Assignment operator '{node.Value}'");
@@ -95,7 +105,21 @@ internal sealed partial class FunctionLowerer
 
 	private void LowerIncrement(AstNode node)
 	{
-		var local = MutableLocal(node.Children.Single());
+		var target = node.Children.Single();
+		if (target.Kind == AstKind.Identifier && Find(target.Value) is null && FindField(target.Value) is { } field)
+		{
+			if (!field.Field.Type.IsInteger())
+				Fail(node, "HP2002", "Increment and decrement require integer storage.");
+			var original = LowerIdentifier(target);
+			var delta = EmitConstant(field.Field.Type, 1, node);
+			var updated = NewSlot(field.Field.Type);
+			Emit(new IrInstruction.Binary(updated, node.Value == "++" ? BinaryOperator.Add : BinaryOperator.Subtract, original, delta, node.Span));
+			Emit(new IrInstruction.StoreField(field.Field, updated, node.Span));
+
+			return;
+		}
+
+		var local = MutableLocal(target);
 		if (!local.Slot.Type.IsInteger())
 			Fail(node, "HP2002", "Increment and decrement require integer storage.");
 

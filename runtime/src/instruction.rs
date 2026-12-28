@@ -16,6 +16,8 @@ pub(crate) enum Instruction {
 	BranchFalse(usize),
 	Return,
 	ReturnVoid,
+	LoadField(usize),
+	StoreField(usize),
 }
 
 impl Instruction {
@@ -33,6 +35,8 @@ impl Instruction {
 			8 => Self::BranchFalse(reader.u32()? as usize),
 			9 => Self::Return,
 			10 => Self::ReturnVoid,
+			11 => Self::LoadField(usize::from(reader.u16()?)),
+			12 => Self::StoreField(usize::from(reader.u16()?)),
 			_ => return Err("unknown opcode"),
 		};
 

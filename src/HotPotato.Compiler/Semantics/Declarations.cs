@@ -4,7 +4,7 @@ using HotPotato.Syntax.Ast;
 
 namespace HotPotato.Compiler.Semantics;
 
-internal sealed class Declarations(List<SyntaxDiagnostic> diagnostics)
+internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 {
 	private readonly List<(SourceScope Scope, AstNode Import)> imports = [];
 	private readonly List<ProjectSource> sources = [];
@@ -25,6 +25,9 @@ internal sealed class Declarations(List<SyntaxDiagnostic> diagnostics)
 			{
 				case AstKind.Import when scope is not null:
 					imports.Add((scope, node));
+					break;
+				case AstKind.Class:
+					CollectComponent(node, scope);
 					break;
 				case AstKind.Function:
 					CollectFunction(node, scope);
@@ -51,7 +54,7 @@ internal sealed class Declarations(List<SyntaxDiagnostic> diagnostics)
 		}
 	}
 
-	private void CollectFunction(AstNode node, SourceScope? scope)
+	private void CollectFunction(AstNode node, SourceScope? scope, ComponentSymbol? component = null)
 	{
 		if (node.Children.Any(n => n.Kind is AstKind.GenericParameters or AstKind.GenericConstraintClause or AstKind.AccessMode))
 		{
@@ -95,8 +98,8 @@ internal sealed class Declarations(List<SyntaxDiagnostic> diagnostics)
 			parameters.Add(new ParameterSymbol(parameter.Value!, type, parameter));
 		}
 
-		var name = Key(node, scope);
-		if (scope is not null && !CheckDuplicate(node, scope))
+		var name = component is null ? Key(node, scope) : $"{component.Name}.{node.Value}";
+		if (component is null && scope is not null && !CheckDuplicate(node, scope))
 			return;
 
 		if (Functions.ContainsKey(name))
@@ -121,7 +124,9 @@ internal sealed class Declarations(List<SyntaxDiagnostic> diagnostics)
 				return;
 			}
 
-		Functions.Add(name, new FunctionSymbol(name, returnType, parameters, node, node.Children.Single(n => n.Kind == AstKind.Block), scope));
+		var symbol = new FunctionSymbol(name, returnType, parameters, node, node.Children.Single(n => n.Kind == AstKind.Block), scope, component);
+		Functions.Add(name, symbol);
+		component?.Methods.Add(node.Value!, symbol);
 	}
 
 	private void CollectGlobal(AstNode node, SourceScope? scope)
@@ -158,7 +163,7 @@ internal sealed class Declarations(List<SyntaxDiagnostic> diagnostics)
 	}
 
 	public FunctionSymbol[] FindFunctions(string name, SourceScope? scope) =>
-		Find(Functions.Values, name, scope, symbol => (symbol.Declaration, symbol.Scope));
+		Find(Functions.Values.Where(symbol => symbol.Component is null), name, scope, symbol => (symbol.Declaration, symbol.Scope));
 
 	public GlobalSymbol[] FindGlobals(string name, SourceScope? scope) =>
 		Find(Globals.Values, name, scope, symbol => (symbol.Declaration, symbol.Scope));
@@ -203,7 +208,7 @@ internal sealed class Declarations(List<SyntaxDiagnostic> diagnostics)
 
 	private bool CheckDuplicate(AstNode node, SourceScope scope)
 	{
-		var declarations = Functions.Values.Select(symbol => (symbol.Declaration, symbol.Scope))
+		var declarations = Functions.Values.Where(symbol => symbol.Component is null).Select(symbol => (symbol.Declaration, symbol.Scope))
 			.Concat(Globals.Values.Select(symbol => (symbol.Declaration, symbol.Scope)));
 		foreach (var (other, owner) in declarations)
 		{

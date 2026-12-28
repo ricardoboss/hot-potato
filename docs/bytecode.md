@@ -21,6 +21,19 @@ Each function appears in index order:
 | Slot types | One u8 type ID per slot |
 | Instruction bytes | u32 byte count, then instruction bytes |
 
+After the function table, a u16 component count is followed by component type entries:
+
+| Field | Encoding |
+| --- | --- |
+| Stable type name | u16 byte count, then UTF-8 bytes |
+| Field count | u16 |
+| Field types | One u8 type ID per field |
+| Initial field values | One u64 canonical scalar per field |
+| Method count | u16 |
+| Method indices | One u16 function index per method |
+
+Component methods access the state of their current instance. A function belongs to at most one component type; calls to a component method must have the same component receiver.
+
 Type IDs: void=0, bool=1, i8=2, i16=3, i32=4, i64=5, u8=6, u16=7, u32=8, u64=9. Scalar stack and local values are canonical 64-bit patterns: signed values are sign-extended, unsigned values zero-extended, and bool is 0 or 1.
 
 ## Instructions
@@ -37,9 +50,11 @@ Type IDs: void=0, bool=1, i8=2, i16=3, i32=4, i64=5, u8=6, u16=7, u32=8, u64=9. 
 | 8 | branch.false | byte offset u32 | Pop bool; jump if false |
 | 9 | return | none | Return a value |
 | 10 | return.void | none | Return without value |
+| 11 | load.field | field u16 | Push current component field |
+| 12 | store.field | field u16 | Pop into current component field |
 
 Binary operator IDs: add=0, subtract=1, multiply=2, divide=3, remainder=4, equal=5, not equal=6, less=7, less or equal=8, greater=9, greater or equal=10. Comparisons produce bool. Arithmetic and narrowing conversions fault on overflow; division and remainder fault on zero divisors. Branch offsets are absolute relative to the beginning of the function's instruction bytes and must identify instruction boundaries.
 
-The loader rejects malformed image boundaries, invalid type IDs, unknown instructions, out-of-range references and non-instruction branch targets. It is not a full ownership or control-flow verifier; the compiler is trusted. The runtime checks stack/storage limits, argument and return values, arithmetic, conversions, and instruction budget. Source locations are retained by the emitter in a separate host-side map; the executable image does not carry source text or effect metadata.
+The loader rejects malformed image boundaries, invalid type IDs, unknown instructions, out-of-range references and non-instruction branch targets. It also checks stack types, branch joins, component field layouts and method ownership before activation. It is not a full ownership verifier; the compiler is trusted. The runtime checks stack/storage limits, argument and return values, arithmetic, conversions, and instruction budget. Source locations are retained by the emitter in a separate host-side map; the executable image does not carry source text or effect metadata.
 
-The PC runner reports faults with function name and instruction byte offset. The core is independent of host I/O and suitable for integration with a target adapter; ESP32 deployment, application lifecycle, and allocation budgets still require implementation and measurement.
+The PC runner reports faults with function name and instruction byte offset. The core is independent of host I/O and suitable for integration with a target adapter; ESP32 deployment is implemented; source-level application activation and allocation budgets still require integration.

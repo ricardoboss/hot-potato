@@ -1,8 +1,8 @@
 use hotpotato_vm::{ExecutionLimits, Program, execute};
 
-const IMAGE: [u8; 31] = [
+const IMAGE: [u8; 33] = [
 	b'H', b'P', b'B', b'C', 1, 0, 1, 0, 1, 0, b'F', 8, 0, 0, 0, 0, 11, 0, 0, 0, 1, 8, 42, 0, 0, 0,
-	0, 0, 0, 0, 9,
+	0, 0, 0, 0, 9, 0, 0,
 ];
 
 #[test]
@@ -108,6 +108,7 @@ fn rejects_invalid_operand_stacks_before_activation() {
 		let mut image = IMAGE[..20].to_vec();
 		image[16..20].copy_from_slice(&(code.len() as u32).to_le_bytes());
 		image.extend_from_slice(code);
+		image.extend_from_slice(&[0, 0]);
 		image
 	}
 
@@ -128,4 +129,52 @@ fn rejects_invalid_operand_stacks_before_activation() {
 		assert!(deployment.handle(UPLOAD, invalid).is_err());
 		assert_eq!(deployment.handle(INVOKE, b"F".to_vec()).unwrap(), b"42");
 	}
+}
+
+#[test]
+fn component_methods_use_independent_persistent_state_and_validate_ownership() {
+	use hotpotato_vm::execute_component;
+
+	let code = [
+		11, 0, 0, 1, 8, 1, 0, 0, 0, 0, 0, 0, 0, 5, 0, 8, 12, 0, 0, 11, 0, 0, 9,
+	];
+	let mut image = IMAGE[..20].to_vec();
+	image[16..20].copy_from_slice(&(code.len() as u32).to_le_bytes());
+	image.extend_from_slice(&code);
+	// One component named C, one u32 field, one method (function 0).
+	image.extend_from_slice(&[
+		1, 0, 1, 0, b'C', 1, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0,
+	]);
+
+	let program = Program::load(&image).unwrap();
+	assert_eq!(program.components()[0].name(), "C");
+	let mut a = program.components()[0].allocate_state().unwrap();
+	let mut b = program.components()[0].allocate_state().unwrap();
+	assert_eq!(
+		execute_component(&program, 0, 0, &mut a, &[], ExecutionLimits::default()),
+		Ok(Some(1))
+	);
+	assert_eq!(
+		execute_component(&program, 0, 0, &mut a, &[], ExecutionLimits::default()),
+		Ok(Some(2))
+	);
+	assert_eq!(
+		execute_component(&program, 0, 0, &mut b, &[], ExecutionLimits::default()),
+		Ok(Some(1))
+	);
+	assert_eq!(a, vec![2]);
+	assert_eq!(b, vec![1]);
+	assert!(execute(&program, 0, &[], ExecutionLimits::default()).is_err());
+	assert!(execute_component(&program, 1, 0, &mut a, &[], ExecutionLimits::default()).is_err());
+
+	let mut invalid = image.clone();
+	invalid[21] = 1; // Field index outside its layout.
+	assert!(Program::load(&invalid).is_err());
+	let mut invalid = image.clone();
+	let field_type = invalid.len() - 13;
+	invalid[field_type] = 1; // Stack verifier rejects boolean/integer mismatch.
+	assert!(Program::load(&invalid).is_err());
+	let mut invalid = image[..20 + code.len()].to_vec();
+	invalid.extend_from_slice(&[0, 0]);
+	assert!(Program::load(&invalid).is_err()); // Field opcodes in standalone function.
 }

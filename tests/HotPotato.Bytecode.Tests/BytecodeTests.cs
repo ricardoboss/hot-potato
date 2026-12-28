@@ -27,6 +27,7 @@ public sealed class BytecodeTests
 		Assert.That(slotCount, Is.EqualTo(program.Functions[0].Slots.Count));
 		Assert.That(reader.ReadBytes(slotCount)[0], Is.EqualTo((byte)PrimitiveType.U32));
 		var code = reader.ReadBytes(checked((int)reader.ReadUInt32()));
+		Assert.That(reader.ReadUInt16(), Is.Zero);
 		Assert.That(reader.BaseStream.Position, Is.EqualTo(reader.BaseStream.Length));
 		using var instructions = new BinaryReader(new MemoryStream(code));
 		HashSet<long> boundaries = [];

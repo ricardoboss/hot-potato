@@ -9,6 +9,8 @@ pub struct Function<'a> {
 	parameter_count: usize,
 	slots: &'a [u8],
 	code: &'a [u8],
+	component: Option<usize>,
+	fields: &'a [u8],
 }
 
 impl<'a> Function<'a> {
@@ -25,6 +27,8 @@ impl<'a> Function<'a> {
 			parameter_count,
 			slots,
 			code,
+			component: None,
+			fields: &[],
 		}
 	}
 
@@ -52,6 +56,29 @@ impl<'a> Function<'a> {
 
 	pub fn code(&self) -> &'a [u8] {
 		self.code
+	}
+
+	pub fn component(&self) -> Option<usize> {
+		self.component
+	}
+
+	pub fn field_type(&self, index: usize) -> Option<ScalarType> {
+		self.fields
+			.get(index)
+			.and_then(|&value| ScalarType::try_from(value).ok())
+	}
+
+	pub(super) fn bind_component(
+		&mut self,
+		component: usize,
+		fields: &'a [u8],
+	) -> Result<(), &'static str> {
+		if self.component.is_some() {
+			return Err("duplicate component method");
+		}
+		self.component = Some(component);
+		self.fields = fields;
+		Ok(())
 	}
 
 	pub(super) fn validate(&self, functions: &[Function<'_>]) -> Result<(), &'static str> {
@@ -91,8 +118,21 @@ impl<'a> Function<'a> {
 
 				Instruction::Binary(_, ScalarType::Void) => return Err("invalid binary type"),
 
+				Instruction::LoadField(index) | Instruction::StoreField(index)
+					if self.field_type(index).is_none() =>
+				{
+					return Err("invalid component field index");
+				},
+
 				Instruction::Call(index) if index >= functions.len() => {
 					return Err("invalid function index");
+				},
+
+				Instruction::Call(index)
+					if functions[index].component().is_some()
+						&& functions[index].component() != self.component =>
+				{
+					return Err("invalid component method call");
 				},
 
 				Instruction::Jump(target) | Instruction::BranchFalse(target) => {

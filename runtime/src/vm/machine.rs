@@ -4,12 +4,13 @@ use crate::{Program, ScalarType, instruction::Instruction};
 
 use super::{ExecutionError, ExecutionLimits, frame::Frame};
 
-struct Machine<'a, 'image> {
+struct Machine<'a, 'image, 'state> {
 	program: &'a Program<'image>,
 	limits: ExecutionLimits,
 	stack: Vec<u64>,
 	locals: Vec<u64>,
 	frames: Vec<Frame>,
+	instance: Option<(usize, &'state mut [u64])>,
 }
 
 pub fn execute(
@@ -18,12 +19,65 @@ pub fn execute(
 	arguments: &[u64],
 	limits: ExecutionLimits,
 ) -> Result<Option<u64>, ExecutionError> {
+	execute_with_state(program, function_index, arguments, limits, None)
+}
+
+pub fn execute_component(
+	program: &Program<'_>,
+	component: usize,
+	function_index: usize,
+	state: &mut [u64],
+	arguments: &[u64],
+	limits: ExecutionLimits,
+) -> Result<Option<u64>, ExecutionError> {
+	let failure = |message| ExecutionError {
+		function_index,
+		offset: 0,
+		message,
+	};
+	let layout = program
+		.components()
+		.get(component)
+		.ok_or_else(|| failure("invalid component type"))?;
+	if program
+		.functions()
+		.get(function_index)
+		.and_then(|function| function.component())
+		!= Some(component)
+	{
+		return Err(failure("invalid component method"));
+	}
+	if state.len() != layout.field_count()
+		|| state.iter().enumerate().any(|(index, &value)| {
+			!layout
+				.field_type(index)
+				.is_some_and(|ty| ty.valid_bits(value))
+		}) {
+		return Err(failure("invalid component state"));
+	}
+	execute_with_state(
+		program,
+		function_index,
+		arguments,
+		limits,
+		Some((component, state)),
+	)
+}
+
+fn execute_with_state(
+	program: &Program<'_>,
+	function_index: usize,
+	arguments: &[u64],
+	limits: ExecutionLimits,
+	instance: Option<(usize, &mut [u64])>,
+) -> Result<Option<u64>, ExecutionError> {
 	let mut machine = Machine {
 		program,
 		limits,
 		stack: Vec::new(),
 		locals: Vec::new(),
 		frames: Vec::new(),
+		instance,
 	};
 
 	let start_error = |message| ExecutionError {
@@ -55,7 +109,7 @@ pub fn execute(
 	machine.run()
 }
 
-impl Machine<'_, '_> {
+impl Machine<'_, '_, '_> {
 	fn enter(&mut self, index: usize, caller_base: usize) -> Result<(), &'static str> {
 		if self.frames.len() >= self.limits.call_depth {
 			return Err("call depth limit exceeded");
@@ -66,6 +120,11 @@ impl Machine<'_, '_> {
 			.functions()
 			.get(index)
 			.ok_or("invalid function index")?;
+		if function.component().is_some()
+			&& function.component() != self.instance.as_ref().map(|(component, _)| *component)
+		{
+			return Err("component method requires matching instance");
+		}
 		let stack_base = self
 			.stack
 			.len()
@@ -169,6 +228,29 @@ impl Machine<'_, '_> {
 				self.locals[frame.local_base + index] = value;
 			},
 
+			Instruction::LoadField(index) => {
+				let value = self
+					.instance
+					.as_ref()
+					.and_then(|(_, state)| state.get(index))
+					.copied()
+					.ok_or("invalid component field")?;
+				self.push(value)?;
+			},
+			Instruction::StoreField(index) => {
+				let value = self.pop(frame.stack_base)?;
+				if !function
+					.field_type(index)
+					.is_some_and(|ty| ty.valid_bits(value))
+				{
+					return Err("invalid component field store");
+				}
+				*self
+					.instance
+					.as_mut()
+					.and_then(|(_, state)| state.get_mut(index))
+					.ok_or("invalid component field")? = value;
+			},
 			Instruction::Convert(from, to) => {
 				let value = self.pop(frame.stack_base)?;
 				self.push(from.convert(to, value)?)?;

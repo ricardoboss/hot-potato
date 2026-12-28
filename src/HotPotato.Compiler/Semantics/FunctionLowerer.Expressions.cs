@@ -65,6 +65,14 @@ internal sealed partial class FunctionLowerer
 			return binding.Slot;
 		}
 
+		if (FindField(name) is { } field)
+		{
+			var target = NewSlot(field.Field.Type);
+			Emit(new IrInstruction.LoadField(target, field.Field, node.Span));
+
+			return target;
+		}
+
 		if (ResolveGlobal(node) is { } global)
 		{
 			var target = NewSlot(global.Type);
@@ -169,6 +177,9 @@ internal sealed partial class FunctionLowerer
 		if (QualifiedName(node) is not { } name)
 			return null;
 
+		if (function.Component?.Methods.TryGetValue(name, out var method) == true)
+			return method;
+
 		var candidates = declarations.FindFunctions(name, function.Scope);
 		if (candidates.Length > 1)
 			Fail(node, "HP2004", $"Ambiguous function '{name}'; qualify its namespace.");
@@ -201,6 +212,8 @@ internal sealed partial class FunctionLowerer
 		{
 			if (Find(QualifiedName(node)) is { } binding)
 				return binding.Slot.Type;
+			if (FindField(QualifiedName(node)) is { } field)
+				return field.Field.Type;
 			if (ResolveGlobal(node) is { } global)
 				return global.Type;
 		}

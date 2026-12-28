@@ -110,4 +110,70 @@ fn compiler_to_vm() {
 	expect_fault(&scalars, &["Add", "255", "1"], "integer overflow");
 	expect_fault(&scalars, &["Narrow", "256"], "checked conversion failed");
 	expect_fault(&scalars, &["Divide", "10", "0"], "division by zero");
+
+	// Compile a real stateful class, then invoke its methods against separate instances.
+	let source = directory.0.join("Counter.hp");
+	fs::write(
+		&source,
+		r#"
+[Stateful]
+class Counter {
+	i32 count = 10;
+	i32 step = 2;
+
+	[NonBlocking]
+	public i32 Tick() {
+		AddStep();
+		return count;
+	}
+
+	[NonBlocking]
+	void AddStep() {
+		count = count + step;
+	}
+
+	[Pure, ReadOnly]
+	public i32 Read() {
+		return count;
+	}
+}
+"#,
+	)
+	.unwrap();
+	let image = directory.0.join("Counter.hpbc");
+	compile(repository, &source, &image);
+	let bytes = fs::read(image).unwrap();
+	let program = hotpotato_vm::Program::load(&bytes).unwrap();
+	let layout = &program.components()[0];
+	assert_eq!(layout.name(), "Counter");
+	let mut a = layout.allocate_state().unwrap();
+	let mut b = layout.allocate_state().unwrap();
+	assert_eq!(a, vec![10, 2]);
+	let tick = program
+		.functions()
+		.iter()
+		.position(|function| function.name() == "Counter.Tick")
+		.unwrap();
+	let read = program
+		.functions()
+		.iter()
+		.position(|function| function.name() == "Counter.Read")
+		.unwrap();
+	let limits = hotpotato_vm::ExecutionLimits::default();
+	assert_eq!(
+		hotpotato_vm::execute_component(&program, 0, tick, &mut a, &[], limits),
+		Ok(Some(12))
+	);
+	assert_eq!(
+		hotpotato_vm::execute_component(&program, 0, tick, &mut a, &[], limits),
+		Ok(Some(14))
+	);
+	assert_eq!(
+		hotpotato_vm::execute_component(&program, 0, read, &mut b, &[], limits),
+		Ok(Some(10))
+	);
+	assert_eq!(
+		hotpotato_vm::execute_component(&program, 0, tick, &mut b, &[], limits),
+		Ok(Some(12))
+	);
 }
