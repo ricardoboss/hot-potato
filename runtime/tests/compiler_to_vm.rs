@@ -263,17 +263,28 @@ fn generated_sdk_native_call() {
 	use hotpotato_vm::deployment::{Deployment, INVOKE, UPLOAD};
 	use hotpotato_vm::{ExecutionLimits, NativeBinding, Program, ScalarType, execute};
 
-	fn leading_zero_count(arguments: &[u64]) -> Result<Option<u64>, &'static str> {
-		Ok(Some(u64::from((arguments[0] as u32).leading_zeros())))
+	fn leading_zero_count(
+		_: Option<&mut hotpotato_vm::NativeContext<'_>>,
+		arguments: &[u64],
+		results: &mut [u64],
+	) -> Result<(), &'static str> {
+		results[0] = u64::from((arguments[0] as u32).leading_zeros());
+		Ok(())
 	}
-	fn wrong_result(_: &[u64]) -> Result<Option<u64>, &'static str> {
-		Ok(Some(u64::MAX))
+	fn wrong_result(
+		_: Option<&mut hotpotato_vm::NativeContext<'_>>,
+		_: &[u64],
+		results: &mut [u64],
+	) -> Result<(), &'static str> {
+		results[0] = u64::MAX;
+		Ok(())
 	}
 
 	const BINDING: NativeBinding = NativeBinding {
 		name: "Core.Bits.LeadingZeroCount",
 		parameters: &[ScalarType::U32],
-		return_type: ScalarType::U32,
+		return_layout: &[ScalarType::U32],
+		contextual: false,
 		effects: 13,
 		invoke: leading_zero_count,
 	};
@@ -283,7 +294,7 @@ fn generated_sdk_native_call() {
 	};
 	static REORDERED: &[NativeBinding] = &[OTHER, BINDING];
 	static WRONG_SIGNATURE: &[NativeBinding] = &[NativeBinding {
-		return_type: ScalarType::U64,
+		return_layout: &[ScalarType::U64],
 		..BINDING
 	}];
 	static WRONG_EFFECTS: &[NativeBinding] = &[NativeBinding {
@@ -727,5 +738,121 @@ public ComponentDescription Start() {
 	assert_eq!(
 		deployment.handle(INVOKE, b"Root.Tick".to_vec()).unwrap(),
 		b"11"
+	);
+}
+
+#[test]
+fn source_timer_runs_without_host_invocation_and_reloads() {
+	use hotpotato_vm::deployment::{Deployment, INVOKE, UPLOAD};
+	let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+	let directory = FixtureDirectory::new();
+	let source = directory.0.join("Timer.hp");
+	let image = directory.0.join("Timer.hpbc");
+	let original = fs::read_to_string(repository.join("examples/device/Timer.hp")).unwrap();
+	let upload = |deployment: &mut Deployment, text: &str, now| {
+		fs::write(&source, text).unwrap();
+		compile(repository, &source, &image);
+		deployment
+			.handle_at(UPLOAD, fs::read(&image).unwrap(), now)
+			.unwrap();
+	};
+	let mut deployment = Deployment::default();
+	upload(&mut deployment, &original, 1000);
+	assert_eq!(deployment.next_wake(1000), Some(1100));
+	assert!(!deployment.service(1099, |_| {}).unwrap());
+	assert!(deployment.service(1100, |_| {}).unwrap());
+	assert!(deployment.service(1200, |_| {}).unwrap());
+	assert_eq!(
+		deployment
+			.handle(INVOKE, b"Counter.Ticks".to_vec())
+			.unwrap(),
+		b"2"
+	);
+	assert_eq!(
+		deployment
+			.handle(INVOKE, b"Counter.Deadline".to_vec())
+			.unwrap(),
+		b"1200"
+	);
+
+	let unrelated = original.replace("[Stateful]", "i32 Unrelated() { return 42; }\n[Stateful]");
+	upload(&mut deployment, &unrelated, 1250);
+	assert_eq!(deployment.next_wake(1250), Some(1300));
+	assert!(deployment.service(1300, |_| {}).unwrap());
+	assert_eq!(
+		deployment
+			.handle(INVOKE, b"Counter.Ticks".to_vec())
+			.unwrap(),
+		b"3"
+	);
+
+	let replacement = original.replace("StartPeriodic(100)", "StartPeriodic(200)");
+	upload(&mut deployment, &replacement, 1350);
+	assert_eq!(deployment.next_wake(1350), Some(1550));
+	assert!(!deployment.service(1400, |_| {}).unwrap());
+	assert!(deployment.service(1550, |_| {}).unwrap());
+	assert_eq!(
+		deployment
+			.handle(INVOKE, b"Counter.Ticks".to_vec())
+			.unwrap(),
+		b"1"
+	);
+
+	assert!(deployment.service(2150, |_| {}).unwrap());
+	assert_eq!(
+		deployment
+			.handle(INVOKE, b"Counter.Ticks".to_vec())
+			.unwrap(),
+		b"2"
+	);
+	assert_eq!(
+		deployment
+			.handle(INVOKE, b"Counter.Deadline".to_vec())
+			.unwrap(),
+		b"2150"
+	);
+
+	let invalid = original.replace("StartPeriodic(100)", "StartPeriodic(0)");
+	fs::write(&source, invalid).unwrap();
+	compile(repository, &source, &image);
+	assert!(
+		deployment
+			.handle_at(UPLOAD, fs::read(&image).unwrap(), 2200)
+			.is_err()
+	);
+	assert!(
+		deployment
+			.take_application_fault()
+			.unwrap()
+			.contains("TimerError.InvalidDuration")
+	);
+	assert_eq!(deployment.next_wake(2200), None);
+}
+
+#[test]
+fn one_shot_tick_rearms_the_same_component_resource() {
+	use hotpotato_vm::deployment::{Deployment, INVOKE, UPLOAD};
+	let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+	let directory = FixtureDirectory::new();
+	let image = directory.0.join("DelayTimer.hpbc");
+	compile(
+		repository,
+		&repository.join("examples/device/DelayTimer.hp"),
+		&image,
+	);
+	let mut deployment = Deployment::default();
+	deployment
+		.handle_at(UPLOAD, fs::read(image).unwrap(), 1000)
+		.unwrap();
+	for i in 0..40 {
+		let now = 1110 + i * 110;
+		assert_eq!(deployment.next_wake(now), Some(now - 10));
+		assert!(deployment.service(now, |_| {}).unwrap());
+	}
+	assert_eq!(
+		deployment
+			.handle(INVOKE, b"DelayCounter.Ticks".to_vec())
+			.unwrap(),
+		b"40"
 	);
 }

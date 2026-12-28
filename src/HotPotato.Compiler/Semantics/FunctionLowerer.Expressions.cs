@@ -19,6 +19,8 @@ internal sealed partial class FunctionLowerer
 					: LowerStructConstruction(node);
 			case AstKind.Literal:
 				return BoundValue.Scalar(LowerLiteral(node, context?.Scalar));
+			case AstKind.Identifier when context?.Scalar == PrimitiveType.TimerCallback:
+				return LowerCallback(node);
 			case AstKind.Identifier:
 			case AstKind.MemberAccess:
 				return LowerIdentifier(node);
@@ -101,8 +103,50 @@ internal sealed partial class FunctionLowerer
 		return EmitConstant(literalType, value, node);
 	}
 
+	private BoundValue LowerCallback(AstNode node)
+	{
+		var method = node.Value is { } name ? function.Component?.Methods.GetValueOrDefault(name) : null;
+		if (method is null ||
+		    !method.ReturnType.IsVoid ||
+		    method.Parameters is not [{ Type.Scalar: PrimitiveType.TimerTick, }] ||
+		    !method.Declaration.Children.Where(child => child.Kind == AstKind.Attributes)
+			    .SelectMany(child => child.Children)
+			    .Any(attribute => attribute.Value == "NonBlocking"))
+			Fail(node,
+				"HP2002",
+				"A timer callback must be a nonblocking instance method accepting one TimerTick " +
+				"and returning void.");
+
+		var target = NewSlot(PrimitiveType.TimerCallback);
+		Emit(new IrInstruction.BindCallback(target, method.Name, node.Span));
+
+		return BoundValue.Scalar(target);
+	}
+
 	private BoundValue LowerIdentifier(AstNode node)
 	{
+		if (node.Kind == AstKind.MemberAccess &&
+		    node.Value == "Timer" &&
+		    NaturalType(node.Children[0])?.Scalar == PrimitiveType.TimerTick)
+		{
+			var eventValue = LowerExpression(node.Children[0]);
+			var target = NewValue(PrimitiveType.TimerHandle);
+			Emit(new IrInstruction.Call(target.Slots, "Core.Timers.TimerTick.Timer", eventValue.Slots, node.Span));
+
+			return target;
+		}
+
+		if (node.Kind == AstKind.MemberAccess &&
+		    node.Value == "Tick" &&
+		    NaturalType(node.Children[0])?.Scalar == PrimitiveType.TimerHandle)
+		{
+			var timer = LowerExpression(node.Children[0]);
+			var target = NewValue(PrimitiveType.EventHandle);
+			Emit(new IrInstruction.Call(target.Slots, "Core.Timers.Timer.Tick", timer.Slots, node.Span));
+
+			return target;
+		}
+
 		if (node is
 		    {
 			    Kind: AstKind.MemberAccess, Value: "Deadline", Children: [{ Kind: AstKind.Identifier, } receiver],
@@ -230,6 +274,13 @@ internal sealed partial class FunctionLowerer
 		var values = new BoundValue?[target.Parameters.Count];
 		var positional = 0;
 
+		if (callee.Kind == AstKind.MemberAccess &&
+		    NativeMemberNamespace(NaturalType(callee.Children[0])?.Scalar) is not null)
+		{
+			values[0] = ConvertValue(LowerExpression(callee.Children[0]), target.Parameters[0].Type, callee);
+			positional = 1;
+		}
+
 		foreach (var argument in arguments)
 		{
 			var index = argument.Value is { } name
@@ -272,8 +323,26 @@ internal sealed partial class FunctionLowerer
 		return result;
 	}
 
+	private static string? NativeMemberNamespace(PrimitiveType? type) => type switch
+	{
+		PrimitiveType.TimerHandle => "Core.Timers.Timer",
+		PrimitiveType.EventHandle => "Core.Events.Event",
+		_ => null,
+	};
+
 	private FunctionSymbol? ResolveFunction(AstNode node)
 	{
+		if (node.Kind == AstKind.MemberAccess)
+		{
+			var receiver = node.Children[0];
+			var prefix = NativeMemberNamespace(NaturalType(receiver)?.Scalar);
+			if (prefix is null && declarations.IsSdkType(QualifiedName(receiver), "Core.Timers.Timer", function.Scope))
+				prefix = "Core.Timers.Timer";
+
+			if (prefix is not null)
+				return declarations.Functions.GetValueOrDefault($"{prefix}.{node.Value}");
+		}
+
 		if (QualifiedName(node) is not { } name)
 			return null;
 
@@ -308,6 +377,16 @@ internal sealed partial class FunctionLowerer
 
 	private ValueTypeSymbol? NaturalType(AstNode node)
 	{
+		if (node.Kind == AstKind.MemberAccess &&
+		    node.Value == "Timer" &&
+		    NaturalType(node.Children[0])?.Scalar == PrimitiveType.TimerTick)
+			return PrimitiveType.TimerHandle;
+
+		if (node.Kind == AstKind.MemberAccess &&
+		    node.Value == "Tick" &&
+		    NaturalType(node.Children[0])?.Scalar == PrimitiveType.TimerHandle)
+			return PrimitiveType.EventHandle;
+
 		if (EnumMember(node) is { } enumMember && enumMember.Case.Payload.Count == 0)
 			return new(null, null, enumMember.Type);
 

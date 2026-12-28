@@ -137,6 +137,8 @@ internal sealed class ConstantEvaluator(
 						IntegerValue.Calculate(binary.Operator, left, right));
 
 					break;
+				case IrInstruction.BindCallback callback:
+					throw new ConstantEvaluationException("Callbacks require a live component.", callback.Span);
 				case IrInstruction.TimerDeadline deadline:
 					throw new ConstantEvaluationException(
 						"Timer ticks are available only during event dispatch.",

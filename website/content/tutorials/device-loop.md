@@ -50,6 +50,32 @@ hotpotato watch Answer.hp --invoke Answer
 
 Save a change from 42 to 43; the board returns 43. A syntax error leaves the previous application active. In another terminal, run `hotpotato invoke Answer` to call the active application without stopping watch. Press Ctrl+C to stop.
 
+## Run an autonomous timer
+
+With the matching compiler and runtime installed, upload the repository's `examples/device/Timer.hp`:
+
+```powershell
+hotpotato upload examples/device/Timer.hp
+hotpotato invoke Counter.Ticks
+```
+
+The counter advances independently of the host. A repeating timer uses fixed cadence. A one-shot can instead rearm itself after a handler finishes, as shown in `examples/device/DelayTimer.hp`:
+
+```hotpotato
+[NonBlocking]
+void OnTick(TimerTick tick) {
+    var rearmed = match tick.Timer.StartOnce(100) {
+        Ok => true,
+        Error(_) => false,
+    };
+    if (rearmed) {
+        ticks++;
+    }
+}
+```
+
+Create and subscribe to the timer in a component's initializer. Its resource remains live until the component is removed, even after the initializer returns. One-shot arming reserves delivery slots; periodic events can opt into coalescing when the timer is created.
+
 ## Watch what happens on failure
 
 Introduce a syntax error into `Answer.hp` and try to upload it. The compiler reports a diagnostic and sends no application. Invoke `Answer` again; the previous result is still available. A corrupted or incomplete USB transfer is also rejected before activation.

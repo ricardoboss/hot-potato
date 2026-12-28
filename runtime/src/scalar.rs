@@ -15,6 +15,9 @@ pub enum ScalarType {
 	U64,
 	ComponentDescription,
 	TimerTick,
+	TimerHandle,
+	EventHandle,
+	TimerCallback,
 }
 
 impl TryFrom<u8> for ScalarType {
@@ -34,6 +37,9 @@ impl TryFrom<u8> for ScalarType {
 			9 => Ok(Self::U64),
 			10 => Ok(Self::ComponentDescription),
 			11 => Ok(Self::TimerTick),
+			12 => Ok(Self::TimerHandle),
+			13 => Ok(Self::EventHandle),
+			14 => Ok(Self::TimerCallback),
 			_ => Err("invalid scalar type"),
 		}
 	}
@@ -44,9 +50,9 @@ impl ScalarType {
 		match self {
 			Self::Void => 0,
 			Self::Bool | Self::I8 | Self::U8 => 1,
-			Self::I16 | Self::U16 | Self::ComponentDescription => 2,
+			Self::I16 | Self::U16 | Self::ComponentDescription | Self::TimerCallback => 2,
 			Self::I32 | Self::U32 => 4,
-			Self::I64 | Self::U64 | Self::TimerTick => 8,
+			Self::I64 | Self::U64 | Self::TimerTick | Self::TimerHandle | Self::EventHandle => 8,
 		}
 	}
 
@@ -85,7 +91,12 @@ impl ScalarType {
 	pub fn is_integer(self) -> bool {
 		!matches!(
 			self,
-			Self::Void | Self::Bool | Self::ComponentDescription | Self::TimerTick
+			Self::Void
+				| Self::Bool | Self::ComponentDescription
+				| Self::TimerTick
+				| Self::TimerHandle
+				| Self::EventHandle
+				| Self::TimerCallback
 		)
 	}
 
@@ -102,6 +113,8 @@ impl ScalarType {
 			Self::U32 => u32::try_from(bits).is_ok(),
 			Self::ComponentDescription => (1..=u64::from(u16::MAX)).contains(&bits),
 			Self::TimerTick => true,
+			Self::TimerHandle | Self::EventHandle => bits != 0,
+			Self::TimerCallback => (1..=u64::from(u16::MAX)).contains(&bits),
 		}
 	}
 

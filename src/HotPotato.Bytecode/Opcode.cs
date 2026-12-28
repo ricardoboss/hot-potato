@@ -22,4 +22,5 @@ public enum Opcode : byte
 	TimerDeadline = 18,
 	CopyPacked = 19,
 	Initialize = 20,
+	BindCallback = 21,
 }

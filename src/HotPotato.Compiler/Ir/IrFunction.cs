@@ -13,6 +13,8 @@ public sealed record IrFunction(
 {
 	public byte? ExternalEffects { get; init; }
 
+	public bool ExternalContext { get; init; }
+
 	public bool EntryPoint { get; init; }
 
 	public bool DebugCallable { get; init; }

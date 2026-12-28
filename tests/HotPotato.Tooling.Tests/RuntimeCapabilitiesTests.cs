@@ -141,6 +141,54 @@ public sealed class RuntimeCapabilitiesTests
 		Assert.That(capabilities.ValidateImage(stream.ToArray()), Is.EqualTo(ImageDeploymentMode.Debug));
 	}
 
+	[Test]
+	public void NegotiatesContextualMultiWordNativeSignature()
+	{
+		var name = Encoding.UTF8.GetBytes("Core.Timers.Timer.Create");
+		using var imageStream = new MemoryStream();
+		using var image = new BinaryWriter(imageStream);
+		image.Write("HPBC"u8);
+		image.Write((ushort)1);
+		image.Write((ushort)1);
+		image.Write((ushort)name.Length);
+		image.Write(name);
+		image.Write(byte.MaxValue);
+		image.Write((ushort)2);
+		image.Write((byte)6);
+		image.Write((byte)9);
+		image.Write((ushort)1);
+		image.Write((ushort)1);
+		image.Write((byte)1);
+		image.Write(3u);
+		image.Write((byte)0);
+		image.Write((byte)8);
+		image.Write((byte)1);
+		image.Write((ushort)0);
+
+		using var signatureStream = new MemoryStream();
+		using var signature = new BinaryWriter(signatureStream);
+		signature.Write((ushort)name.Length);
+		signature.Write(name);
+		signature.Write(byte.MaxValue);
+		signature.Write((ushort)2);
+		signature.Write((byte)6);
+		signature.Write((byte)9);
+		signature.Write((ushort)1);
+		signature.Write((byte)1);
+		signature.Write((byte)8);
+		signature.Write((byte)1);
+
+		var record = signatureStream.ToArray();
+		var payload = Payload("test", [1], 1, 32768);
+		byte[] extended = [.. payload, 6, (byte)(record.Length + 2), 0, (byte)record.Length, 0, .. record];
+		Assert.DoesNotThrow(() => RuntimeCapabilities.Decode(extended).ValidateImage(imageStream.ToArray()));
+		Assert.That(() => RuntimeCapabilities.Decode(payload).ValidateImage(imageStream.ToArray()),
+			Throws.TypeOf<IOException>().With.Message.Contains("missing or incompatible"));
+		extended[^1] = 0;
+		Assert.That(() => RuntimeCapabilities.Decode(extended).ValidateImage(imageStream.ToArray()),
+			Throws.TypeOf<IOException>().With.Message.Contains("missing or incompatible"));
+	}
+
 	private static byte[] Payload(string product, ushort[] versions, byte? patch, uint max)
 	{
 		var name = Encoding.UTF8.GetBytes(product);

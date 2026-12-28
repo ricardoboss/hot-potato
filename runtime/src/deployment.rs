@@ -43,11 +43,20 @@ pub struct Deployment {
 
 impl Deployment {
 	pub fn handle(&mut self, command: u8, payload: Vec<u8>) -> Result<Vec<u8>, DeploymentError> {
+		self.handle_at(command, payload, 0)
+	}
+
+	pub fn handle_at(
+		&mut self,
+		command: u8,
+		payload: Vec<u8>,
+		now: u64,
+	) -> Result<Vec<u8>, DeploymentError> {
 		match command {
 			UPLOAD => {
 				let program = Program::load_owned(payload)?;
 
-				self.activate_application(&program)?;
+				self.activate_application(&program, now)?;
 				self.image_hash = patch::fingerprint(program.image());
 				self.program = Some(program);
 
@@ -69,7 +78,7 @@ impl Deployment {
 					return Err("release applications require a complete upload".into());
 				}
 
-				self.activate_application(&program)?;
+				self.activate_application(&program, now)?;
 				self.program = Some(program);
 
 				self.image_hash = hash;
@@ -77,7 +86,7 @@ impl Deployment {
 				Ok(self.image_hash.to_vec())
 			},
 			INVOKE => self
-				.invoke(&payload)
+				.invoke(&payload, now)
 				.map(String::into_bytes)
 				.map_err(Into::into),
 			PING if payload.is_empty() => capabilities::encode().map_err(Into::into),
@@ -125,7 +134,11 @@ impl Deployment {
 		self.application_fault.take()
 	}
 
-	fn activate_application(&mut self, program: &Program<'_>) -> Result<(), DeploymentError> {
+	fn activate_application(
+		&mut self,
+		program: &Program<'_>,
+		now: u64,
+	) -> Result<(), DeploymentError> {
 		if program.entry_point().is_none() {
 			return Err("device deployment requires an application entry point".into());
 		}
@@ -138,7 +151,7 @@ impl Deployment {
 			})?);
 		}
 		let application = self.application.as_mut().expect("application allocated");
-		if let Err(error) = application.replace(program, self.program.as_ref()) {
+		if let Err(error) = application.replace_at(program, self.program.as_ref(), now) {
 			if application.initialization_failed() {
 				self.application_fault = Some(error.clone());
 			}
@@ -147,7 +160,7 @@ impl Deployment {
 		Ok(())
 	}
 
-	fn invoke(&mut self, payload: &[u8]) -> Result<String, String> {
+	fn invoke(&mut self, payload: &[u8], now: u64) -> Result<String, String> {
 		let request = core::str::from_utf8(payload).map_err(|_| "invalid invocation")?;
 		let program = self.program.as_ref().ok_or("no application uploaded")?;
 		let invocation = NamedInvocation::parse(program, request)?;
@@ -163,7 +176,7 @@ impl Deployment {
 			return Err("function is not available for debug invocation".into());
 		}
 		let result = if function.component().is_some() {
-			application.invoke_component(program, invocation.index, &invocation.arguments)
+			application.invoke_component_at(program, invocation.index, &invocation.arguments, now)
 		} else {
 			execute(
 				program,

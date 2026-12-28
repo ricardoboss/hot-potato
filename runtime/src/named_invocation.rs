@@ -27,7 +27,14 @@ impl NamedInvocation {
 				.slot_type(index)
 				.filter(|_| index < function.parameter_count())
 				.ok_or("invalid argument count")?;
-			if matches!(ty, ScalarType::ComponentDescription | ScalarType::TimerTick) {
+			if matches!(
+				ty,
+				ScalarType::ComponentDescription
+					| ScalarType::TimerTick
+					| ScalarType::TimerHandle
+					| ScalarType::EventHandle
+					| ScalarType::TimerCallback
+			) {
 				return Err("component descriptions cannot be invocation arguments".into());
 			}
 			let value = if ty.is_signed() {
@@ -65,6 +72,14 @@ impl NamedInvocation {
 						.expect("verified component index")
 						.name()
 						.into()
+				},
+				ScalarType::TimerHandle
+				| ScalarType::EventHandle
+				| ScalarType::TimerCallback
+				| ScalarType::TimerTick => {
+					return Err(
+						"opaque runtime values are not available through named invocation".into(),
+					);
 				},
 				ty if ty.is_signed() => format!("{}", bits as i64),
 				_ => format!("{bits}"),

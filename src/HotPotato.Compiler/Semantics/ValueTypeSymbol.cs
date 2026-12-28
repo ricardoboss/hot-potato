@@ -9,7 +9,8 @@ internal sealed record ValueTypeSymbol(PrimitiveType? Scalar, StructSymbol? Stru
 	public bool IsVoid => Scalar == PrimitiveType.Void;
 
 	public bool IsDefaultable => Scalar is { } scalar
-		? scalar is not (PrimitiveType.Void or PrimitiveType.ComponentDescription or PrimitiveType.TimerTick)
+		? scalar is not (PrimitiveType.Void or PrimitiveType.ComponentDescription or PrimitiveType.TimerTick or
+			PrimitiveType.TimerHandle or PrimitiveType.EventHandle or PrimitiveType.TimerCallback)
 		: Structure?.Fields.Values.All(member => member.Type.IsDefaultable) == true;
 
 	public IReadOnlyList<PrimitiveType> Layout => Structure is { } structure

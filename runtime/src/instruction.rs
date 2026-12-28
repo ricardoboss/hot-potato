@@ -25,6 +25,7 @@ pub(crate) enum Instruction {
 	NonBlocking,
 	Initialize,
 	TimerDeadline,
+	BindCallback(usize),
 	CopyPacked {
 		target: usize,
 		target_offset: usize,
@@ -77,6 +78,7 @@ impl Instruction {
 				}
 				Self::Initialize
 			},
+			21 => Self::BindCallback(usize::from(reader.u16()?)),
 			_ => return Err("unknown opcode"),
 		};
 

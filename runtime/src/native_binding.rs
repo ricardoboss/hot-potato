@@ -1,12 +1,13 @@
-use crate::ScalarType;
+use crate::{NativeInvoke, ScalarType, ValueLayout};
 
 #[derive(Clone, Copy, Debug)]
 pub struct NativeBinding {
 	pub name: &'static str,
 	pub parameters: &'static [ScalarType],
-	pub return_type: ScalarType,
+	pub return_layout: &'static [ScalarType],
+	pub contextual: bool,
 	pub effects: u8,
-	pub invoke: fn(&[u64]) -> Result<Option<u64>, &'static str>,
+	pub invoke: NativeInvoke,
 }
 
 impl NativeBinding {
@@ -14,11 +15,13 @@ impl NativeBinding {
 		&self,
 		name: &str,
 		parameters: &[u8],
-		return_type: ScalarType,
+		return_layout: ValueLayout<'_>,
 		effects: u8,
+		contextual: bool,
 	) -> bool {
 		self.name == name
-			&& self.return_type == return_type
+			&& return_layout.words().eq(self.return_layout.iter().copied())
+			&& self.contextual == contextual
 			&& self.effects == effects
 			&& parameters.len() == self.parameters.len()
 			&& parameters

@@ -30,7 +30,7 @@ public sealed record RuntimeCapabilities(
 				var length = reader.ReadUInt16();
 				var value = reader.ReadBytes(length);
 
-				if (value.Length != length || (id is >= 1 and <= 5 && !seen.Add(id)))
+				if (value.Length != length || (id is >= 1 and <= 6 && !seen.Add(id)))
 					throw InvalidCapabilities();
 
 				switch (id)
@@ -59,7 +59,11 @@ public sealed record RuntimeCapabilities(
 
 						break;
 					case 5:
-						bindings = DecodeBindings(value, encoding);
+						bindings.AddRange(DecodeBindings(value, encoding, extended: false));
+
+						break;
+					case 6:
+						bindings.AddRange(DecodeBindings(value, encoding, extended: true));
 
 						break;
 				}
@@ -84,7 +88,7 @@ public sealed record RuntimeCapabilities(
 		}
 	}
 
-	private static List<NativeBindingSignature> DecodeBindings(byte[] bytes, Encoding encoding)
+	private static List<NativeBindingSignature> DecodeBindings(byte[] bytes, Encoding encoding, bool extended)
 	{
 		using var reader = new BinaryReader(new MemoryStream(bytes), encoding);
 		List<NativeBindingSignature> bindings = [];
@@ -94,14 +98,19 @@ public sealed record RuntimeCapabilities(
 			var record = ReadExactly(reader, reader.ReadUInt16());
 			using var signature = new BinaryReader(new MemoryStream(record), encoding);
 			var name = encoding.GetString(ReadExactly(signature, signature.ReadUInt16()));
-			var result = signature.ReadByte();
+			var result = ReadLayout(signature);
 			var parameters = ReadExactly(signature, signature.ReadUInt16());
 			var effects = signature.ReadByte();
+			var context = extended ? signature.ReadByte() : (byte)0;
+
+			if (context > 1)
+				throw InvalidCapabilities();
+			var contextual = context == 1;
 
 			if (name.Length == 0 || signature.BaseStream.Position != signature.BaseStream.Length)
 				throw InvalidCapabilities();
 
-			var binding = new NativeBindingSignature(name, result, parameters, effects);
+			var binding = new NativeBindingSignature(name, result, parameters, effects, contextual);
 
 			if (bindings.Any(binding.Matches))
 				throw InvalidCapabilities();
@@ -110,6 +119,24 @@ public sealed record RuntimeCapabilities(
 		}
 
 		return bindings;
+	}
+
+	private static byte[] ReadLayout(BinaryReader reader)
+	{
+		var type = reader.ReadByte();
+
+		if (type == 0)
+			return [];
+
+		if (type != byte.MaxValue)
+			return [type];
+
+		var count = reader.ReadUInt16();
+
+		if (count < 2)
+			throw new IOException("Invalid return layout.");
+
+		return ReadExactly(reader, count);
 	}
 
 	private static byte[] ReadExactly(BinaryReader reader, int length)
@@ -155,15 +182,7 @@ public sealed record RuntimeCapabilities(
 			for (var index = 0; index < count; index++)
 			{
 				var name = encoding.GetString(ReadExactly(reader, reader.ReadUInt16()));
-				var result = reader.ReadByte();
-				if (result == byte.MaxValue)
-				{
-					var words = reader.ReadUInt16();
-					if (words < 2)
-						throw new IOException("Invalid return layout.");
-
-					_ = ReadExactly(reader, words);
-				}
+				var result = ReadLayout(reader);
 
 				var parameters = reader.ReadUInt16();
 				var slots = ReadExactly(reader, reader.ReadUInt16());
@@ -185,7 +204,7 @@ public sealed record RuntimeCapabilities(
 					mode = marker == 14 ? ImageDeploymentMode.Debug : ImageDeploymentMode.Release;
 				}
 
-				if (length != 2 || marker != 0)
+				if (length is not (2 or 3) || marker != 0)
 				{
 					reader.BaseStream.Position += length - 1;
 
@@ -193,11 +212,15 @@ public sealed record RuntimeCapabilities(
 				}
 
 				var effects = reader.ReadByte();
+				var contextual = length == 3;
+
+				if (contextual && reader.ReadByte() != 1)
+					throw new IOException("Invalid external function context.");
 
 				if (parameters != slots.Length)
 					throw new IOException("Invalid external function signature.");
 
-				var binding = new NativeBindingSignature(name, result, slots, effects);
+				var binding = new NativeBindingSignature(name, result, slots, effects, contextual);
 
 				if (!NativeBindings.Any(binding.Matches))
 					throw new IOException(

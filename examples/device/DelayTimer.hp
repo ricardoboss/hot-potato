@@ -1,0 +1,37 @@
+import Core.Components;
+import Core.Timers;
+
+[Stateful]
+class DelayCounter {
+    u64 ticks = 0;
+
+    [Initialize, NonBlocking]
+    Result<void, TimerError> Initialize() {
+        var timer = try Timer.Create();
+        try timer.Tick.Subscribe(OnTick);
+        try timer.StartOnce(100);
+        return Ok();
+    }
+
+    [NonBlocking]
+    void OnTick(TimerTick tick) {
+        var rearmed = match tick.Timer.StartOnce(100) {
+            Ok => true,
+            Error(_) => false,
+        };
+        if (rearmed) {
+            ticks++;
+        }
+    }
+
+    [NonBlocking]
+    public u64 Ticks() {
+        return ticks;
+    }
+}
+
+[EntryPoint, NonBlocking]
+public ComponentDescription Start() {
+    return new Component<DelayCounter>();
+}
+

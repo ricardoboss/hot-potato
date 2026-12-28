@@ -69,6 +69,12 @@ internal sealed class FunctionEmitter(
 	{
 		switch (instruction)
 		{
+			case IrInstruction.BindCallback callback:
+				Write(Opcode.BindCallback);
+				writer.Write(checked((ushort)functions[callback.Function]));
+				Store(callback.Target);
+
+				break;
 			case IrInstruction.TimerDeadline deadline:
 				Load(deadline.Tick);
 				Write(Opcode.TimerDeadline);

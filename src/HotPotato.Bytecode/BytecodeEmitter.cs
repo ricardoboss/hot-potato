@@ -48,9 +48,11 @@ public static class BytecodeEmitter
 
 			if (function.ExternalEffects is { } effects)
 			{
-				output.Write(2u);
+				output.Write(function.ExternalContext ? 3u : 2u);
 				output.Write((byte)0);
 				output.Write(effects);
+				if (function.ExternalContext)
+					output.Write((byte)1);
 
 				continue;
 			}

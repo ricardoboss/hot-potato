@@ -78,16 +78,23 @@ impl<'a> Function<'a> {
 		&mut self,
 		bindings: &'static [NativeBinding],
 	) -> Result<(), &'static str> {
-		if let [0, effects] = self.code {
+		if self.code.first() == Some(&0) {
+			let (effects, contextual) = match self.code {
+				[0, effects] => (*effects, false),
+				[0, effects, 1] => (*effects, true),
+				_ => return Err("invalid external function context"),
+			};
 			if self.component.is_some() || self.slot_count() != self.parameter_count {
 				return Err("invalid external function");
 			}
-			let return_type = self
-				.return_layout()
-				.scalar_type()
-				.ok_or("invalid external return layout")?;
 			let mut candidates = bindings.iter().filter(|binding| {
-				binding.matches(self.name(), self.slots.types, return_type, *effects)
+				binding.matches(
+					self.name(),
+					self.slots.types,
+					self.return_layout(),
+					effects,
+					contextual,
+				)
 			});
 			let binding = candidates
 				.next()
@@ -206,8 +213,14 @@ impl<'a> Function<'a> {
 					)?)?;
 				},
 				Instruction::PushConstant(ty, bits)
-					if matches!(ty, ScalarType::ComponentDescription | ScalarType::TimerTick)
-						|| !ty.valid_bits(bits) =>
+					if matches!(
+						ty,
+						ScalarType::ComponentDescription
+							| ScalarType::TimerTick
+							| ScalarType::TimerHandle
+							| ScalarType::EventHandle
+							| ScalarType::TimerCallback
+					) || !ty.valid_bits(bits) =>
 				{
 					return Err("invalid constant");
 				},
@@ -226,7 +239,12 @@ impl<'a> Function<'a> {
 
 				Instruction::Binary(
 					_,
-					ScalarType::Void | ScalarType::ComponentDescription | ScalarType::TimerTick,
+					ScalarType::Void
+					| ScalarType::ComponentDescription
+					| ScalarType::TimerTick
+					| ScalarType::TimerHandle
+					| ScalarType::EventHandle
+					| ScalarType::TimerCallback,
 				) => {
 					return Err("invalid binary type");
 				},
@@ -237,6 +255,18 @@ impl<'a> Function<'a> {
 					return Err("invalid component field index");
 				},
 
+				Instruction::BindCallback(index)
+					if !program.function(index).is_some_and(|target| {
+						self.component.is_some()
+							&& self.component == target.component()
+							&& target.is_nonblocking()
+							&& target.return_layout().is_empty()
+							&& target.parameter_count() == 1
+							&& target.slot_type(0) == Some(ScalarType::TimerTick)
+					}) =>
+				{
+					return Err("invalid timer callback");
+				},
 				Instruction::DescribeComponent(index) if index >= component_count => {
 					return Err("invalid component description");
 				},

@@ -1,3 +1,18 @@
 public struct TimerTick {
     public u64 Deadline { get; }
+    public Timer Timer { get; }
+}
+
+public struct Timer {}
+
+public enum TimerError {
+    InvalidHandle,
+    Armed,
+    InvalidDuration,
+    QueueFull,
+    TimerLimit,
+    OutOfMemory,
+    SubscriptionLimit,
+    DuplicateSubscription,
+    MissingSubscription,
 }

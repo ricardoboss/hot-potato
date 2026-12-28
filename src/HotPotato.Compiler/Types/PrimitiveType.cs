@@ -15,4 +15,7 @@ public enum PrimitiveType
 	U64 = 9,
 	ComponentDescription = 10,
 	TimerTick = 11,
+	TimerHandle = 12,
+	EventHandle = 13,
+	TimerCallback = 14,
 }

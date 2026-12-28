@@ -15,6 +15,10 @@ internal sealed partial class Declarations
 			? null
 			: new SourceScope(project, [.. root.Children.Where(n => n.Kind == AstKind.Import).Select(n => n.Value!)]);
 
+		if (trustedSdk)
+			foreach (var node in root.Children.Where(node => node.Kind is AstKind.Class or AstKind.Struct))
+				_ = sdkTypes.Add(Qualified(node, scope!));
+
 		foreach (var node in root.Children.Where(node =>
 			         node.Kind == AstKind.Enum || (!trustedSdk && node.Kind == AstKind.Struct)))
 		{
@@ -76,6 +80,47 @@ internal sealed partial class Declarations
 		IReadOnlyDictionary<string, ValueTypeSymbol>? substitutions = null)
 	{
 		type = PrimitiveType.Void;
+
+		if (node is { Kind: AstKind.Type, Value: { } sdkName, Children.Count: 0, } &&
+		    IsSdkType(sdkName, "Core.Timers.Timer", scope))
+		{
+			type = PrimitiveType.TimerHandle;
+
+			return true;
+		}
+
+		if (node is
+		    {
+			    Kind: AstKind.Type,
+			    Value: { } eventName,
+			    Children: [{ Kind: AstKind.GenericArguments, Children: [var payload], }],
+		    } &&
+		    IsSdkType(eventName, "Core.Events.Event", scope) &&
+		    IsSdkType(payload.Value, "Core.Timers.TimerTick", scope))
+		{
+			type = PrimitiveType.EventHandle;
+
+			return true;
+		}
+
+		if (node is
+		    {
+			    Kind: AstKind.CallableType,
+			    Children:
+			    [
+				    { Kind: AstKind.Type, Value: "void", },
+				    {
+					    Kind: AstKind.CallableParameterList,
+					    Children: [{ Kind: AstKind.CallableParameter, Children: [{ Kind: AstKind.Type, } tick], },],
+				    },
+			    ],
+		    } &&
+		    IsSdkType(tick.Value, "Core.Timers.TimerTick", scope))
+		{
+			type = PrimitiveType.TimerCallback;
+
+			return true;
+		}
 
 		if (node is { Kind: AstKind.Type, Value: { } name, })
 		{
@@ -206,7 +251,8 @@ internal sealed partial class Declarations
 
 				if (fieldType.IsVoid ||
 				    fieldType.Layout.Any(word =>
-					    word is PrimitiveType.ComponentDescription or PrimitiveType.TimerTick))
+					    word is PrimitiveType.ComponentDescription or PrimitiveType.TimerTick
+						    or PrimitiveType.TimerCallback))
 				{
 					Report(member, "HP2002", "A struct field requires an ordinary value type.");
 

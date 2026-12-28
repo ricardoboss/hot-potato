@@ -1,0 +1,38 @@
+import Core.Components;
+import Core.Timers;
+
+[Stateful]
+class Counter {
+    u64 ticks = 0;
+    u64 deadline = 0;
+
+    [Initialize, NonBlocking]
+    Result<void, TimerError> Initialize() {
+        var timer = try Timer.Create(coalesce: true);
+        try timer.Tick.Subscribe(OnTick, rank: 0);
+        try timer.StartPeriodic(100);
+        return Ok();
+    }
+
+    [NonBlocking]
+    void OnTick(TimerTick tick) {
+        ticks++;
+        deadline = tick.Deadline;
+    }
+
+    [NonBlocking]
+    public u64 Ticks() {
+        return ticks;
+    }
+
+    [NonBlocking]
+    public u64 Deadline() {
+        return deadline;
+    }
+}
+
+[EntryPoint, NonBlocking]
+public ComponentDescription Start() {
+    return new Component<Counter>();
+}
+

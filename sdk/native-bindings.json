@@ -6,10 +6,197 @@
       "name": "LeadingZeroCount",
       "return": "u32",
       "parameters": [
-        { "name": "value", "type": "u32" }
+        {
+          "name": "value",
+          "type": "u32"
+        }
       ],
-      "effects": ["Pure", "NoAlloc", "NonBlocking"],
+      "effects": [
+        "Pure",
+        "NoAlloc",
+        "NonBlocking"
+      ],
       "implementation": "leading_zero_count"
+    },
+    {
+      "namespace": "Core.Timers.Timer",
+      "name": "Create",
+      "return": "Result<Core.Timers.Timer, Core.Timers.TimerError>",
+      "returnLayout": [
+        "u8",
+        "u64"
+      ],
+      "parameters": [
+        {
+          "name": "coalesce",
+          "type": "bool",
+          "named": true,
+          "default": "false"
+        }
+      ],
+      "effects": [
+        "NonBlocking"
+      ],
+      "context": true,
+      "implementation": "timer_create"
+    },
+    {
+      "namespace": "Core.Timers.Timer",
+      "name": "Tick",
+      "return": "Core.Events.Event<Core.Timers.TimerTick>",
+      "parameters": [
+        {
+          "name": "timer",
+          "type": "Core.Timers.Timer"
+        }
+      ],
+      "effects": [
+        "Pure",
+        "NoAlloc",
+        "NonBlocking"
+      ],
+      "context": false,
+      "implementation": "timer_tick_event"
+    },
+    {
+      "namespace": "Core.Timers.Timer",
+      "name": "StartOnce",
+      "return": "Result<void, Core.Timers.TimerError>",
+      "returnLayout": [
+        "u8",
+        "u8"
+      ],
+      "parameters": [
+        {
+          "name": "timer",
+          "type": "Core.Timers.Timer"
+        },
+        {
+          "name": "delay",
+          "type": "u64"
+        }
+      ],
+      "effects": [
+        "NonBlocking"
+      ],
+      "context": true,
+      "implementation": "timer_start_once"
+    },
+    {
+      "namespace": "Core.Timers.Timer",
+      "name": "StartPeriodic",
+      "return": "Result<void, Core.Timers.TimerError>",
+      "returnLayout": [
+        "u8",
+        "u8"
+      ],
+      "parameters": [
+        {
+          "name": "timer",
+          "type": "Core.Timers.Timer"
+        },
+        {
+          "name": "period",
+          "type": "u64"
+        }
+      ],
+      "effects": [
+        "NonBlocking"
+      ],
+      "context": true,
+      "implementation": "timer_start_periodic"
+    },
+    {
+      "namespace": "Core.Timers.Timer",
+      "name": "Cancel",
+      "return": "Result<void, Core.Timers.TimerError>",
+      "returnLayout": [
+        "u8",
+        "u8"
+      ],
+      "parameters": [
+        {
+          "name": "timer",
+          "type": "Core.Timers.Timer"
+        }
+      ],
+      "effects": [
+        "NonBlocking"
+      ],
+      "context": true,
+      "implementation": "timer_cancel"
+    },
+    {
+      "namespace": "Core.Events.Event",
+      "name": "Subscribe",
+      "return": "Result<void, Core.Timers.TimerError>",
+      "returnLayout": [
+        "u8",
+        "u8"
+      ],
+      "parameters": [
+        {
+          "name": "event",
+          "type": "Core.Events.Event<Core.Timers.TimerTick>"
+        },
+        {
+          "name": "handler",
+          "type": "void Function(Core.Timers.TimerTick)"
+        },
+        {
+          "name": "rank",
+          "type": "i32",
+          "named": true,
+          "default": "0"
+        }
+      ],
+      "effects": [
+        "NonBlocking"
+      ],
+      "context": true,
+      "implementation": "timer_subscribe"
+    },
+    {
+      "namespace": "Core.Events.Event",
+      "name": "Unsubscribe",
+      "return": "Result<void, Core.Timers.TimerError>",
+      "returnLayout": [
+        "u8",
+        "u8"
+      ],
+      "parameters": [
+        {
+          "name": "event",
+          "type": "Core.Events.Event<Core.Timers.TimerTick>"
+        },
+        {
+          "name": "handler",
+          "type": "void Function(Core.Timers.TimerTick)"
+        }
+      ],
+      "effects": [
+        "NonBlocking"
+      ],
+      "context": true,
+      "implementation": "timer_unsubscribe"
+    },
+    {
+      "namespace": "Core.Timers.TimerTick",
+      "name": "Timer",
+      "return": "Core.Timers.Timer",
+      "parameters": [
+        {
+          "name": "tick",
+          "type": "Core.Timers.TimerTick"
+        }
+      ],
+      "effects": [
+        "Pure",
+        "NoAlloc",
+        "NonBlocking"
+      ],
+      "context": true,
+      "implementation": "timer_tick_timer"
     }
   ]
 }

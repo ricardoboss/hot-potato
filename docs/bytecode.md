@@ -21,7 +21,7 @@ Each function appears in index order:
 | Slot types | One u8 type ID per slot |
 | Instruction bytes | u32 byte count, then instruction bytes |
 
-An external function entry has no local slots beyond its parameters. Its two-byte instruction field contains marker 0 and a bitmask of its effect contract (Pure=1, ReadOnly=2, NoAlloc=4, NonBlocking=8). The qualified name, parameter types, return type and effect mask must match a registered binding during activation. Ordinary calls reference the function table index; the runtime caches the resolved binding with the activated image. No runtime registry order is encoded in the image. External bindings currently support scalar values by copy.
+An external function entry has no local slots beyond its parameters. Its instruction field contains marker 0 and a bitmask of its effect contract (Pure=1, ReadOnly=2, NoAlloc=4, NonBlocking=8). A third byte of 1 marks a contextual binding requiring a live component. The qualified name, parameter types, return layout, effects and context requirement must match a registered binding during activation. Ordinary calls reference the function table index; the runtime caches the resolved binding with the activated image. No runtime registry order is encoded in the image. External bindings accept and return scalar or inline word sequences by copy. Capability tag 5 contains the scalar signatures; tag 6 contains extended signatures using the same return layout encoding followed by a context flag (0 or 1).
 
 After the function table, a u16 component count is followed by component type entries:
 
@@ -37,7 +37,7 @@ After the function table, a u16 component count is followed by component type en
 
 Component methods access the state of their current instance. A function belongs to at most one component type; calls to a component method must have the same component receiver.
 
-Type IDs: void=0, bool=1, i8=2, i16=3, i32=4, i64=5, u8=6, u16=7, u32=8, u64=9, opaque ComponentDescription=10, TimerTick=11. Operand stack words are canonical 64-bit patterns: signed values are sign-extended, unsigned values zero-extended, and bool is 0 or 1. Local and component field storage packs individual scalar widths without padding; load-time verification derives byte offsets, and typed reads restore canonical stack values.
+Type IDs: void=0, bool=1, i8=2, i16=3, i32=4, i64=5, u8=6, u16=7, u32=8, u64=9, opaque ComponentDescription=10, TimerTick=11, TimerHandle=12, EventHandle=13, TimerCallback=14. Operand stack words are canonical 64-bit patterns: signed values are sign-extended, unsigned values zero-extended, and bool is 0 or 1. Local and component field storage packs individual scalar widths without padding; load-time verification derives byte offsets, and typed reads restore canonical stack values.
 
 ## Instructions
 
@@ -63,6 +63,7 @@ Type IDs: void=0, bool=1, i8=2, i16=3, i32=4, i64=5, u8=6, u16=7, u32=8, u64=9, 
 | 18 | timer.deadline | none | Convert the typed TimerTick payload to its monotonic deadline (u64 milliseconds) |
 | 19 | copy.packed | target slot, target byte offset, source slot, source byte offset, byte count (all u16) | Copy checked local storage ranges; no operand stack change |
 | 20 | initialize | error tag width u8; error type name; case count u16; case names, each name length-prefixed u16 UTF-8 | Mark a nonblocking, parameterless component initializer; no operand stack change |
+| 21 | bind.callback | function index u16 | Push a verified nonblocking timer callback of the current component |
 
 Binary operator IDs: add=0, subtract=1, multiply=2, divide=3, remainder=4, equal=5, not equal=6, less=7, less or equal=8, greater=9, greater or equal=10. Comparisons produce bool. Arithmetic and narrowing conversions fault on overflow; division and remainder fault on zero divisors. Branch offsets are absolute relative to the beginning of the function's instruction bytes and must identify instruction boundaries.
 

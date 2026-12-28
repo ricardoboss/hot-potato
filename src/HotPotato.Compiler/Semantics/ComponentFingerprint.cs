@@ -70,8 +70,13 @@ internal static class ComponentFingerprint
 			foreach (var slot in function.Slots)
 				writer.Write((byte)slot.Type);
 			writer.Write(function.ExternalEffects.HasValue);
+
 			if (function.ExternalEffects is { } effects)
+			{
 				writer.Write(effects);
+				writer.Write(function.ExternalContext);
+			}
+
 			writer.Write(function.Blocks.Count);
 
 			foreach (var block in function.Blocks)
@@ -107,6 +112,12 @@ internal static class ComponentFingerprint
 	{
 		switch (instruction)
 		{
+			case IrInstruction.BindCallback callback:
+				writer.Write((byte)12);
+				writer.Write(callback.Target.Index);
+				writer.Write(callback.Function);
+
+				break;
 			case IrInstruction.TimerDeadline deadline:
 				writer.Write((byte)10);
 				writer.Write(deadline.Target.Index);

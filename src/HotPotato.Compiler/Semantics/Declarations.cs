@@ -123,7 +123,7 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 			{
 				if (parameter.Kind != AstKind.Parameter ||
 				    parameter.Children.Count is < 1 or > 2 ||
-				    parameter.Children[0].Kind != AstKind.Type)
+				    parameter.Children[0].Kind is not (AstKind.Type or AstKind.CallableType))
 				{
 					Unsupported(parameter, "Ownership-qualified parameters");
 
@@ -189,7 +189,8 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 
 		foreach (var attribute in node.Children.Where(n => n.Kind == AstKind.Attributes).SelectMany(n => n.Children))
 			if (attribute.Value is not ("Pure" or "NoAlloc" or "NonBlocking" or "ReadOnly" or "EntryPoint"
-			    or "Initialize"))
+				    or "Initialize") &&
+			    !(external && attribute.Value == "RuntimeContext"))
 			{
 				Unsupported(attribute, $"Attribute '{attribute.Value}'");
 
@@ -260,13 +261,6 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 			initializationError = error;
 		}
 
-		if (external && (returnType.Scalar is null || parameters.Any(parameter => parameter.Type.Scalar is null)))
-		{
-			Unsupported(node, "Composite native signatures");
-
-			return;
-		}
-
 		var symbol = new FunctionSymbol(name,
 			returnType,
 			parameters,
@@ -276,6 +270,10 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 			component)
 		{
 			ExternalEffects = external ? ExternalEffects(node) : null,
+			ExternalContext = external &&
+			                  node.Children.Where(child => child.Kind == AstKind.Attributes)
+				                  .SelectMany(child => child.Children)
+				                  .Any(attribute => attribute.Value == "RuntimeContext"),
 			EntryPoint = entryPoint,
 			InitializationError = initializationError,
 		};
@@ -330,6 +328,7 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 				"ReadOnly" => 2,
 				"NoAlloc" => 4,
 				"NonBlocking" => 8,
+				"RuntimeContext" => 0,
 				_ => throw new InvalidOperationException("Unknown native effect."),
 			};
 
@@ -483,7 +482,8 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 		return name == qualified[(separator + 1)..] &&
 		       (scope is null
 			       ? standaloneImports.Any(import => import.Value == qualified[..separator])
-			       : scope.Imports.Contains(qualified[..separator], StringComparer.Ordinal));
+			       : (scope.Source.Namespace == qualified[..separator] ||
+			          scope.Imports.Contains(qualified[..separator], StringComparer.Ordinal)));
 	}
 
 	public ComponentSymbol[] FindComponents(string name, SourceScope? scope) =>

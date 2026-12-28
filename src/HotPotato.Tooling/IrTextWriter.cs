@@ -68,6 +68,7 @@ public static class IrTextWriter
 
 	private static string Describe(IrInstruction instruction) => instruction switch
 	{
+		IrInstruction.BindCallback callback => $"{Declaration(callback.Target)} = bind-callback {callback.Function}",
 		IrInstruction.TimerDeadline deadline =>
 			$"{Declaration(deadline.Target)} = timer-deadline {Slot(deadline.Tick)}",
 		IrInstruction.DescribeComponent description => $"{Slot(description.Target)} = describe {description.Component}",

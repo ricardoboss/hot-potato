@@ -21,7 +21,7 @@ Normal application reloads are separate from rare firmware updates when native c
 
 ## Implementation status (2026-12-28)
 
-The compiler embeds generated bodyless SDK declarations, emits referenced scalar bindings by symbolic name and typed signature, and rejects declarations outside trusted SDK metadata. The runtime resolves registered bindings during activation, retains them across invocations, and advertises signatures in capability tag 5. The uploader checks these before transfer. `Core.Bits.LeadingZeroCount` runs through the portable VM. Resource handles, typed native errors, stateful runtime services, target-specific binding manifests and worker jobs remain implementation tasks.
+The compiler embeds generated bodyless SDK declarations, emits referenced bindings by symbolic name and typed parameter and return layouts, and rejects declarations outside trusted SDK metadata. The runtime resolves registered bindings during activation, retains them across invocations, and advertises scalar signatures in capability tag 5 and extended contextual or multi-word signatures in tag 6. The uploader checks these before transfer. `Core.Bits.LeadingZeroCount` runs through the portable VM. The timer SDK exercises component-scoped resource handles, typed results and restricted runtime context. Target-specific binding manifests and worker jobs remain implementation tasks.
 
 ## Further decisions
 

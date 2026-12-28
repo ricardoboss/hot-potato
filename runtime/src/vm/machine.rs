@@ -1,16 +1,17 @@
 use alloc::vec::Vec;
 
-use crate::{Program, ScalarType, instruction::Instruction};
+use crate::{NativeContext, Program, ScalarType, instruction::Instruction};
 
 use super::{ExecutionError, ExecutionLimits, frame::Frame};
 
-struct Machine<'a, 'image, 'state> {
+struct Machine<'a, 'image, 'state, 'services> {
 	program: &'a Program<'image>,
 	limits: ExecutionLimits,
 	stack: Vec<u64>,
 	locals: Vec<u8>,
 	frames: Vec<Frame>,
 	instance: Option<(usize, &'state mut [u8])>,
+	context: Option<NativeContext<'services>>,
 }
 
 pub fn execute(
@@ -29,7 +30,7 @@ pub fn execute_words(
 	arguments: &[u64],
 	limits: ExecutionLimits,
 ) -> Result<Vec<u64>, ExecutionError> {
-	execute_with_state(program, function_index, arguments, limits, None)
+	execute_with_state(program, function_index, arguments, limits, None, None)
 }
 
 pub fn execute_component(
@@ -54,6 +55,26 @@ pub fn execute_component_words(
 	state: &mut [u8],
 	arguments: &[u64],
 	limits: ExecutionLimits,
+) -> Result<Vec<u64>, ExecutionError> {
+	execute_component_words_with_context(
+		program,
+		component,
+		function_index,
+		state,
+		arguments,
+		limits,
+		None,
+	)
+}
+
+pub(crate) fn execute_component_words_with_context(
+	program: &Program<'_>,
+	component: usize,
+	function_index: usize,
+	state: &mut [u8],
+	arguments: &[u64],
+	limits: ExecutionLimits,
+	context: Option<NativeContext<'_>>,
 ) -> Result<Vec<u64>, ExecutionError> {
 	let failure = |message| ExecutionError {
 		function_index,
@@ -81,6 +102,7 @@ pub fn execute_component_words(
 		arguments,
 		limits,
 		Some((component, state)),
+		context,
 	)
 }
 
@@ -108,6 +130,7 @@ fn execute_with_state(
 	arguments: &[u64],
 	limits: ExecutionLimits,
 	instance: Option<(usize, &mut [u8])>,
+	context: Option<NativeContext<'_>>,
 ) -> Result<Vec<u64>, ExecutionError> {
 	let mut machine = Machine {
 		program,
@@ -116,6 +139,7 @@ fn execute_with_state(
 		locals: Vec::new(),
 		frames: Vec::new(),
 		instance,
+		context,
 	};
 
 	let start_error = |message| ExecutionError {
@@ -146,7 +170,7 @@ fn execute_with_state(
 	machine.run()
 }
 
-impl Machine<'_, '_, '_> {
+impl Machine<'_, '_, '_, '_> {
 	fn enter(&mut self, index: usize, caller_base: usize) -> Result<(), &'static str> {
 		if self.frames.len() >= self.limits.call_depth {
 			return Err("call depth limit exceeded");
@@ -176,13 +200,36 @@ impl Machine<'_, '_, '_> {
 			{
 				return Err("invalid native argument");
 			}
-			let result = (native.invoke)(args)?;
-			self.stack.truncate(stack_base);
-			match result {
-				None if native.return_type == ScalarType::Void => {},
-				Some(bits) if native.return_type.valid_bits(bits) => self.push(bits)?,
-				_ => return Err("invalid native return value"),
+			let context = if native.contextual {
+				Some(
+					self.context
+						.as_mut()
+						.ok_or("native function requires an active component")?,
+				)
+			} else {
+				None
+			};
+			let output_count = native.return_layout.len();
+			let output_base = self.stack.len();
+			let end = output_base
+				.checked_add(output_count)
+				.filter(|&end| end <= self.limits.stack_values)
+				.ok_or("operand stack limit exceeded")?;
+			self.stack
+				.try_reserve(output_count)
+				.map_err(|_| "out of memory")?;
+			self.stack.resize(end, 0);
+			let (args, results) = self.stack.split_at_mut(output_base);
+			(native.invoke)(context, &args[stack_base..], results)?;
+			if results
+				.iter()
+				.zip(native.return_layout)
+				.any(|(&bits, &ty)| !ty.valid_bits(bits))
+			{
+				return Err("invalid native return value");
 			}
+			self.stack.copy_within(output_base..end, stack_base);
+			self.stack.truncate(stack_base + output_count);
 			return Ok(());
 		}
 		let local_base = self.locals.len();
@@ -280,7 +327,9 @@ impl Machine<'_, '_, '_> {
 		match instruction {
 			Instruction::PushConstant(_, bits) => self.push(bits)?,
 			Instruction::TimerDeadline => {},
-			Instruction::DescribeComponent(index) => self.push(index as u64 + 1)?,
+			Instruction::DescribeComponent(index) | Instruction::BindCallback(index) => {
+				self.push(index as u64 + 1)?
+			},
 			Instruction::EntryPoint
 			| Instruction::DebugCallable
 			| Instruction::ReleaseEntryPoint

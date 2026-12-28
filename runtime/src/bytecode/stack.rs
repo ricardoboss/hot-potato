@@ -43,6 +43,7 @@ pub(super) fn validate(
 			let (instruction, next) = Instruction::decode(function.code(), offset)?;
 			match instruction {
 				Instruction::PushConstant(ty, _) => push(&mut stack, ty)?,
+				Instruction::BindCallback(_) => push(&mut stack, ScalarType::TimerCallback)?,
 				Instruction::TimerDeadline => {
 					pop(&mut stack, ScalarType::TimerTick)?;
 					push(&mut stack, ScalarType::U64)?;

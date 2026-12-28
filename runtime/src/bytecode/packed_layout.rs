@@ -76,8 +76,12 @@ impl PackedLayout<'_> {
 			let (ty, slot) = self.range(index)?;
 			if slot.start < range.end
 				&& range.start < slot.end
-				&& matches!(ty, ScalarType::ComponentDescription | ScalarType::TimerTick)
-			{
+				&& matches!(
+					ty,
+					ScalarType::ComponentDescription
+						| ScalarType::TimerTick
+						| ScalarType::TimerCallback
+				) {
 				return Err("opaque values cannot be copied as raw bytes");
 			}
 		}

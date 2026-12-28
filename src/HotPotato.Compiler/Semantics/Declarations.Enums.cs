@@ -93,7 +93,8 @@ internal sealed partial class Declarations
 
 						if (field.IsVoid ||
 						    field.Layout.Any(word =>
-							    word is PrimitiveType.ComponentDescription or PrimitiveType.TimerTick))
+							    word is PrimitiveType.ComponentDescription or PrimitiveType.TimerTick
+								    or PrimitiveType.TimerCallback))
 						{
 							Report(parameter, "HP2002", "An enum payload requires an ordinary value type.");
 

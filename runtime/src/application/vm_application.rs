@@ -1,5 +1,8 @@
 use crate::scheduler::{AdmissionError, Delivery, TimerExpiration, TimerId, TimerSpec, TimerTick};
-use crate::{ExecutionError, ExecutionLimits, Program, ScalarType, execute_component};
+use crate::{
+	ExecutionError, ExecutionLimits, NativeContext, Program, ScalarType,
+	vm::execute_component_words_with_context,
+};
 use alloc::{string::String, vec::Vec};
 
 use super::{
@@ -37,6 +40,15 @@ impl VmApplication {
 		program: &Program<'_>,
 		previous: Option<&Program<'_>>,
 	) -> Result<(), String> {
+		self.replace_at(program, previous, 0)
+	}
+
+	pub(crate) fn replace_at(
+		&mut self,
+		program: &Program<'_>,
+		previous: Option<&Program<'_>>,
+		now: u64,
+	) -> Result<(), String> {
 		self.initialization_failed = false;
 		let candidate = PreparedRoot::evaluate(program, self.limits)?;
 		if program.is_release_application() || self.release {
@@ -51,6 +63,7 @@ impl VmApplication {
 			candidate.index,
 			candidate.state,
 			self.limits,
+			now,
 		)));
 		if let Err(error) =
 			self.tree
@@ -124,7 +137,7 @@ impl VmApplication {
 		let result = self.tree.dispatch_next(
 			&mut self.runtime,
 			&mut RootLifecycle(None),
-			|state, _, _, handler, delivery, limits| {
+			|state, scheduler, timers, handler, delivery, limits| {
 				let tick = match delivery {
 					Delivery::Read(tick) => *tick,
 					Delivery::Mutable(tick) => *tick,
@@ -138,13 +151,16 @@ impl VmApplication {
 						offset: 0,
 						message: "invalid timer handler",
 					})?;
-				execute_component(
+				let context =
+					NativeContext::new(handler.component, now, timers, scheduler).for_tick(tick);
+				execute_component_words_with_context(
 					program,
 					component,
 					handler.function,
 					state,
 					&[tick.deadline],
 					limits,
+					Some(context),
 				)?;
 				Ok(())
 			},
@@ -175,6 +191,16 @@ impl VmApplication {
 		program: &Program<'_>,
 		function: usize,
 		arguments: &[u64],
+	) -> Result<Option<u64>, ExecutionError> {
+		self.invoke_component_at(program, function, arguments, 0)
+	}
+
+	pub(crate) fn invoke_component_at(
+		&mut self,
+		program: &Program<'_>,
+		function: usize,
+		arguments: &[u64],
+		now: u64,
 	) -> Result<Option<u64>, ExecutionError> {
 		let error = |message| ExecutionError {
 			function_index: function,
@@ -210,7 +236,24 @@ impl VmApplication {
 			}) {
 			return Err(error("invalid invocation arguments"));
 		}
-		let result = execute_component(program, component, function, state, arguments, self.limits);
+		if signature.return_layout().len() > 1 {
+			return Err(error("multi-word result requires word execution"));
+		}
+		let (timers, scheduler) = self
+			.runtime
+			.timers()
+			.ok_or_else(|| error("application is stopped"))?;
+		let context = NativeContext::new(id, now, timers, scheduler);
+		let result = execute_component_words_with_context(
+			program,
+			component,
+			function,
+			state,
+			arguments,
+			self.limits,
+			Some(context),
+		)
+		.map(|mut words| words.pop());
 		if let Err(error) = result {
 			self.tree.stop(&mut RootLifecycle(None), &mut self.runtime);
 			self.runtime.fault(error);

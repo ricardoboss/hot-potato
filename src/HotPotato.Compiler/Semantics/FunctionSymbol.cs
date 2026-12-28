@@ -13,6 +13,8 @@ internal sealed record FunctionSymbol(
 {
 	public byte? ExternalEffects { get; init; }
 
+	public bool ExternalContext { get; init; }
+
 	public bool EntryPoint { get; init; }
 
 	public EnumSymbol? InitializationError { get; init; }

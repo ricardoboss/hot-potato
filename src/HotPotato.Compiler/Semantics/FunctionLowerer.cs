@@ -36,6 +36,7 @@ internal sealed partial class FunctionLowerer(
 				return new(function.Name, returns, parameters, [.. slots], [], function.Declaration.Span)
 				{
 					ExternalEffects = effects,
+					ExternalContext = function.ExternalContext,
 				};
 
 			current = NewBlock();
@@ -69,8 +70,10 @@ internal sealed partial class FunctionLowerer(
 					.Any(attribute => attribute.Value == "NonBlocking"),
 				DebugCallable = !function.EntryPoint &&
 				                function.InitializationError is null &&
-				                function.ReturnType.Scalar is not null &&
-				                function.Parameters.All(parameter => parameter.Type.Scalar is not null) &&
+				                function.ReturnType.Scalar is { } resultType &&
+				                resultType.AllowsDebugInvocation() &&
+				                function.Parameters.All(parameter =>
+					                parameter.Type.Scalar is { } type && type.AllowsDebugInvocation()) &&
 				                function.Declaration.Children.Any(child =>
 					                child is { Kind: AstKind.Visibility, Value: "public", }) &&
 				                function.Declaration.Children.Where(child => child.Kind == AstKind.Attributes)

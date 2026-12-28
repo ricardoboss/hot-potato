@@ -1,10 +1,13 @@
 use super::{ApplicationRuntime, ComponentDescription, ComponentLifecycle};
-use crate::{ExecutionLimits, Program, execute_component_words, scheduler::TimerTick};
+use crate::{
+	ExecutionLimits, NativeContext, Program, scheduler::TimerTick,
+	vm::execute_component_words_with_context,
+};
 use alloc::{format, string::String, vec::Vec};
 use core::convert::Infallible;
 
 pub(super) struct RootLifecycle<'a, 'image>(
-	pub Option<(&'a Program<'image>, usize, Vec<u8>, ExecutionLimits)>,
+	pub Option<(&'a Program<'image>, usize, Vec<u8>, ExecutionLimits, u64)>,
 );
 
 impl ComponentLifecycle<String, (), (), Vec<u8>, TimerTick> for RootLifecycle<'_, '_> {
@@ -13,16 +16,27 @@ impl ComponentLifecycle<String, (), (), Vec<u8>, TimerTick> for RootLifecycle<'_
 
 	fn initialize(
 		&mut self,
-		_: u64,
+		owner: u64,
 		_: &ComponentDescription<String, (), ()>,
-		_: &mut ApplicationRuntime<TimerTick>,
+		runtime: &mut ApplicationRuntime<TimerTick>,
 	) -> Result<Vec<u8>, String> {
-		let (program, component, mut state, limits) = self.0.take().expect("prepared root state");
+		let (program, component, mut state, limits, now) =
+			self.0.take().expect("prepared root state");
 		if let Some((index, function)) = program.functions().enumerate().find(|(_, function)| {
 			function.is_initializer() && function.component() == Some(component)
 		}) {
-			let words = execute_component_words(program, component, index, &mut state, &[], limits)
-				.map_err(|error| crate::named_invocation::format_fault(program, error))?;
+			let (timers, scheduler) = runtime.timers().ok_or("application is stopped")?;
+			let context = NativeContext::new(owner, now, timers, scheduler);
+			let words = execute_component_words_with_context(
+				program,
+				component,
+				index,
+				&mut state,
+				&[],
+				limits,
+				Some(context),
+			)
+			.map_err(|error| crate::named_invocation::format_fault(program, error))?;
 			if let Some(error) = function.initialization_failure(&words)? {
 				return Err(format!("{}: {error}", function.name()));
 			}

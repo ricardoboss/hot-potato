@@ -9,7 +9,9 @@ pub mod deployment;
 mod instruction;
 mod named_invocation;
 mod native_binding;
+mod native_context;
 mod native_functions;
+mod native_invoke;
 mod generated_bindings {
 	include!("generated_bindings.rs");
 }
@@ -28,6 +30,8 @@ pub fn product_version() -> &'static str {
 }
 pub use named_invocation::invoke_local;
 pub use native_binding::NativeBinding;
+pub use native_context::NativeContext;
+pub use native_invoke::NativeInvoke;
 pub use scalar::ScalarType;
 pub use vm::{
 	ExecutionError, ExecutionLimits, execute, execute_component, execute_component_words,

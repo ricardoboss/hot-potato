@@ -49,6 +49,10 @@ impl<T> Scheduler<T> {
 		self.reserved
 	}
 
+	pub(super) fn capacity(&self) -> usize {
+		self.capacity
+	}
+
 	pub fn available(&self) -> usize {
 		self.capacity - self.pending - self.reserved
 	}

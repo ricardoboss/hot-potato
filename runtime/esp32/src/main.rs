@@ -121,7 +121,7 @@ fn read_error(serial: &mut Uart, error: FrameReadError) {
 
 fn handle(serial: &mut Uart, deployment: &mut Deployment, frame: RequestFrame) {
 	let header = frame.header;
-	match deployment.handle(header.command, frame.payload) {
+	match deployment.handle_at(header.command, frame.payload, milliseconds()) {
 		Ok(message) => {
 			let command = if matches!(header.command, UPLOAD | PATCH) {
 				APPLICATION_CHANGED

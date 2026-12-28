@@ -1,10 +1,16 @@
 namespace HotPotato.Tooling;
 
-public sealed record NativeBindingSignature(string Name, byte ReturnType, byte[] Parameters, byte Effects)
+public sealed record NativeBindingSignature(
+	string Name,
+	byte[] ReturnLayout,
+	byte[] Parameters,
+	byte Effects,
+	bool Contextual = false)
 {
 	internal bool Matches(NativeBindingSignature other) =>
 		Name == other.Name &&
-		ReturnType == other.ReturnType &&
+		ReturnLayout.AsSpan().SequenceEqual(other.ReturnLayout) &&
+		Contextual == other.Contextual &&
 		Effects == other.Effects &&
 		Parameters.AsSpan().SequenceEqual(other.Parameters);
 }

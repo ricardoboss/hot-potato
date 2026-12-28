@@ -28,6 +28,8 @@ public static class PrimitiveTypes
 	{
 		public bool IsInteger() => type is >= PrimitiveType.I8 and <= PrimitiveType.U64;
 
+		public bool AllowsDebugInvocation() => type is <= PrimitiveType.U64 or PrimitiveType.ComponentDescription;
+
 		public bool IsSigned() => type is >= PrimitiveType.I8 and <= PrimitiveType.I64;
 
 		public int StorageWidth() => type switch
@@ -35,7 +37,8 @@ public static class PrimitiveTypes
 			PrimitiveType.Void => 0,
 			PrimitiveType.Bool => 1,
 			PrimitiveType.ComponentDescription => 2,
-			PrimitiveType.TimerTick => 8,
+			PrimitiveType.TimerTick or PrimitiveType.TimerHandle or PrimitiveType.EventHandle => 8,
+			PrimitiveType.TimerCallback => 2,
 			_ => type.BitWidth() / 8,
 		};
 
@@ -75,6 +78,9 @@ public static class PrimitiveTypes
 		{
 			PrimitiveType.ComponentDescription => "ComponentDescription",
 			PrimitiveType.TimerTick => "TimerTick",
+			PrimitiveType.TimerHandle => "Timer",
+			PrimitiveType.EventHandle => "Event<TimerTick>",
+			PrimitiveType.TimerCallback => "void Function(TimerTick)",
 			_ => type.ToString().ToLowerInvariant(),
 		};
 	}

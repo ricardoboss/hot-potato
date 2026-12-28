@@ -25,13 +25,14 @@ Hot Potato is an experimental toolchain. The syntax baseline is broader than the
 | Windows x64 alpha installer, unified CLI, local VM and ESP32 runtime bundle | Built and tested locally |
 | Automatic tool updates, target detection and richer SDK libraries | Planned |
 | Multi-file applications and source libraries, local/Git dependencies, lockfiles, project watch | Implemented |
-| Native binding capability negotiation | Implemented for scalar signatures |
+| Native binding capability negotiation | Scalar and contextual multi-word signatures implemented |
 | Offline target capability manifests | Planned |
 | Portable ranked scheduler, timer queue and application fault boundary | Implemented and tested on the host |
 | Source entry point and unconfigured root activation, state preservation and Debug invocation | Implemented and tested on the host |
 | Typed TimerTick dispatch, retained callback rebinding, incremental UART receive | Portable tests and ESP32 cross-build pass |
 | Component initialization hooks with typed error reporting | Implemented and tested on the host |
-| Source-level timer subscriptions, child descriptions and native worker | Planned |
+| Source-level timer creation, typed subscriptions, one-shot and periodic operation | Implemented and tested on the host |
+| Child descriptions and native worker | Planned |
 | Automatic compile and complete RAM-image upload on save | Implemented and tested on hardware |
 | Differential binary uploads in RAM | Implemented |
 | Debug incremental builds, component reload, flash persistence, Wi-Fi | Planned |

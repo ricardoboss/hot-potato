@@ -13,22 +13,56 @@ pub(crate) fn encode() -> Result<Vec<u8>, &'static str> {
 	field(&mut payload, 3, &[PATCH_VERSION])?;
 	field(&mut payload, 4, &(MAX_PAYLOAD as u32).to_le_bytes())?;
 	let mut bindings = Vec::new();
+	let mut extended_bindings = Vec::new();
 	for binding in crate::generated_bindings::BINDINGS {
+		let extended = binding.contextual
+			|| binding.return_layout.len() > 1
+			|| binding
+				.return_layout
+				.iter()
+				.chain(binding.parameters)
+				.any(|ty| (*ty as u8) > crate::ScalarType::U64 as u8);
+		let bindings = if extended {
+			&mut extended_bindings
+		} else {
+			&mut bindings
+		};
 		let name = binding.name.as_bytes();
-		let length = u16::try_from(name.len() + binding.parameters.len() + 6)
-			.map_err(|_| "invalid native binding length")?;
+		let result_bytes = if binding.return_layout.len() > 1 {
+			3 + binding.return_layout.len()
+		} else {
+			1
+		};
+		let length = u16::try_from(
+			name.len() + binding.parameters.len() + 5 + result_bytes + usize::from(extended),
+		)
+		.map_err(|_| "invalid native binding length")?;
 		bindings
 			.try_reserve(usize::from(length) + 2)
 			.map_err(|_| "out of memory")?;
 		bindings.extend_from_slice(&length.to_le_bytes());
 		bindings.extend_from_slice(&(name.len() as u16).to_le_bytes());
 		bindings.extend_from_slice(name);
-		bindings.push(binding.return_type as u8);
+		match binding.return_layout {
+			[] => bindings.push(0),
+			[ty] => bindings.push(*ty as u8),
+			words => {
+				bindings.push(255);
+				bindings.extend_from_slice(&(words.len() as u16).to_le_bytes());
+				bindings.extend(words.iter().map(|&word| word as u8));
+			},
+		}
 		bindings.extend_from_slice(&(binding.parameters.len() as u16).to_le_bytes());
 		bindings.extend(binding.parameters.iter().map(|&ty| ty as u8));
 		bindings.push(binding.effects);
+		if extended {
+			bindings.push(u8::from(binding.contextual));
+		}
 	}
 	field(&mut payload, 5, &bindings)?;
+	if !extended_bindings.is_empty() {
+		field(&mut payload, 6, &extended_bindings)?;
+	}
 
 	Ok(payload)
 }

@@ -1,0 +1,86 @@
+use crate::scheduler::{Scheduler, TimerError, TimerQueue, TimerTick};
+use core::num::NonZeroU64;
+
+/// Restricted runtime services for a native binding, scoped to the current component.
+pub struct NativeContext<'a> {
+	owner: u64,
+	now: u64,
+	tick: Option<TimerTick>,
+	timers: &'a mut TimerQueue,
+	scheduler: &'a mut Scheduler<TimerTick>,
+}
+
+impl<'a> NativeContext<'a> {
+	pub(crate) fn new(
+		owner: u64,
+		now: u64,
+		timers: &'a mut TimerQueue,
+		scheduler: &'a mut Scheduler<TimerTick>,
+	) -> Self {
+		Self {
+			owner,
+			now,
+			tick: None,
+			timers,
+			scheduler,
+		}
+	}
+
+	pub(crate) fn for_tick(mut self, tick: TimerTick) -> Self {
+		self.tick = Some(tick);
+		self
+	}
+
+	pub fn tick_timer(&self, deadline: u64) -> Result<u64, &'static str> {
+		self.tick
+			.filter(|tick| tick.owner == self.owner && tick.deadline == deadline)
+			.and_then(|tick| tick.timer_handle)
+			.ok_or("tick has no component-owned timer")
+	}
+
+	pub fn component(&self) -> u64 {
+		self.owner
+	}
+
+	pub fn monotonic_ms(&self) -> u64 {
+		self.now
+	}
+
+	pub fn create_timer(&mut self, coalescing: bool) -> Result<u64, TimerError> {
+		self.timers.create_resource(self.owner, coalescing)
+	}
+
+	pub fn subscribe_timer(
+		&mut self,
+		handle: u64,
+		function: usize,
+		rank: i32,
+	) -> Result<(), TimerError> {
+		self.timers
+			.subscribe_resource(self.scheduler, self.owner, handle, function, rank)
+	}
+
+	pub fn unsubscribe_timer(&mut self, handle: u64, function: usize) -> Result<(), TimerError> {
+		self.timers
+			.unsubscribe_resource(self.owner, handle, function)
+	}
+
+	pub fn arm_timer(&mut self, handle: u64, delay: u64, periodic: bool) -> Result<(), TimerError> {
+		let deadline = self
+			.now
+			.checked_add(delay)
+			.ok_or(TimerError::InvalidDuration)?;
+		let period = if periodic {
+			Some(NonZeroU64::new(delay).ok_or(TimerError::InvalidDuration)?)
+		} else {
+			None
+		};
+		self.timers
+			.arm_resource(self.scheduler, self.owner, handle, deadline, period)
+	}
+
+	pub fn cancel_timer(&mut self, handle: u64) -> Result<(), TimerError> {
+		self.timers
+			.cancel_resource(self.scheduler, self.owner, handle)
+	}
+}

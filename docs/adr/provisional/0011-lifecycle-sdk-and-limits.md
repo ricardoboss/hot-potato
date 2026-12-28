@@ -10,10 +10,12 @@ Explicit typed component descriptions and event subscriptions, component-owned t
 
 `[Initialize, NonBlocking]` marks one parameterless component instance method. Initializers return `Result<void, E>` with an application-specific typed error enum E, not a required common runtime initialization error. Report the actual error type and case on failure. Decision (2026-12-28): "Application-specific typed error enum".
 
+Coalescing is selected once per event, including timer ticks; every subscriber receives the same payload and chooses its own rank. Decision (2026-12-28): "Set coalescing per event". Timer subscriptions may change only while disarmed; a previously admitted emission retains its original recipients. Decision (2026-12-28): "Change subscriptions only while disarmed". A typed `TimerTick.Timer` exposes the originating component-owned timer so the handler can rearm a one-shot without allocating a new timer. The runtime validates component ownership when using the handle. Decision (2026-12-28): "Expose the timer on TimerTick".
+
 ## Decisions needed
 
 - Finalize lifecycle attribute names and signatures for child descriptions, rebuilds, and parent failure handlers.
-- Finalize immutable configuration/key/connection types and the public Timer, Event<T>, and job APIs, including resource handles, callback binding and typed errors.
+- Finalize immutable configuration/key/connection types, general event sources and job APIs beyond the implemented timer contracts.
 - Define manifest resource-limit fields, advertised limits, measured defaults, and accounting rules for queue, timer, job, and execution budgets.
 - Resolve any remaining code-identity and dependency-granularity cases revealed by real component trees.
 

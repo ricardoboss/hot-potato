@@ -29,6 +29,8 @@ public sealed class CompilerService
 		var assembly = typeof(CompilerService).Assembly;
 		const string prefix = "HotPotato.Sdk.";
 
+		var sdkUnits = new List<(AstNode Ast, ProjectSource Project)>();
+
 		foreach (var resource in assembly.GetManifestResourceNames()
 			         .Where(name => name.StartsWith(prefix, StringComparison.Ordinal)))
 		{
@@ -41,10 +43,14 @@ public sealed class CompilerService
 			if (AstBuilder.Build(parsedSdk) is { } sdk)
 			{
 				ProjectSource sdkProject = new(parsedSdk.Source, "$sdk", ns, $"{ns}.hp", new HashSet<string>());
-				declarations.PredeclareValueTypes(sdk, sdkProject, trustedSdk: true);
-				declarations.Collect(sdk, sdkProject, trustedSdk: true);
+				sdkUnits.Add((sdk, sdkProject));
 			}
 		}
+
+		foreach (var (ast, project) in sdkUnits)
+			declarations.PredeclareValueTypes(ast, project, trustedSdk: true);
+		foreach (var (ast, project) in sdkUnits)
+			declarations.Collect(ast, project, trustedSdk: true);
 
 		var asts = units.Select(unit => (Ast: AstBuilder.Build(unit.Parsed), unit.Project))
 			.Where(unit => unit.Ast is not null)
@@ -131,9 +137,14 @@ public sealed class CompilerService
 				return new IrComponent(component.Name, fields, methods, identity);
 			})
 			.ToList();
-		var globals = evaluated.Values
-			.Where(global => declarations.Globals.ContainsKey(global.Name) || defaults.ContainsKey(global.Name))
-			.ToList();
+		var referencedDefaults = functions.SelectMany(function => function.Blocks)
+			.SelectMany(block => block.Instructions)
+			.OfType<IrInstruction.LoadGlobal>()
+			.Select(load => load.Name)
+			.ToHashSet(StringComparer.Ordinal);
+		var globals = evaluated.Values.Where(global =>
+			declarations.Globals.ContainsKey(global.Name) ||
+			(defaults.ContainsKey(global.Name) && referencedDefaults.Contains(global.Name))).ToList();
 
 		var referenced = functions.SelectMany(function => function.Blocks)
 			.SelectMany(block => block.Instructions)
