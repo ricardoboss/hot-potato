@@ -33,3 +33,7 @@ Larger host-only builds, including CLI startup, restore and build artifact write
 | 130,493 | 236 |
 
 Linear extrapolation of measured full-transfer rate and host build cost reaches ten seconds near 111,000 bytes (109 KiB). This is not a measured transfer: the current device rejects images above 32 KiB. Throughput is approximately 11.3 kB/s; the 115200 baud theoretical maximum is 11.52 kB/s. Raising image limits, UART speed or implementing incremental compilation changes the estimate.
+
+## Alpha.15 verifier regression check
+
+One near-limit sample (32,705 bytes): full save-to-upload 2,957 ms, 81-byte patch 115 ms, distributed 1,942-byte patch 291 ms. The firmware accepted the largest image after stack verification was added.

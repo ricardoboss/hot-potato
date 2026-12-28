@@ -28,4 +28,4 @@ Debug transfers use a binary patch when it is smaller than the full image. The d
 
 On a classic ESP32 using alpha.14 over USB serial (115200 baud), a 32,705-byte application uploaded in 2.92 seconds. Changing one literal sent an 81-byte patch and took 81 ms. Changing a literal across 187 functions sent a 1,942-byte patch in 257 ms.
 
-The current maximum image size is 32 KiB. At the measured transfer rate, a full compile-and-upload would reach ten seconds near 109 KiB if the runtime supported images that large. That threshold is an extrapolation, not a measured device result. Measurements exclude the watch debounce and optional invocation.
+The alpha.15 stack-verification regression check also accepted the 32,705-byte image in under three seconds. The current maximum image size is 32 KiB. At the measured transfer rate, a full compile-and-upload would reach ten seconds near 109 KiB if the runtime supported images that large. That threshold is an extrapolation, not a measured device result. Measurements exclude the watch debounce and optional invocation.
