@@ -255,7 +255,13 @@ fn execute_with_state<R>(
 	if list_output.is_some() && layout.scalar_type() != Some(ScalarType::ListHandle) {
 		return Err(start_error("function does not return a list"));
 	}
-	if list_output.is_none() && layout.words().any(|kind| kind == ScalarType::ListHandle) {
+	if list_output.is_none()
+		&& layout.words().any(|kind| {
+			matches!(
+				kind,
+				ScalarType::ListHandle | ScalarType::OptionalListHandle
+			)
+		}) {
 		return Err(start_error("owned list result requires list execution"));
 	}
 

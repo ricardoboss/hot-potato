@@ -144,7 +144,7 @@ internal sealed partial class FunctionLowerer
 		if (local.Type.IsOwned)
 		{
 			if (binding is not { OwnsValue: true, })
-				Fail(left, "HP2002", "A borrowed list cannot be reassigned.");
+				Fail(left, "HP2002", "A borrowed value cannot be reassigned.");
 
 			RequireUnborrowed(binding, left);
 		}
@@ -153,9 +153,10 @@ internal sealed partial class FunctionLowerer
 		if (local.Type.IsOwned)
 		{
 			if (!binding!.Moved)
-				ReleaseOwnedValue(local, left);
+				ReleaseOwnedValue(local, left, binding.MovedSlots);
 
 			binding.Moved = false;
+			binding.MovedSlots.Clear();
 		}
 
 		CopyValue(local, value, node);

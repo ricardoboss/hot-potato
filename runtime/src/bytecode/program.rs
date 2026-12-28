@@ -136,7 +136,7 @@ impl<'a> Program<'a> {
 					.iter()
 					.any(|component| component.view(&image, &storage_offsets).name() == text)
 				|| image[fields.clone()].iter().any(
-					|&value| !matches!(ScalarType::try_from(value), Ok(ty) if !matches!(ty, ScalarType::Void | ScalarType::ComponentDescription | ScalarType::TimerTick | ScalarType::TimerHandle | ScalarType::EventHandle | ScalarType::TimerCallback | ScalarType::ListHandle)),
+					|&value| !matches!(ScalarType::try_from(value), Ok(ty) if !matches!(ty, ScalarType::Void | ScalarType::ComponentDescription | ScalarType::TimerTick | ScalarType::TimerHandle | ScalarType::EventHandle | ScalarType::TimerCallback | ScalarType::ListHandle | ScalarType::OptionalListHandle)),
 				) {
 				return Err("invalid component table");
 			}

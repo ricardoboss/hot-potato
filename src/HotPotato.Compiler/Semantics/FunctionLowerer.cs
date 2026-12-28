@@ -142,7 +142,7 @@ internal sealed partial class FunctionLowerer(
 		foreach (var binding in scopes.Pop().Values.Reverse())
 		{
 			if (current is not null && binding.OwnsValue && !binding.Moved)
-				ReleaseOwnedValue(binding.Value, binding.Declaration);
+				ReleaseOwnedValue(binding.Value, binding.Declaration, binding.MovedSlots);
 
 			if (!binding.Read && (!binding.Parameter || binding.Access == ParameterAccess.Move))
 				diagnostics.Add(new("HP2007", $"Local variable '{binding.Name}' is unused.", binding.Declaration.Span));

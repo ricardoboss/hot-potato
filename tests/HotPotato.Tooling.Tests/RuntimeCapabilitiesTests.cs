@@ -86,6 +86,17 @@ public sealed class RuntimeCapabilitiesTests
 	}
 
 	[Test]
+	public void RequiresOwnedEnumHandleCapabilityBeforeTransfer()
+	{
+		byte[] image = [72, 80, 66, 67, 1, 0, 1, 0, 1, 0, 70, 16, 0, 0, 1, 0, 16, 1, 0, 0, 0, 9];
+		var older = RuntimeCapabilities.Decode([.. Payload("older", [1], 1, 32768), 10, 5, 0, 1, 2, 3, 4, 5]);
+		Assert.That(() => older.ValidateImage(image),
+			Throws.TypeOf<IOException>().With.Message.Contains("owned enum handles"));
+		var newer = RuntimeCapabilities.Decode([.. Payload("newer", [1], 1, 32768), 10, 6, 0, 1, 2, 3, 4, 5, 6]);
+		Assert.DoesNotThrow(() => newer.ValidateImage(image));
+	}
+
+	[Test]
 	public void RequiresConfiguredComponentCapabilityBeforeTransfer()
 	{
 		using var stream = new MemoryStream();

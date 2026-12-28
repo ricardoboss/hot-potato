@@ -294,7 +294,34 @@ internal sealed partial class FunctionLowerer
 		}
 
 		if (node.Kind == AstKind.MemberAccess && NaturalType(node.Children[0])?.Structure is { })
-			return SelectStructField(LowerExpression(node.Children[0]), node);
+		{
+			if (FindLocalValue(node, out var owner) is { } view && owner is not null)
+			{
+				RequireLive(owner, node, view);
+				if (activeBorrows.Any(active =>
+				    active.Binding == owner && active.Mutable && RegionsOverlap(active.Value, view)))
+					Fail(node, "HP2002", $"Value '{owner.Name}' is mutably borrowed.");
+
+				if (view.Type.IsOwned)
+					Fail(node, "HP2002", $"Owned field '{node.Value}' must be moved or borrowed.");
+
+				owner.Read = true;
+				return view;
+			}
+
+			var aggregate = LowerExpression(node.Children[0]);
+			var selected = SelectStructField(aggregate, node);
+			if (!aggregate.Type.IsOwned)
+				return selected;
+
+			if (selected.Type.IsOwned)
+				Fail(node, "HP2002", "Move an owned field from a named local.");
+
+			var copy = NewValue(selected.Type);
+			CopyValue(copy, selected, node);
+			ReleaseOwnedValue(aggregate, node);
+			return copy;
+		}
 
 		var name = QualifiedName(node);
 		var binding = Find(name);
@@ -454,9 +481,11 @@ internal sealed partial class FunctionLowerer
 			{
 				var mutable = parameter.Access == ParameterAccess.BorrowMutable;
 				if (expression.Kind != AstKind.Unary || expression.Value != (mutable ? "borrow mutable" : "borrow"))
-					Fail(expression, "HP2002", mutable ? "A mutable borrow is required." : "A read-only borrow is required.");
+					Fail(expression,
+						"HP2002",
+						mutable ? "A mutable borrow is required." : "A read-only borrow is required.");
 
-				var borrow = BorrowList(expression.Children.Single(), mutable);
+				var borrow = BorrowValue(expression.Children.Single(), mutable);
 				borrows.Add(borrow);
 				values[index] = ConvertValue(borrow.Value, expected, argument);
 			}
@@ -484,7 +513,7 @@ internal sealed partial class FunctionLowerer
 			[.. values.SelectMany(value => value!.Slots)],
 			node.Span));
 		foreach (var borrow in borrows.AsEnumerable().Reverse())
-			EndListBorrow(borrow, node);
+			EndBorrow(borrow, node);
 
 		return result;
 	}

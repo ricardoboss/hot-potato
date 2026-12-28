@@ -74,6 +74,22 @@ internal sealed partial class FunctionLowerer
 		return FieldValue(receiver, field);
 	}
 
+	private BoundValue? FindLocalValue(AstNode node, out LocalBinding? binding, bool write = false)
+	{
+		if (node.Kind == AstKind.Identifier)
+		{
+			binding = Find(node.Value);
+			return binding?.Value;
+		}
+
+		if (node.Kind == AstKind.MemberAccess &&
+		    FindLocalValue(node.Children[0], out binding, write) is { Type.Structure: not null, } receiver)
+			return SelectStructField(receiver, node, write);
+
+		binding = null;
+		return null;
+	}
+
 	private static BoundValue FieldValue(BoundValue receiver, StructField field) =>
 		new(field.Type, [.. receiver.Slots.Skip(field.Offset).Take(field.Type.Layout.Count)]);
 }

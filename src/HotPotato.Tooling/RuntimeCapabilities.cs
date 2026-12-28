@@ -210,6 +210,11 @@ public sealed record RuntimeCapabilities(
 				    (slots.Contains((byte)PrimitiveType.ListHandle) || result.Contains((byte)PrimitiveType.ListHandle)))
 					throw new IOException($"Runtime {ProductVersion} does not support owned lists.");
 
+				if (!BytecodeFeatures.Contains((byte)6) &&
+				    (slots.Contains((byte)PrimitiveType.OptionalListHandle) ||
+				     result.Contains((byte)PrimitiveType.OptionalListHandle)))
+					throw new IOException($"Runtime {ProductVersion} does not support owned enum handles.");
+
 				var length = reader.ReadUInt32();
 
 				if (length > reader.BaseStream.Length - reader.BaseStream.Position)

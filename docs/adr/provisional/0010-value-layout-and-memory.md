@@ -12,6 +12,8 @@ Use fixed-width VM arithmetic operands with compact, statically determined stora
 
 Use a bounded runtime-owned object store with checked generation-tagged handles, not raw pointers or a custom contiguous heap allocator. Allocation is bounded separately by object count and payload bytes; handles validate owner and layout, and release or transfer invalidates access by the previous owner. Fault and component cleanup release owned allocations. Decision (2026-12-28): "Checked handles with bounded object store".
 
+Owned tagged unions pack scalar fields but reserve separate typed optional handle slots for the maximum number of owned references in any case. Inactive handle slots are empty; extracting a live handle requires a checked conversion, and the verifier forbids integer-to-handle conversions and raw copies of handle bytes. Copyable unions retain their compact overlapping scalar layout. Decision (2026-12-28): "Separate typed handle slots (recommended)".
+
 ## Decisions needed
 
 - Define the concrete layout of composite types, discriminator/payload layout, alignment, padding, reference and span representation, and zero-sized values.
@@ -30,3 +32,5 @@ Use a bounded runtime-owned object store with checked generation-tagged handles,
 2026-12-28: The VM and compiler IR support verified multi-word returns. Scalar locals and component fields use compact byte layouts with constant stride for uniform widths and cached offsets for mixed layouts. The remaining aggregate source semantics and allocation contracts are not settled.
 
 2026-12-28: The portable store can detach a packed allocation without copying it, invalidate the old handle, and preserve its object and byte charge until the allocation is dropped or reattached. The scheduler regressions verify that coalescing releases replaced payloads, rejection returns ownership, and a canceled running job retains its charge across application replacement. A worker can mutate the detached bytes without accessing the application object store. The host tests and ESP32 cross-build pass. Source-level owned event and job payload binding is still open.
+
+2026-12-28: Owned inline structs and tagged unions with list fields use separate typed slots. Source regressions cover partial moves, disjoint borrowing, moved-out rejection members, borrowed and consuming matches, try propagation, and repeated active-case cleanup. General owned classes, persistent owned fields and source-level event/job bindings remain open.

@@ -198,7 +198,7 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 
 				if (type.IsOwned && access == ParameterAccess.Copy)
 				{
-					Report(parameter, "HP2002", "Owned list parameters require move or borrow.");
+					Report(parameter, "HP2002", "Owned parameters require move or borrow.");
 
 					return;
 				}

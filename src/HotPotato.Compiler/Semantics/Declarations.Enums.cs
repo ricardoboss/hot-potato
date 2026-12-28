@@ -97,7 +97,7 @@ internal sealed partial class Declarations
 						if (field.IsVoid ||
 						    field.Layout.Any(word =>
 							    word is PrimitiveType.ComponentDescription or PrimitiveType.TimerTick
-								    or PrimitiveType.TimerCallback or PrimitiveType.ListHandle))
+								    or PrimitiveType.TimerCallback))
 						{
 							Report(parameter, "HP2002", "An enum payload requires an ordinary value type.");
 
@@ -122,7 +122,10 @@ internal sealed partial class Declarations
 				}
 			}
 
-			var remaining = symbol.Cases.Values.Max(@case => @case.ByteCount);
+			var remaining = symbol.Cases.Values.Max(@case =>
+				@case.Payload.SelectMany(value => value.Layout)
+					.Where(word => !word.IsOwnedHandleSlot())
+					.Sum(word => word.StorageWidth()));
 
 			foreach (var (word, width) in new[]
 			         {
@@ -135,6 +138,12 @@ internal sealed partial class Declarations
 					remaining -= width;
 				}
 			}
+
+			symbol.HandleOffset = symbol.Layout.Count;
+			var handles = symbol.Cases.Values.Max(@case =>
+				@case.Payload.SelectMany(value => value.Layout).Count(word => word.IsOwnedHandleSlot()));
+			for (var handle = 0; handle < handles; handle++)
+				symbol.Layout.Add(PrimitiveType.OptionalListHandle);
 
 			enumSpecializations.Add(key, symbol);
 

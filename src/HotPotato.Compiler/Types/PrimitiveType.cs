@@ -19,4 +19,5 @@ public enum PrimitiveType
 	EventHandle = 13,
 	TimerCallback = 14,
 	ListHandle = 15,
+	OptionalListHandle = 16,
 }

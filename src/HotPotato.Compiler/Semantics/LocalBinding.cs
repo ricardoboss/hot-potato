@@ -25,6 +25,7 @@ internal sealed class LocalBinding(
 	public bool OwnsValue => Value.Type.IsOwned && Access is ParameterAccess.Copy or ParameterAccess.Move;
 
 	public bool Moved { get; set; }
+	public HashSet<int> MovedSlots { get; } = [];
 
 	public bool Read
 	{

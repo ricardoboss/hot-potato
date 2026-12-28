@@ -66,6 +66,29 @@ internal sealed partial class FunctionLowerer
 		foreach (var word in value.Slots.Skip(1))
 			Emit(new IrInstruction.Constant(word, 0, node.Span));
 
+		if (type.Enumeration is { IsOwned: true, } enumeration)
+		{
+			var scalarOffset = 0;
+			var handleIndex = enumeration.HandleOffset;
+			foreach (var slot in payload.SelectMany(field => field.Slots))
+			{
+				if (slot.Type.IsOwnedHandleSlot())
+				{
+					var target = value.Slots[handleIndex++];
+					Emit(slot.Type == target.Type
+						? new IrInstruction.Copy(target, slot, node.Span)
+						: new IrInstruction.Convert(target, slot, node.Span));
+					continue;
+				}
+
+				var width = slot.Type.StorageWidth();
+				Emit(new IrInstruction.CopyPacked(value.Slots[1], scalarOffset, slot, 0, width, node.Span));
+				scalarOffset += width;
+			}
+
+			return value;
+		}
+
 		var offset = 0;
 
 		foreach (var field in payload)
@@ -88,6 +111,35 @@ internal sealed partial class FunctionLowerer
 	private IReadOnlyList<BoundValue> UnpackEnum(BoundValue value, EnumCaseSymbol @case, AstNode node)
 	{
 		var result = new List<BoundValue>();
+		if (value.Type.Enumeration is { IsOwned: true, } enumeration)
+		{
+			var scalarOffset = 0;
+			var handleIndex = enumeration.HandleOffset;
+			foreach (var type in @case.Payload)
+			{
+				var field = NewValue(type);
+				foreach (var slot in field.Slots)
+				{
+					if (slot.Type.IsOwnedHandleSlot())
+					{
+						var source = value.Slots[handleIndex++];
+						Emit(slot.Type == source.Type
+							? new IrInstruction.Copy(slot, source, node.Span)
+							: new IrInstruction.Convert(slot, source, node.Span));
+						continue;
+					}
+
+					var width = slot.Type.StorageWidth();
+					Emit(new IrInstruction.CopyPacked(slot, 0, value.Slots[1], scalarOffset, width, node.Span));
+					scalarOffset += width;
+				}
+
+				result.Add(field);
+			}
+
+			return result;
+		}
+
 		var offset = 0;
 
 		foreach (var type in @case.Payload)
@@ -146,7 +198,10 @@ internal sealed partial class FunctionLowerer
 
 	private BoundValue LowerEnumMatch(AstNode node, ValueTypeSymbol? context)
 	{
-		var subject = LowerExpression(node.Children[0]);
+		var subjectNode = node.Children[0];
+		var local = FindLocalValue(subjectNode, out var owner);
+		var borrowed = owner is not null && local is { Type.IsOwned: true, Type.Enumeration: not null, };
+		var subject = borrowed ? local! : LowerExpression(subjectNode);
 		var enumeration = subject.Type.Enumeration;
 		if (enumeration is null)
 			Unsupported(node, "Matching non-enum values");
@@ -173,10 +228,24 @@ internal sealed partial class FunctionLowerer
 		if (covered.Count != enumeration.Cases.Count)
 			Fail(node, "HP2002", "An enum match must cover every case.");
 
+		var mutableBorrow = borrowed && arms.Any(arm =>
+		{
+			var pattern = arm.Children[0];
+			var member = enumeration.Cases[pattern.Value!];
+			var owned = pattern.Children.Zip(member.Payload)
+				.Where(pair => pair.Second.IsOwned && pair.First.Value != "_")
+				.Select(pair => pair.First.Value!)
+				.ToHashSet(StringComparer.Ordinal);
+			return RequiresMutablePatternBorrow(arm.Children[^1], owned);
+		});
+		var borrow = borrowed ? BorrowValue(subjectNode, mutableBorrow) : default;
+		if (borrowed)
+			subject = borrow.Value;
+
 		var join = NewBlock();
 		BoundValue? result = context is null ? null : NewValue(context);
 		var before = OwnershipSnapshot();
-		Dictionary<LocalBinding, bool>? joined = null;
+		Dictionary<LocalBinding, OwnershipState>? joined = null;
 
 		for (var i = 0; i < arms.Count; i++)
 		{
@@ -201,7 +270,15 @@ internal sealed partial class FunctionLowerer
 			{
 				var binding = pattern.Children[j];
 				if (binding.Value != "_")
-					Declare(new(binding.Value!, payload[j], binding, true), binding);
+				{
+					var access = borrowed && payload[j].Type.IsOwned
+						? mutableBorrow ? ParameterAccess.BorrowMutable : ParameterAccess.Borrow
+						: ParameterAccess.Copy;
+					Declare(new(binding.Value!, payload[j], binding,
+						access != ParameterAccess.BorrowMutable, access: access), binding);
+				}
+				else if (!borrowed)
+					ReleaseOwnedValue(payload[j], binding);
 			}
 
 			var expression = arm.Children[^1];
@@ -219,7 +296,31 @@ internal sealed partial class FunctionLowerer
 		}
 
 		current = join;
+		if (borrowed)
+			EndBorrow(borrow, node);
 
 		return result ?? throw new LoweringException();
+	}
+
+	private static bool RequiresMutablePatternBorrow(AstNode node, IReadOnlySet<string> names)
+	{
+		static string? Root(AstNode value) => value.Kind switch
+		{
+			AstKind.Identifier => value.Value,
+			AstKind.MemberAccess or AstKind.IndexAccess => Root(value.Children[0]),
+			_ => null,
+		};
+		if (node is { Kind: AstKind.Unary, Value: "borrow mutable", Children: [var target] } &&
+		    Root(target) is { } borrowed && names.Contains(borrowed))
+			return true;
+
+		if (node is
+		    {
+			    Kind: AstKind.Call,
+			    Children: [{ Kind: AstKind.MemberAccess, Value: "Add", Children: [var receiver] }, ..],
+		    } && Root(receiver) is { } called && names.Contains(called))
+			return true;
+
+		return node.Children.Any(child => RequiresMutablePatternBorrow(child, names));
 	}
 }

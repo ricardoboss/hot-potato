@@ -137,3 +137,37 @@ fn copies_verified_inline_payload_ranges_without_boxing() {
 	invalid[copy_offset + 3] = 200;
 	assert!(Program::load(&invalid).is_err());
 }
+
+#[test]
+fn optional_owned_handles_cannot_be_forged_or_unpacked_as_integer_bytes() {
+	let build = |code: &[u8], slots: &[u8], returns: &[u8]| {
+		let mut bytes = b"HPBC\x01\x00\x01\x00".to_vec();
+		function(&mut bytes, b"Handles", returns, slots, code);
+		bytes.extend_from_slice(&[0, 0]);
+		bytes
+	};
+	let valid = [
+		1, 16, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 1, 8, 42, 0, 0, 0, 0, 0, 0, 0, 9,
+	];
+	let program = Program::load_owned(build(&valid, &[16], &[8])).unwrap();
+	assert_eq!(
+		execute(&program, 0, &[], ExecutionLimits::default()),
+		Ok(Some(42))
+	);
+
+	let mut forged = valid;
+	forged[6] = 1;
+	assert!(Program::load_owned(build(&forged, &[16], &[8])).is_err());
+	let copy = [19, 1, 0, 0, 0, 0, 0, 0, 0, 8, 0, 10];
+	assert!(Program::load_owned(build(&copy, &[16, 9], &[0])).is_err());
+	let bad_cast = [1, 9, 0, 0, 0, 0, 1, 0, 0, 0, 4, 9, 16, 3, 0, 0, 10];
+	assert!(Program::load_owned(build(&bad_cast, &[16], &[0])).is_err());
+	let empty_unwrap = [1, 16, 0, 0, 0, 0, 0, 0, 0, 0, 4, 16, 15, 3, 0, 0, 10];
+	let program = Program::load_owned(build(&empty_unwrap, &[15], &[0])).unwrap();
+	assert_eq!(
+		execute(&program, 0, &[], ExecutionLimits::default())
+			.unwrap_err()
+			.message,
+		"checked conversion failed"
+	);
+}

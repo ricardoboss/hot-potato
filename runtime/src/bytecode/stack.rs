@@ -172,7 +172,7 @@ pub(super) fn validate(
 						.ok_or("invalid component field index")?,
 				)?,
 				Instruction::Convert(from, to) => {
-					if from != to && (!from.is_integer() || !to.is_integer()) {
+					if !from.can_convert_to(to) {
 						return Err("invalid conversion type");
 					}
 					pop(&mut stack, from)?;

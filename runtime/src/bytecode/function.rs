@@ -225,7 +225,8 @@ impl<'a> Function<'a> {
 							| ScalarType::EventHandle
 							| ScalarType::TimerCallback
 							| ScalarType::ListHandle
-					) || !ty.valid_bits(bits) =>
+					) || (ty == ScalarType::OptionalListHandle && bits != 0)
+						|| !ty.valid_bits(bits) =>
 				{
 					return Err("invalid constant");
 				},
@@ -236,9 +237,7 @@ impl<'a> Function<'a> {
 					return Err("invalid local index");
 				},
 
-				Instruction::Convert(from, to)
-					if from == ScalarType::Void || to == ScalarType::Void =>
-				{
+				Instruction::Convert(from, to) if !from.can_convert_to(to) => {
 					return Err("invalid conversion type");
 				},
 
@@ -250,7 +249,8 @@ impl<'a> Function<'a> {
 					| ScalarType::TimerHandle
 					| ScalarType::EventHandle
 					| ScalarType::TimerCallback
-					| ScalarType::ListHandle,
+					| ScalarType::ListHandle
+					| ScalarType::OptionalListHandle,
 				) => {
 					return Err("invalid binary type");
 				},

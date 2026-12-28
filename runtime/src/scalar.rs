@@ -19,6 +19,7 @@ pub enum ScalarType {
 	EventHandle,
 	TimerCallback,
 	ListHandle,
+	OptionalListHandle,
 }
 
 impl TryFrom<u8> for ScalarType {
@@ -42,6 +43,7 @@ impl TryFrom<u8> for ScalarType {
 			13 => Ok(Self::EventHandle),
 			14 => Ok(Self::TimerCallback),
 			15 => Ok(Self::ListHandle),
+			16 => Ok(Self::OptionalListHandle),
 			_ => Err("invalid scalar type"),
 		}
 	}
@@ -60,6 +62,7 @@ impl ScalarType {
 			| Self::TimerHandle
 			| Self::EventHandle
 			| Self::ListHandle
+			| Self::OptionalListHandle
 			| Self::ComponentDescription => 8,
 		}
 	}
@@ -106,6 +109,7 @@ impl ScalarType {
 				| Self::EventHandle
 				| Self::TimerCallback
 				| Self::ListHandle
+				| Self::OptionalListHandle
 		)
 	}
 
@@ -126,19 +130,40 @@ impl ScalarType {
 			Self::TimerTick => true,
 			Self::TimerHandle | Self::EventHandle => bits != 0,
 			Self::ListHandle => bits >> 32 != 0,
+			Self::OptionalListHandle => bits == 0 || bits >> 32 != 0,
 			Self::TimerCallback => (1..=u64::from(u16::MAX)).contains(&bits),
 		}
+	}
+
+	pub(crate) fn can_convert_to(self, target: Self) -> bool {
+		self != Self::Void
+			&& target != Self::Void
+			&& (self == target
+				|| (self.is_integer() && target.is_integer())
+				|| matches!(
+					(self, target),
+					(Self::ListHandle, Self::OptionalListHandle)
+						| (Self::OptionalListHandle, Self::ListHandle)
+				))
 	}
 
 	pub(crate) fn convert(self, target: Self, bits: u64) -> Result<u64, &'static str> {
 		let error = "checked conversion failed";
 
-		if !self.valid_bits(bits) {
+		if !self.can_convert_to(target) || !self.valid_bits(bits) {
 			return Err(error);
 		}
 
 		if self == target {
 			return Ok(bits);
+		}
+
+		if matches!(
+			(self, target),
+			(Self::ListHandle, Self::OptionalListHandle)
+				| (Self::OptionalListHandle, Self::ListHandle)
+		) {
+			return target.valid_bits(bits).then_some(bits).ok_or(error);
 		}
 
 		if !self.is_integer() || !target.is_integer() {

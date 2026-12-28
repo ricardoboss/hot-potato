@@ -286,7 +286,7 @@ internal sealed partial class Declarations
 				if (fieldType.IsVoid ||
 				    fieldType.Layout.Any(word =>
 					    word is PrimitiveType.ComponentDescription or PrimitiveType.TimerTick
-						    or PrimitiveType.TimerCallback or PrimitiveType.ListHandle))
+						    or PrimitiveType.TimerCallback))
 				{
 					Report(member, "HP2002", "A struct field requires an ordinary value type.");
 

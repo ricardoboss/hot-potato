@@ -2408,3 +2408,117 @@ class State : ComponentState<Root, void> {
 	dispatch(&mut application, 71);
 	assert!(!application.service(&program, 0, |_| {}).unwrap());
 }
+
+#[test]
+fn owned_enum_handles_and_nested_payloads_move_and_drop_at_active_cases() {
+	let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+	let directory = FixtureDirectory::new();
+	let source = directory.0.join("OwnedAggregates.hp");
+	let image = directory.0.join("OwnedAggregates.hpbc");
+	fs::write(
+		&source,
+		r#"
+import Core.Events;
+
+enum Choice { Bytes(List<u8> data), Number(u64 number), Empty }
+enum Failure { Unavailable }
+struct Packet { public List<u8> Data; public u32 Code; }
+
+Choice Make(bool bytes) {
+    if (bytes) {
+        var data = new List<u8>();
+        data.Add(7);
+        return Choice.Bytes(move data);
+    }
+    return Choice.Number(42);
+}
+u32 Read(bool bytes) {
+    var choice = Make(bytes);
+    return match move choice {
+        Bytes(data) => data.Length,
+        Number(_) => 42,
+        Empty => 0,
+    };
+}
+Result<void, Rejected<List<u8>, EventError>> RejectedValue() {
+    var data = new List<u8>();
+    data.Add(8);
+    return Error(new Rejected<List<u8>, EventError> {
+        Error = EventError.QueueFull,
+        Payload = move data,
+    });
+}
+Packet MakePacket() {
+    return new Packet { Data = new List<u8>(), Code = 42 };
+}
+Result<List<u8>, Failure> TryList(bool ok) {
+    if (!ok) { return Error(Failure.Unavailable); }
+    var data = new List<u8>();
+    data.Add(42);
+    return Ok(move data);
+}
+Result<u32, Failure> TryRead(bool ok) {
+    var data = try TryList(ok);
+    return Ok(data[0]);
+}
+public u32 TryAnswer(bool ok) {
+    return match TryRead(ok) { Ok(value) => value, Error(_) => 0 };
+}
+struct Pair { public List<u8> First; public List<u8> Second; public u32 Code; }
+void Fill(borrow mutable List<u8> first, borrow mutable List<u8> second) {
+    first.Add(1);
+    second.Add(2);
+}
+u32 PartialMove() {
+    var pair = new Pair {
+        First = new List<u8>(), Second = new List<u8>(), Code = 40,
+    };
+    Fill(borrow mutable pair.First, borrow mutable pair.Second);
+    var first = move pair.First;
+    return first.Length + pair.Second.Length + pair.Code;
+}
+u32 UnwrapRejected(move Rejected<List<u8>, EventError> rejected) {
+    var data = move rejected.Payload;
+    return match rejected.Error {
+        QueueFull => data.Length,
+        OutOfMemory => 0,
+    };
+}
+public u32 Recovered() {
+    return match RejectedValue() {
+        Ok => 0,
+        Error(rejected) => UnwrapRejected(move rejected),
+    };
+}
+u32 Append(borrow mutable List<u8> data) { data.Add(1); return data.Length; }
+public u32 BorrowedMatch() {
+    var choice = Make(true);
+    var first = match choice { Bytes(data) => data.Length, Number(_) => 0, Empty => 0 };
+    var second = match choice {
+        Bytes(data) => Append(borrow mutable data),
+        Number(_) => 0, Empty => 0,
+    };
+    var third = match move choice { Bytes(data) => data.Length, Number(_) => 0, Empty => 0 };
+    return first + second + third;
+}
+public u32 Run() {
+    u32 count = 0;
+    for (u32 i = 0; i < 100; i++) {
+        count = count + Read(true) + Read(false) + PartialMove();
+        _ = Make(true);
+        _ = Make(false);
+        _ = RejectedValue();
+        _ = MakePacket();
+    }
+    return count;
+}
+"#,
+	)
+	.unwrap();
+	compile(repository, &source, &image);
+	expect(&image, &["Run"], "8500");
+	expect(&image, &["Recovered"], "1");
+	expect(&image, &["BorrowedMatch"], "5");
+	expect(&image, &["TryAnswer", "1"], "42");
+	expect(&image, &["TryAnswer", "0"], "0");
+}

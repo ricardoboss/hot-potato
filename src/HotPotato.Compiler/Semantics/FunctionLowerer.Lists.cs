@@ -6,7 +6,7 @@ namespace HotPotato.Compiler.Semantics;
 
 internal sealed partial class FunctionLowerer
 {
-	private readonly Dictionary<LocalBinding, (int Readers, bool Mutable)> activeBorrows = [];
+	private readonly List<(LocalBinding Binding, BoundValue Value, bool Mutable)> activeBorrows = [];
 
 	private BoundValue LowerListConstruction(AstNode node)
 	{
@@ -40,48 +40,57 @@ internal sealed partial class FunctionLowerer
 
 	private (BoundValue Value, LocalBinding? Binding) BorrowList(AstNode node, bool mutable)
 	{
-		if (node.Kind == AstKind.Identifier && Find(node.Value) is { } binding)
+		var borrow = BorrowValue(node, mutable);
+		if (borrow.Value.Type.ListElement is null)
+			Fail(node, "HP2002", "A list is required.");
+
+		return borrow;
+	}
+
+	private (BoundValue Value, LocalBinding? Binding) BorrowValue(AstNode node, bool mutable)
+	{
+		if (FindLocalValue(node, out var binding, mutable) is { } view && binding is not null)
 		{
-			if (binding.Value.Type.ListElement is null)
-				Fail(node, "HP2002", "A list is required.");
+			if (!view.Type.IsOwned)
+				Fail(node, "HP2002", "An owned value is required.");
 
-			RequireLive(binding, node);
-
+			RequireLive(binding, node, view);
 			if (mutable && (binding.Immutable || binding.Access == ParameterAccess.Borrow))
-				Fail(node, "HP2009", $"Cannot mutate a read-only list '{binding.Name}'.");
+				Fail(node,
+					"HP2009",
+					$"Cannot mutate a read-only {(view.Type.ListElement is null ? "value" : "list")} '{node.Value}'.");
 
-			var active = activeBorrows.GetValueOrDefault(binding);
-			if (active.Mutable || (mutable && active.Readers != 0))
+			if (activeBorrows.Any(active =>
+			    active.Binding == binding && RegionsOverlap(active.Value, view) && (mutable || active.Mutable)))
 				Fail(node, "HP2002", $"Conflicting borrow of '{binding.Name}'.");
 
-			activeBorrows[binding] = mutable ? (0, true) : (active.Readers + 1, false);
+			activeBorrows.Add((binding, view, mutable));
 			binding.Read = true;
-
-			return (binding.Value, binding);
+			return (view, binding);
 		}
 
 		var value = LowerExpression(node);
-		if (value.Type.ListElement is null)
-			Fail(node, "HP2002", "A list is required.");
+		if (!value.Type.IsOwned)
+			Fail(node, "HP2002", "An owned value is required.");
 
 		return (value, null);
 	}
 
-	private void EndListBorrow((BoundValue Value, LocalBinding? Binding) borrow, AstNode node)
+	private void EndBorrow((BoundValue Value, LocalBinding? Binding) borrow, AstNode node)
 	{
 		if (borrow.Binding is not { } binding)
 		{
 			ReleaseOwnedValue(borrow.Value, node);
-
 			return;
 		}
 
-		var active = activeBorrows[binding];
-		if (active.Mutable || active.Readers == 1)
-			_ = activeBorrows.Remove(binding);
-		else
-			activeBorrows[binding] = (active.Readers - 1, false);
+		var index = activeBorrows.FindLastIndex(active =>
+			active.Binding == binding && active.Value.Slots.SequenceEqual(borrow.Value.Slots));
+		activeBorrows.RemoveAt(index);
 	}
+
+	private static bool RegionsOverlap(BoundValue left, BoundValue right) =>
+		left.Slots.Any(slot => right.Slots.Contains(slot));
 
 	private BoundValue LowerListLength(AstNode node)
 	{
@@ -91,7 +100,7 @@ internal sealed partial class FunctionLowerer
 			borrow.Value.Slots.Single(),
 			borrow.Value.Type.ListElement!.Layout,
 			node.Span));
-		EndListBorrow(borrow, node);
+		EndBorrow(borrow, node);
 
 		return BoundValue.Scalar(target);
 	}
@@ -112,7 +121,7 @@ internal sealed partial class FunctionLowerer
 			index,
 			element.Layout,
 			node.Span));
-		EndListBorrow(borrow, node);
+		EndBorrow(borrow, node);
 
 		return target;
 	}
@@ -132,37 +141,41 @@ internal sealed partial class FunctionLowerer
 		var element = borrow.Value.Type.ListElement!;
 		var value = ConvertValue(LowerExpression(expression, element), element, expression);
 		Emit(new IrInstruction.AppendList(borrow.Value.Slots.Single(), value.Slots, element.Layout, node.Span));
-		EndListBorrow(borrow, node);
+		EndBorrow(borrow, node);
 
 		return null;
 	}
 
-	private void RequireLive(LocalBinding binding, AstNode node)
+	private void RequireLive(LocalBinding binding, AstNode node, BoundValue? view = null)
 	{
-		if (binding.Moved)
+		if (binding.Moved || binding.MovedSlots.Overlaps((view ?? binding.Value).Slots.Select(slot => slot.Index)))
 			Fail(node, "HP2002", $"Value '{binding.Name}' was moved.");
 	}
 
-	private void RequireUnborrowed(LocalBinding binding, AstNode node)
+	private void RequireUnborrowed(LocalBinding binding, AstNode node, BoundValue? view = null)
 	{
-		if (activeBorrows.ContainsKey(binding))
+		if (activeBorrows.Any(active => active.Binding == binding &&
+		    RegionsOverlap(active.Value, view ?? binding.Value)))
 			Fail(node, "HP2002", $"Value '{binding.Name}' is borrowed.");
 	}
 
 	private BoundValue LowerMove(AstNode node, ValueTypeSymbol? context)
 	{
 		var expression = node.Children.Single();
-		if (expression.Kind == AstKind.Identifier && Find(expression.Value) is { } binding)
+		if (FindLocalValue(expression, out var binding) is { } view && binding is not null)
 		{
-			if (!binding.OwnsValue)
+			if (!binding.OwnsValue || !view.Type.IsOwned)
 				Fail(node, "HP2002", $"Value '{binding.Name}' is not owned.");
 
-			RequireLive(binding, node);
-			RequireUnborrowed(binding, node);
-			binding.Moved = true;
-			binding.Read = true;
+			RequireLive(binding, node, view);
+			RequireUnborrowed(binding, node, view);
+			if (expression.Kind == AstKind.Identifier)
+				binding.Moved = true;
+			else
+				binding.MovedSlots.UnionWith(view.Slots.Select(slot => slot.Index));
 
-			return binding.Value;
+			binding.Read = true;
+			return view;
 		}
 
 		var value = LowerExpression(expression, context);
@@ -172,12 +185,43 @@ internal sealed partial class FunctionLowerer
 		return value;
 	}
 
-	private void ReleaseOwnedValue(BoundValue value, AstNode node)
+	private void ReleaseOwnedValue(BoundValue value, AstNode node, IReadOnlySet<int>? movedSlots = null)
 	{
+		if (movedSlots is not null && value.Slots.All(slot => movedSlots.Contains(slot.Index)))
+			return;
+
 		if (value.Type.ListElement is { } element)
 			Emit(new IrInstruction.ReleaseList(value.Slots.Single(), element.Layout, node.Span));
 		else if (value.Type.Scalar == PrimitiveType.ComponentDescription)
 			Emit(new IrInstruction.ReleaseDescription(value.Slots.Single(), node.Span));
+		else if (value.Type.Structure is { } structure)
+			foreach (var field in structure.Fields.Values.Reverse().Where(field => field.Type.IsOwned))
+				ReleaseOwnedValue(FieldValue(value, field), node, movedSlots);
+		else if (value.Type.Enumeration is { IsOwned: true, } enumeration)
+		{
+			var join = NewBlock();
+			var cases = enumeration.Cases.Values.ToList();
+			for (var index = 0; index < cases.Count; index++)
+			{
+				var member = cases[index];
+				BlockBuilder? next = null;
+				if (index != cases.Count - 1)
+				{
+					var selected = NewBlock();
+					next = NewBlock();
+					Terminate(new IrTerminator.Branch(IsCase(value, member, node), selected.Id, next.Id, node.Span));
+					current = selected;
+				}
+
+				foreach (var field in UnpackEnum(value, member, node).Reverse().Where(field => field.Type.IsOwned))
+					ReleaseOwnedValue(field, node);
+
+				Terminate(new IrTerminator.Jump(join.Id, node.Span));
+				current = next;
+			}
+
+			current = join;
+		}
 	}
 
 	private void ReleaseOwnedBindings(AstNode node)
@@ -185,24 +229,29 @@ internal sealed partial class FunctionLowerer
 		foreach (var scope in scopes)
 		foreach (var binding in scope.Values.Reverse())
 			if (binding.OwnsValue && !binding.Moved)
-				ReleaseOwnedValue(binding.Value, node);
+				ReleaseOwnedValue(binding.Value, node, binding.MovedSlots);
 	}
 
-	private Dictionary<LocalBinding, bool> OwnershipSnapshot() =>
+	private Dictionary<LocalBinding, OwnershipState> OwnershipSnapshot() =>
 		scopes.SelectMany(scope => scope.Values)
 			.Where(binding => binding.OwnsValue)
-			.ToDictionary(binding => binding, binding => binding.Moved);
+			.ToDictionary(binding => binding,
+				binding => new OwnershipState(binding.Moved, new HashSet<int>(binding.MovedSlots)));
 
-	private static void RestoreOwnership(IReadOnlyDictionary<LocalBinding, bool> snapshot)
+	private static void RestoreOwnership(IReadOnlyDictionary<LocalBinding, OwnershipState> snapshot)
 	{
-		foreach (var (binding, moved) in snapshot)
-			binding.Moved = moved;
+		foreach (var (binding, state) in snapshot)
+		{
+			binding.Moved = state.Moved;
+			binding.MovedSlots.Clear();
+			binding.MovedSlots.UnionWith(state.MovedSlots);
+		}
 	}
 
-	private void RequireEquivalentOwnership(IReadOnlyDictionary<LocalBinding, bool> expected, AstNode node)
+	private void RequireEquivalentOwnership(IReadOnlyDictionary<LocalBinding, OwnershipState> expected, AstNode node)
 	{
-		foreach (var (binding, moved) in expected)
-			if (binding.Moved != moved)
+		foreach (var (binding, state) in expected)
+			if (binding.Moved != state.Moved || !binding.MovedSlots.SetEquals(state.MovedSlots))
 				Fail(node, "HP2002", $"Control-flow paths leave different ownership states for '{binding.Name}'.");
 	}
 }

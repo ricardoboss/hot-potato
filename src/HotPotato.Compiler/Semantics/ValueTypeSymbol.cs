@@ -13,13 +13,15 @@ internal sealed record ValueTypeSymbol(
 		? $"List<{element.Name}>"
 		: DescriptionClass ?? (Scalar is { } scalar ? scalar.DisplayName() : Structure?.Name ?? Enumeration!.Name);
 
-	public bool IsOwned => ListElement is not null || Scalar == PrimitiveType.ComponentDescription;
+	public bool IsOwned => ListElement is not null || Scalar == PrimitiveType.ComponentDescription ||
+		Structure?.Fields.Values.Any(member => member.Type.IsOwned) == true || Enumeration?.IsOwned == true;
 
 	public bool IsVoid => Scalar == PrimitiveType.Void;
 
 	public bool IsDefaultable => Scalar is { } scalar
 		? scalar is not (PrimitiveType.Void or PrimitiveType.ComponentDescription or PrimitiveType.TimerTick or
-			PrimitiveType.TimerHandle or PrimitiveType.EventHandle or PrimitiveType.TimerCallback or PrimitiveType.ListHandle)
+			PrimitiveType.TimerHandle or PrimitiveType.EventHandle or PrimitiveType.TimerCallback or
+			PrimitiveType.ListHandle or PrimitiveType.OptionalListHandle)
 		: Structure?.Fields.Values.All(member => member.Type.IsDefaultable) == true;
 
 	public IReadOnlyList<PrimitiveType> Layout => Structure is { } structure
