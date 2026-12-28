@@ -72,11 +72,11 @@ impl<T: Eq, K: Eq, C: Eq, S> ComponentTree<T, K, C, S> {
 		find(self.root.as_mut()?, id)
 	}
 
-	pub fn reconcile<P, L: ComponentLifecycle<T, K, C, S, P>>(
+	pub fn reconcile<P, J, L: ComponentLifecycle<T, K, C, S, P, J>>(
 		&mut self,
 		description: ComponentDescription<T, K, C>,
 		lifecycle: &mut L,
-		runtime: &mut ApplicationRuntime<P>,
+		runtime: &mut ApplicationRuntime<P, J>,
 	) -> Outcome<T, K, C, (), L::InitializationError, L::Fault> {
 		if runtime.state() != ApplicationState::Running {
 			if let Some(root) = self.root.take() {
@@ -99,11 +99,11 @@ impl<T: Eq, K: Eq, C: Eq, S> ComponentTree<T, K, C, S> {
 	}
 
 	/// Rebuild only the requested live component and its descendants at a boundary.
-	pub fn rebuild<P, L: ComponentLifecycle<T, K, C, S, P>>(
+	pub fn rebuild<P, J, L: ComponentLifecycle<T, K, C, S, P, J>>(
 		&mut self,
 		id: u64,
 		lifecycle: &mut L,
-		runtime: &mut ApplicationRuntime<P>,
+		runtime: &mut ApplicationRuntime<P, J>,
 	) -> Outcome<T, K, C, bool, L::InitializationError, L::Fault>
 	where
 		T: Clone,
@@ -128,14 +128,14 @@ impl<T: Eq, K: Eq, C: Eq, S> ComponentTree<T, K, C, S> {
 		1 + node.children.iter().map(Self::node_count).sum::<usize>()
 	}
 
-	fn rebuild_node<P, L: ComponentLifecycle<T, K, C, S, P>>(
+	fn rebuild_node<P, J, L: ComponentLifecycle<T, K, C, S, P, J>>(
 		&mut self,
 		node: &mut Option<Node<T, K, C, S>>,
 		id: u64,
 		depth: usize,
 		available: usize,
 		lifecycle: &mut L,
-		runtime: &mut ApplicationRuntime<P>,
+		runtime: &mut ApplicationRuntime<P, J>,
 	) -> Outcome<T, K, C, bool, L::InitializationError, L::Fault>
 	where
 		T: Clone,
@@ -174,13 +174,13 @@ impl<T: Eq, K: Eq, C: Eq, S> ComponentTree<T, K, C, S> {
 		Ok(false)
 	}
 
-	pub fn dispatch_next<P, R, L: ComponentLifecycle<T, K, C, S, P>>(
+	pub fn dispatch_next<P, J, R, L: ComponentLifecycle<T, K, C, S, P, J>>(
 		&mut self,
-		runtime: &mut ApplicationRuntime<P>,
+		runtime: &mut ApplicationRuntime<P, J>,
 		lifecycle: &mut L,
 		execute: impl FnOnce(
 			&mut S,
-			&mut Scheduler<P>,
+			&mut Scheduler<P, J>,
 			&mut TimerQueue,
 			&mut ObjectStore,
 			&mut RebuildRequests,
@@ -209,10 +209,10 @@ impl<T: Eq, K: Eq, C: Eq, S> ComponentTree<T, K, C, S> {
 		result
 	}
 
-	pub fn stop<P, L: ComponentLifecycle<T, K, C, S, P>>(
+	pub fn stop<P, J, L: ComponentLifecycle<T, K, C, S, P, J>>(
 		&mut self,
 		lifecycle: &mut L,
-		runtime: &mut ApplicationRuntime<P>,
+		runtime: &mut ApplicationRuntime<P, J>,
 	) {
 		if let Some(root) = self.root.take() {
 			Self::remove_tree(root, lifecycle, runtime);
@@ -220,14 +220,14 @@ impl<T: Eq, K: Eq, C: Eq, S> ComponentTree<T, K, C, S> {
 		runtime.stop();
 	}
 
-	fn reconcile_node<P, L: ComponentLifecycle<T, K, C, S, P>>(
+	fn reconcile_node<P, J, L: ComponentLifecycle<T, K, C, S, P, J>>(
 		&mut self,
 		old: Option<Node<T, K, C, S>>,
 		description: ComponentDescription<T, K, C>,
 		location: (usize, usize),
 		remaining: &mut usize,
 		lifecycle: &mut L,
-		runtime: &mut ApplicationRuntime<P>,
+		runtime: &mut ApplicationRuntime<P, J>,
 	) -> NodeOutcome<T, K, C, S, L::InitializationError, L::Fault> {
 		let (position, depth) = location;
 		if *remaining == 0 || depth >= self.max_depth {
@@ -357,20 +357,20 @@ impl<T: Eq, K: Eq, C: Eq, S> ComponentTree<T, K, C, S> {
 		Ok(node)
 	}
 
-	fn remove_children<P, L: ComponentLifecycle<T, K, C, S, P>>(
+	fn remove_children<P, J, L: ComponentLifecycle<T, K, C, S, P, J>>(
 		children: Vec<Node<T, K, C, S>>,
 		lifecycle: &mut L,
-		runtime: &mut ApplicationRuntime<P>,
+		runtime: &mut ApplicationRuntime<P, J>,
 	) {
 		for child in children {
 			Self::remove_tree(child, lifecycle, runtime);
 		}
 	}
 
-	fn remove_tree<P, L: ComponentLifecycle<T, K, C, S, P>>(
+	fn remove_tree<P, J, L: ComponentLifecycle<T, K, C, S, P, J>>(
 		node: Node<T, K, C, S>,
 		lifecycle: &mut L,
-		runtime: &mut ApplicationRuntime<P>,
+		runtime: &mut ApplicationRuntime<P, J>,
 	) {
 		Self::remove_children(node.children, lifecycle, runtime);
 		runtime.invalidate_component(node.id);

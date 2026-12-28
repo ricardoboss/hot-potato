@@ -202,7 +202,8 @@ fn old_job_and_timer_ids_cannot_target_a_new_application() {
 			payload: 42,
 		})
 	);
-	assert!(next.scheduler().unwrap().complete_job(next_job, 43).is_ok());
+	assert_eq!(next.start_next_job(), Some(next_job));
+	assert!(next.complete_job(next_job, 43).is_ok());
 }
 
 #[test]
@@ -271,7 +272,8 @@ fn retained_callback_indices_rebind_and_obsolete_subscribers_release_capacity() 
 	app.remap_handlers(|handler| (handler.function == 1).then_some(9));
 	assert_eq!(app.scheduler().unwrap().reserved(), 2);
 	assert_eq!(app.scheduler().unwrap().pending(), 1);
-	app.scheduler().unwrap().complete_job(job, 2).unwrap();
+	assert_eq!(app.start_next_job(), Some(job));
+	app.complete_job(job, 2).unwrap();
 	app.service_timers(
 		100,
 		|_| 3,
@@ -288,4 +290,68 @@ fn retained_callback_indices_rebind_and_obsolete_subscribers_release_capacity() 
 	{}
 	assert_eq!(called, vec![9, 9, 9, 9]);
 	assert_eq!(app.scheduler().unwrap().available(), 7);
+}
+
+#[test]
+fn stopped_application_releases_running_worker_when_it_finishes() {
+	let mut app = ApplicationRuntime::<u32>::new(ApplicationLimits {
+		native_jobs: 1,
+		..ApplicationLimits::default()
+	})
+	.unwrap();
+	app.activate();
+	let id = app
+		.scheduler()
+		.unwrap()
+		.reserve_job(1, vec![handler(1, 0)])
+		.unwrap();
+	assert_eq!(app.start_next_job(), Some(id));
+	app.stop();
+	assert_eq!(app.start_next_job(), None);
+	assert_eq!(
+		app.complete_job(id, 42),
+		Err(Rejected {
+			reason: AdmissionError::InvalidReservation,
+			payload: 42,
+		})
+	);
+	app.activate();
+	assert!(!app.has_pending());
+	let next = app
+		.scheduler()
+		.unwrap()
+		.reserve_job(2, vec![handler(2, 0)])
+		.unwrap();
+	assert_eq!(app.start_next_job(), Some(next));
+}
+
+#[test]
+fn stopped_runtime_transfers_and_reclaims_owned_job_input_and_completion() {
+	let mut app = ApplicationRuntime::<String, Vec<u8>>::with_job_payloads(ApplicationLimits {
+		native_jobs: 1,
+		..ApplicationLimits::default()
+	})
+	.unwrap();
+	app.activate();
+	let id = app
+		.scheduler()
+		.unwrap()
+		.submit_job(1, 0, vec![1, 2, 3], vec![handler(1, 0)])
+		.unwrap();
+	assert_eq!(app.take_next_job(), Some((id, vec![1, 2, 3])));
+	app.stop();
+	assert_eq!(
+		app.complete_job(id, String::from("old result")),
+		Err(Rejected {
+			reason: AdmissionError::InvalidReservation,
+			payload: String::from("old result"),
+		})
+	);
+	app.activate();
+	let next = app
+		.scheduler()
+		.unwrap()
+		.submit_job(2, 0, vec![4], vec![])
+		.unwrap();
+	assert_eq!(app.take_next_job(), Some((next, vec![4])));
 }

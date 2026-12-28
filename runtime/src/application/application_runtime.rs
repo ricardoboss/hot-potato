@@ -3,16 +3,19 @@ use alloc::collections::TryReserveError;
 use crate::{
 	ExecutionError, ExecutionLimits,
 	memory::ObjectStore,
-	scheduler::{Delivery, Handler, Scheduler, TimerExpiration, TimerQueue, TimerTick},
+	scheduler::{
+		Admission, Delivery, Handler, JobId, Rejected, Scheduler, TimerExpiration, TimerQueue,
+		TimerTick,
+	},
 };
 
 use super::{ApplicationLimits, ApplicationState, RebuildRequests};
 
 /// Owns application scheduling resources separately from the resident deployment runtime.
-pub struct ApplicationRuntime<T> {
+pub struct ApplicationRuntime<T, J = ()> {
 	state: ApplicationState,
 	execution: ExecutionLimits,
-	scheduler: Scheduler<T>,
+	scheduler: Scheduler<T, J>,
 	timers: TimerQueue,
 	objects: ObjectStore,
 	rebuilds: RebuildRequests,
@@ -20,10 +23,20 @@ pub struct ApplicationRuntime<T> {
 
 impl<T> ApplicationRuntime<T> {
 	pub fn new(limits: ApplicationLimits) -> Result<Self, TryReserveError> {
+		Self::with_job_payloads(limits)
+	}
+
+	pub fn start_next_job(&mut self) -> Option<JobId> {
+		self.take_next_job().map(|(id, ())| id)
+	}
+}
+
+impl<T, J> ApplicationRuntime<T, J> {
+	pub fn with_job_payloads(limits: ApplicationLimits) -> Result<Self, TryReserveError> {
 		Ok(Self {
 			state: ApplicationState::Stopped,
 			execution: limits.execution,
-			scheduler: Scheduler::new(limits.event_handlers, limits.native_jobs)?,
+			scheduler: Scheduler::with_job_payloads(limits.event_handlers, limits.native_jobs)?,
 			timers: TimerQueue::new(limits.timers)?,
 			objects: ObjectStore::new(limits.objects, limits.object_bytes),
 			rebuilds: RebuildRequests::new(limits.components)?,
@@ -58,11 +71,25 @@ impl<T> ApplicationRuntime<T> {
 		}
 	}
 
-	pub fn scheduler(&mut self) -> Option<&mut Scheduler<T>> {
+	pub fn scheduler(&mut self) -> Option<&mut Scheduler<T, J>> {
 		(self.state == ApplicationState::Running).then_some(&mut self.scheduler)
 	}
 
-	pub fn timers(&mut self) -> Option<(&mut TimerQueue, &mut Scheduler<T>)> {
+	pub fn take_next_job(&mut self) -> Option<(JobId, J)> {
+		if self.state == ApplicationState::Running {
+			self.scheduler.take_next_job()
+		} else {
+			None
+		}
+	}
+
+	/// A worker may finish after its component or application has stopped.
+	/// Always release its reservation, returning ownership of discarded results.
+	pub fn complete_job(&mut self, job: JobId, payload: T) -> Result<Admission, Rejected<T>> {
+		self.scheduler.complete_job(job, payload)
+	}
+
+	pub fn timers(&mut self) -> Option<(&mut TimerQueue, &mut Scheduler<T, J>)> {
 		(self.state == ApplicationState::Running).then_some((&mut self.timers, &mut self.scheduler))
 	}
 
@@ -70,7 +97,7 @@ impl<T> ApplicationRuntime<T> {
 		&mut self,
 	) -> Option<(
 		&mut TimerQueue,
-		&mut Scheduler<T>,
+		&mut Scheduler<T, J>,
 		&mut ObjectStore,
 		&mut RebuildRequests,
 	)> {
@@ -117,7 +144,7 @@ impl<T> ApplicationRuntime<T> {
 	pub fn dispatch_next<R>(
 		&mut self,
 		execute: impl FnOnce(
-			&mut Scheduler<T>,
+			&mut Scheduler<T, J>,
 			&mut TimerQueue,
 			&mut ObjectStore,
 			&mut RebuildRequests,

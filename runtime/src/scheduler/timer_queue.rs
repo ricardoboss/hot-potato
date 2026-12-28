@@ -28,9 +28,9 @@ impl TimerQueue {
 		})
 	}
 
-	pub fn schedule<T>(
+	pub fn schedule<T, J>(
 		&mut self,
-		scheduler: &mut Scheduler<T>,
+		scheduler: &mut Scheduler<T, J>,
 		spec: TimerSpec,
 	) -> Result<TimerId, AdmissionError> {
 		if self.occupied() >= self.capacity {
@@ -54,9 +54,9 @@ impl TimerQueue {
 				.count()
 	}
 
-	fn schedule_inner<T>(
+	fn schedule_inner<T, J>(
 		&mut self,
-		scheduler: &mut Scheduler<T>,
+		scheduler: &mut Scheduler<T, J>,
 		mut spec: TimerSpec,
 	) -> Result<TimerId, AdmissionError> {
 		if self.timers.len() >= self.capacity {
@@ -115,9 +115,9 @@ impl TimerQueue {
 			.is_some_and(|id| self.timers.iter().any(|timer| timer.id == id))
 	}
 
-	pub(crate) fn subscribe_resource<T>(
+	pub(crate) fn subscribe_resource<T, J>(
 		&mut self,
-		scheduler: &Scheduler<T>,
+		scheduler: &Scheduler<T, J>,
 		owner: u64,
 		handle: u64,
 		function: usize,
@@ -175,9 +175,9 @@ impl TimerQueue {
 		Ok(())
 	}
 
-	pub(crate) fn arm_resource<T>(
+	pub(crate) fn arm_resource<T, J>(
 		&mut self,
-		scheduler: &mut Scheduler<T>,
+		scheduler: &mut Scheduler<T, J>,
 		owner: u64,
 		handle: u64,
 		deadline: u64,
@@ -208,9 +208,9 @@ impl TimerQueue {
 		Ok(())
 	}
 
-	pub(crate) fn cancel_resource<T>(
+	pub(crate) fn cancel_resource<T, J>(
 		&mut self,
-		scheduler: &mut Scheduler<T>,
+		scheduler: &mut Scheduler<T, J>,
 		owner: u64,
 		handle: u64,
 	) -> Result<(), TimerError> {
@@ -228,9 +228,9 @@ impl TimerQueue {
 	/// Drain due timers at a scheduling boundary without dispatching callbacks
 	/// between admissions. Once capacity is exhausted, each overdue periodic
 	/// timer reports its remaining missed ticks in one result.
-	pub fn service_due<T>(
+	pub fn service_due<T, J>(
 		&mut self,
-		scheduler: &mut Scheduler<T>,
+		scheduler: &mut Scheduler<T, J>,
 		now: u64,
 		mut payload: impl FnMut(TimerTick) -> T,
 		mut report: impl FnMut(TimerExpiration<T>),
@@ -240,9 +240,9 @@ impl TimerQueue {
 		}
 	}
 
-	pub fn pop_due<T>(
+	pub fn pop_due<T, J>(
 		&mut self,
-		scheduler: &mut Scheduler<T>,
+		scheduler: &mut Scheduler<T, J>,
 		now: u64,
 		payload: impl FnOnce(TimerTick) -> T,
 	) -> Option<TimerExpiration<T>> {
@@ -313,7 +313,7 @@ impl TimerQueue {
 		})
 	}
 
-	pub fn cancel<T>(&mut self, scheduler: &mut Scheduler<T>, id: TimerId) -> bool {
+	pub fn cancel<T, J>(&mut self, scheduler: &mut Scheduler<T, J>, id: TimerId) -> bool {
 		let Some(index) = self.timers.iter().position(|timer| timer.id == id) else {
 			return false;
 		};
@@ -325,7 +325,7 @@ impl TimerQueue {
 		true
 	}
 
-	pub fn invalidate_component<T>(&mut self, scheduler: &mut Scheduler<T>, component: u64) {
+	pub fn invalidate_component<T, J>(&mut self, scheduler: &mut Scheduler<T, J>, component: u64) {
 		scheduler.invalidate_component(component);
 		self.resources
 			.retain(|resource| resource.owner != component);
@@ -338,9 +338,9 @@ impl TimerQueue {
 		});
 	}
 
-	pub(crate) fn remap_handlers<T>(
+	pub(crate) fn remap_handlers<T, J>(
 		&mut self,
-		scheduler: &mut Scheduler<T>,
+		scheduler: &mut Scheduler<T, J>,
 		mut map: impl FnMut(Handler) -> Option<usize>,
 	) {
 		scheduler.remap_handlers(&mut map);

@@ -244,6 +244,15 @@ fn job_completion_uses_reserved_capacity() {
 		})
 	);
 	assert_eq!(
+		queue.complete_job(job, String::from("premature")),
+		Err(Rejected {
+			reason: AdmissionError::InvalidReservation,
+			payload: String::from("premature")
+		})
+	);
+	assert_eq!(queue.reserved(), 2);
+	assert_eq!(queue.start_next_job(), Some(job));
+	assert_eq!(
 		queue.complete_job(job, String::from("completion")),
 		Ok(Admission::Queued)
 	);
@@ -302,6 +311,7 @@ fn component_removal_invalidates_owned_work_and_subscriptions() {
 			payload: 42,
 		})
 	);
+	assert_eq!(queue.start_next_job(), Some(unrelated));
 	queue.complete_job(unrelated, 43).unwrap();
 
 	assert_eq!(
@@ -419,4 +429,63 @@ fn replacing_application_does_not_start_second_worker_or_deliver_old_result() {
 		queue.dispatch_next(|_, handler, _| handler.component),
 		Some(2)
 	);
+}
+
+#[test]
+fn admitted_owned_jobs_transfer_only_to_the_single_worker() {
+	let mut queue = Scheduler::<u32, String>::with_job_payloads(2, 2).unwrap();
+	let first = queue
+		.submit_job(
+			1,
+			5,
+			String::from("slow"),
+			vec![handler(1, 2, 0, PayloadAccess::Read)],
+		)
+		.unwrap();
+	let urgent = queue
+		.submit_job(
+			2,
+			1,
+			String::from("urgent"),
+			vec![handler(2, 1, 0, PayloadAccess::Read)],
+		)
+		.unwrap();
+	assert_eq!(
+		queue.submit_job(3, 0, String::from("rejected"), vec![]),
+		Err(Rejected {
+			reason: AdmissionError::JobQueueFull,
+			payload: String::from("rejected"),
+		})
+	);
+	assert_eq!(
+		queue.take_next_job(),
+		Some((urgent, String::from("urgent")))
+	);
+	assert_eq!(queue.take_next_job(), None);
+	assert!(queue.cancel_job(urgent));
+	assert_eq!(queue.take_next_job(), None);
+	assert!(queue.complete_job(urgent, 42).is_err());
+	assert_eq!(queue.take_next_job(), Some((first, String::from("slow"))));
+	assert_eq!(queue.complete_job(first, 1), Ok(Admission::Queued));
+}
+
+#[test]
+fn canceling_queued_owned_work_drops_its_payload_without_starting_it() {
+	use std::{cell::Cell, rc::Rc};
+	struct Task(Rc<Cell<usize>>);
+	impl Drop for Task {
+		fn drop(&mut self) {
+			self.0.set(self.0.get() + 1);
+		}
+	}
+	let dropped = Rc::new(Cell::new(0));
+	let mut queue = Scheduler::<u32, Task>::with_job_payloads(1, 1).unwrap();
+	let job = queue
+		.submit_job(1, 0, Task(dropped.clone()), vec![])
+		.ok()
+		.unwrap();
+	assert_eq!(dropped.get(), 0);
+	assert!(queue.cancel_job(job));
+	assert_eq!(dropped.get(), 1);
+	assert!(queue.take_next_job().is_none());
 }

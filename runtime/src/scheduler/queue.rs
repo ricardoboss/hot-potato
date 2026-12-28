@@ -7,9 +7,9 @@ use super::{
 };
 
 /// Bounded, single-dispatcher queue. Capacity counts handler calls, including job reservations.
-pub struct Scheduler<T> {
+pub struct Scheduler<T, J = ()> {
 	events: Vec<PendingEvent<T>>,
-	jobs: Vec<JobReservation>,
+	jobs: Vec<JobReservation<J>>,
 	timers: Vec<TimerReservation>,
 	capacity: usize,
 	job_capacity: usize,
@@ -22,6 +22,37 @@ pub struct Scheduler<T> {
 
 impl<T> Scheduler<T> {
 	pub fn new(capacity: usize, job_capacity: usize) -> Result<Self, TryReserveError> {
+		Self::with_job_payloads(capacity, job_capacity)
+	}
+
+	pub fn reserve_job(
+		&mut self,
+		owner: u64,
+		handlers: Vec<Handler>,
+	) -> Result<JobId, AdmissionError> {
+		self.reserve_ranked_job(owner, 0, handlers)
+	}
+
+	pub fn reserve_ranked_job(
+		&mut self,
+		owner: u64,
+		rank: i32,
+		handlers: Vec<Handler>,
+	) -> Result<JobId, AdmissionError> {
+		self.submit_job(owner, rank, (), handlers)
+			.map_err(|rejected| rejected.reason)
+	}
+
+	pub fn start_next_job(&mut self) -> Option<JobId> {
+		self.take_next_job().map(|(id, ())| id)
+	}
+}
+
+impl<T, J> Scheduler<T, J> {
+	pub fn with_job_payloads(
+		capacity: usize,
+		job_capacity: usize,
+	) -> Result<Self, TryReserveError> {
 		let mut events = Vec::new();
 		events.try_reserve_exact(capacity)?;
 		let mut jobs = Vec::new();
@@ -94,32 +125,32 @@ impl<T> Scheduler<T> {
 		Ok(self.enqueue(source, payload, handlers, coalescing))
 	}
 
-	/// Reserve all completion slots before a blocking job can be accepted by the worker.
-	pub fn reserve_job(
-		&mut self,
-		owner: u64,
-		handlers: Vec<Handler>,
-	) -> Result<JobId, AdmissionError> {
-		self.reserve_ranked_job(owner, 0, handlers)
-	}
-
-	/// The worker selects the highest-ranked admitted job, with FIFO ties.
-	pub fn reserve_ranked_job(
+	/// Admit owned work and reserve every completion slot atomically.
+	pub fn submit_job(
 		&mut self,
 		owner: u64,
 		rank: i32,
+		task: J,
 		handlers: Vec<Handler>,
-	) -> Result<JobId, AdmissionError> {
-		Self::validate_handlers(&handlers)?;
-
+	) -> Result<JobId, Rejected<J>> {
+		if let Err(reason) = Self::validate_handlers(&handlers) {
+			return Err(Rejected {
+				reason,
+				payload: task,
+			});
+		}
 		if self.jobs.len() >= self.job_capacity {
-			return Err(AdmissionError::JobQueueFull);
+			return Err(Rejected {
+				reason: AdmissionError::JobQueueFull,
+				payload: task,
+			});
 		}
-
 		if handlers.len() > self.available() {
-			return Err(AdmissionError::QueueFull);
+			return Err(Rejected {
+				reason: AdmissionError::QueueFull,
+				payload: task,
+			});
 		}
-
 		let id = JobId(self.generation, self.allocate_id());
 		self.reserved += handlers.len();
 		self.jobs.push(JobReservation {
@@ -129,24 +160,24 @@ impl<T> Scheduler<T> {
 			running: false,
 			canceled: false,
 			handlers,
+			task: Some(task),
 		});
 
 		Ok(id)
 	}
 
-	/// At most one native job can be running, even after its application is stopped.
-	pub fn start_next_job(&mut self) -> Option<JobId> {
+	/// Transfer exactly one admitted job to the worker in rank/FIFO order.
+	pub fn take_next_job(&mut self) -> Option<(JobId, J)> {
 		if self.jobs.iter().any(|job| job.running) {
 			return None;
 		}
-
 		let job = self.jobs.iter_mut().min_by_key(|job| job.rank)?;
 		job.running = true;
-		Some(job.id)
+		Some((job.id, job.task.take().expect("admitted job payload")))
 	}
 
 	pub fn complete_job(&mut self, id: JobId, payload: T) -> Result<Admission, Rejected<T>> {
-		let Some(index) = self.jobs.iter().position(|job| job.id == id) else {
+		let Some(index) = self.jobs.iter().position(|job| job.id == id && job.running) else {
 			return Err(Rejected {
 				reason: AdmissionError::InvalidReservation,
 				payload,
