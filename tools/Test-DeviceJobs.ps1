@@ -34,6 +34,7 @@ try {
 
 	$previousVersion = $env:HOT_POTATO_BUILD_VERSION
 	$env:HOT_POTATO_BUILD_VERSION = "$(Get-Content VERSION -Raw | ForEach-Object Trim)+device-test"
+	& (Join-Path $root 'tools/Use-EspClang.ps1')
 	Push-Location 'runtime/esp32'
 	try {
 		Invoke-Checked cargo @('build', '--locked', '--release', '--features', 'device-test')

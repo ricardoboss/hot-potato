@@ -50,4 +50,4 @@ Set up the compiler, Rust and ESP toolchains as documented in the repository. Ru
 .\packaging\Build-Windows.ps1
 ```
 
-The release version is read from VERSION, and the same build version is embedded in the CLI and Rust VM. The build requires committed source, appends the short Git revision to the bundle name and Product Version, and includes the full revision in release.json. The bundle ZIP and SHA-256 file are in dist/. Espressif's standalone image converter is a checksum-pinned build-time dependency only; it is not installed with Hot Potato.
+The build automatically resolves the ESP toolchain libclang directory and exposes its DLL dependencies in the build process. The release version is read from VERSION, and the same build version is embedded in the CLI and Rust VM. The build requires committed source, appends the short Git revision to the bundle name and Product Version, and includes the full revision in release.json. The bundle ZIP and SHA-256 file are in dist/. Espressif's standalone image converter is a checksum-pinned build-time dependency only; it is not installed with Hot Potato.

@@ -69,6 +69,7 @@ foreach ($tool in @((Join-Path $bin 'hotpotato.exe'), (Join-Path $libexec 'hotpo
 	if ($LASTEXITCODE -ne 0 -or $reported -ne $buildVersion) { throw "Product version mismatch: $tool" }
 }
 # Build the embedded runtime with the same version and source revision as the host.
+& (Join-Path $root 'tools/Use-EspClang.ps1')
 Push-Location (Join-Path $root 'runtime/esp32')
 try {
 	Invoke-Checked cargo @('build', '--locked', '--release')
