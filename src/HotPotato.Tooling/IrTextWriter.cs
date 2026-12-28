@@ -61,6 +61,8 @@ public static class IrTextWriter
 
 	private static string Describe(IrInstruction instruction) => instruction switch
 	{
+		IrInstruction.TimerDeadline deadline =>
+			$"{Declaration(deadline.Target)} = timer-deadline {Slot(deadline.Tick)}",
 		IrInstruction.DescribeComponent description => $"{Slot(description.Target)} = describe {description.Component}",
 		IrInstruction.Constant constant =>
 			$"{Declaration(constant.Target)} = const {Bits(constant.Target.Type, constant.Bits)}",

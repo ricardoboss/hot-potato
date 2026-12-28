@@ -1,4 +1,4 @@
-use alloc::{string::String, vec::Vec};
+use alloc::{format, string::String, vec::Vec};
 
 use crate::application::{ApplicationLimits, VmApplication};
 use crate::named_invocation::{NamedInvocation, format_fault};
@@ -7,11 +7,17 @@ use crate::{ExecutionLimits, NativeBinding, Program, execute};
 mod capabilities;
 mod deployment_error;
 mod frame_header;
+mod frame_read_error;
+mod frame_receiver;
 mod patch;
+mod request_frame;
 
 pub use deployment_error::DeploymentError;
 
 pub use frame_header::FrameHeader;
+pub use frame_read_error::FrameReadError;
+pub use frame_receiver::FrameReceiver;
+pub use request_frame::RequestFrame;
 
 pub const MAX_PAYLOAD: usize = 32 * 1024;
 pub const UPLOAD: u8 = 1;
@@ -77,6 +83,42 @@ impl Deployment {
 		}
 	}
 
+	pub fn next_wake(&self, now: u64) -> Option<u64> {
+		let application = self.application.as_ref()?;
+		if application.has_pending() {
+			Some(now)
+		} else {
+			application.next_deadline()
+		}
+	}
+
+	pub fn service(
+		&mut self,
+		now: u64,
+		mut report: impl FnMut(&str),
+	) -> Result<bool, DeploymentError> {
+		if !self.next_wake(now).is_some_and(|deadline| deadline <= now) {
+			return Ok(false);
+		}
+		let program = Program::load_with_resolved(&self.image, &self.resolved)?;
+		let application = self.application.as_mut().expect("scheduled application");
+		let result = application.service(&program, now, |expiration| {
+			if expiration.missed != 0 {
+				report(&format!(
+					"Timer {:?}: {} missed ticks",
+					expiration.tick.id, expiration.missed
+				));
+			}
+		});
+		match result {
+			Ok(dispatched) => Ok(dispatched),
+			Err(error) => {
+				self.application_fault = Some(format_fault(&program, error));
+				Ok(false)
+			},
+		}
+	}
+
 	pub fn take_application_fault(&mut self) -> Option<String> {
 		self.application_fault.take()
 	}
@@ -90,12 +132,13 @@ impl Deployment {
 			.as_mut()
 			.filter(|application| !program.is_release_application() && !application.is_release())
 		{
-			application.activate(program)?;
+			let previous = Program::load_with_resolved(&self.image, &self.resolved)?;
+			application.replace(program, Some(&previous))?;
 		} else {
 			let mut application = VmApplication::new(ApplicationLimits {
-				event_handlers: 0,
-				native_jobs: 0,
-				timers: 0,
+				event_handlers: 32,
+				native_jobs: 4,
+				timers: 16,
 				execution: ExecutionLimits::default(),
 			})?;
 			application.activate(program)?;

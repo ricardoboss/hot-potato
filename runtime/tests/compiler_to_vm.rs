@@ -471,3 +471,121 @@ namespace = "RootApp"
 			.is_err()
 	);
 }
+
+#[test]
+fn typed_timer_callbacks_dispatch_and_rebind() {
+	use core::num::NonZeroU64;
+	use hotpotato_vm::scheduler::{EventKey, Handler, PayloadAccess, TimerSpec};
+	use hotpotato_vm::{
+		ExecutionLimits, Program,
+		application::{ApplicationLimits, VmApplication},
+	};
+
+	let runtime = Path::new(env!("CARGO_MANIFEST_DIR"));
+	let repository = runtime.parent().unwrap();
+	let directory = FixtureDirectory::new();
+	let source = directory.0.join("TimerRoot.hp");
+	let image = directory.0.join("TimerRoot.hpbc");
+	let original = r#"
+import Core.Components;
+import Core.Timers;
+
+[Stateful]
+class Root {
+	u64 ticks = 0;
+	u64 last = 0;
+
+	[NonBlocking]
+	void OnTick(TimerTick tick) {
+		ticks++;
+		last = tick.Deadline;
+	}
+
+	[NonBlocking]
+	public u64 Read() {
+		return ticks * 1000 + last;
+	}
+}
+
+[EntryPoint, NonBlocking]
+public ComponentDescription Start() {
+	return new Component<Root>();
+}
+"#;
+	fs::write(&source, original).unwrap();
+	compile(repository, &source, &image);
+	let bytes = fs::read(&image).unwrap();
+	let program = Program::load(&bytes).unwrap();
+	let callback = program
+		.functions()
+		.iter()
+		.position(|f| f.name() == "Root.OnTick")
+		.unwrap();
+	let read = program
+		.functions()
+		.iter()
+		.position(|f| f.name() == "Root.Read")
+		.unwrap();
+	let mut application = VmApplication::new(ApplicationLimits {
+		event_handlers: 4,
+		native_jobs: 0,
+		timers: 2,
+		execution: ExecutionLimits::default(),
+	})
+	.unwrap();
+	application.activate(&program).unwrap();
+	let owner = application.root().unwrap().id;
+	application
+		.schedule_timer(
+			&program,
+			TimerSpec {
+				source: EventKey {
+					component: owner,
+					event: 0,
+				},
+				deadline: 10,
+				period: NonZeroU64::new(10),
+				handlers: vec![Handler {
+					component: owner,
+					function: callback,
+					rank: 0,
+					access: PayloadAccess::Read,
+				}],
+				coalescing: false,
+			},
+		)
+		.unwrap();
+
+	assert_eq!(application.next_deadline(), Some(10));
+	assert!(!application.service(&program, 9, |_| {}).unwrap());
+	assert!(application.service(&program, 10, |_| {}).unwrap());
+	assert_eq!(
+		application.invoke_component(&program, read, &[]),
+		Ok(Some(1010))
+	);
+
+	let reordered = original.replace("[Stateful]", "i32 Unrelated() { return 42; }\n[Stateful]");
+	fs::write(&source, reordered).unwrap();
+	compile(repository, &source, &image);
+	let replacement_bytes = fs::read(&image).unwrap();
+	let replacement = Program::load(&replacement_bytes).unwrap();
+	let new_read = replacement
+		.functions()
+		.iter()
+		.position(|f| f.name() == "Root.Read")
+		.unwrap();
+	let new_callback = replacement
+		.functions()
+		.iter()
+		.position(|f| f.name() == "Root.OnTick")
+		.unwrap();
+	assert_ne!(callback, new_callback);
+	application.replace(&replacement, Some(&program)).unwrap();
+	assert_eq!(application.root().unwrap().id, owner);
+	assert_eq!(application.next_deadline(), Some(20));
+	assert!(application.service(&replacement, 20, |_| {}).unwrap());
+	assert_eq!(
+		application.invoke_component(&replacement, new_read, &[]),
+		Ok(Some(2020))
+	);
+}

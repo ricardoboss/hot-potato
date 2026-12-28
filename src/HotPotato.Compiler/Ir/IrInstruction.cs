@@ -4,6 +4,8 @@ namespace HotPotato.Compiler.Ir;
 
 public abstract record IrInstruction(SourceSpan Span)
 {
+	public sealed record TimerDeadline(IrSlot Target, IrSlot Tick, SourceSpan Span) : IrInstruction(Span);
+
 	public sealed record DescribeComponent(IrSlot Target, string Component, SourceSpan Span) : IrInstruction(Span);
 
 	public sealed record Constant(IrSlot Target, ulong Bits, SourceSpan Span) : IrInstruction(Span);

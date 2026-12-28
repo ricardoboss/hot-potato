@@ -1,0 +1,3 @@
+public struct TimerTick {
+    public u64 Deadline { get; }
+}

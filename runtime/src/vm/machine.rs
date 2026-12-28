@@ -235,10 +235,12 @@ impl Machine<'_, '_, '_> {
 
 		match instruction {
 			Instruction::PushConstant(_, bits) => self.push(bits)?,
+			Instruction::TimerDeadline => {},
 			Instruction::DescribeComponent(index) => self.push(index as u64 + 1)?,
 			Instruction::EntryPoint
 			| Instruction::DebugCallable
-			| Instruction::ReleaseEntryPoint => {},
+			| Instruction::ReleaseEntryPoint
+			| Instruction::NonBlocking => {},
 			Instruction::LoadLocal(index) => self.push(self.locals[frame.local_base + index])?,
 
 			Instruction::StoreLocal(index) => {

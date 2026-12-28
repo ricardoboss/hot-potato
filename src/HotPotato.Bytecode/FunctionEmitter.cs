@@ -21,6 +21,8 @@ internal sealed class FunctionEmitter(
 			Write(debug ? Opcode.EntryPoint : Opcode.ReleaseEntryPoint);
 		else if (debug && function.DebugCallable)
 			Write(Opcode.DebugCallable);
+		else if (function.NonBlocking)
+			Write(Opcode.NonBlocking);
 
 		foreach (var block in function.Blocks)
 		{
@@ -51,6 +53,11 @@ internal sealed class FunctionEmitter(
 	{
 		switch (instruction)
 		{
+			case IrInstruction.TimerDeadline deadline:
+				Load(deadline.Tick);
+				Write(Opcode.TimerDeadline);
+				Store(deadline.Target);
+				break;
 			case IrInstruction.DescribeComponent description:
 				Write(Opcode.DescribeComponent);
 				writer.Write(checked((ushort)components[description.Component]));

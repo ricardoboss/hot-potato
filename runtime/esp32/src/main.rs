@@ -1,98 +1,100 @@
-use std::io::{Read, Write};
-
+use esp_idf_sys::{CONFIG_FREERTOS_HZ, esp_timer_get_time};
 use hotpotato_vm::deployment::{
-	APPLICATION_CHANGED, APPLICATION_CRASHED, Deployment, ERROR, FrameHeader, PATCH, RUNTIME_FAULT, RUNTIME_STARTED,
-	SUCCESS, UPLOAD,
+	APPLICATION_CHANGED, APPLICATION_CRASHED, Deployment, ERROR, FrameHeader, FrameReadError,
+	FrameReceiver, MAX_PAYLOAD, PATCH, RUNTIME_FAULT, RUNTIME_STARTED, RequestFrame, SUCCESS,
+	UPLOAD,
 };
+use std::io::Write;
 
 mod uart;
-
 use uart::Uart;
+
+const INTERBYTE_TIMEOUT_MS: u64 = 1000;
+
+fn milliseconds() -> u64 {
+	unsafe { esp_timer_get_time() }.max(0) as u64 / 1000
+}
+
+fn wait_ticks(now: u64, deadline: Option<u64>, partial: bool, last_byte: u64) -> u32 {
+	let mut end = deadline.unwrap_or(u64::MAX);
+	if partial {
+		end = end.min(last_byte.saturating_add(INTERBYTE_TIMEOUT_MS));
+	}
+	if end == u64::MAX {
+		return u32::MAX;
+	}
+	let milliseconds = end.saturating_sub(now);
+	milliseconds
+		.saturating_mul(u64::from(CONFIG_FREERTOS_HZ))
+		.div_ceil(1000)
+		.min(u64::from(u32::MAX)) as u32
+}
+
+fn poll_request(
+	serial: &mut Uart,
+	receiver: &mut FrameReceiver,
+	mut ticks: u32,
+	last_byte: &mut u64,
+) -> Result<Option<RequestFrame>, FrameReadError> {
+	let mut budget = MAX_PAYLOAD + FrameHeader::SIZE;
+	while budget != 0 {
+		let buffer = receiver.buffer();
+		let length = buffer.len().min(budget);
+		let count = match serial.read(&mut buffer[..length], ticks) {
+			Ok(count) => count,
+			Err(_) => {
+				return Err(receiver.expire().unwrap_or(FrameReadError {
+					correlation_id: 0,
+					message: "UART read failed",
+				}));
+			},
+		};
+		if count == 0 {
+			if receiver.has_partial()
+				&& milliseconds().saturating_sub(*last_byte) >= INTERBYTE_TIMEOUT_MS
+			{
+				return Err(receiver.expire().expect("partial frame"));
+			}
+			return Ok(None);
+		}
+		*last_byte = milliseconds();
+		budget -= count;
+		if let Some(frame) = receiver.received(count)? {
+			return Ok(Some(frame));
+		}
+		ticks = 0;
+	}
+	Ok(None)
+}
 
 fn main() {
 	esp_idf_sys::link_patches();
-
 	let mut serial = Uart::open().expect("UART initialization failed");
 	let mut deployment = Deployment::default();
+	let mut receiver = FrameReceiver::default();
+	let mut last_byte = milliseconds();
 	respond(&mut serial, RUNTIME_STARTED, 0, &[]);
 
 	loop {
-		let mut magic = [0; 4];
-
-		while magic != FrameHeader::MAGIC {
-			magic.rotate_left(1);
-
-			if serial.read_exact(&mut magic[3..]).is_err() {
-				magic = [0; 4];
-			}
+		let now = milliseconds();
+		let ticks = wait_ticks(
+			now,
+			deployment.next_wake(now),
+			receiver.has_partial(),
+			last_byte,
+		);
+		match poll_request(&mut serial, &mut receiver, ticks, &mut last_byte) {
+			Ok(Some(frame)) => handle(&mut serial, &mut deployment, frame),
+			Ok(None) => {},
+			Err(error) => read_error(&mut serial, error),
 		}
 
-		let mut bytes = [0; FrameHeader::SIZE];
-		bytes[..4].copy_from_slice(&magic);
-
-		if serial.read_exact(&mut bytes[4..]).is_err() {
-			respond(&mut serial, RUNTIME_FAULT, 0, b"incomplete header");
-			continue;
-		}
-
-		let Some(header) = FrameHeader::decode(&bytes) else {
-			respond(&mut serial, RUNTIME_FAULT, 0, b"invalid frame header");
-			continue;
-		};
-		if header.correlation_id == 0 {
-			respond(
-				&mut serial,
-				RUNTIME_FAULT,
-				0,
-				b"missing request correlation ID",
-			);
-			continue;
-		}
-
-		let mut payload = Vec::new();
-
-		if payload.try_reserve_exact(header.length).is_err() {
-			respond(&mut serial, ERROR, header.correlation_id, b"out of memory");
-			continue;
-		}
-
-		payload.resize(header.length, 0);
-
-		if serial.read_exact(&mut payload).is_err() {
-			respond(
-				&mut serial,
-				ERROR,
-				header.correlation_id,
-				b"incomplete payload",
-			);
-			continue;
-		}
-
-		if !header.verify(&payload) {
-			respond(
-				&mut serial,
-				ERROR,
-				header.correlation_id,
-				b"invalid checksum",
-			);
-			continue;
-		}
-
-		match deployment.handle(header.command, payload) {
-			Ok(message) => {
-				let status = if matches!(header.command, UPLOAD | PATCH) {
-					APPLICATION_CHANGED
-				} else {
-					SUCCESS
-				};
-				respond(&mut serial, status, header.correlation_id, &message);
-			},
-			Err(error) => respond(
-				&mut serial,
-				error.status(),
-				header.correlation_id,
-				error.message().as_bytes(),
-			),
+		// A complete pending host command takes precedence over the next callback.
+		let now = milliseconds();
+		if let Err(error) = deployment.service(now, |message| {
+			respond(&mut serial, RUNTIME_FAULT, 0, message.as_bytes())
+		}) {
+			respond(&mut serial, RUNTIME_FAULT, 0, error.message().as_bytes());
 		}
 		if let Some(fault) = deployment.take_application_fault() {
 			respond(&mut serial, APPLICATION_CRASHED, 0, fault.as_bytes());
@@ -100,9 +102,41 @@ fn main() {
 	}
 }
 
+fn read_error(serial: &mut Uart, error: FrameReadError) {
+	let command = if error.correlation_id == 0 {
+		RUNTIME_FAULT
+	} else {
+		ERROR
+	};
+	respond(
+		serial,
+		command,
+		error.correlation_id,
+		error.message.as_bytes(),
+	);
+}
+
+fn handle(serial: &mut Uart, deployment: &mut Deployment, frame: RequestFrame) {
+	let header = frame.header;
+	match deployment.handle(header.command, frame.payload) {
+		Ok(message) => {
+			let command = if matches!(header.command, UPLOAD | PATCH) {
+				APPLICATION_CHANGED
+			} else {
+				SUCCESS
+			};
+			respond(serial, command, header.correlation_id, &message);
+		},
+		Err(error) => respond(
+			serial,
+			error.status(),
+			header.correlation_id,
+			error.message().as_bytes(),
+		),
+	}
+}
 fn respond(serial: &mut Uart, command: u8, correlation_id: u32, payload: &[u8]) {
 	let header = FrameHeader::new(command, correlation_id, payload).encode();
-
 	if serial.write_all(&header).is_ok() {
 		let _ = serial.write_all(payload);
 	}

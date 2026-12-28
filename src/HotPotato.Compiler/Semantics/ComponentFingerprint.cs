@@ -94,6 +94,11 @@ internal static class ComponentFingerprint
 	{
 		switch (instruction)
 		{
+			case IrInstruction.TimerDeadline deadline:
+				writer.Write((byte)10);
+				writer.Write(deadline.Target.Index);
+				writer.Write(deadline.Tick.Index);
+				break;
 			case IrInstruction.DescribeComponent description:
 				writer.Write((byte)9);
 				writer.Write(description.Target.Index);

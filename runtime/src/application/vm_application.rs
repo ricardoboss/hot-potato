@@ -1,4 +1,5 @@
-use crate::{ExecutionError, ExecutionLimits, Program, execute_component};
+use crate::scheduler::{AdmissionError, Delivery, TimerExpiration, TimerId, TimerSpec, TimerTick};
+use crate::{ExecutionError, ExecutionLimits, Program, ScalarType, execute_component};
 use alloc::{string::String, vec::Vec};
 
 use super::{
@@ -8,7 +9,7 @@ use super::{
 
 pub struct VmApplication {
 	tree: ComponentTree<String, (), (), Vec<u64>>,
-	runtime: ApplicationRuntime<u64>,
+	runtime: ApplicationRuntime<TimerTick>,
 	limits: ExecutionLimits,
 	release: bool,
 	fault: Option<ExecutionError>,
@@ -26,7 +27,20 @@ impl VmApplication {
 	}
 
 	pub fn activate(&mut self, program: &Program<'_>) -> Result<(), String> {
+		self.replace(program, None)
+	}
+
+	pub fn replace(
+		&mut self,
+		program: &Program<'_>,
+		previous: Option<&Program<'_>>,
+	) -> Result<(), String> {
 		let candidate = PreparedRoot::evaluate(program, self.limits)?;
+		if let Some(previous) = previous {
+			self.runtime.remap_handlers(|handler| {
+				program.remap_component_method(previous, handler.function)
+			});
+		}
 		let mut lifecycle = RootLifecycle(Some(candidate.state));
 		self.tree
 			.reconcile(candidate.description, &mut lifecycle, &mut self.runtime)
@@ -34,6 +48,95 @@ impl VmApplication {
 		self.release = program.is_release_application();
 		self.fault = None;
 		Ok(())
+	}
+
+	pub fn has_pending(&self) -> bool {
+		self.runtime.has_pending()
+	}
+
+	pub fn next_deadline(&self) -> Option<u64> {
+		self.runtime.next_deadline()
+	}
+
+	pub fn schedule_timer(
+		&mut self,
+		program: &Program<'_>,
+		spec: TimerSpec,
+	) -> Result<TimerId, AdmissionError> {
+		let root = self.tree.root().ok_or(AdmissionError::InvalidReservation)?;
+		if spec.source.component != root.id
+			|| spec.handlers.iter().any(|handler| {
+				handler.component != root.id
+					|| !program
+						.functions()
+						.get(handler.function)
+						.is_some_and(|function| {
+							function.is_nonblocking()
+								&& function.return_type() == ScalarType::Void
+								&& function.parameter_count() == 1
+								&& function.slot_type(0) == Some(ScalarType::TimerTick)
+								&& function
+									.component()
+									.and_then(|index| program.components().get(index))
+									.is_some_and(|component| {
+										component.name() == root.description.component_type
+											&& component.code_identity()
+												== &root.description.code_identity
+									})
+						})
+			}) {
+			return Err(AdmissionError::InvalidReservation);
+		}
+		let (timers, scheduler) = self
+			.runtime
+			.timers()
+			.ok_or(AdmissionError::InvalidReservation)?;
+		timers.schedule(scheduler, spec)
+	}
+
+	pub fn service(
+		&mut self,
+		program: &Program<'_>,
+		now: u64,
+		report: impl FnMut(TimerExpiration<TimerTick>),
+	) -> Result<bool, ExecutionError> {
+		self.runtime.service_timers(now, |tick| tick, report);
+		let result = self.tree.dispatch_next(
+			&mut self.runtime,
+			&mut RootLifecycle(None),
+			|state, _, _, handler, delivery, limits| {
+				let tick = match delivery {
+					Delivery::Read(tick) => *tick,
+					Delivery::Mutable(tick) => *tick,
+					Delivery::Move(tick) => tick,
+				};
+				let component = program
+					.functions()
+					.get(handler.function)
+					.and_then(|function| function.component())
+					.ok_or(ExecutionError {
+						function_index: handler.function,
+						offset: 0,
+						message: "invalid timer handler",
+					})?;
+				execute_component(
+					program,
+					component,
+					handler.function,
+					state,
+					&[tick.deadline],
+					limits,
+				)?;
+				Ok(())
+			},
+		);
+		match result {
+			Ok(dispatched) => Ok(dispatched.is_some()),
+			Err(error) => {
+				self.fault = Some(error);
+				Err(error)
+			},
+		}
 	}
 
 	pub fn is_release(&self) -> bool {

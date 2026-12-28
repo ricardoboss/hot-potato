@@ -133,7 +133,7 @@ impl<'a> Program<'a> {
 					.iter()
 					.any(|component: &ComponentType<'_>| component.name == name)
 				|| fields.iter().any(
-					|&value| !matches!(ScalarType::try_from(value), Ok(ty) if !matches!(ty, ScalarType::Void | ScalarType::ComponentDescription)),
+					|&value| !matches!(ScalarType::try_from(value), Ok(ty) if !matches!(ty, ScalarType::Void | ScalarType::ComponentDescription | ScalarType::TimerTick)),
 				) {
 				return Err("invalid component table");
 			}

@@ -1,10 +1,11 @@
 use super::{ApplicationRuntime, ComponentDescription, ComponentLifecycle};
+use crate::scheduler::TimerTick;
 use alloc::{string::String, vec::Vec};
 use core::convert::Infallible;
 
 pub(super) struct RootLifecycle(pub Option<Vec<u64>>);
 
-impl ComponentLifecycle<String, (), (), Vec<u64>, u64> for RootLifecycle {
+impl ComponentLifecycle<String, (), (), Vec<u64>, TimerTick> for RootLifecycle {
 	type InitializationError = Infallible;
 	type Fault = Infallible;
 
@@ -12,7 +13,7 @@ impl ComponentLifecycle<String, (), (), Vec<u64>, u64> for RootLifecycle {
 		&mut self,
 		_: u64,
 		_: &ComponentDescription<String, (), ()>,
-		_: &mut ApplicationRuntime<u64>,
+		_: &mut ApplicationRuntime<TimerTick>,
 	) -> Result<Vec<u64>, Infallible> {
 		Ok(self.0.take().expect("prepared root state"))
 	}
@@ -33,7 +34,7 @@ impl ComponentLifecycle<String, (), (), Vec<u64>, u64> for RootLifecycle {
 		_: u64,
 		_: ComponentDescription<String, (), ()>,
 		error: Infallible,
-		_: &mut ApplicationRuntime<u64>,
+		_: &mut ApplicationRuntime<TimerTick>,
 	) {
 		match error {}
 	}

@@ -16,4 +16,6 @@ public sealed record IrFunction(
 	public bool EntryPoint { get; init; }
 
 	public bool DebugCallable { get; init; }
+
+	public bool NonBlocking { get; init; }
 }

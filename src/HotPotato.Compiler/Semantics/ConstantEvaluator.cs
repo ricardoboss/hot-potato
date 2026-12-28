@@ -132,7 +132,11 @@ internal sealed class ConstantEvaluator(
 						IntegerValue.Calculate(binary.Operator, left, right));
 
 					break;
-				case IrInstruction.DescribeComponent description:
+				case IrInstruction.TimerDeadline deadline:
+				throw new ConstantEvaluationException(
+						"Timer ticks are available only during event dispatch.",
+						deadline.Span);
+			case IrInstruction.DescribeComponent description:
 					throw new ConstantEvaluationException(
 						"Component descriptions cannot be evaluated as scalar constants.",
 						description.Span);

@@ -22,6 +22,8 @@ pub(crate) enum Instruction {
 	EntryPoint,
 	DebugCallable,
 	ReleaseEntryPoint,
+	NonBlocking,
+	TimerDeadline,
 }
 
 impl Instruction {
@@ -45,6 +47,8 @@ impl Instruction {
 			14 => Self::EntryPoint,
 			15 => Self::DebugCallable,
 			16 => Self::ReleaseEntryPoint,
+			17 => Self::NonBlocking,
+			18 => Self::TimerDeadline,
 			_ => return Err("unknown opcode"),
 		};
 

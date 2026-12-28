@@ -429,6 +429,15 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 			return true;
 		}
 
+		if (allowDescription &&
+		    node is { Kind: AstKind.Type, Children.Count: 0, } &&
+		    IsSdkType(node.Value, "Core.Timers.TimerTick", scope))
+		{
+			type = PrimitiveType.TimerTick;
+
+			return true;
+		}
+
 		if (node is { Kind: AstKind.Type, Children.Count: 0, } && PrimitiveTypes.TryParse(node.Value, out type))
 			return true;
 		type = default;

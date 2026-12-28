@@ -108,6 +108,10 @@ impl<'a> Function<'a> {
 		self.code.first() == Some(&16)
 	}
 
+	pub fn is_nonblocking(&self) -> bool {
+		matches!(self.code.first(), Some(14..=17))
+	}
+
 	pub fn is_debug_callable(&self) -> bool {
 		self.code.first() == Some(&15)
 	}
@@ -166,7 +170,8 @@ impl<'a> Function<'a> {
 
 			match instruction {
 				Instruction::PushConstant(ty, bits)
-					if ty == ScalarType::ComponentDescription || !ty.valid_bits(bits) =>
+					if matches!(ty, ScalarType::ComponentDescription | ScalarType::TimerTick)
+						|| !ty.valid_bits(bits) =>
 				{
 					return Err("invalid constant");
 				},
@@ -183,7 +188,10 @@ impl<'a> Function<'a> {
 					return Err("invalid conversion type");
 				},
 
-				Instruction::Binary(_, ScalarType::Void | ScalarType::ComponentDescription) => {
+				Instruction::Binary(
+					_,
+					ScalarType::Void | ScalarType::ComponentDescription | ScalarType::TimerTick,
+				) => {
 					return Err("invalid binary type");
 				},
 
@@ -199,6 +207,7 @@ impl<'a> Function<'a> {
 				Instruction::EntryPoint
 				| Instruction::DebugCallable
 				| Instruction::ReleaseEntryPoint
+				| Instruction::NonBlocking
 					if offset != 1 =>
 				{
 					return Err("invalid entry point marker");

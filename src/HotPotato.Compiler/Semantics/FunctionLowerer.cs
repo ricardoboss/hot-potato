@@ -57,6 +57,9 @@ internal sealed partial class FunctionLowerer(
 				function.Declaration.Span)
 			{
 				EntryPoint = function.EntryPoint,
+				NonBlocking = function.Declaration.Children.Where(child => child.Kind == AstKind.Attributes)
+					.SelectMany(child => child.Children)
+					.Any(attribute => attribute.Value == "NonBlocking"),
 				DebugCallable = !function.EntryPoint &&
 				                function.Declaration.Children.Any(child =>
 					                child is { Kind: AstKind.Visibility, Value: "public", }) &&
@@ -135,6 +138,10 @@ internal sealed partial class FunctionLowerer(
 		if (node is { Kind: AstKind.Type, Children.Count: 0, } &&
 		    declarations.IsSdkType(node.Value, "Core.Components.ComponentDescription", function.Scope))
 			return PrimitiveType.ComponentDescription;
+
+		if (node is { Kind: AstKind.Type, Children.Count: 0, } &&
+		    declarations.IsSdkType(node.Value, "Core.Timers.TimerTick", function.Scope))
+			return PrimitiveType.TimerTick;
 
 		if (!PrimitiveTypes.TryParse(node.Value, out var type) || node.Children.Count != 0)
 			Unsupported(node, $"Type '{node.Value ?? node.Kind.DisplayName()}'");

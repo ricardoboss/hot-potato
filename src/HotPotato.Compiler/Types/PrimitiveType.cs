@@ -14,4 +14,5 @@ public enum PrimitiveType
 	U32 = 8,
 	U64 = 9,
 	ComponentDescription = 10,
+	TimerTick = 11,
 }

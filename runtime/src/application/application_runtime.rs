@@ -40,6 +40,18 @@ impl<T> ApplicationRuntime<T> {
 		self.state = ApplicationState::Stopped;
 	}
 
+	pub fn has_pending(&self) -> bool {
+		self.state == ApplicationState::Running && self.scheduler.pending() != 0
+	}
+
+	pub fn next_deadline(&self) -> Option<u64> {
+		if self.state == ApplicationState::Running {
+			self.timers.next_deadline()
+		} else {
+			None
+		}
+	}
+
 	pub fn scheduler(&mut self) -> Option<&mut Scheduler<T>> {
 		(self.state == ApplicationState::Running).then_some(&mut self.scheduler)
 	}

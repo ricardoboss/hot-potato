@@ -43,7 +43,7 @@ fn run() -> Result<(), String> {
 				.filter(|_| index < function.parameter_count())
 				.ok_or("invalid argument count")?;
 
-			if ty == ScalarType::ComponentDescription {
+			if matches!(ty, ScalarType::ComponentDescription | ScalarType::TimerTick) {
 				return Err("component descriptions cannot be invocation arguments".to_string());
 			}
 			let value = if ty.is_signed() {

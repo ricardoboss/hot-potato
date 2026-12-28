@@ -94,6 +94,21 @@ internal sealed partial class FunctionLowerer
 
 	private IrSlot LowerIdentifier(AstNode node)
 	{
+		if (node is
+		    {
+			    Kind: AstKind.MemberAccess,
+			    Value: "Deadline",
+			    Children: [{ Kind: AstKind.Identifier, } receiver],
+		    } &&
+		    Find(receiver.Value) is { Slot.Type: PrimitiveType.TimerTick, } tick)
+		{
+			tick.Read = true;
+			var deadline = NewSlot(PrimitiveType.U64);
+			Emit(new IrInstruction.TimerDeadline(deadline, tick.Slot, node.Span));
+
+			return deadline;
+		}
+
 		var name = QualifiedName(node);
 		var binding = Find(name);
 
