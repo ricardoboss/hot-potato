@@ -1608,3 +1608,100 @@ public ComponentDescription Start() { return new Root(); }
 		b"23"
 	);
 }
+
+#[test]
+fn typed_value_keys_reorder_children_without_losing_live_state() {
+	use hotpotato_vm::{
+		Program,
+		application::{ApplicationLimits, VmApplication},
+	};
+	let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+	let directory = FixtureDirectory::new();
+	let source = directory.0.join("Keyed.hp");
+	let image = directory.0.join("Keyed.hpbc");
+	let original = r#"
+import Core.Components;
+import Core.Timers;
+
+class Root : StatefulComponent<RootState> {}
+class RootState : ComponentState<Root, void> {
+    bool reversed = false;
+    public override List<ComponentDescription> DescribeChildren() {
+        var first = new ValueKey<u32>(1);
+        var second = new ValueKey<i32>(1);
+        if (reversed) {
+            return [new Counter { Key = second, Initial = 20 }, new Counter { Key = first, Initial = 10 }];
+        }
+        return [new Counter { Key = first, Initial = 10 }, new Counter { Key = second, Initial = 20 }];
+    }
+    [NonBlocking]
+    public void Reverse() { reversed = true; RequestRebuild(); }
+}
+class Counter : StatefulComponent<CounterState> {
+    public u32 Initial { get; init; }
+}
+class CounterState : ComponentState<Counter, TimerError> {
+    u32 count = 0;
+    public override Result<void, TimerError> Initialize() {
+        count = Description.Initial;
+        var timer = try Timer.Create();
+        try timer.Tick.Subscribe(Tick);
+        try timer.StartPeriodic(10);
+        return Ok();
+    }
+    public override List<ComponentDescription> DescribeChildren() { return []; }
+    [NonBlocking]
+    void Tick(TimerTick tick) { count++; }
+}
+[EntryPoint, NonBlocking]
+public ComponentDescription Start() { return new Root(); }
+"#;
+	fs::write(&source, original).unwrap();
+	compile(repository, &source, &image);
+	let bytes = fs::read(&image).unwrap();
+	let program = Program::load(&bytes).unwrap();
+	let mut application = VmApplication::new(ApplicationLimits::default()).unwrap();
+	application.activate(&program).unwrap();
+	let root = application.root().unwrap();
+	let first = root.children()[0].id;
+	let second = root.children()[1].id;
+	assert_ne!(
+		root.children()[0].description.key,
+		root.children()[1].description.key
+	);
+	assert!(application.service(&program, 10, |_| {}).unwrap());
+	assert!(application.service(&program, 10, |_| {}).unwrap());
+	let reverse = program
+		.functions()
+		.position(|f| f.name() == "Root.Reverse")
+		.unwrap();
+	application
+		.invoke_component(&program, reverse, &[])
+		.unwrap();
+	assert!(application.service(&program, 10, |_| {}).unwrap());
+	let root = application.root().unwrap();
+	assert_eq!(root.children()[0].id, second);
+	assert_eq!(root.children()[1].id, first);
+	let component = program
+		.component(program.component_index("Counter").unwrap())
+		.unwrap();
+	assert_eq!(component.read_field(&root.children()[0].state, 0), Ok(21));
+	assert_eq!(component.read_field(&root.children()[1].state, 0), Ok(11));
+	assert!(application.service(&program, 20, |_| {}).unwrap());
+	assert!(application.service(&program, 20, |_| {}).unwrap());
+	let root = application.root().unwrap();
+	assert_eq!(component.read_field(&root.children()[0].state, 0), Ok(22));
+	assert_eq!(component.read_field(&root.children()[1].state, 0), Ok(12));
+	let duplicate = original.replace("new ValueKey<i32>(1)", "new ValueKey<u32>(1)");
+	fs::write(&source, &duplicate).unwrap();
+	compile(repository, &source, &image);
+	let replacement_bytes = fs::read(&image).unwrap();
+	let replacement = Program::load(&replacement_bytes).unwrap();
+	assert!(
+		application
+			.replace(&replacement, Some(&program))
+			.unwrap_err()
+			.contains("duplicate component key")
+	);
+	assert!(application.root().is_none());
+}

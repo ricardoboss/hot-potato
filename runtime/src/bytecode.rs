@@ -2,6 +2,7 @@ mod component_metadata;
 mod component_type;
 mod function;
 mod function_metadata;
+mod key_layout;
 mod packed_layout;
 mod packed_layout_metadata;
 mod program;

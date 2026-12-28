@@ -81,6 +81,24 @@ pub(super) fn validate(
 				Instruction::DescribeComponent(_) => {
 					push(&mut stack, ScalarType::ComponentDescription)?
 				},
+				Instruction::DescribeKeyed { component, key } => {
+					let component = program
+						.component(component)
+						.ok_or("invalid keyed component")?;
+					let (_, layout) = program.key_layout(key).ok_or("invalid key layout")?;
+					for &word in layout.iter().rev() {
+						pop(&mut stack, word)?;
+					}
+					for field in (0..component.configuration_count()).rev() {
+						pop(
+							&mut stack,
+							component
+								.configuration_type(field)
+								.ok_or("invalid configuration type")?,
+						)?;
+					}
+					push(&mut stack, ScalarType::ComponentDescription)?;
+				},
 				Instruction::DescribeConfigured(index) => {
 					let component = program
 						.component(index)

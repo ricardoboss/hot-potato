@@ -29,7 +29,7 @@ impl<'a, 'image> VmLifecycle<'a, 'image> {
 
 	fn index(
 		&self,
-		description: &ComponentDescription<String, (), Vec<u8>>,
+		description: &ComponentDescription<String, Vec<u8>, Vec<u8>>,
 	) -> Result<usize, &'static str> {
 		let index = self
 			.program
@@ -47,7 +47,7 @@ impl<'a, 'image> VmLifecycle<'a, 'image> {
 	}
 }
 
-impl ComponentLifecycle<String, (), Vec<u8>, Vec<u8>, RuntimeEvent, NativeJob>
+impl ComponentLifecycle<String, Vec<u8>, Vec<u8>, Vec<u8>, RuntimeEvent, NativeJob>
 	for VmLifecycle<'_, '_>
 {
 	type InitializationError = String;
@@ -56,14 +56,18 @@ impl ComponentLifecycle<String, (), Vec<u8>, Vec<u8>, RuntimeEvent, NativeJob>
 	fn initialize(
 		&mut self,
 		owner: u64,
-		description: &ComponentDescription<String, (), Vec<u8>>,
+		description: &ComponentDescription<String, Vec<u8>, Vec<u8>>,
 		runtime: &mut ApplicationRuntime<RuntimeEvent, NativeJob>,
 	) -> Result<Vec<u8>, String> {
 		let component = self.index(description)?;
 		runtime
 			.objects()
 			.ok_or("application is stopped")?
-			.reserve_external(owner, description.configuration.capacity())
+			.reserve_external(
+				owner,
+				description.configuration.capacity()
+					+ description.key.as_ref().map_or(0, Vec::capacity),
+			)
 			.map_err(crate::memory::ObjectStoreError::message)?;
 		let mut state = if self
 			.prepared_root
@@ -107,9 +111,9 @@ impl ComponentLifecycle<String, (), Vec<u8>, Vec<u8>, RuntimeEvent, NativeJob>
 		&mut self,
 		owner: u64,
 		state: &mut Vec<u8>,
-		description: &ComponentDescription<String, (), Vec<u8>>,
+		description: &ComponentDescription<String, Vec<u8>, Vec<u8>>,
 		runtime: &mut ApplicationRuntime<RuntimeEvent, NativeJob>,
-	) -> Result<Vec<ComponentDescription<String, (), Vec<u8>>>, String> {
+	) -> Result<Vec<ComponentDescription<String, Vec<u8>, Vec<u8>>>, String> {
 		let component = self.index(description)?;
 		let Some(index) = self.program.functions().position(|function| {
 			function.is_child_description() && function.component() == Some(component)
@@ -146,7 +150,7 @@ impl ComponentLifecycle<String, (), Vec<u8>, Vec<u8>, RuntimeEvent, NativeJob>
 	fn child_failed(
 		&mut self,
 		_: u64,
-		description: ComponentDescription<String, (), Vec<u8>>,
+		description: ComponentDescription<String, Vec<u8>, Vec<u8>>,
 		error: String,
 		_: &mut ApplicationRuntime<RuntimeEvent, NativeJob>,
 	) {

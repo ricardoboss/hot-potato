@@ -77,6 +77,8 @@ public static class IrTextWriter
 		IrInstruction.TimerDeadline deadline =>
 			$"{Declaration(deadline.Target)} = timer-deadline {Slot(deadline.Tick)}",
 		IrInstruction.ReleaseDescription release => $"release-description {Slot(release.Description)}",
+		IrInstruction.DescribeKeyed keyed => $"{Slot(keyed.Target)} = describe {keyed.Component} " +
+		                                     $"key {keyed.KeyType} {string.Join(", ", keyed.KeyValues.Select(Slot))}",
 		IrInstruction.DescribeConfigured configured => $"{Slot(configured.Target)} = describe {configured.Component} " +
 		                                                        string.Join(", ", configured.Values.Select(Slot)),
 		IrInstruction.LoadConfiguration configuration =>

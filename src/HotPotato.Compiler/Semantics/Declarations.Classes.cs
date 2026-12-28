@@ -20,8 +20,9 @@ internal sealed partial class Declarations
 
 	private static bool IsSdkDescriptionProperty(TypeDefinition definition, AstNode member) =>
 		definition.Scope is { Source.Package: "$sdk", } scope &&
-		Qualified(definition.Declaration, scope) == "Core.Components.ComponentState" &&
-		member is { Kind: AstKind.Property, Value: "Description", };
+		member.Kind == AstKind.Property &&
+		(Qualified(definition.Declaration, scope), member.Value) is
+		("Core.Components.ComponentState", "Description") or ("Core.Components.ComponentDescription", "Key");
 
 	private static bool HasModifier(AstNode node, string modifier) =>
 		node.Children.Any(child => child.Kind == AstKind.Modifier && child.Value == modifier);

@@ -32,4 +32,5 @@ public enum Opcode : byte
 	DescribeConfigured = 28,
 	LoadConfiguration = 29,
 	ReleaseDescription = 30,
+	DescribeKeyed = 31,
 }

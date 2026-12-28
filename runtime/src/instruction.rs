@@ -35,6 +35,10 @@ pub(crate) enum Instruction {
 	DescribeConfigured(usize),
 	LoadConfiguration(usize),
 	ReleaseDescription,
+	DescribeKeyed {
+		component: usize,
+		key: usize,
+	},
 	CopyPacked {
 		target: usize,
 		target_offset: usize,
@@ -101,6 +105,10 @@ impl Instruction {
 			28 => Self::DescribeConfigured(usize::from(reader.u16()?)),
 			29 => Self::LoadConfiguration(usize::from(reader.u16()?)),
 			30 => Self::ReleaseDescription,
+			31 => Self::DescribeKeyed {
+				component: usize::from(reader.u16()?),
+				key: usize::from(reader.u16()?),
+			},
 			_ => return Err("unknown opcode"),
 		};
 

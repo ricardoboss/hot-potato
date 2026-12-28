@@ -16,7 +16,7 @@ Hot Potato is an experimental toolchain. The syntax baseline is broader than the
 | Complete RAM image upload and named invocation over USB | Implemented and tested on hardware |
 | Shared host queue, correlated USB responses and live deployment notifications | Implemented and tested with autonomous timer events |
 | Float, character, string execution | Not implemented yet |
-| SDK-derived descriptions and separate state classes | Compile and execute unconfigured component trees; immutable configuration and keys remain to be implemented |
+| SDK-derived descriptions and separate state classes | Compile and execute component trees with immutable copyable configuration and typed structural keys |
 | Inline structs and type-generic struct specialization | Executable: field initialization, access, value copying, parameters and returns |
 | Basic tagged enums, Result and try | Executable: typed payloads, payload-free success, propagation and flat exhaustive matching |
 | Abstract and virtual method contracts, explicit overrides | Generic base binding, inherited default implementations and inherited effect checks; concrete base storage and ordinary class instances are not implemented yet |
@@ -32,6 +32,7 @@ Hot Potato is an experimental toolchain. The syntax baseline is broader than the
 | Portable ranked scheduler, timer queue and application fault boundary | Implemented and tested on the host; checked object storage preserves live-owner allocations and cleans up removed owners |
 | Source entry point, root activation, state preservation and Debug invocation | Implemented and tested on the host |
 | Immutable copyable component configuration | Scalar, struct and enum init-only properties, defaults, constructors and `Description.Property` execute on the host |
+| Typed value keys | Host regression preserves state and timers across keyed sibling reordering; duplicate sibling keys are rejected |
 | Typed TimerTick dispatch, retained callback rebinding, incremental UART receive | Portable tests and ESP32 cross-build pass |
 | Component initialization hooks with typed error reporting | Implemented and tested on the host |
 | Source-level timer creation, typed subscriptions, one-shot and periodic operation | Implemented and verified on ESP32, including hot reload and failure recovery |

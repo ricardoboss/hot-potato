@@ -1,4 +1,16 @@
-public abstract class ComponentDescription {}
+public struct ComponentKey {}
+
+public struct ValueKey<T> {
+    public T Value { get; init; }
+
+    public ValueKey(T value) {
+        Value = value;
+    }
+}
+
+public abstract class ComponentDescription {
+    public ComponentKey? Key { get; init; }
+}
 
 public abstract class StatelessComponent : ComponentDescription {
     [Children, Pure, NonBlocking]

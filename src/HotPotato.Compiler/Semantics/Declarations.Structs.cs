@@ -23,7 +23,8 @@ internal sealed partial class Declarations
 				_ = sdkTypes.Add(Qualified(node, scope!));
 
 		foreach (var node in root.Children.Where(node =>
-			         node.Kind == AstKind.Enum || (!trustedSdk && node.Kind == AstKind.Struct)))
+			         node.Kind == AstKind.Enum || node.Kind == AstKind.Struct &&
+		         (!trustedSdk || Qualified(node, scope!) == "Core.Components.ValueKey")))
 		{
 			var key = Key(node, scope);
 			if (!valueTypes.TryAdd(key, new(key, node, scope)))
@@ -247,11 +248,18 @@ internal sealed partial class Declarations
 			for (var i = 0; i < arguments.Count; i++)
 				substitutions.Add(parameters!.Children[i].Value!, arguments[i]);
 
-			var structure = new StructSymbol(key);
+			var structure = new StructSymbol(key)
+			{
+				IsValueKey = definition.Scope is { Source.Package: "$sdk" } sdkScope &&
+				             Qualified(definition.Declaration, sdkScope) == "Core.Components.ValueKey",
+			};
 
 			foreach (var member in definition.Declaration.Children.Where(child =>
 				         child.Kind is not (AstKind.Visibility or AstKind.GenericParameters)))
 			{
+				if (structure.IsValueKey && member.Kind == AstKind.Constructor)
+					continue;
+
 				if (member.Kind is not (AstKind.Field or AstKind.Property) ||
 				    member.Children.Any(child => child.Kind is AstKind.Modifier or AstKind.Attributes))
 				{
@@ -272,6 +280,13 @@ internal sealed partial class Declarations
 				{
 					Report(member, "HP2002", "A struct field requires an ordinary value type.");
 
+					return null;
+				}
+
+				if (structure.IsValueKey && (fieldType.IsOwned || fieldType.Layout.Count == 0 ||
+				    fieldType.Layout.Any(word => !word.IsInteger() && word != PrimitiveType.Bool)))
+				{
+					Report(use, "HP2002", "A value key requires a copyable structural value.");
 					return null;
 				}
 

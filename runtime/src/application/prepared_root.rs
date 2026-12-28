@@ -7,7 +7,7 @@ use crate::{
 };
 
 pub(super) struct PreparedRoot {
-	pub description: ComponentDescription<String, (), Vec<u8>>,
+	pub description: ComponentDescription<String, Vec<u8>, Vec<u8>>,
 	pub state: Vec<u8>,
 	pub index: usize,
 }
@@ -37,7 +37,7 @@ impl PreparedRoot {
 	pub(super) fn describe(
 		program: &Program<'_>,
 		description: VmDescription,
-	) -> Result<ComponentDescription<String, (), Vec<u8>>, String> {
+	) -> Result<ComponentDescription<String, Vec<u8>, Vec<u8>>, String> {
 		let layout = program
 			.component(description.component)
 			.ok_or("invalid component description")?;
@@ -47,7 +47,7 @@ impl PreparedRoot {
 		name.push_str(layout.name());
 		Ok(ComponentDescription {
 			component_type: name,
-			key: None,
+			key: description.key,
 			configuration: description.configuration,
 			code_identity: *layout.code_identity(),
 		})

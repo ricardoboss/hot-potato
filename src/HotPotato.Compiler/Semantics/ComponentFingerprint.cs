@@ -185,6 +185,19 @@ internal static class ComponentFingerprint
 				writer.Write((byte)18);
 				writer.Write(release.Description.Index);
 				break;
+			case IrInstruction.DescribeKeyed keyed:
+				writer.Write((byte)19);
+				writer.Write(keyed.Target.Index);
+				writer.Write(keyed.Component);
+				writer.Write(keyed.Values.Count);
+				foreach (var value in keyed.Values)
+					writer.Write(value.Index);
+				writer.Write(keyed.KeyType);
+				writer.Write(keyed.KeyValues.Count);
+				foreach (var value in keyed.KeyValues)
+					writer.Write(value.Index);
+
+				break;
 			case IrInstruction.DescribeConfigured configured:
 				writer.Write((byte)16);
 				writer.Write(configured.Target.Index);

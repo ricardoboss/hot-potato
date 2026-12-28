@@ -12,11 +12,23 @@ internal sealed partial class FunctionLowerer
 		if (structure is null)
 			Unsupported(node, "Object construction");
 
-		if (node.Children.Any(child => child is { Kind: AstKind.ArgumentList, Children.Count: > 0, }))
+		var arguments = node.Children.FirstOrDefault(child => child.Kind == AstKind.ArgumentList)?.Children ?? [];
+		if (arguments.Count != 0 && !structure.IsValueKey)
 			Unsupported(node, "Struct constructors");
 
 		var target = NewValue(type);
 		HashSet<string> initialized = new(StringComparer.Ordinal);
+		if (structure.IsValueKey && arguments.Count != 0)
+		{
+			if (arguments is not [{ Value: null, Children.Count: 1 }])
+				Fail(node, "HP2005", "ValueKey requires one positional value argument.");
+
+			var expression = arguments[0].Children[0];
+			var field = structure.Fields["Value"];
+			CopyValue(FieldValue(target, field),
+				ConvertValue(LowerExpression(expression, field.Type), field.Type, expression), expression);
+			_ = initialized.Add(field.Name);
+		}
 
 		foreach (var initializer in node.Children.FirstOrDefault(child => child.Kind == AstKind.ObjectInitializer)
 			         ?.Children ?? [])
@@ -37,6 +49,9 @@ internal sealed partial class FunctionLowerer
 
 		foreach (var field in structure.Fields.Values.Where(field => !initialized.Contains(field.Name)))
 		{
+			if (structure.IsValueKey)
+				Fail(node, "HP2002", "A value key requires an explicit value.");
+
 			if (!field.Type.IsDefaultable)
 				Fail(node, "HP2002", $"Struct member '{field.Name}' requires an initializer.");
 

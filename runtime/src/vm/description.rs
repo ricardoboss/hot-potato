@@ -4,4 +4,5 @@ use alloc::vec::Vec;
 pub(crate) struct VmDescription {
 	pub component: usize,
 	pub configuration: Vec<u8>,
+	pub key: Option<Vec<u8>>,
 }

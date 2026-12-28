@@ -445,21 +445,45 @@ impl Machine<'_, '_, '_, '_> {
 			.context
 			.as_ref()
 			.map_or(&self.temporary, NativeContext::objects_ref);
-		let Ok(bytes) = store.read(
-			ObjectHandle::from_bits(value),
-			TEMP_OWNER,
-			DESCRIPTION_LAYOUT,
-		) else {
-			return false;
+		store
+			.read(
+				ObjectHandle::from_bits(value),
+				TEMP_OWNER,
+				DESCRIPTION_LAYOUT,
+			)
+			.is_ok_and(|bytes| self.description_parts(bytes).is_some())
+	}
+
+	/// The temporary descriptor stores packed configuration/key values followed by two verified indices.
+	fn description_parts(&self, bytes: &[u8]) -> Option<(usize, Option<usize>, usize)> {
+		let payload_size = bytes.len().checked_sub(4)?;
+		let key = u16::from_le_bytes(bytes[payload_size..payload_size + 2].try_into().ok()?);
+		let component = u16::from_le_bytes(bytes[payload_size + 2..].try_into().ok()?) as usize;
+		let layout = self.program.component(component)?;
+		let configuration_size = layout.configuration_size();
+		let configuration = bytes.get(..configuration_size)?;
+		if configuration_size > payload_size || !layout.validate_configuration(configuration) {
+			return None;
+		}
+		let mut key_bytes = &bytes[configuration_size..payload_size];
+		let key = if key == u16::MAX {
+			if configuration_size == 0 || !key_bytes.is_empty() {
+				return None;
+			}
+			None
+		} else {
+			let (_, words) = self.program.key_layout(key as usize)?;
+			for &word in words {
+				let width = word.storage_width();
+				word.read_packed(key_bytes.get(..width)?).ok()?;
+				key_bytes = &key_bytes[width..];
+			}
+			if !key_bytes.is_empty() {
+				return None;
+			}
+			Some(key as usize)
 		};
-		let Some(length) = bytes.len().checked_sub(2) else {
-			return false;
-		};
-		let index = u16::from_le_bytes(bytes[length..].try_into().expect("two bytes")) as usize;
-		self.program.component(index).is_some_and(|component| {
-			component.configuration_count() != 0
-				&& component.validate_configuration(&bytes[..length])
-		})
+		Some((component, key, configuration_size))
 	}
 
 	fn release_description(&mut self, value: u64) -> Result<(), &'static str> {
@@ -486,6 +510,7 @@ impl Machine<'_, '_, '_, '_> {
 			return Ok(VmDescription {
 				component,
 				configuration: Vec::new(),
+				key: None,
 			});
 		}
 		let mut configuration = self
@@ -496,16 +521,33 @@ impl Machine<'_, '_, '_, '_> {
 				DESCRIPTION_LAYOUT,
 			)
 			.map_err(ObjectStoreError::message)?;
-		let length = configuration.len() - 2;
-		let component = u16::from_le_bytes(
-			configuration[length..]
-				.try_into()
-				.expect("verified description index"),
-		) as usize;
-		configuration.truncate(length);
+		let (component, key_index, configuration_size) = self
+			.description_parts(&configuration)
+			.ok_or("invalid component description")?;
+		let key = if let Some(index) = key_index {
+			let (identity, words) = self.program.key_layout(index).ok_or("invalid key layout")?;
+			let payload = &configuration[configuration_size..configuration.len() - 4];
+			let mut key = Vec::new();
+			key.try_reserve_exact(4 + identity.len() + words.len() + payload.len())
+				.map_err(|_| "out of memory")?;
+			key.extend_from_slice(&(identity.len() as u16).to_le_bytes());
+			key.extend_from_slice(identity.as_bytes());
+			key.extend_from_slice(&(words.len() as u16).to_le_bytes());
+			key.extend(words.iter().map(|&word| word as u8));
+			key.extend_from_slice(payload);
+			Some(key)
+		} else {
+			None
+		};
+		if configuration_size == 0 {
+			configuration = Vec::new();
+		} else {
+			configuration.truncate(configuration_size);
+		}
 		Ok(VmDescription {
 			component,
 			configuration,
+			key,
 		})
 	}
 
@@ -576,6 +618,65 @@ impl Machine<'_, '_, '_, '_> {
 		}
 
 		Ok(())
+	}
+
+	fn describe_owned(
+		&mut self,
+		frame: Frame,
+		component_index: usize,
+		key_index: Option<usize>,
+	) -> Result<(), &'static str> {
+		let component = self
+			.program
+			.component(component_index)
+			.ok_or("invalid configured component")?;
+		let key_words = if let Some(index) = key_index {
+			self.program
+				.key_layout(index)
+				.ok_or("invalid key layout")?
+				.1
+		} else {
+			&[]
+		};
+		let count = component.configuration_count() + key_words.len();
+		let base = self
+			.stack
+			.len()
+			.checked_sub(count)
+			.filter(|base| *base >= frame.stack_base)
+			.ok_or("operand stack underflow")?;
+		let configuration_size = component.configuration_size();
+		let key_size: usize = key_words.iter().map(|word| word.storage_width()).sum();
+		let suffix = configuration_size + key_size;
+		let store = self
+			.context
+			.as_mut()
+			.map_or(&mut self.temporary, NativeContext::objects);
+		let handle = store
+			.allocate(TEMP_OWNER, DESCRIPTION_LAYOUT, suffix + 4)
+			.map_err(ObjectStoreError::message)?;
+		let bytes = store
+			.write(handle, TEMP_OWNER, DESCRIPTION_LAYOUT)
+			.map_err(ObjectStoreError::message)?;
+		let (configuration, key_values) =
+			self.stack[base..].split_at(component.configuration_count());
+		for (field, &value) in configuration.iter().enumerate() {
+			component.write_configuration(&mut bytes[..configuration_size], field, value)?;
+		}
+		let mut offset = configuration_size;
+		for (&word, &value) in key_words.iter().zip(key_values) {
+			let end = offset + word.storage_width();
+			word.write_packed(&mut bytes[offset..end], value)?;
+			offset = end;
+		}
+		bytes[suffix..suffix + 2].copy_from_slice(
+			&key_index
+				.map_or(u16::MAX, |index| index as u16)
+				.to_le_bytes(),
+		);
+		bytes[suffix + 2..].copy_from_slice(&(component_index as u16).to_le_bytes());
+		self.stack.truncate(base);
+		self.push(handle.bits())
 	}
 
 	fn step(&mut self, frame: Frame, instruction: Instruction) -> Result<(), &'static str> {
@@ -692,35 +793,9 @@ impl Machine<'_, '_, '_, '_> {
 			Instruction::DescribeComponent(index) | Instruction::BindCallback(index) => {
 				self.push(index as u64 + 1)?
 			},
-			Instruction::DescribeConfigured(index) => {
-				let component = self
-					.program
-					.component(index)
-					.ok_or("invalid configured component")?;
-				let count = component.configuration_count();
-				let base = self
-					.stack
-					.len()
-					.checked_sub(count)
-					.filter(|base| *base >= frame.stack_base)
-					.ok_or("operand stack underflow")?;
-				let length = component.configuration_size();
-				let store = self
-					.context
-					.as_mut()
-					.map_or(&mut self.temporary, NativeContext::objects);
-				let handle = store
-					.allocate(TEMP_OWNER, DESCRIPTION_LAYOUT, length + 2)
-					.map_err(ObjectStoreError::message)?;
-				let bytes = store
-					.write(handle, TEMP_OWNER, DESCRIPTION_LAYOUT)
-					.map_err(ObjectStoreError::message)?;
-				for (field, &value) in self.stack[base..].iter().enumerate() {
-					component.write_configuration(&mut bytes[..length], field, value)?;
-				}
-				bytes[length..].copy_from_slice(&(index as u16).to_le_bytes());
-				self.stack.truncate(base);
-				self.push(handle.bits())?;
+			Instruction::DescribeConfigured(index) => self.describe_owned(frame, index, None)?,
+			Instruction::DescribeKeyed { component, key } => {
+				self.describe_owned(frame, component, Some(key))?
 			},
 			Instruction::LoadConfiguration(index) => {
 				let component = function

@@ -37,3 +37,5 @@ The component description itself is an immutable SDK-derived class; callers cons
 2026-12-28: Constructor and object initializer regressions verify named/default arguments, definite assignment, immutable reads, structural equality, and selective reinitialization. A mixed-width struct and tagged enum configuration retain child state when values are equivalent, regardless of initializer order, and changed values replace that child. Owned descriptions and lists release configured storage during scope cleanup.
 
 2026-12-28: Retained configuration capacity is charged to the application object budget until its component is invalidated. Rebuilding an existing subtree uses the original description and state instead of cloning packed configuration; reconciliation with equivalent values keeps the original allocation.
+
+2026-12-28: The host compiler-to-VM regression reorders siblings with distinct typed value keys, preserving both component identities and timers. Duplicate sibling keys are rejected. Key values support copyable scalar and composite layouts.

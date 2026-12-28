@@ -13,8 +13,10 @@ use super::{
 	NativeJob, RuntimeEvent, prepared_root::PreparedRoot, vm_lifecycle::VmLifecycle,
 };
 
+pub type VmComponentInstance = ComponentInstance<String, Vec<u8>, Vec<u8>, Vec<u8>>;
+
 pub struct VmApplication {
-	tree: ComponentTree<String, (), Vec<u8>, Vec<u8>>,
+	tree: ComponentTree<String, Vec<u8>, Vec<u8>, Vec<u8>>,
 	runtime: ApplicationRuntime<RuntimeEvent, NativeJob>,
 	limits: ExecutionLimits,
 	release: bool,
@@ -335,7 +337,7 @@ impl VmApplication {
 		self.fault.take()
 	}
 
-	pub fn root(&self) -> Option<&ComponentInstance<String, (), Vec<u8>, Vec<u8>>> {
+	pub fn root(&self) -> Option<&VmComponentInstance> {
 		self.tree.root()
 	}
 

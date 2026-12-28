@@ -19,7 +19,7 @@ mod runtime_event;
 mod vm_application;
 mod vm_lifecycle;
 
-pub use vm_application::VmApplication;
+pub use vm_application::{VmApplication, VmComponentInstance};
 
 pub use component_description::ComponentDescription;
 pub use component_error::ComponentError;

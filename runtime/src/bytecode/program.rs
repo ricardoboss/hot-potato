@@ -4,7 +4,8 @@ use crate::{NativeBinding, ScalarType};
 
 use super::{
 	ComponentType, Function, Reader, component_metadata::ComponentMetadata,
-	function_metadata::FunctionMetadata, packed_layout_metadata::PackedLayoutMetadata,
+	function_metadata::FunctionMetadata, key_layout::KeyLayout,
+	packed_layout_metadata::PackedLayoutMetadata,
 };
 
 #[derive(Debug)]
@@ -14,6 +15,7 @@ pub struct Program<'a> {
 	components: Vec<ComponentMetadata>,
 	storage_offsets: Vec<u32>,
 	list_layouts: Vec<Vec<ScalarType>>,
+	key_layouts: Vec<KeyLayout>,
 }
 
 impl Program<'static> {
@@ -203,10 +205,11 @@ impl<'a> Program<'a> {
 				list_layouts.push(layout);
 			}
 		}
-		if reader.offset() != image.len() {
-			if reader.take(4)? != b"CONF" {
-				return Err("trailing bytecode data");
-			}
+		if image
+			.get(reader.offset()..)
+			.is_some_and(|tail| tail.starts_with(b"CONF"))
+		{
+			reader.take(4)?;
 			for component in &mut components {
 				let count = usize::from(reader.u16()?);
 				let fields = reader.range(count)?;
@@ -219,9 +222,56 @@ impl<'a> Program<'a> {
 					component.configuration = Some((fields, layout));
 				}
 			}
-			if reader.offset() != image.len() {
-				return Err("trailing bytecode data");
+		}
+
+		let mut key_layouts: Vec<KeyLayout> = Vec::new();
+		if image
+			.get(reader.offset()..)
+			.is_some_and(|tail| tail.starts_with(b"KEYS"))
+		{
+			reader.take(4)?;
+			let count = usize::from(reader.u16()?);
+			if count == 0 || count > (image.len() - reader.offset()) / 6 {
+				return Err("invalid key layout table");
 			}
+			key_layouts
+				.try_reserve_exact(count)
+				.map_err(|_| "out of memory")?;
+			for _ in 0..count {
+				let length = usize::from(reader.u16()?);
+				let name = reader.range(length)?;
+				core::str::from_utf8(&image[name.clone()]).map_err(|_| "invalid key type name")?;
+				if name.is_empty()
+					|| key_layouts
+						.iter()
+						.any(|key| image[key.name.clone()] == image[name.clone()])
+				{
+					return Err("invalid or duplicate key type name");
+				}
+				let words = usize::from(reader.u16()?);
+				if words == 0 {
+					return Err("invalid key value layout");
+				}
+				let raw = reader.take(words)?;
+				let mut layout = Vec::new();
+				layout
+					.try_reserve_exact(words)
+					.map_err(|_| "out of memory")?;
+				for &word in raw {
+					let kind = ScalarType::try_from(word)?;
+					if !kind.is_integer() && kind != ScalarType::Bool {
+						return Err("invalid key value layout");
+					}
+					layout.push(kind);
+				}
+				key_layouts.push(KeyLayout {
+					name,
+					words: layout,
+				});
+			}
+		}
+		if reader.offset() != image.len() {
+			return Err("trailing bytecode data");
 		}
 
 		for function in &mut functions {
@@ -235,6 +285,7 @@ impl<'a> Program<'a> {
 			components,
 			storage_offsets,
 			list_layouts,
+			key_layouts,
 		};
 		for function in program.functions() {
 			function.validate(&program, component_count)?;
@@ -308,6 +359,14 @@ impl<'a> Program<'a> {
 	pub fn entry_point(&self) -> Option<usize> {
 		self.functions()
 			.position(|function| function.is_entry_point())
+	}
+
+	pub(crate) fn key_layout(&self, index: usize) -> Option<(&str, &[ScalarType])> {
+		let layout = self.key_layouts.get(index)?;
+		Some((
+			core::str::from_utf8(&self.image[layout.name.clone()]).expect("verified key type"),
+			&layout.words,
+		))
 	}
 
 	pub fn component_description_index(&self, value: u64) -> Option<usize> {

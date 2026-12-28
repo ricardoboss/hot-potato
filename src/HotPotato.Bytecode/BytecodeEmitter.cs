@@ -35,6 +35,13 @@ public static class BytecodeEmitter
 			if (!layouts.Any(layout => layout.SequenceEqual(operation.ElementLayout)))
 				layouts.Add(operation.ElementLayout);
 
+		var keyLayouts = program.Functions.SelectMany(function => function.Blocks)
+			.SelectMany(block => block.Instructions).OfType<IrInstruction.DescribeKeyed>()
+			.GroupBy(key => key.KeyType, StringComparer.Ordinal)
+			.Select(group => group.First()).ToList();
+		var keys = keyLayouts.Select((key, index) => (key.KeyType, index))
+			.ToDictionary(pair => pair.KeyType, pair => pair.index, StringComparer.Ordinal);
+
 		output.Write(BytecodeFormat.Magic);
 		output.Write(BytecodeFormat.Version);
 		output.Write(checked((ushort)program.Functions.Count));
@@ -65,7 +72,7 @@ public static class BytecodeEmitter
 
 			using var code = new MemoryStream();
 			using var writer = new BinaryWriter(code, Encoding.UTF8, leaveOpen: true);
-			new FunctionEmitter(writer, functions, globals, components, layouts, index, sourceMap, debug)
+			new FunctionEmitter(writer, functions, globals, components, layouts, keys, index, sourceMap, debug)
 				.Emit(function);
 			output.Write(checked((uint)code.Length));
 			output.Write(code.GetBuffer().AsSpan(0, checked((int)code.Length)));
@@ -122,6 +129,21 @@ public static class BytecodeEmitter
 				output.Write(checked((ushort)component.Configuration.Count));
 				foreach (var field in component.Configuration)
 					output.Write((byte)field.Type);
+			}
+		}
+
+		if (keyLayouts.Count != 0)
+		{
+			output.Write("KEYS"u8);
+			output.Write(checked((ushort)keyLayouts.Count));
+			foreach (var key in keyLayouts)
+			{
+				var name = Encoding.UTF8.GetBytes(key.KeyType);
+				output.Write(checked((ushort)name.Length));
+				output.Write(name);
+				output.Write(checked((ushort)key.KeyValues.Count));
+				foreach (var slot in key.KeyValues)
+					output.Write((byte)slot.Type);
 			}
 		}
 

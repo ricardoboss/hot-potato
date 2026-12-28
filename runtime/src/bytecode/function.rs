@@ -290,6 +290,12 @@ impl<'a> Function<'a> {
 				{
 					return Err("invalid component description");
 				},
+				Instruction::DescribeKeyed { component, key }
+					if program.component(component).is_none()
+						|| program.key_layout(key).is_none() =>
+				{
+					return Err("invalid keyed component description");
+				},
 				Instruction::DescribeConfigured(index)
 					if program
 						.component(index)

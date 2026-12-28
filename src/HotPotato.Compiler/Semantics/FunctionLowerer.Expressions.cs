@@ -73,6 +73,7 @@ internal sealed partial class FunctionLowerer
 		List<IrSlot> values = [];
 		var initialized = new HashSet<string>(StringComparer.Ordinal);
 		HashSet<string> overrides = new(StringComparer.Ordinal);
+		BoundValue? key = null;
 		if (component.Constructor is { } constructor)
 		{
 			if (!ConstructorAccessible(component, constructor))
@@ -89,6 +90,21 @@ internal sealed partial class FunctionLowerer
 		foreach (var initializer in node.Children.FirstOrDefault(child => child.Kind == AstKind.ObjectInitializer)
 		         ?.Children ?? [])
 		{
+			if (initializer.Value == "Key")
+			{
+				if (!overrides.Add("Key"))
+					Fail(initializer, "HP2003", "Duplicate component key initializer.");
+
+				var expression = initializer.Children.Single();
+				if (expression is { Kind: AstKind.Literal, Value: "null" })
+					continue;
+
+				key = LowerExpression(expression);
+				if (key.Type.Structure?.IsValueKey != true)
+					Fail(expression, "HP2002", "A component key requires a typed ValueKey<T>.");
+				continue;
+			}
+
 			if (!component.Configuration.TryGetValue(initializer.Value!, out var property) ||
 			    !ConfigurationAccessible(component, property, "init"))
 				Fail(initializer, "HP2004", $"Unknown or inaccessible configuration property '{initializer.Value}'.");
@@ -115,12 +131,28 @@ internal sealed partial class FunctionLowerer
 					node.Span));
 		}
 
-		if (values.Count == 0)
+		if (key is not null)
+			Emit(new IrInstruction.DescribeKeyed(target.Slots.Single(), component.Name, values,
+				KeyIdentity(key.Type), key.Slots, node.Span));
+		else if (values.Count == 0)
 			Emit(new IrInstruction.DescribeComponent(target.Slots.Single(), component.Name, node.Span));
 		else
 			Emit(new IrInstruction.DescribeConfigured(target.Slots.Single(), component.Name, values, node.Span));
 
 		return target;
+	}
+
+	private static string KeyIdentity(ValueTypeSymbol type)
+	{
+		if (type.Structure is { } structure)
+			return $"{structure.Name}{{{string.Join(",", structure.Fields.Values.Select(field =>
+				$"{field.Name}:{KeyIdentity(field.Type)}"))}}}";
+
+		if (type.Enumeration is { } enumeration)
+			return $"{enumeration.Name}{{{string.Join(",", enumeration.Cases.Values.OrderBy(member => member.Tag)
+				.Select(member => $"{member.Name}:{member.Tag}({string.Join(",", member.Payload.Select(KeyIdentity))})"))}}}";
+
+		return type.Name;
 	}
 
 	private bool ConstructorAccessible(ComponentSymbol component, FunctionSymbol constructor)

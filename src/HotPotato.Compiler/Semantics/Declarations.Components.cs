@@ -123,6 +123,12 @@ internal sealed partial class Declarations
 	{
 		foreach (var property in component.Declaration.Children.Where(child => child.Kind == AstKind.Property))
 		{
+			if (property.Value == "Key")
+			{
+				Report(property, "HP2002", "Key is inherited from ComponentDescription.");
+				continue;
+			}
+
 			var accessors = property.Children.Where(child => child.Kind == AstKind.Accessor).ToList();
 			if (accessors.Count != 2 || !accessors.Any(accessor => accessor.Value == "get") ||
 			    !accessors.Any(accessor => accessor.Value == "init") ||

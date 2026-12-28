@@ -9,6 +9,7 @@ internal sealed class FunctionEmitter(
 	IReadOnlyDictionary<string, IrGlobal> globals,
 	IReadOnlyDictionary<string, int> components,
 	IReadOnlyList<IReadOnlyList<PrimitiveType>> layouts,
+	IReadOnlyDictionary<string, int> keys,
 	int functionIndex,
 	List<BytecodeSourceLocation> sourceMap,
 	bool debug)
@@ -133,6 +134,17 @@ internal sealed class FunctionEmitter(
 			case IrInstruction.ReleaseDescription release:
 				Load(release.Description);
 				Write(Opcode.ReleaseDescription);
+				break;
+			case IrInstruction.DescribeKeyed keyed:
+				foreach (var value in keyed.Values)
+					Load(value);
+				foreach (var value in keyed.KeyValues)
+					Load(value);
+				Write(Opcode.DescribeKeyed);
+				writer.Write(checked((ushort)components[keyed.Component]));
+				writer.Write(checked((ushort)keys[keyed.KeyType]));
+				Store(keyed.Target);
+
 				break;
 			case IrInstruction.DescribeConfigured configured:
 				foreach (var value in configured.Values)

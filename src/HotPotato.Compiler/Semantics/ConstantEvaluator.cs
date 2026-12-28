@@ -158,6 +158,8 @@ internal sealed class ConstantEvaluator(
 						deadline.Span);
 				case IrInstruction.ReleaseDescription release:
 					throw new ConstantEvaluationException("Descriptions require runtime storage.", release.Span);
+				case IrInstruction.DescribeKeyed keyed:
+					throw new ConstantEvaluationException("Keyed descriptions require runtime storage.", keyed.Span);
 				case IrInstruction.DescribeConfigured configured:
 					throw new ConstantEvaluationException(
 						"Configured descriptions require runtime storage.", configured.Span);
