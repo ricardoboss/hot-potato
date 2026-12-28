@@ -12,13 +12,17 @@ public static partial class AstBuilder
 		SyntaxRuleKind.CompilationUnit => Children(node, AstKind.Program),
 		SyntaxRuleKind.TopLevelDeclaration or SyntaxRuleKind.MemberDeclaration => Declaration(node),
 		SyntaxRuleKind.TypeDeclaration => Declared(node,
-			FirstTokenKind(node) switch
+			(Has(node, SyntaxTokenKind.KeywordAbstract) ? SyntaxTokenKind.KeywordClass : FirstTokenKind(node)) switch
 			{
 				SyntaxTokenKind.KeywordClass => AstKind.Class,
 				SyntaxTokenKind.KeywordStruct => AstKind.Struct,
 				SyntaxTokenKind.KeywordEnum => AstKind.Enum,
 				_ => throw new InvalidOperationException("Unknown type declaration."),
 			}),
+		SyntaxRuleKind.BaseClass => Make(node,
+			AstKind.BaseClass,
+			Text(Rules(node).First()),
+			Rules(node).Skip(1).Select(Lower)),
 		SyntaxRuleKind.FunctionDeclaration => Declared(node, AstKind.Function),
 		SyntaxRuleKind.ConstructorDeclaration => Declared(node, AstKind.Constructor),
 		SyntaxRuleKind.ConstantDeclaration => Declared(node, AstKind.Constant),

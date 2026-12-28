@@ -5,6 +5,7 @@ public enum AstKind
 	Program,
 	Import,
 	Class,
+	BaseClass,
 	Struct,
 	Enum,
 	Function,

@@ -34,6 +34,12 @@ public static partial class AstBuilder
 		if (Has(node, SyntaxTokenKind.KeywordExternal))
 			children.Insert(0, Make(node, AstKind.Modifier, "external"));
 
+		if (Has(node, SyntaxTokenKind.KeywordAbstract))
+			children.Insert(0, Make(node, AstKind.Modifier, "abstract"));
+
+		if (Has(node, SyntaxTokenKind.KeywordOverride))
+			children.Insert(0, Make(node, AstKind.Modifier, "override"));
+
 		return Make(node, kind, name, children);
 	}
 

@@ -9,13 +9,16 @@ attributeList : '[' qualifiedName (',' qualifiedName)* ','? ']' ;
 qualifiedName : Identifier ('.' Identifier)* ;
 
 typeDeclaration
-    : ('class' | 'struct') Identifier (genericParameters genericConstraintClause*)? '{' memberDeclaration* '}'
+    : 'abstract'? 'class' Identifier genericParameters? baseClass? genericConstraintClause* '{' memberDeclaration* '}'
+    | 'struct' Identifier (genericParameters genericConstraintClause*)? '{' memberDeclaration* '}'
     | 'enum' Identifier genericParameters? (':' numericType)? genericConstraintClause* '{' enumCaseList? '}'
     ;
+baseClass : ':' qualifiedName genericArguments? ;
 memberDeclaration : attributeList? visibility? 'static'? (functionDeclaration | constantDeclaration | propertyDeclaration | fieldDeclaration | constructorDeclaration) ;
 constantDeclaration : 'const' typeRef Identifier '=' expression ';' ;
 functionDeclaration
-    : (typeRef | accessMode typeRef) Identifier genericParameters? '(' parameterList? ')' genericConstraintClause* block
+    : 'override'? (typeRef | accessMode typeRef) Identifier genericParameters? '(' parameterList? ')' genericConstraintClause* block
+    | 'abstract' (typeRef | accessMode typeRef) Identifier genericParameters? '(' parameterList? ')' genericConstraintClause* ';'
     | 'external' (typeRef | accessMode typeRef) Identifier genericParameters? '(' parameterList? ')' genericConstraintClause* ';'
     ;
 constructorDeclaration : Identifier '(' parameterList? ')' block ;

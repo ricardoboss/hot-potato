@@ -86,6 +86,13 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 		ComponentSymbol? component = null,
 		bool trustedSdk = false)
 	{
+		if (node.Children.Any(child => child is { Kind: AstKind.Modifier, Value: "abstract" or "override", }))
+		{
+			Unsupported(node, "Abstract and override methods");
+
+			return;
+		}
+
 		var external = node.Children.Any(child => child is { Kind: AstKind.Modifier, Value: "external", });
 
 		if (external && !trustedSdk)

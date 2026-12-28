@@ -9,6 +9,14 @@ internal sealed partial class Declarations
 
 	private void CollectComponent(AstNode node, SourceScope? scope)
 	{
+		if (node.Children.Any(child => child.Kind == AstKind.BaseClass ||
+		                               child is { Kind: AstKind.Modifier, Value: "abstract", }))
+		{
+			Unsupported(node, "Class inheritance");
+
+			return;
+		}
+
 		var attributes = node.Children.Where(child => child.Kind == AstKind.Attributes)
 			.SelectMany(child => child.Children)
 			.Select(child => child.Value)
