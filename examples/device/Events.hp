@@ -17,8 +17,6 @@ class SensorState : ComponentState<Sensor, TimerError> {
         return Ok();
     }
 
-    public override List<ComponentDescription> DescribeChildren() { return []; }
-
     [NonBlocking]
     void Tick(TimerTick tick) {
         count++;

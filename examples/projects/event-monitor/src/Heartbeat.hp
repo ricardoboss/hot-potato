@@ -1,0 +1,21 @@
+import Core.Components;
+import Core.Timers;
+
+public class Heartbeat : StatefulComponent<HeartbeatState> {}
+
+class HeartbeatState : ComponentState<Heartbeat, TimerError> {
+    u32 ticks = 0;
+
+    public override Result<void, TimerError> Initialize() {
+        var timer = try Timer.Create();
+        try timer.Tick.Subscribe(Tick);
+        try timer.StartPeriodic(1000);
+        return Ok();
+    }
+
+    [NonBlocking]
+    void Tick(TimerTick tick) { ticks++; }
+
+    [NonBlocking]
+    public u32 Ticks() { return ticks; }
+}

@@ -1,0 +1,31 @@
+import Core.Components;
+import Core.Events;
+import Core.Timers;
+
+public class Sensor : StatefulComponent<SensorState> {
+    public u64 Period { get; init; }
+    public u32 Step { get; init; } = 1;
+
+    [Coalescing]
+    public event u32 Changed;
+}
+
+class SensorState : ComponentState<Sensor, TimerError> {
+    u32 count = 0;
+
+    public override Result<void, TimerError> Initialize() {
+        var timer = try Timer.Create();
+        try timer.Tick.Subscribe(Tick);
+        try timer.StartPeriodic(Description.Period);
+        return Ok();
+    }
+
+    [NonBlocking]
+    void Tick(TimerTick tick) {
+        count = count + Description.Step;
+        _ = Description.Changed.Emit(count);
+    }
+
+    [NonBlocking]
+    public u32 Count() { return count; }
+}

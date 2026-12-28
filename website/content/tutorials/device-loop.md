@@ -100,3 +100,15 @@ hotpotato invoke Application.Latest
 ```
 
 Enabling the alarm switches the connected handler. `Sensor.Count` continues increasing without resetting; `Application.Latest` now adds 1000 to each reading. `[Coalescing]` on the child event allows entirely pending readings to be replaced by the latest value.
+
+The multi-file project at `examples/projects/event-monitor` also includes a separately timed heartbeat. Run `hotpotato watch .` in its project directory, then invoke:
+
+```powershell
+hotpotato invoke EventMonitor.Sensor.Count
+hotpotato invoke EventMonitor.Heartbeat.Ticks
+hotpotato invoke EventMonitor.Application.Latest
+hotpotato invoke EventMonitor.Application.EnableAlarm
+hotpotato invoke EventMonitor.Application.Latest
+```
+
+Change the sensor's period in both child descriptions and save. Its counter resets, while the independent heartbeat retains its state.

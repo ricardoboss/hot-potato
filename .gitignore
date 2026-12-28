@@ -10,3 +10,4 @@ TestResults/
 **/.embuild/
 **/.cargo/local.toml
 /dist/
+build/
