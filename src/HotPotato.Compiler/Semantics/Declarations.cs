@@ -39,6 +39,10 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 					_ = sdkTypes.Add(Qualified(node, scope!));
 
 					break;
+				case AstKind.Struct:
+					ValidateStruct(node, scope);
+
+					break;
 				case AstKind.Class:
 					CollectComponent(node, scope);
 
@@ -99,7 +103,7 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 			return;
 		}
 
-		if (!TryType(node.Children.FirstOrDefault(n => n.Kind == AstKind.Type),
+		if (!TryValueType(node.Children.FirstOrDefault(n => n.Kind == AstKind.Type),
 			    node,
 			    out var returnType,
 			    scope,
@@ -109,10 +113,12 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 		var parameters = new List<ParameterSymbol>();
 		var parameterList = node.Children.FirstOrDefault(n => n.Kind == AstKind.ParameterList);
 		var positionalDefault = false;
+
 		foreach (var group in parameterList?.Children ?? [])
 		{
 			var named = group.Kind == AstKind.NamedParameters;
 			IEnumerable<AstNode> entries = named ? group.Children : [group];
+
 			foreach (var parameter in entries)
 			{
 				if (parameter.Kind != AstKind.Parameter ||
@@ -124,10 +130,10 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 					return;
 				}
 
-				if (!TryType(parameter.Children[0], parameter, out var type, scope, allowDescription: true))
+				if (!TryValueType(parameter.Children[0], parameter, out var type, scope, allowDescription: true))
 					return;
 
-				if (type == PrimitiveType.Void)
+				if (type.IsVoid)
 				{
 					Report(parameter, "HP2002", "A parameter cannot have type void.");
 
@@ -142,6 +148,14 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 				}
 
 				var defaultValue = parameter.Children.Count == 2 ? parameter.Children[1] : null;
+
+				if (defaultValue is not null && type.Scalar is null)
+				{
+					Unsupported(parameter, "Composite parameter defaults");
+
+					return;
+				}
+
 				if (!named && defaultValue is null && positionalDefault)
 				{
 					Report(parameter, "HP2002", "A required positional parameter cannot follow an optional one.");
@@ -189,7 +203,7 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 		    (component is not null ||
 		     external ||
 		     parameters.Count != 0 ||
-		     returnType != PrimitiveType.ComponentDescription ||
+		     returnType.Scalar != PrimitiveType.ComponentDescription ||
 		     !node.Children.Where(child => child.Kind == AstKind.Attributes)
 			     .SelectMany(child => child.Children)
 			     .Any(attribute => attribute.Value == "NonBlocking")))
@@ -205,6 +219,13 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 		if (entryPoint && Functions.Values.Any(function => function.EntryPoint))
 		{
 			Report(node, "HP2003", "An application can declare only one entry point.");
+
+			return;
+		}
+
+		if (external && (returnType.Scalar is null || parameters.Any(parameter => parameter.Type.Scalar is null)))
+		{
+			Unsupported(node, "Composite native signatures");
 
 			return;
 		}

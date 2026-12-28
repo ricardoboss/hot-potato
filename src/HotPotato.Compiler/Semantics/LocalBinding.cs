@@ -1,11 +1,17 @@
-using HotPotato.Compiler.Ir;
 using HotPotato.Syntax.Ast;
 
 namespace HotPotato.Compiler.Semantics;
 
-internal sealed class LocalBinding(IrSlot slot, AstNode declaration, bool immutable, bool parameter = false)
+internal sealed class LocalBinding(
+	string name,
+	BoundValue value,
+	AstNode declaration,
+	bool immutable,
+	bool parameter = false)
 {
-	public IrSlot Slot { get; } = slot;
+	public string Name { get; } = name;
+
+	public BoundValue Value { get; } = value;
 
 	public AstNode Declaration { get; } = declaration;
 

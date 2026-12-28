@@ -4,17 +4,26 @@ description: The design of structs, classes, collections, characters and strings
 ---
 
 :::note
-This page describes accepted language design. Structured values and text currently parse but are not yet supported by the semantic compiler and VM.
+Inline structs, including concrete generic specializations, execute with compact storage. General classes, arrays, collections, enums, optional values and text are not implemented yet.
 :::
 
 ## Structs and classes
 
 A struct is an inline value type. A class owns a separately allocated instance; copies and moves have different ownership semantics.
 
-```hotpotato
+```hotpotato-run Answer | 42
 public struct Pair<TFirst, TSecond> {
     public TFirst First { get; init; }
     public TSecond Second { get; init; }
+}
+
+Pair<u8, u8> Make() {
+    return new Pair<u8, u8> { First = 20, Second = 22 };
+}
+
+public u8 Answer() {
+    var pair = Make();
+    return pair.First + pair.Second;
 }
 ```
 

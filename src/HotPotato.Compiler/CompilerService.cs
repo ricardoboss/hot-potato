@@ -43,9 +43,13 @@ public sealed class CompilerService
 					trustedSdk: true);
 		}
 
-		foreach (var (parsed, project) in units)
-			if (AstBuilder.Build(parsed) is { } ast)
-				declarations.Collect(ast, project);
+		var asts = units.Select(unit => (Ast: AstBuilder.Build(unit.Parsed), unit.Project))
+			.Where(unit => unit.Ast is not null)
+			.ToList();
+		foreach (var (ast, project) in asts)
+			declarations.PredeclareStructs(ast!, project);
+		foreach (var (ast, project) in asts)
+			declarations.Collect(ast!, project);
 
 		declarations.ValidateImports();
 
@@ -63,11 +67,12 @@ public sealed class CompilerService
 		var defaults = declarations.Functions.Values
 			.SelectMany(function => function.Parameters.Where(parameter => parameter.DefaultValue is not null)
 				.Select(parameter => new GlobalSymbol(parameter.DefaultKey(function.Name),
-					parameter.Type,
+					parameter.Type.Scalar!.Value,
 					parameter.Declaration,
 					parameter.DefaultValue!,
 					function.Scope)))
 			.ToDictionary(global => global.Name, StringComparer.Ordinal);
+
 		foreach (var global in declarations.Globals.Values.Concat(defaults.Values))
 		{
 			var expression = global.Initializer;

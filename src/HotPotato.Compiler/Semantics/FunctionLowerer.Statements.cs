@@ -71,18 +71,21 @@ internal sealed partial class FunctionLowerer
 		if (initializer == typeNode || initializer.Kind == AstKind.Modifier)
 			Unsupported(node, "Local variables without an initializer");
 
-		var declared = typeNode.Value == "var" ? (PrimitiveType?)null : TypeOf(typeNode);
-		if (declared == PrimitiveType.Void)
+		var declared = typeNode.Value == "var" ? null : TypeOf(typeNode);
+		if (declared?.IsVoid == true)
 			Fail(typeNode, "HP2002", "A local cannot have type void.");
 
 		var value = LowerExpression(initializer, declared);
 		if (declared is { } target)
-			value = Convert(value, target, initializer);
+			value = ConvertValue(value, target, initializer);
 
-		var local = NewSlot(value.Type, node.Value);
-		Declare(new(local, node, node.Children.Any(child => child is { Kind: AstKind.Modifier, Value: "const", })),
+		var local = NewValue(value.Type, node.Value);
+		Declare(new(node.Value!,
+				local,
+				node,
+				node.Children.Any(child => child is { Kind: AstKind.Modifier, Value: "const", })),
 			node);
-		Emit(new IrInstruction.Copy(local, value, node.Span));
+		CopyValue(local, value, node);
 	}
 
 	private void LowerAssignment(AstNode node)
@@ -101,18 +104,18 @@ internal sealed partial class FunctionLowerer
 		{
 			if (node.Value != "=")
 				Unsupported(node, $"Assignment operator '{node.Value}'");
-			var assigned = Convert(LowerExpression(right, field.Field.Type), field.Field.Type, right);
+			var assigned = Convert(Scalar(LowerExpression(right, field.Field.Type), right), field.Field.Type, right);
 			Emit(new IrInstruction.StoreField(field.Field, assigned, node.Span));
 
 			return;
 		}
 
-		var local = MutableLocal(left);
+		var local = MutableTarget(left);
 		if (node.Value != "=")
 			Unsupported(node, $"Assignment operator '{node.Value}'");
 
-		var value = Convert(LowerExpression(right, local.Slot.Type), local.Slot.Type, right);
-		Emit(new IrInstruction.Copy(local.Slot, value, node.Span));
+		var value = ConvertValue(LowerExpression(right, local.Type), local.Type, right);
+		CopyValue(local, value, node);
 	}
 
 	private void LowerIncrement(AstNode node)
@@ -123,7 +126,7 @@ internal sealed partial class FunctionLowerer
 		{
 			if (!field.Field.Type.IsInteger())
 				Fail(node, "HP2002", "Increment and decrement require integer storage.");
-			var original = LowerIdentifier(target);
+			var original = Scalar(LowerIdentifier(target), target);
 			var delta = EmitConstant(field.Field.Type, 1, node);
 			var updated = NewSlot(field.Field.Type);
 			Emit(new IrInstruction.Binary(updated,
@@ -136,20 +139,22 @@ internal sealed partial class FunctionLowerer
 			return;
 		}
 
-		var local = MutableLocal(target);
-		if (!local.Slot.Type.IsInteger())
+		var local = Scalar(MutableTarget(target, read: true), target);
+		if (!local.Type.IsInteger())
 			Fail(node, "HP2002", "Increment and decrement require integer storage.");
 
-		local.Read = true;
-		var one = EmitConstant(local.Slot.Type, 1, node);
+		var one = EmitConstant(local.Type, 1, node);
 		var op = node.Value == "++" ? BinaryOperator.Add : BinaryOperator.Subtract;
-		var value = NewSlot(local.Slot.Type);
-		Emit(new IrInstruction.Binary(value, op, local.Slot, one, node.Span));
-		Emit(new IrInstruction.Copy(local.Slot, value, node.Span));
+		var value = NewSlot(local.Type);
+		Emit(new IrInstruction.Binary(value, op, local, one, node.Span));
+		Emit(new IrInstruction.Copy(local, value, node.Span));
 	}
 
-	private LocalBinding MutableLocal(AstNode node)
+	private BoundValue MutableTarget(AstNode node, bool read = false)
 	{
+		if (node.Kind == AstKind.MemberAccess)
+			return SelectStructField(MutableTarget(node.Children[0], read), node, write: true);
+
 		if (node.Kind != AstKind.Identifier)
 			Unsupported(node, "Assignment target");
 
@@ -160,12 +165,14 @@ internal sealed partial class FunctionLowerer
 		if (local.Immutable)
 			Fail(node, "HP2009", $"Cannot modify constant local '{node.Value}'.");
 
-		return local;
+		local.Read |= read;
+
+		return local.Value;
 	}
 
 	private void LowerReturn(AstNode node)
 	{
-		if (function.ReturnType == PrimitiveType.Void)
+		if (function.ReturnType.IsVoid)
 		{
 			if (node.Children.Count != 0)
 				Fail(node, "HP2002", "A void function cannot return a value.");
@@ -179,13 +186,13 @@ internal sealed partial class FunctionLowerer
 			Fail(node, "HP2006", "A return value is required.");
 
 		var expression = node.Children[0];
-		var value = Convert(LowerExpression(expression, function.ReturnType), function.ReturnType, expression);
-		Terminate(new IrTerminator.Return([value], node.Span));
+		var value = ConvertValue(LowerExpression(expression, function.ReturnType), function.ReturnType, expression);
+		Terminate(new IrTerminator.Return(value.Slots, node.Span));
 	}
 
 	private void LowerIf(AstNode node)
 	{
-		var condition = Convert(LowerExpression(node.Children[0], PrimitiveType.Bool),
+		var condition = Convert(Scalar(LowerExpression(node.Children[0], PrimitiveType.Bool), node.Children[0]),
 			PrimitiveType.Bool,
 			node.Children[0]);
 		var whenTrue = NewBlock();
@@ -229,7 +236,9 @@ internal sealed partial class FunctionLowerer
 		var conditionNode = node.Children[1].Children.SingleOrDefault();
 		var condition = conditionNode is null
 			? EmitConstant(PrimitiveType.Bool, 1, node)
-			: Convert(LowerExpression(conditionNode, PrimitiveType.Bool), PrimitiveType.Bool, conditionNode);
+			: Convert(Scalar(LowerExpression(conditionNode, PrimitiveType.Bool), conditionNode),
+				PrimitiveType.Bool,
+				conditionNode);
 		Terminate(new IrTerminator.Branch(condition, body.Id, exit.Id, node.Span));
 
 		current = body;

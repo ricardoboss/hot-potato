@@ -1,11 +1,10 @@
-using HotPotato.Compiler.Types;
 using HotPotato.Syntax.Ast;
 
 namespace HotPotato.Compiler.Semantics;
 
 internal sealed record FunctionSymbol(
 	string Name,
-	PrimitiveType ReturnType,
+	ValueTypeSymbol ReturnType,
 	IReadOnlyList<ParameterSymbol> Parameters,
 	AstNode Declaration,
 	AstNode Body,

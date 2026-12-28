@@ -2,7 +2,10 @@ use std::{
 	env, fs,
 	path::{Path, PathBuf},
 	process::{Command, Output},
-	sync::OnceLock,
+	sync::{
+		OnceLock,
+		atomic::{AtomicU64, Ordering},
+	},
 	time::{SystemTime, UNIX_EPOCH},
 };
 
@@ -10,12 +13,16 @@ struct FixtureDirectory(PathBuf);
 
 impl FixtureDirectory {
 	fn new() -> Self {
+		static NEXT_FIXTURE: AtomicU64 = AtomicU64::new(0);
+		let fixture = NEXT_FIXTURE.fetch_add(1, Ordering::Relaxed);
 		let stamp = SystemTime::now()
 			.duration_since(UNIX_EPOCH)
 			.unwrap()
 			.as_nanos();
-		let path =
-			env::temp_dir().join(format!("hotpotato-vm-tests-{}-{stamp}", std::process::id()));
+		let path = env::temp_dir().join(format!(
+			"hotpotato-vm-tests-{}-{stamp}-{fixture}",
+			std::process::id()
+		));
 		fs::create_dir(&path).unwrap();
 
 		Self(path)
@@ -614,4 +621,17 @@ public ComponentDescription Start() {
 		application.invoke_component(&replacement, new_read, &[]),
 		Ok(Some(2020))
 	);
+}
+
+#[test]
+fn nested_inline_structs_execute() {
+	let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+	let directory = FixtureDirectory::new();
+	let image = directory.0.join("InlineStructs.hpbc");
+	compile(
+		repository,
+		&repository.join("examples/generics/InlineStructs.hp"),
+		&image,
+	);
+	expect(&image, &["Answer"], "42");
 }

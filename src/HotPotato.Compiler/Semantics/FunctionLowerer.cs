@@ -21,17 +21,16 @@ internal sealed partial class FunctionLowerer(
 		try
 		{
 			EnterScope();
-			IReadOnlyList<PrimitiveType> returns = function.ReturnType == PrimitiveType.Void
-				? []
-				: [function.ReturnType];
-			var parameters = function.Parameters.Select(parameter =>
-				{
-					var slot = NewSlot(parameter.Type, parameter.Name);
-					Declare(new(slot, parameter.Declaration, false, parameter: true), parameter.Declaration);
+			var returns = function.ReturnType.Layout;
+			var parameters = new List<IrSlot>();
 
-					return slot;
-				})
-				.ToArray();
+			foreach (var parameter in function.Parameters)
+			{
+				var value = NewValue(parameter.Type, parameter.Name);
+				Declare(new(parameter.Name, value, parameter.Declaration, false, parameter: true),
+					parameter.Declaration);
+				parameters.AddRange(value.Slots);
+			}
 
 			if (function.ExternalEffects is { } effects)
 				return new(function.Name, returns, parameters, [.. slots], [], function.Declaration.Span)
@@ -44,7 +43,7 @@ internal sealed partial class FunctionLowerer(
 
 			if (current is not null)
 			{
-				if (function.ReturnType != PrimitiveType.Void)
+				if (!function.ReturnType.IsVoid)
 					Fail(function.Body, "HP2006", "Not every path returns a value.");
 
 				Terminate(new IrTerminator.Return([], function.Body.Span));
@@ -64,6 +63,8 @@ internal sealed partial class FunctionLowerer(
 					.SelectMany(child => child.Children)
 					.Any(attribute => attribute.Value == "NonBlocking"),
 				DebugCallable = !function.EntryPoint &&
+				                function.ReturnType.Scalar is not null &&
+				                function.Parameters.All(parameter => parameter.Type.Scalar is not null) &&
 				                function.Declaration.Children.Any(child =>
 					                child is { Kind: AstKind.Visibility, Value: "public", }) &&
 				                function.Declaration.Children.Where(child => child.Kind == AstKind.Attributes)
@@ -109,7 +110,7 @@ internal sealed partial class FunctionLowerer(
 		foreach (var binding in scopes.Pop().Values)
 			if (binding is { Parameter: false, Read: false, })
 				diagnostics.Add(new("HP2007",
-					$"Local variable '{binding.Slot.Name}' is unused.",
+					$"Local variable '{binding.Name}' is unused.",
 					binding.Declaration.Span));
 	}
 
@@ -130,26 +131,62 @@ internal sealed partial class FunctionLowerer(
 
 	private void Declare(LocalBinding binding, AstNode node)
 	{
-		if (Find(binding.Slot.Name) is not null)
-			Fail(node, "HP2003", $"Duplicate or shadowing local '{binding.Slot.Name}'.");
+		if (Find(binding.Name) is not null)
+			Fail(node, "HP2003", $"Duplicate or shadowing local '{binding.Name}'.");
 
-		scopes.Peek().Add(binding.Slot.Name!, binding);
+		scopes.Peek().Add(binding.Name, binding);
 	}
 
-	private PrimitiveType TypeOf(AstNode node)
+	private ValueTypeSymbol TypeOf(AstNode node)
 	{
-		if (node is { Kind: AstKind.Type, Children.Count: 0, } &&
-		    declarations.IsSdkType(node.Value, "Core.Components.ComponentDescription", function.Scope))
-			return PrimitiveType.ComponentDescription;
+		if (node is { Kind: AstKind.NumericType or AstKind.IntegerType, Children.Count: 0, } &&
+		    PrimitiveTypes.TryParse(node.Value, out var primitive))
+			return primitive;
 
-		if (node is { Kind: AstKind.Type, Children.Count: 0, } &&
-		    declarations.IsSdkType(node.Value, "Core.Timers.TimerTick", function.Scope))
-			return PrimitiveType.TimerTick;
-
-		if (!PrimitiveTypes.TryParse(node.Value, out var type) || node.Children.Count != 0)
-			Unsupported(node, $"Type '{node.Value ?? node.Kind.DisplayName()}'");
+		if (!declarations.TryValueType(node, node, out var type, function.Scope, allowDescription: true))
+			throw new LoweringException();
 
 		return type;
+	}
+
+	private BoundValue NewValue(ValueTypeSymbol type, string? name = null)
+	{
+		var words = new List<IrSlot>();
+
+		for (var i = 0; i < type.Layout.Count; i++)
+		{
+			var wordName = name is null || type.Scalar is not null ? name : $"{name}[{i}]";
+			words.Add(NewSlot(type.Layout[i], wordName));
+		}
+
+		return new(type, words);
+	}
+
+	private IrSlot Scalar(BoundValue value, AstNode node)
+	{
+		if (value.Type.Scalar is null || value.Slots.Count != 1)
+			Fail(node, "HP2002", "A scalar value is required.");
+
+		return value.Slots[0];
+	}
+
+	private BoundValue ConvertValue(BoundValue value, ValueTypeSymbol target, AstNode node)
+	{
+		if (value.Type == target)
+			return value;
+
+		if (value.Type.Scalar is not null && target.Scalar is { } scalar)
+			return BoundValue.Scalar(Convert(Scalar(value, node), scalar, node));
+
+		Fail(node, "HP2002", $"Cannot convert {value.Type.Name} to {target.Name}.");
+
+		return null!;
+	}
+
+	private void CopyValue(BoundValue target, BoundValue source, AstNode node)
+	{
+		for (var i = 0; i < target.Slots.Count; i++)
+			Emit(new IrInstruction.Copy(target.Slots[i], source.Slots[i], node.Span));
 	}
 
 	[DoesNotReturn]

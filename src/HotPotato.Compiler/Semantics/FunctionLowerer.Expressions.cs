@@ -9,26 +9,31 @@ internal sealed partial class FunctionLowerer
 {
 	private readonly Dictionary<int, BigInteger> known = [];
 
-	private IrSlot LowerExpression(AstNode node, PrimitiveType? context = null)
+	private BoundValue LowerExpression(AstNode node, ValueTypeSymbol? context = null)
 	{
 		switch (node.Kind)
 		{
 			case AstKind.New:
-				return LowerComponentDescription(node);
+				return declarations.IsSdkType(node.Children[0].Value, "Core.Components.Component", function.Scope)
+					? BoundValue.Scalar(LowerComponentDescription(node))
+					: LowerStructConstruction(node);
 			case AstKind.Literal:
-				return LowerLiteral(node, context);
+				return BoundValue.Scalar(LowerLiteral(node, context?.Scalar));
 			case AstKind.Identifier:
 			case AstKind.MemberAccess:
 				return LowerIdentifier(node);
 			case AstKind.Binary:
-				return LowerBinary(node, context);
+				return BoundValue.Scalar(LowerBinary(node, context?.Scalar));
 			case AstKind.Unary:
-				return LowerUnary(node, context);
+				return BoundValue.Scalar(LowerUnary(node, context?.Scalar));
 			case AstKind.Cast:
 				if (!PrimitiveTypes.TryParse(node.Value, out var type) || !type.IsInteger())
 					Unsupported(node, $"Cast to '{node.Value}'");
 
-				return Convert(LowerExpression(node.Children.Single()), type, node, explicitCast: true);
+				return BoundValue.Scalar(Convert(Scalar(LowerExpression(node.Children.Single()), node),
+					type,
+					node,
+					explicitCast: true));
 			case AstKind.Call:
 				var result = LowerCall(node);
 				if (result is null)
@@ -87,27 +92,28 @@ internal sealed partial class FunctionLowerer
 
 		var literalType = node.Children.Count == 0
 			? context is { } expected && expected.IsInteger() ? expected : PrimitiveType.I32
-			: TypeOf(node.Children.Single());
+			: TypeOf(node.Children.Single()).Scalar ?? throw new LoweringException();
 
 		return EmitConstant(literalType, value, node);
 	}
 
-	private IrSlot LowerIdentifier(AstNode node)
+	private BoundValue LowerIdentifier(AstNode node)
 	{
 		if (node is
 		    {
-			    Kind: AstKind.MemberAccess,
-			    Value: "Deadline",
-			    Children: [{ Kind: AstKind.Identifier, } receiver],
+			    Kind: AstKind.MemberAccess, Value: "Deadline", Children: [{ Kind: AstKind.Identifier, } receiver],
 		    } &&
-		    Find(receiver.Value) is { Slot.Type: PrimitiveType.TimerTick, } tick)
+		    Find(receiver.Value) is { Value.Type.Scalar: PrimitiveType.TimerTick, } tick)
 		{
 			tick.Read = true;
 			var deadline = NewSlot(PrimitiveType.U64);
-			Emit(new IrInstruction.TimerDeadline(deadline, tick.Slot, node.Span));
+			Emit(new IrInstruction.TimerDeadline(deadline, Scalar(tick.Value, node), node.Span));
 
-			return deadline;
+			return BoundValue.Scalar(deadline);
 		}
+
+		if (node.Kind == AstKind.MemberAccess && NaturalType(node.Children[0])?.Structure is { })
+			return SelectStructField(LowerExpression(node.Children[0]), node);
 
 		var name = QualifiedName(node);
 		var binding = Find(name);
@@ -116,7 +122,7 @@ internal sealed partial class FunctionLowerer
 		{
 			binding.Read = true;
 
-			return binding.Slot;
+			return binding.Value;
 		}
 
 		if (FindField(name) is { } field)
@@ -124,7 +130,7 @@ internal sealed partial class FunctionLowerer
 			var target = NewSlot(field.Field.Type);
 			Emit(new IrInstruction.LoadField(target, field.Field, node.Span));
 
-			return target;
+			return BoundValue.Scalar(target);
 		}
 
 		if (ResolveGlobal(node) is { } global)
@@ -132,7 +138,7 @@ internal sealed partial class FunctionLowerer
 			var target = NewSlot(global.Type);
 			Emit(new IrInstruction.LoadGlobal(target, global.Name, node.Span));
 
-			return target;
+			return BoundValue.Scalar(target);
 		}
 
 		Fail(node, "HP2004", $"Unknown identifier '{name}'.");
@@ -162,8 +168,9 @@ internal sealed partial class FunctionLowerer
 
 		var leftNode = node.Children[0];
 		var rightNode = node.Children[1];
-		var left = LowerExpression(leftNode, NaturalType(rightNode) ?? context);
-		var right = LowerExpression(rightNode, left.Type);
+		var expected = NaturalType(rightNode) ?? (context is { } scalar ? (ValueTypeSymbol)scalar : null);
+		var left = Scalar(LowerExpression(leftNode, expected), leftNode);
+		var right = Scalar(LowerExpression(rightNode, left.Type), rightNode);
 
 		return EmitBinary(op.Value, left, right, node);
 	}
@@ -181,7 +188,8 @@ internal sealed partial class FunctionLowerer
 			return EmitConstant(type, -magnitude, node);
 		}
 
-		var operand = LowerExpression(child, context);
+		var operand = Scalar(LowerExpression(child, context is { } operandType ? (ValueTypeSymbol)operandType : null),
+			child);
 
 		switch (node.Value)
 		{
@@ -198,7 +206,7 @@ internal sealed partial class FunctionLowerer
 		}
 	}
 
-	private IrSlot? LowerCall(AstNode node)
+	private BoundValue? LowerCall(AstNode node)
 	{
 		var callee = node.Children[0];
 		if (QualifiedName(callee) is null || node.Children.Any(child => child.Kind == AstKind.GenericArguments))
@@ -209,8 +217,9 @@ internal sealed partial class FunctionLowerer
 			Fail(callee, "HP2004", $"Unknown function '{QualifiedName(callee)}'.");
 
 		var arguments = node.Children.FirstOrDefault(child => child.Kind == AstKind.ArgumentList)?.Children ?? [];
-		var values = new IrSlot?[target.Parameters.Count];
+		var values = new BoundValue?[target.Parameters.Count];
 		var positional = 0;
+
 		foreach (var argument in arguments)
 		{
 			var index = argument.Value is { } name
@@ -227,7 +236,7 @@ internal sealed partial class FunctionLowerer
 				Fail(argument, "HP2005", $"Argument '{target.Parameters[index].Name}' is supplied more than once.");
 
 			var expected = target.Parameters[index].Type;
-			values[index] = Convert(LowerExpression(argument.Children.Single(), expected), expected, argument);
+			values[index] = ConvertValue(LowerExpression(argument.Children.Single(), expected), expected, argument);
 		}
 
 		for (var i = 0; i < values.Length; i++)
@@ -239,15 +248,15 @@ internal sealed partial class FunctionLowerer
 			if (parameter.DefaultValue is null)
 				Fail(node, "HP2005", $"Missing required argument '{parameter.Name}' for '{target.Name}'.");
 
-			var value = NewSlot(parameter.Type);
+			var value = NewSlot(parameter.Type.Scalar!.Value);
 			Emit(new IrInstruction.LoadGlobal(value, parameter.DefaultKey(target.Name), node.Span));
-			values[i] = value;
+			values[i] = BoundValue.Scalar(value);
 		}
 
-		var result = target.ReturnType == PrimitiveType.Void ? null : NewSlot(target.ReturnType);
-		Emit(new IrInstruction.Call(result is null ? [] : [result],
+		var result = target.ReturnType.IsVoid ? null : NewValue(target.ReturnType);
+		Emit(new IrInstruction.Call(result?.Slots ?? [],
 			target.Name,
-			[.. values.Select(value => value!)],
+			[.. values.SelectMany(value => value!.Slots)],
 			node.Span));
 
 		return result;
@@ -287,12 +296,17 @@ internal sealed partial class FunctionLowerer
 		_ => null,
 	};
 
-	private PrimitiveType? NaturalType(AstNode node)
+	private ValueTypeSymbol? NaturalType(AstNode node)
 	{
+		if (node.Kind == AstKind.MemberAccess &&
+		    NaturalType(node.Children[0])?.Structure is { } structure &&
+		    structure.Fields.TryGetValue(node.Value!, out var member))
+			return member.Type;
+
 		if (node.Kind is AstKind.Identifier or AstKind.MemberAccess)
 		{
 			if (Find(QualifiedName(node)) is { } binding)
-				return binding.Slot.Type;
+				return binding.Value.Type;
 			if (FindField(QualifiedName(node)) is { } field)
 				return field.Field.Type;
 			if (ResolveGlobal(node) is { } global)

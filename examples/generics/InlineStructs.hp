@@ -1,0 +1,24 @@
+public struct RGB {
+    public u8 Red;
+    public u8 Green;
+    public u8 Blue;
+}
+
+public struct Pair<TFirst, TSecond> {
+    public TFirst First { get; init; }
+    public TSecond Second { get; init; }
+}
+
+Pair<RGB, i16> Make() {
+    return new Pair<RGB, i16> {
+        First = new RGB { Red = 5, Green = 6, Blue = 7 },
+        Second = 3,
+    };
+}
+
+public i32 Answer() {
+    var result = Make();
+    var color = result.First;
+    color.Red = 21;
+    return result.First.Red + color.Red + result.First.Green + result.First.Blue + result.Second;
+}
