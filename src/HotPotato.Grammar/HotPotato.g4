@@ -4,7 +4,7 @@ grammar HotPotato;
 compilationUnit : importDeclaration* topLevelDeclaration* EOF ;
 importDeclaration : 'import' qualifiedName ';' ;
 topLevelDeclaration : attributeList? visibility? (typeDeclaration | functionDeclaration | constantDeclaration) ;
-visibility : 'public' | 'internal' ;
+visibility : 'public' | 'internal' | 'protected' ;
 attributeList : '[' qualifiedName (',' qualifiedName)* ','? ']' ;
 qualifiedName : Identifier ('.' Identifier)* ;
 

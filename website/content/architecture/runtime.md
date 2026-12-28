@@ -29,7 +29,7 @@ The device receives a full bounded, checksummed image, validates it and atomical
 
 ## Component lifecycle
 
-An application will return a declarative tree of explicitly connected stateful or stateless components, inspired by Flutter. Leaf components inherit an empty DescribeChildren() default, without allocating a child list. Each component owns its own state; no arbitrary shared global state. State classes call `RequestRebuild()` explicitly; requests coalesce per component and reconcile its subtree at the next event boundary. Stateless components can be optimized, and unchanged component instances may survive a Debug reload. If a component's behavior changes, replace the whole component and discard its old state. Replaced instances release resources before initialization of their replacements. A root initialization failure stops the application and reports a diagnostic; the resident runtime remains available.
+An application will return a declarative tree of explicitly connected stateful or stateless components, inspired by Flutter. Leaf components inherit an empty protected `DescribeChildren()` default, without allocating a child list. Overrides retain the protected visibility. Each component owns its own state; no arbitrary shared global state. Stateless components and component state classes call the protected `RequestRebuild()` explicitly; requests coalesce per component and reconcile its subtree at the next event boundary. Stateless components can be optimized, and unchanged component instances may survive a Debug reload. If a component's behavior changes, replace the whole component and discard its old state. Replaced instances release resources before initialization of their replacements. A root initialization failure stops the application and reports a diagnostic; the resident runtime remains available.
 
 Events carry typed data. Hot Potato handlers execute serially and must be nonblocking. Numeric rank expresses queue priority: smaller numbers run first, with stable ordering as the default. Blocking native functions can run in jobs; completion handlers can receive sequential borrows, with a single ownership-consuming handler at the end. Old jobs must not invoke handlers from newer code versions.
 
@@ -52,7 +52,7 @@ enum InitializationError { Unavailable }
 class Counter : StatefulComponent<CounterState> {}
 
 class CounterState : ComponentState<Counter, InitializationError> {
-    public override List<ComponentDescription> DescribeChildren() { return []; }
+    protected override List<ComponentDescription> DescribeChildren() { return []; }
 
     i32 count;
 

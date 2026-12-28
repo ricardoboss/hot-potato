@@ -11,7 +11,7 @@ public sealed class InheritanceTests
 		var source = """
 			public abstract class ComponentState<T> {
 				[Pure, NonBlocking]
-				public abstract List<ComponentDescription> DescribeChildren();
+				protected abstract List<ComponentDescription> DescribeChildren();
 			}
 			""";
 		var result = new HotPotatoParserService().Parse(source);
@@ -22,6 +22,7 @@ public sealed class InheritanceTests
 		Assert.That(declaration.Children.Any(c => c is { Kind: AstKind.Modifier, Value: "abstract", }), Is.True);
 		var method = declaration.Children.Single(c => c.Kind == AstKind.Function);
 		Assert.That(method.Value, Is.EqualTo("DescribeChildren"));
+		Assert.That(method.Children.Any(c => c is { Kind: AstKind.Visibility, Value: "protected", }), Is.True);
 		Assert.That(method.Children.Any(c => c is { Kind: AstKind.Modifier, Value: "abstract", }), Is.True);
 		Assert.That(method.Children.Any(c => c.Kind == AstKind.Block), Is.False);
 	}
@@ -31,7 +32,7 @@ public sealed class InheritanceTests
 	{
 		var source = """
 			class ClockState : Core.Components.ComponentState<Clock> {
-				public override List<ComponentDescription> DescribeChildren() {
+				protected override List<ComponentDescription> DescribeChildren() {
 					return move children;
 				}
 			}

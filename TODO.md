@@ -8,7 +8,6 @@
 - [ ] Per-application resource limits and runtime enforcement.
 - [ ] Compiler diagnostics for proven or credible resource-limit violations.
 - [ ] Watch restart on rude edits and interactive restart approval.
-- [ ] Protected component lifecycle and rebuild methods; reject application-global calls to internal rebuild primitives.
 
 ## 2. Zed syntax highlighting
 

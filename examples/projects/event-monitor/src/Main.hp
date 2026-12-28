@@ -7,7 +7,7 @@ class ApplicationState : ComponentState<Application, void> {
     u32 latest = 0;
     bool alarmMode = false;
 
-    public override List<ComponentDescription> DescribeChildren() {
+    protected override List<ComponentDescription> DescribeChildren() {
         if (alarmMode) {
             return [
                 new Sensor {

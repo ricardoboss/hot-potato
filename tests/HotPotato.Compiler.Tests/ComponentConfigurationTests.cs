@@ -11,7 +11,7 @@ public sealed class ComponentConfigurationTests
 	public void RejectsInvalidConfiguration(string property, string construction)
 	{
 		var result = new CompilerService().Compile("import Core.Components; class Root : StatelessComponent { " +
-			property + " public override List<ComponentDescription> DescribeChildren() { return []; } } " +
+			property + " protected override List<ComponentDescription> DescribeChildren() { return []; } } " +
 			$"[EntryPoint, NonBlocking] public ComponentDescription Start() {{ return {construction}; }}");
 		Assert.That(result.Succeeded, Is.False);
 	}
@@ -23,7 +23,7 @@ public sealed class ComponentConfigurationTests
 		var result = new CompilerService().Compile("import Core.Components; class Root : StatelessComponent { " +
 			"public u32 Value { get; init; } " +
 			$"public Root(u32 value) {{ {body} }} " +
-			"public override List<ComponentDescription> DescribeChildren() { return []; } }");
+			"protected override List<ComponentDescription> DescribeChildren() { return []; } }");
 		Assert.That(result.Diagnostics.Any(diagnostic => diagnostic.Message.Contains(message)), Is.True);
 	}
 
@@ -34,7 +34,7 @@ public sealed class ComponentConfigurationTests
 			import Core.Components;
 			class Root : StatefulComponent<State> { public u32 Value { get; init; } = 1; }
 			class State : ComponentState<Root, void> {
-			    public override List<ComponentDescription> DescribeChildren() { return []; }
+			    protected override List<ComponentDescription> DescribeChildren() { return []; }
 			    void Invalid() { Description.Value = 2; }
 			}
 			""");
@@ -70,7 +70,7 @@ public sealed class ComponentConfigurationTests
 			class Root : StatelessComponent {
 			    public u32 Value { get; init; }
 			    public Root(u32 value) { Value = value; }
-			    public override List<ComponentDescription> DescribeChildren() { return []; }
+			    protected override List<ComponentDescription> DescribeChildren() { return []; }
 			}
 			void Invalid() { Root(1); }
 			""");

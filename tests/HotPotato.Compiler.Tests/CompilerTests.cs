@@ -73,7 +73,7 @@ public sealed class CompilerTests
 			import Core.Components;
 			class Counter : StatefulComponent<CounterState> {}
 			class CounterState : ComponentState<Counter, void> {
-				public override List<ComponentDescription> DescribeChildren() { return []; }
+				protected override List<ComponentDescription> DescribeChildren() { return []; }
 				i32 count;
 				void Change() { count++; }
 				[ReadOnly] void Invalid() { Change(); }
@@ -86,13 +86,13 @@ public sealed class CompilerTests
 	public void RejectsStateOnStatelessComponentsAndExternalInstanceCalls()
 	{
 		var stateless = new CompilerService().Compile("import Core.Components; class Bad : StatelessComponent { i32 count; " +
-			"public override List<ComponentDescription> DescribeChildren() { return []; } }");
+			"protected override List<ComponentDescription> DescribeChildren() { return []; } }");
 		Assert.That(stateless.Diagnostics.Single().Code, Is.EqualTo("HP2002"));
 		var external =
 			new CompilerService().Compile(
 				"import Core.Components; class Test : StatefulComponent<TestState> {} " +
 				"class TestState : ComponentState<Test, void> { " +
-				"public override List<ComponentDescription> DescribeChildren() { return []; } " +
+				"protected override List<ComponentDescription> DescribeChildren() { return []; } " +
 				"i32 Read() { return 1; } } i32 Answer() { return Test.Read(); }");
 		Assert.That(external.Diagnostics.Single().Code, Is.EqualTo("HP2004"));
 	}
@@ -106,7 +106,7 @@ public sealed class CompilerTests
 			i32 Twice(i32 value) { return value * 2; }
 			class Clock : StatefulComponent<ClockState> {}
 			class ClockState : ComponentState<Clock, void> {
-				public override List<ComponentDescription> DescribeChildren() { return []; }
+				protected override List<ComponentDescription> DescribeChildren() { return []; }
 				i32 count;
 				i32 Tick() { count = Twice(count) + Step; return count; }
 			}

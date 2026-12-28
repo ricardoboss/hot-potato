@@ -2,7 +2,7 @@ import Core.Components;
 import Core.Timers;
 
 class Application : StatelessComponent {
-    public override List<ComponentDescription> DescribeChildren() {
+    protected override List<ComponentDescription> DescribeChildren() {
         return [new Counter(), new Label()];
     }
 }
@@ -19,7 +19,7 @@ class CounterState : ComponentState<Counter, TimerError> {
         return Ok();
     }
 
-    public override List<ComponentDescription> DescribeChildren() {
+    protected override List<ComponentDescription> DescribeChildren() {
         return [];
     }
 
@@ -35,7 +35,7 @@ class CounterState : ComponentState<Counter, TimerError> {
 }
 
 class Label : StatelessComponent {
-    public override List<ComponentDescription> DescribeChildren() {
+    protected override List<ComponentDescription> DescribeChildren() {
         return [];
     }
 

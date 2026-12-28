@@ -139,6 +139,28 @@ public sealed class CompilerService
 		if (diagnostics.Count != 0)
 			return new(source, null, diagnostics);
 
+		var referencedMethods = functions.SelectMany(function => function.Blocks)
+			.SelectMany(block => block.Instructions)
+			.Select(instruction => instruction switch
+			{
+				IrInstruction.Call call => call.Function,
+				IrInstruction.BindCallback callback => callback.Function,
+				IrInstruction.ConnectEvent connection => connection.Handler,
+				_ => null,
+			})
+			.OfType<string>()
+			.ToHashSet(StringComparer.Ordinal);
+		functions.RemoveAll(function =>
+			function.Initializer is null && !function.ChildDescriptions &&
+			!referencedMethods.Contains(function.Name) &&
+			declarations.Functions[function.Name] is
+			{
+				ClassContract.DeclaringType.Scope.Source.Package: "$sdk",
+			} symbol &&
+			symbol.Declaration.Children.Any(child =>
+				child is { Kind: AstKind.Visibility, Value: "protected", }));
+		var emittedMethods = functions.Select(function => function.Name).ToHashSet(StringComparer.Ordinal);
+
 		var components = declarations.Components.Values.Select(component =>
 			{
 				var fields = component.Fields.Values.Select(field => field.Field with
@@ -147,7 +169,10 @@ public sealed class CompilerService
 						field.Initializer is null ? 0 : evaluated[FieldInitializer(component, field)].Bits,
 					})
 					.ToList();
-				var methods = component.Methods.Values.Select(method => method.Name).ToList();
+				IReadOnlyList<string> methods =
+				[
+					.. component.Methods.Values.Select(method => method.Name).Where(emittedMethods.Contains)
+				];
 				var identity =
 					ComponentFingerprint.Compute(component, fields, methods, functions, evaluated, declarations);
 

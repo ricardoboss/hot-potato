@@ -297,7 +297,7 @@ A function violates its Pure, ReadOnly, NoAlloc or NonBlocking contract directly
 import Core.Components;
 class Counter : StatefulComponent<CounterState> {}
 class CounterState : ComponentState<Counter, void> {
-    public override List<ComponentDescription> DescribeChildren() { return []; }
+    protected override List<ComponentDescription> DescribeChildren() { return []; }
     i32 count;
     [ReadOnly]
     void Reset() { count = 0; }
@@ -310,7 +310,7 @@ Remove the guarantee if mutation is intentional, or make the function read-only.
   import Core.Components;
   class Counter : StatefulComponent<CounterState> {}
   class CounterState : ComponentState<Counter, void> {
-      public override List<ComponentDescription> DescribeChildren() { return []; }
+      protected override List<ComponentDescription> DescribeChildren() { return []; }
       i32 count;
 -     [ReadOnly]
       void Reset() { count = 0; }

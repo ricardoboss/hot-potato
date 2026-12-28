@@ -16,7 +16,7 @@ public sealed class ComponentKeyTests
 		var result = new CompilerService().Compile("import Core.Components; " +
 			"struct Point { public u16 X; public u8 Y; } " +
 			"class Label : StatelessComponent { " +
-			"public override List<ComponentDescription> DescribeChildren() { return []; } } " +
+			"protected override List<ComponentDescription> DescribeChildren() { return []; } } " +
 			$"[EntryPoint, NonBlocking] public ComponentDescription Start() {{ return new Label {{ Key = {expression} }}; }}");
 		Assert.That(result.Succeeded, Is.EqualTo(valid), string.Join(Environment.NewLine, result.Diagnostics));
 	}
@@ -28,7 +28,7 @@ public sealed class ComponentKeyTests
 			import Core.Components;
 			class Label : StatelessComponent {
 			    public u32 Key { get; init; } = 1;
-			    public override List<ComponentDescription> DescribeChildren() { return []; }
+			    protected override List<ComponentDescription> DescribeChildren() { return []; }
 			}
 			""");
 		Assert.That(result.Diagnostics.Any(diagnostic => diagnostic.Message.Contains("Key is inherited")), Is.True);

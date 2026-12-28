@@ -27,6 +27,8 @@ public u8 Answer() {
 }
 ```
 
+Class members may be `protected`, accessible to the declaring class and derived classes. Overrides preserve the inherited visibility. File-level declarations and struct members cannot be protected.
+
 Properties can have getters, setters and initialization-only access. Required fields must be initialized before an object can be used. Struct equality is structural; a class can implement a pure instance `Equals` method. `===` checks identity rather than value equality.
 
 ## Arrays and lists

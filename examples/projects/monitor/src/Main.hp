@@ -2,7 +2,7 @@ import Monitor.Measurements;
 import Core.Components;
 
 class MonitorApp : StatelessComponent {
-    public override List<ComponentDescription> DescribeChildren() { return []; }
+    protected override List<ComponentDescription> DescribeChildren() { return []; }
 }
 
 [EntryPoint, NonBlocking]

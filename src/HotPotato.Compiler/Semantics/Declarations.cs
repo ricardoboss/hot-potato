@@ -25,6 +25,19 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 
 		foreach (var node in root.Children)
 		{
+			if (Visibility(node) == "protected")
+			{
+				Report(node, "HP2002", "Protected visibility is only valid on class members.");
+				continue;
+			}
+
+			if (node.Kind == AstKind.Struct)
+				foreach (var member in node.Children.Where(child =>
+				    Visibility(child) == "protected" ||
+				    child.Children.Any(accessor =>
+				        accessor.Kind == AstKind.Accessor && Visibility(accessor) == "protected")))
+					Report(member, "HP2002", "Protected visibility is only valid on class members.");
+
 			if (node.Kind == AstKind.Struct)
 				foreach (var member in node.Children.Where(child => child.Kind == AstKind.Event))
 					Unsupported(member, "Events on structs");

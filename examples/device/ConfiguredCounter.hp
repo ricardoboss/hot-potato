@@ -20,7 +20,7 @@ class CounterState : ComponentState<Counter, TimerError> {
         return Ok();
     }
 
-    public override List<ComponentDescription> DescribeChildren() { return []; }
+    protected override List<ComponentDescription> DescribeChildren() { return []; }
 
     [NonBlocking]
     void OnTick(TimerTick tick) {

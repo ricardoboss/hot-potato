@@ -13,8 +13,13 @@ public abstract class ComponentDescription {
 }
 
 public abstract class StatelessComponent : ComponentDescription {
+    [NoAlloc, NonBlocking]
+    protected void RequestRebuild() {
+        Core.Components.Internal.RequestRebuild();
+    }
+
     [Children, Pure, NonBlocking]
-    public virtual List<ComponentDescription> DescribeChildren() { return []; }
+    protected virtual List<ComponentDescription> DescribeChildren() { return []; }
 }
 
 public abstract class StatefulComponent<TState> : ComponentDescription {}
@@ -23,7 +28,7 @@ public abstract class ComponentState<TDescription, E> {
     public TDescription Description { get; }
 
     [NoAlloc, NonBlocking]
-    public void RequestRebuild() {
+    protected void RequestRebuild() {
         Core.Components.Internal.RequestRebuild();
     }
 
@@ -33,5 +38,5 @@ public abstract class ComponentState<TDescription, E> {
     }
 
     [Children, Pure, NonBlocking]
-    public virtual List<ComponentDescription> DescribeChildren() { return []; }
+    protected virtual List<ComponentDescription> DescribeChildren() { return []; }
 }

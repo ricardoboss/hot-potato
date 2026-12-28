@@ -12,7 +12,7 @@ public sealed class ComponentDescriptionTests
 			import Core.Components;
 
 			abstract class CommonState<T, E> : ComponentState<T, E> {
-			    public override List<ComponentDescription> DescribeChildren() { return []; }
+			    protected override List<ComponentDescription> DescribeChildren() { return []; }
 			}
 
 			class Clock : StatefulComponent<ClockState> {}
@@ -43,10 +43,10 @@ public sealed class ComponentDescriptionTests
 			import Core.Components;
 			class First : StatefulComponent<State> {}
 			class Second : StatelessComponent {
-			    public override List<ComponentDescription> DescribeChildren() { return []; }
+			    protected override List<ComponentDescription> DescribeChildren() { return []; }
 			}
 			class State : ComponentState<Second, void> {
-			    public override List<ComponentDescription> DescribeChildren() { return []; }
+			    protected override List<ComponentDescription> DescribeChildren() { return []; }
 			}
 			""");
 		Assert.That(result.Diagnostics.Any(diagnostic => diagnostic.Message.Contains("must refer to description")),
@@ -69,7 +69,7 @@ public sealed class ComponentDescriptionTests
 			import Core.Components;
 			class Root : StatefulComponent<State> {}
 			class State : ComponentState<Root, void> {
-			    public override List<ComponentDescription> DescribeChildren() {
+			    protected override List<ComponentDescription> DescribeChildren() {
 			        RequestRebuild();
 			        return [];
 			    }
@@ -82,7 +82,7 @@ public sealed class ComponentDescriptionTests
 	[TestCase("[Stateful] class Root {}")]
 	[TestCase("[Stateless] class Root {}")]
 	[TestCase("class Root : StatelessComponent { " +
-	          "public override List<ComponentDescription> DescribeChildren() { return []; } } " +
+	          "protected override List<ComponentDescription> DescribeChildren() { return []; } } " +
 	          "ComponentDescription Start() { return new Component<Root>(); }")]
 	public void RejectsSupersededComponentSyntax(string source)
 	{
@@ -97,7 +97,7 @@ public sealed class ComponentDescriptionTests
 			import Core.Components;
 			class Root : StatefulComponent<State> {}
 			class State : ComponentState<Root, void> {
-			    public override List<ComponentDescription> DescribeChildren() { return []; }
+			    protected override List<ComponentDescription> DescribeChildren() { return []; }
 			    [Initialize, NonBlocking]
 			    Result<void, void> Prepare() { return Ok(); }
 			}

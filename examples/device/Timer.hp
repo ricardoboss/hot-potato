@@ -4,7 +4,7 @@ import Core.Timers;
 class Counter : StatefulComponent<CounterState> {}
 
 class CounterState : ComponentState<Counter, TimerError> {
-    public override List<ComponentDescription> DescribeChildren() { return []; }
+    protected override List<ComponentDescription> DescribeChildren() { return []; }
 
     u64 ticks = 0;
     u64 deadline = 0;

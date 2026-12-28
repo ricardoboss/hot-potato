@@ -54,7 +54,7 @@ function Set-Anchor([string]$dir,[int]$value){
 import Core.Components;
 
 class Application : StatelessComponent {
-    public override List<ComponentDescription> DescribeChildren() { return []; }
+    protected override List<ComponentDescription> DescribeChildren() { return []; }
 }
 
 [EntryPoint, NonBlocking]

@@ -4,7 +4,7 @@ import Core.Timers;
 class DelayCounter : StatefulComponent<DelayCounterState> {}
 
 class DelayCounterState : ComponentState<DelayCounter, TimerError> {
-    public override List<ComponentDescription> DescribeChildren() { return []; }
+    protected override List<ComponentDescription> DescribeChildren() { return []; }
 
     u64 ticks = 0;
 

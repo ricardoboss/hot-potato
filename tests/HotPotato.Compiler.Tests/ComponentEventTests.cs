@@ -16,7 +16,7 @@ public sealed class ComponentEventTests
 			    public event Sample Changed;
 			    public event u32 Error;
 			    public u64 Period { get; init; } = 1000;
-			    public override List<ComponentDescription> DescribeChildren() { return []; }
+			    protected override List<ComponentDescription> DescribeChildren() { return []; }
 			}
 			[EntryPoint, NonBlocking]
 			public ComponentDescription Start() { return new Sensor(); }

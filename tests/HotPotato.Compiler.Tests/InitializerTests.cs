@@ -14,7 +14,7 @@ public sealed class InitializerTests
 	{
 		var source = "import Core.Components; enum E { Bad } class Root : StatefulComponent<RootState> {} " +
 		             $"class RootState : ComponentState<Root, {errorType}> {{ " +
-		             "public override List<ComponentDescription> DescribeChildren() { return []; } " + method + " }";
+		             "protected override List<ComponentDescription> DescribeChildren() { return []; } " + method + " }";
 		var result = new CompilerService().Compile(source);
 		Assert.That(result.Diagnostics.Any(diagnostic => diagnostic.Code == "HP2002"), Is.EqualTo(invalid));
 	}
@@ -26,7 +26,7 @@ public sealed class InitializerTests
 			import Core.Components;
 			class Root : StatefulComponent<RootState> {}
 			class RootState : ComponentState<Root, void> {
-			    public override List<ComponentDescription> DescribeChildren() { return []; }
+			    protected override List<ComponentDescription> DescribeChildren() { return []; }
 			    void InvokeInitialize() { _ = Initialize(); }
 			}
 			""");
@@ -41,7 +41,7 @@ public sealed class InitializerTests
 			enum E { Bad }
 			class Root : StatefulComponent<RootState> {}
 			class RootState : ComponentState<Root, E> {
-			    public override List<ComponentDescription> DescribeChildren() { return []; }
+			    protected override List<ComponentDescription> DescribeChildren() { return []; }
 			    public override Result<void, E> Initialize() { return Ok(); }
 			    public override Result<void, E> Initialize() { return Ok(); }
 			}

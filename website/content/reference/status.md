@@ -16,7 +16,7 @@ Hot Potato is an experimental toolchain. The syntax baseline is broader than the
 | Complete RAM image upload and named invocation over USB | Implemented and tested on hardware |
 | Shared host queue, correlated USB responses and live deployment notifications | Implemented and tested with autonomous timer events |
 | Float, character, string execution | Not implemented yet |
-| SDK-derived descriptions and separate state classes | Compile and execute component trees with immutable copyable configuration and typed structural keys |
+| SDK-derived descriptions and separate state classes | Compile and execute component trees with immutable copyable configuration, typed structural keys, and protected lifecycle methods |
 | Inline structs and type-generic struct specialization | Executable: field initialization, access, value copying, parameters and returns |
 | Basic tagged enums, Result and try | Executable: typed payloads, payload-free success, propagation and flat exhaustive matching |
 | Abstract and virtual method contracts, explicit overrides | Generic base binding, inherited default implementations and inherited effect checks; concrete base storage and ordinary class instances are not implemented yet |

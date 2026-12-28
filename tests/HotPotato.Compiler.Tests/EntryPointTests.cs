@@ -13,7 +13,7 @@ public sealed class EntryPointTests
 
 			class Root : StatefulComponent<RootState> {}
 			class RootState : ComponentState<Root, void> {
-				public override List<ComponentDescription> DescribeChildren() { return []; }
+				protected override List<ComponentDescription> DescribeChildren() { return []; }
 				i32 count = 10;
 			}
 
@@ -39,7 +39,7 @@ public sealed class EntryPointTests
 	public void RejectsInvalidEntryPoint(string declaration)
 	{
 		var result = new CompilerService().Compile("import Core.Components; class Root : StatelessComponent { " +
-			"public override List<ComponentDescription> DescribeChildren() { return []; } } " + declaration);
+			"protected override List<ComponentDescription> DescribeChildren() { return []; } } " + declaration);
 		Assert.That(result.Succeeded, Is.False);
 	}
 }

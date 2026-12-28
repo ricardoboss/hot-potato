@@ -26,7 +26,7 @@ public sealed class ProjectBuildTests
 
 			File.WriteAllText(main,
 				"import Core.Components; class Root : StatelessComponent { " +
-				"public override List<ComponentDescription> DescribeChildren() { return []; } } " +
+				"protected override List<ComponentDescription> DescribeChildren() { return []; } } " +
 				"[EntryPoint, NonBlocking] public ComponentDescription Start() { return new Root(); } " +
 				"[NonBlocking] public i32 Answer() { return Value(); }");
 			var value = Path.Combine(source.FullName, "Value.hp");

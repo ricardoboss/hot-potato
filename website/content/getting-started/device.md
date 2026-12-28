@@ -36,7 +36,7 @@ Create a file named Answer.hp using this example:
 import Core.Components;
 
 class Application : StatelessComponent {
-    public override List<ComponentDescription> DescribeChildren() { return []; }
+    protected override List<ComponentDescription> DescribeChildren() { return []; }
 }
 
 [EntryPoint, NonBlocking]

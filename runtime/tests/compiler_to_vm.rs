@@ -150,7 +150,7 @@ fn compiler_to_vm() {
 import Core.Components;
 class Counter : StatefulComponent<CounterState> {}
 class CounterState : ComponentState<Counter, void> {
-	public override List<ComponentDescription> DescribeChildren() { return []; }
+	protected override List<ComponentDescription> DescribeChildren() { return []; }
 	i32 count = 10;
 	i32 step = 2;
 
@@ -318,7 +318,7 @@ fn generated_sdk_native_call() {
 	let source = directory.0.join("Native.hp");
 	fs::write(
 		&source,
-		"import Core.Bits; import Core.Components; class Root : StatelessComponent { public override List<ComponentDescription> DescribeChildren() { return []; } } [EntryPoint, NonBlocking] public ComponentDescription Start() { return new Root(); } [NonBlocking] public u32 Count(u32 value) { return LeadingZeroCount(value); }",
+		"import Core.Bits; import Core.Components; class Root : StatelessComponent { protected override List<ComponentDescription> DescribeChildren() { return []; } } [EntryPoint, NonBlocking] public ComponentDescription Start() { return new Root(); } [NonBlocking] public u32 Count(u32 value) { return LeadingZeroCount(value); }",
 	)
 	.unwrap();
 	let image = directory.0.join("Native.hpbc");
@@ -399,7 +399,7 @@ import Core.Components;
 
 class Root : StatefulComponent<RootState> {}
 class RootState : ComponentState<Root, void> {
-	public override List<ComponentDescription> DescribeChildren() { return []; }
+	protected override List<ComponentDescription> DescribeChildren() { return []; }
 	i32 count = 10;
 
 	[NonBlocking]
@@ -568,7 +568,7 @@ import Core.Timers;
 
 class Root : StatefulComponent<RootState> {}
 class RootState : ComponentState<Root, void> {
-	public override List<ComponentDescription> DescribeChildren() { return []; }
+	protected override List<ComponentDescription> DescribeChildren() { return []; }
 	u64 ticks = 0;
 	u64 last = 0;
 
@@ -713,7 +713,7 @@ enum InitError { Unavailable, InvalidConfiguration }
 
 class Root : StatefulComponent<RootState> {}
 class RootState : ComponentState<Root, InitError> {
-	public override List<ComponentDescription> DescribeChildren() { return []; }
+	protected override List<ComponentDescription> DescribeChildren() { return []; }
 	u32 count = 0;
 
 	public override Result<void, InitError> Initialize() {
@@ -790,7 +790,7 @@ public ComponentDescription Start() {
 	let inherited = r#"
 import Core.Components;
 abstract class Base<E> : ComponentState<Root, E> {
-    public override List<ComponentDescription> DescribeChildren() { return []; }
+    protected override List<ComponentDescription> DescribeChildren() { return []; }
     public virtual u32 Value() { return 1; }
     [NonBlocking]
     public u32 Double() { return Value() * 2; }
@@ -1002,7 +1002,7 @@ import Core.Timers;
 
 class Root : StatefulComponent<RootState> {}
 class RootState : ComponentState<Root, void> {
-    public override List<ComponentDescription> DescribeChildren() {
+    protected override List<ComponentDescription> DescribeChildren() {
         return [new Child(), new Leaf()];
     }
 
@@ -1021,7 +1021,7 @@ class ChildState : ComponentState<Child, TimerError> {
         return Ok();
     }
 
-    public override List<ComponentDescription> DescribeChildren() { return []; }
+    protected override List<ComponentDescription> DescribeChildren() { return []; }
 
     [NonBlocking]
     void OnTick(TimerTick tick) { ticks++; }
@@ -1031,7 +1031,7 @@ class ChildState : ComponentState<Child, TimerError> {
 }
 
 class Leaf : StatelessComponent {
-    public override List<ComponentDescription> DescribeChildren() { return []; }
+    protected override List<ComponentDescription> DescribeChildren() { return []; }
 
     [NonBlocking]
     public u32 Read() { return 42; }
@@ -1127,7 +1127,7 @@ class Root : StatefulComponent<RootState> {}
 class RootState : ComponentState<Root, void> {
     bool showing = true;
 
-    public override List<ComponentDescription> DescribeChildren() {
+    protected override List<ComponentDescription> DescribeChildren() {
         if (showing) { return [new Child()]; }
         return [];
     }
@@ -1143,9 +1143,11 @@ class RootState : ComponentState<Root, void> {
 }
 
 class Child : StatelessComponent {
-    public override List<ComponentDescription> DescribeChildren() { return []; }
+    protected override List<ComponentDescription> DescribeChildren() { return []; }
     [NonBlocking]
     public u32 Read() { return 42; }
+    [NonBlocking]
+    public void Rebuild() { RequestRebuild(); }
 }
 
 [EntryPoint, NonBlocking]
@@ -1158,6 +1160,20 @@ public ComponentDescription Start() { return new Root(); }
 	deployment
 		.handle_at(UPLOAD, fs::read(&image).unwrap(), 0)
 		.unwrap();
+	assert_eq!(
+		deployment.handle(INVOKE, b"Child.Read".to_vec()).unwrap(),
+		b"42"
+	);
+	assert!(
+		deployment
+			.handle(INVOKE, b"Child.RequestRebuild".to_vec())
+			.is_err()
+	);
+	deployment
+		.handle(INVOKE, b"Child.Rebuild".to_vec())
+		.unwrap();
+	assert_eq!(deployment.next_wake(0), Some(0));
+	assert!(deployment.service(0, |_| {}).unwrap());
 	assert_eq!(
 		deployment.handle(INVOKE, b"Child.Read".to_vec()).unwrap(),
 		b"42"
@@ -1211,7 +1227,7 @@ import Core.Components;
 class Root : StatefulComponent<State> {}
 class State : ComponentState<Root, void> {
     u32 value = 0;
-    public override List<ComponentDescription> DescribeChildren() { return []; }
+    protected override List<ComponentDescription> DescribeChildren() { return []; }
     [NonBlocking]
     void Complete(u32 result) { value = result; }
     [NonBlocking]
@@ -1377,7 +1393,7 @@ class RootState : ComponentState<Root, void> {
         count = Description.StartValue;
         return Ok();
     }
-    public override List<ComponentDescription> DescribeChildren() {
+    protected override List<ComponentDescription> DescribeChildren() {
         return [new Child { Value = Description.StartValue }];
     }
     [NonBlocking]
@@ -1392,7 +1408,7 @@ class ChildState : ComponentState<Child, void> {
         count = Description.Value;
         return Ok();
     }
-    public override List<ComponentDescription> DescribeChildren() { return []; }
+    protected override List<ComponentDescription> DescribeChildren() { return []; }
     [NonBlocking]
     public u32 Tick() { count++; return count; }
 }
@@ -1470,7 +1486,7 @@ class Root : StatefulComponent<RootState> {
     }
 }
 class RootState : ComponentState<Root, void> {
-    public override List<ComponentDescription> DescribeChildren() { return []; }
+    protected override List<ComponentDescription> DescribeChildren() { return []; }
     [NonBlocking]
     public u32 Total() { return Description.StartValue + Description.Extra; }
 }
@@ -1516,7 +1532,7 @@ fn discarded_configured_descriptions_release_owned_storage_before_scope_exit() {
 import Core.Components;
 class Label : StatelessComponent {
     public u32 Value { get; init; } = 1;
-    public override List<ComponentDescription> DescribeChildren() { return []; }
+    protected override List<ComponentDescription> DescribeChildren() { return []; }
 }
 public u32 Run() {
     for (var index = 0; index < 100; index++) {
@@ -1555,7 +1571,7 @@ enum Mode { Idle, Active(u8 offset) }
 class Root : StatelessComponent {
     public Rate Settings { get; init; } = new Rate { Interval = 10, Step = 2 };
     public Mode Policy { get; init; } = Mode.Active(3);
-    public override List<ComponentDescription> DescribeChildren() {
+    protected override List<ComponentDescription> DescribeChildren() {
         return [new Child(Settings, Policy)];
     }
 }
@@ -1574,7 +1590,7 @@ class State : ComponentState<Child, void> {
         count = (u32)Description.Settings.Interval + Description.Settings.Step + additional;
         return Ok();
     }
-    public override List<ComponentDescription> DescribeChildren() { return []; }
+    protected override List<ComponentDescription> DescribeChildren() { return []; }
     [NonBlocking]
     public u32 Tick() { count++; return count; }
 }
@@ -1628,7 +1644,7 @@ import Core.Timers;
 class Root : StatefulComponent<RootState> {}
 class RootState : ComponentState<Root, void> {
     bool reversed = false;
-    public override List<ComponentDescription> DescribeChildren() {
+    protected override List<ComponentDescription> DescribeChildren() {
         var first = new ValueKey<u32>(1);
         var second = new ValueKey<i32>(1);
         if (reversed) {
@@ -1651,7 +1667,7 @@ class CounterState : ComponentState<Counter, TimerError> {
         try timer.StartPeriodic(10);
         return Ok();
     }
-    public override List<ComponentDescription> DescribeChildren() { return []; }
+    protected override List<ComponentDescription> DescribeChildren() { return []; }
     [NonBlocking]
     void Tick(TimerTick tick) { count++; }
 }
@@ -1727,13 +1743,13 @@ import Core.Components;
 
 struct Sample { public u16 Value; public bool Alert; }
 class Sensor : StatelessComponent {
-    public override List<ComponentDescription> DescribeChildren() { return []; }
+    protected override List<ComponentDescription> DescribeChildren() { return []; }
 }
 class Root : StatefulComponent<State> {}
 class State : ComponentState<Root, void> {
     u16 last = 0;
     bool alert = false;
-    public override List<ComponentDescription> DescribeChildren() { return [new Sensor()]; }
+    protected override List<ComponentDescription> DescribeChildren() { return [new Sensor()]; }
     [NonBlocking]
     void OnSample(Sample sample) { last = sample.Value; alert = sample.Alert; }
     [NonBlocking]
@@ -1850,7 +1866,7 @@ class Sensor : StatelessComponent {
     [Coalescing]
     public event Sample Changed;
     public event u32 Fault;
-    public override List<ComponentDescription> DescribeChildren() { return []; }
+    protected override List<ComponentDescription> DescribeChildren() { return []; }
 }
 [EntryPoint, NonBlocking]
 public ComponentDescription Start() { return new Sensor(); }
@@ -1914,7 +1930,7 @@ class Sensor : StatefulComponent<SensorState> {
 }
 class SensorState : ComponentState<Sensor, void> {
     u32 count = 0;
-    public override List<ComponentDescription> DescribeChildren() { return []; }
+    protected override List<ComponentDescription> DescribeChildren() { return []; }
     [NonBlocking]
     public u32 Send(u32 value) {
         count++;
@@ -1937,7 +1953,7 @@ class Root : StatefulComponent<RootState> {}
 class RootState : ComponentState<Root, void> {
     bool alarmMode = false;
     u32 observed = 0;
-    public override List<ComponentDescription> DescribeChildren() {
+    protected override List<ComponentDescription> DescribeChildren() {
         if (alarmMode) {
             return [new Sensor { Changed = Event<Sample>.Connect(OnAlarm, rank: -1) }];
         }
@@ -2194,7 +2210,7 @@ class SignalState : ComponentState<Signal, void> {
 class Root : StatefulComponent<RootState> {}
 class RootState : ComponentState<Root, void> {
     u32 count = 0;
-    public override List<ComponentDescription> DescribeChildren() {
+    protected override List<ComponentDescription> DescribeChildren() {
         return [new Signal { Completed = Event<void>.Connect(OnSignal) }, new Leaf()];
     }
     [NonBlocking]
