@@ -2,6 +2,8 @@ use alloc::vec::Vec;
 
 use super::{ObjectHandle, ObjectStoreError, object_entry::ObjectEntry};
 
+const EXTERNAL_LAYOUT: u32 = u32::MAX - 2;
+
 /// Bounded storage for application-owned packed objects. Handles never expose pointers.
 pub struct ObjectStore {
 	slots: Vec<Option<ObjectEntry>>,
@@ -26,7 +28,7 @@ impl ObjectStore {
 		self.objects
 	}
 
-	/// Allocated payload capacity; slot metadata is separately bounded by object_limit.
+	/// Owned payload capacity, including retained external packed values; slot metadata is separately bounded.
 	pub fn bytes(&self) -> usize {
 		self.bytes
 	}
@@ -36,6 +38,29 @@ impl ObjectStore {
 		owner: u64,
 		layout: u32,
 		size: usize,
+	) -> Result<ObjectHandle, ObjectStoreError> {
+		self.allocate_entry(owner, layout, size, false)
+	}
+
+	/// Account for packed storage transferred from the store into a live component.
+	/// Its owner invalidation releases the charge without duplicating payload bytes.
+	pub(crate) fn reserve_external(
+		&mut self,
+		owner: u64,
+		size: usize,
+	) -> Result<(), ObjectStoreError> {
+		if size != 0 {
+			self.allocate_entry(owner, EXTERNAL_LAYOUT, size, true)?;
+		}
+		Ok(())
+	}
+
+	fn allocate_entry(
+		&mut self,
+		owner: u64,
+		layout: u32,
+		size: usize,
+		external: bool,
 	) -> Result<ObjectHandle, ObjectStoreError> {
 		if self.objects >= self.object_limit {
 			return Err(ObjectStoreError::ObjectLimit);
@@ -56,22 +81,26 @@ impl ObjectStore {
 		}
 
 		let mut bytes = Vec::new();
-		bytes
-			.try_reserve_exact(size)
-			.map_err(|_| ObjectStoreError::OutOfMemory)?;
-		if bytes.capacity() > self.byte_limit - self.bytes {
+		if !external {
+			bytes
+				.try_reserve_exact(size)
+				.map_err(|_| ObjectStoreError::OutOfMemory)?;
+			bytes.resize(size, 0);
+		}
+		let charge = if external { size } else { bytes.capacity() };
+		if charge > self.byte_limit - self.bytes {
 			return Err(ObjectStoreError::ByteLimit);
 		}
 
-		bytes.resize(size, 0);
 		let handle = ObjectHandle::allocate(index)?;
-		self.bytes += bytes.capacity();
+		self.bytes += charge;
 		self.objects += 1;
 		let entry = Some(ObjectEntry {
 			handle,
 			owner,
 			layout,
 			bytes,
+			charge,
 		});
 		if index == self.slots.len() {
 			self.slots.push(entry);
@@ -130,6 +159,9 @@ impl ObjectStore {
 	) -> Result<(), ObjectStoreError> {
 		let entry = self.entry(handle, owner, layout)?;
 		let old_capacity = entry.bytes.capacity();
+		if entry.charge != old_capacity {
+			return Err(ObjectStoreError::WrongLayout);
+		}
 		if size <= old_capacity {
 			self.slots[handle.index()]
 				.as_mut()
@@ -157,10 +189,9 @@ impl ObjectStore {
 		bytes.extend_from_slice(&entry.bytes);
 		bytes.resize(size, 0);
 		self.bytes = self.bytes - old_capacity + bytes.capacity();
-		self.slots[handle.index()]
-			.as_mut()
-			.expect("checked handle")
-			.bytes = bytes;
+		let entry = self.slots[handle.index()].as_mut().expect("checked handle");
+		entry.charge = bytes.capacity();
+		entry.bytes = bytes;
 
 		Ok(())
 	}
@@ -184,7 +215,7 @@ impl ObjectStore {
 		self.entry(handle, owner, layout)?;
 		let entry = self.slots[handle.index()].take().expect("checked handle");
 		self.objects -= 1;
-		self.bytes -= entry.bytes.capacity();
+		self.bytes -= entry.charge;
 		Ok(entry.bytes)
 	}
 
@@ -193,7 +224,7 @@ impl ObjectStore {
 			if slot.as_ref().is_some_and(|entry| entry.owner == owner) {
 				let entry = slot.take().expect("matching owner");
 				self.objects -= 1;
-				self.bytes -= entry.bytes.capacity();
+				self.bytes -= entry.charge;
 			}
 		}
 	}
@@ -224,5 +255,29 @@ impl ObjectStore {
 		}
 
 		Ok(entry)
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	#[test]
+	fn retained_external_configuration_counts_against_the_same_object_budget() {
+		let mut store = ObjectStore::new(2, 12);
+		store.reserve_external(1, 8).unwrap();
+		assert_eq!((store.objects(), store.bytes()), (1, 8));
+		assert_eq!(store.allocate(2, 1, 5), Err(ObjectStoreError::ByteLimit));
+		let handle = store.allocate(2, 1, 4).unwrap();
+		assert_eq!(
+			store.resize(handle, 2, 1, 5),
+			Err(ObjectStoreError::ByteLimit)
+		);
+		store.release_owner(1);
+		assert_eq!((store.objects(), store.bytes()), (1, 4));
+		store.resize(handle, 2, 1, 8).unwrap();
+		assert_eq!(store.bytes(), 8);
+		store.release_owner(2);
+		assert_eq!((store.objects(), store.bytes()), (0, 0));
 	}
 }

@@ -7,4 +7,5 @@ pub(super) struct ObjectEntry {
 	pub(super) owner: u64,
 	pub(super) layout: u32,
 	pub(super) bytes: Vec<u8>,
+	pub(super) charge: usize,
 }

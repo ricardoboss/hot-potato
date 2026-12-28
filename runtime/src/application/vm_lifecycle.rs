@@ -60,6 +60,11 @@ impl ComponentLifecycle<String, (), Vec<u8>, Vec<u8>, RuntimeEvent, NativeJob>
 		runtime: &mut ApplicationRuntime<RuntimeEvent, NativeJob>,
 	) -> Result<Vec<u8>, String> {
 		let component = self.index(description)?;
+		runtime
+			.objects()
+			.ok_or("application is stopped")?
+			.reserve_external(owner, description.configuration.capacity())
+			.map_err(crate::memory::ObjectStoreError::message)?;
 		let mut state = if self
 			.prepared_root
 			.as_ref()

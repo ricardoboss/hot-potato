@@ -108,12 +108,7 @@ impl<T: Eq, K: Eq, C: Eq, S> ComponentTree<T, K, C, S> {
 		id: u64,
 		lifecycle: &mut L,
 		runtime: &mut ApplicationRuntime<P, J>,
-	) -> Outcome<T, K, C, bool, L::InitializationError, L::Fault>
-	where
-		T: Clone,
-		K: Clone,
-		C: Clone,
-	{
+	) -> Outcome<T, K, C, bool, L::InitializationError, L::Fault> {
 		let Some(root) = self.root.take() else {
 			return Ok(false);
 		};
@@ -140,21 +135,16 @@ impl<T: Eq, K: Eq, C: Eq, S> ComponentTree<T, K, C, S> {
 		available: usize,
 		lifecycle: &mut L,
 		runtime: &mut ApplicationRuntime<P, J>,
-	) -> Outcome<T, K, C, bool, L::InitializationError, L::Fault>
-	where
-		T: Clone,
-		K: Clone,
-		C: Clone,
-	{
+	) -> Outcome<T, K, C, bool, L::InitializationError, L::Fault> {
 		let current = node.as_mut().expect("live node");
 		if current.id == id {
-			let description = current.description.clone();
-			let position = current.position;
-			let mut remaining = available + Self::node_count(current);
-			let replacement = self.reconcile_node(
-				node.take(),
-				description,
-				(position, depth),
+			let mut remaining = available + Self::node_count(current) - 1;
+			let mut current = node.take().expect("live node");
+			let children = core::mem::take(&mut current.children);
+			let replacement = self.reconcile_children(
+				current,
+				children,
+				depth,
 				&mut remaining,
 				lifecycle,
 				runtime,
@@ -238,7 +228,7 @@ impl<T: Eq, K: Eq, C: Eq, S> ComponentTree<T, K, C, S> {
 	fn reconcile_node<P, J, L: ComponentLifecycle<T, K, C, S, P, J>>(
 		&mut self,
 		old: Option<Node<T, K, C, S>>,
-		description: ComponentDescription<T, K, C>,
+		mut description: ComponentDescription<T, K, C>,
 		location: (usize, usize),
 		remaining: &mut usize,
 		lifecycle: &mut L,
@@ -258,6 +248,7 @@ impl<T: Eq, K: Eq, C: Eq, S> ComponentTree<T, K, C, S> {
 			if old.description.same_identity(&description) {
 				previous_children = old.children;
 				if old.description.preserves_instance(&description) {
+					description = old.description;
 					Some((old.id, old.state))
 				} else {
 					runtime.invalidate_component(old.id);
@@ -290,13 +281,33 @@ impl<T: Eq, K: Eq, C: Eq, S> ComponentTree<T, K, C, S> {
 				},
 			}
 		};
-		let mut node = Node {
+		let node = Node {
 			id,
 			description,
 			state,
 			position,
 			children: Vec::new(),
 		};
+		self.reconcile_children(
+			node,
+			previous_children,
+			depth,
+			remaining,
+			lifecycle,
+			runtime,
+		)
+	}
+
+	fn reconcile_children<P, J, L: ComponentLifecycle<T, K, C, S, P, J>>(
+		&mut self,
+		mut node: Node<T, K, C, S>,
+		mut previous_children: Vec<Node<T, K, C, S>>,
+		depth: usize,
+		remaining: &mut usize,
+		lifecycle: &mut L,
+		runtime: &mut ApplicationRuntime<P, J>,
+	) -> NodeOutcome<T, K, C, S, L::InitializationError, L::Fault> {
+		let id = node.id;
 		let desired =
 			match lifecycle.describe_children(id, &mut node.state, &node.description, runtime) {
 				Ok(desired) => desired,
