@@ -1,0 +1,7 @@
+public struct Job {}
+
+public enum JobError {
+    QueueFull,
+    JobQueueFull,
+    OutOfMemory,
+}

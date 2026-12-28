@@ -23,10 +23,13 @@ internal static class ComponentFingerprint
 			if (!reachable.Add(name))
 				continue;
 
-			foreach (var call in byName[name]
-				         .Blocks.SelectMany(block => block.Instructions)
-				         .OfType<IrInstruction.Call>())
-				pending.Push(call.Function);
+			foreach (var instruction in byName[name].Blocks.SelectMany(block => block.Instructions))
+			{
+				if (instruction is IrInstruction.Call call)
+					pending.Push(call.Function);
+				else if (instruction is IrInstruction.ScheduleJob job)
+					pending.Push(job.Function);
+			}
 		}
 
 		using var bytes = new MemoryStream();
@@ -215,6 +218,23 @@ internal static class ComponentFingerprint
 					foreach (var handle in emission.ReturnedHandles)
 						writer.Write(handle.Index);
 				}
+
+				break;
+			case IrInstruction.ScheduleJob job:
+				writer.Write((byte)24);
+				writer.Write(job.Status.Index);
+				writer.Write(job.Function);
+				writer.Write(job.Completions.Count);
+				foreach (var completion in job.Completions)
+				{
+					writer.Write(completion.Function);
+					writer.Write(completion.Rank.Index);
+				}
+
+				writer.Write(job.Rank.Index);
+				writer.Write(job.Request.Count);
+				foreach (var word in job.Request)
+					writer.Write(word.Index);
 
 				break;
 			case IrInstruction.ConnectEvent connection:

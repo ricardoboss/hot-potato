@@ -40,6 +40,9 @@ foreach (var entry in bindings)
 		.Select(p => (
 			Name: p.GetProperty("name").GetString()!,
 			Type: p.GetProperty("type").GetString()!,
+			Layout: p.TryGetProperty("layout", out var words)
+				? words.EnumerateArray().Select(word => word.GetString()!).ToArray()
+				: [p.GetProperty("type").GetString()!],
 			Named: p.TryGetProperty("named", out var named) && named.GetBoolean(),
 			Default: p.TryGetProperty("default", out var value) ? value.GetString() : null))
 		.ToArray();
@@ -70,7 +73,7 @@ foreach (var entry in bindings)
 	registry.AppendLine("\tNativeBinding {");
 	registry.AppendLine($"\t\tname: \"{fullName}\",");
 	registry.AppendLine("\t\tparameters: &[" +
-		$"{string.Join(", ", parameters.Select(p => $"ScalarType::{RustType(p.Type)}"))}],");
+		$"{string.Join(", ", parameters.SelectMany(p => p.Layout).Select(word => $"ScalarType::{RustType(word)}"))}],");
 	registry.AppendLine("\t\treturn_layout: &[" +
 		$"{string.Join(", ", resultLayout.Select(word => $"ScalarType::{RustType(word)}"))}],");
 	registry.AppendLine($"\t\tcontextual: {context.ToString().ToLowerInvariant()},");

@@ -97,6 +97,17 @@ public sealed class RuntimeCapabilitiesTests
 	}
 
 	[Test]
+	public void RequiresNativeJobCapabilityBeforeTransfer()
+	{
+		byte[] image = [.. "HPBC"u8, 1, 0, 0, 0, 0, 0, .. "JOBS"u8];
+		var older = RuntimeCapabilities.Decode([.. Payload("older", [1], 1, 32768), 10, 7, 0, 1, 2, 3, 4, 5, 6, 7]);
+		Assert.That(() => older.ValidateImage(image),
+			Throws.TypeOf<IOException>().With.Message.Contains("native job submission"));
+		var newer = RuntimeCapabilities.Decode([.. Payload("newer", [1], 1, 32768), 10, 8, 0, 1, 2, 3, 4, 5, 6, 7, 8]);
+		Assert.DoesNotThrow(() => newer.ValidateImage(image));
+	}
+
+	[Test]
 	public void RequiresConfiguredComponentCapabilityBeforeTransfer()
 	{
 		using var stream = new MemoryStream();

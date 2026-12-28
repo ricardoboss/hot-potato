@@ -79,6 +79,10 @@ public static class IrTextWriter
 		IrInstruction.ReleaseDescription release => $"release-description {Slot(release.Description)}",
 		IrInstruction.EmitEvent emission =>
 			$"{Slot(emission.Status)} = emit event {emission.Event} ({string.Join(", ", emission.Payload.Select(Slot))})",
+		IrInstruction.ScheduleJob job =>
+			$"{Declaration(job.Status)} = schedule-job {job.Function}, " +
+			$"completions {string.Join(", ", job.Completions.Select(completion => completion.Function))}, " +
+			$"rank {job.Rank.Index}",
 		IrInstruction.ConnectEvent connection =>
 			$"{Slot(connection.Description)} = connect {connection.Component}.{connection.Event} " +
 			$"to {connection.Handler} rank {Slot(connection.Rank)}",

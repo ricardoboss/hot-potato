@@ -1,0 +1,178 @@
+using HotPotato.Compiler.Ir;
+using HotPotato.Compiler.Types;
+using HotPotato.Syntax.Ast;
+
+namespace HotPotato.Compiler.Semantics;
+
+internal sealed partial class FunctionLowerer
+{
+	private bool IsJobSchedule(AstNode node) =>
+		node is
+		{
+			Kind: AstKind.Call,
+			Children: [{ Kind: AstKind.MemberAccess, Value: "Schedule", Children: [var receiver] }, ..],
+		} && declarations.IsSdkType(QualifiedName(receiver), "Core.Jobs.Job", function.Scope);
+
+	private static IReadOnlyList<AstNode> JobArguments(AstNode node) =>
+		node.Children.FirstOrDefault(child => child.Kind == AstKind.ArgumentList)?.Children ?? [];
+
+	private FunctionSymbol JobTarget(AstNode node)
+	{
+		var arguments = JobArguments(node);
+		if (arguments is not [{ Value: null, Children.Count: 1 }, ..])
+			Fail(node, "HP2005", "Schedule requires a blocking native function.");
+
+		var callee = arguments[0].Children[0];
+		var target = ResolveFunction(callee);
+		if (target is not { ExternalEffects: { } effects, ExternalContext: false } ||
+		    (effects & 8) != 0 || target.Parameters.Count > 1 ||
+		    target.Parameters.Any(parameter => parameter.Named || parameter.Access != ParameterAccess.Copy))
+			Fail(callee, "HP2002", "A job requires a blocking, context-free native function with one or no request.");
+
+		if (target.Parameters.SelectMany(parameter => parameter.Type.Layout).Concat(target.ReturnType.Layout)
+		    .Any(word => !word.IsInteger() && word != PrimitiveType.Bool))
+			Fail(callee, "HP2002", "Owned native job requests and results are not implemented yet.");
+
+		return target;
+	}
+
+	private static ValueTypeSymbol JobRequest(FunctionSymbol target) =>
+		target.Parameters is [var request] ? request.Type : PrimitiveType.Void;
+
+	private BoundValue LowerJobSchedule(AstNode node)
+	{
+		if (function.Component is null || function.ChildDescriptions)
+			Fail(node, "HP2002", "Job scheduling requires a live component.");
+
+		var target = JobTarget(node);
+		var request = JobRequest(target);
+		var payload = new BoundValue(request, []);
+		var arguments = JobArguments(node);
+		var index = 1;
+		if (!request.IsVoid)
+		{
+			if (arguments.Count <= index || arguments[index] is not { Value: null, Children.Count: 1 })
+				Fail(node, "HP2005", "Schedule requires the native function's typed request.");
+
+			var expression = arguments[index].Children[0];
+			payload = ConvertValue(LowerExpression(expression, request), request, expression);
+			index++;
+		}
+
+		List<(FunctionSymbol Handler, IrSlot? Rank)> completions = [];
+		IrSlot? rank = null;
+		foreach (var argument in arguments.Skip(index))
+		{
+			var expression = argument.Children.Single();
+			switch (argument.Value)
+			{
+				case "completion" when completions.Count == 0:
+					LowerJobCompletions(expression, target.ReturnType, completions);
+
+					break;
+				case "rank" when rank is null:
+					rank = Scalar(
+						ConvertValue(LowerExpression(expression, PrimitiveType.I32), PrimitiveType.I32, expression),
+						expression);
+
+					break;
+				default:
+					Fail(argument, "HP2005", "Expected named completion or rank argument.");
+
+					break;
+			}
+		}
+
+		if (completions.Count == 0)
+			Fail(node, "HP2005", "Schedule requires a completion handler.");
+
+		rank ??= EmitConstant(PrimitiveType.I32, 0, node);
+		if (declarations.JobResult(request, node) is not { } type)
+			throw new LoweringException();
+
+		var status = NewSlot(PrimitiveType.U8);
+		Emit(new IrInstruction.ScheduleJob(
+			status,
+			target.Name,
+			rank,
+			payload.Slots,
+			[.. completions.Select(completion => (completion.Handler.Name, completion.Rank ?? rank))],
+			node.Span));
+		return LowerAdmissionResult(node, type, payload, status, []);
+	}
+
+	private void LowerJobCompletions(
+		AstNode expression,
+		ValueTypeSymbol result,
+		List<(FunctionSymbol Handler, IrSlot? Rank)> completions)
+	{
+		if (expression.Kind == AstKind.Identifier)
+		{
+			completions.Add((JobCompletion(expression, result), null));
+			return;
+		}
+
+		var calls = new Stack<AstNode>();
+		while (expression is
+		       {
+			       Kind: AstKind.Call,
+			       Children: [{ Kind: AstKind.MemberAccess, Value: "Connect", Children: [var receiver] }, ..],
+		       })
+		{
+			calls.Push(expression);
+			expression = receiver;
+		}
+
+		if (calls.Count == 0 || expression is not
+		    {
+			    Kind: AstKind.Type,
+			    Value: { } eventType,
+			    Children: [{ Kind: AstKind.GenericArguments, Children.Count: 1 }],
+		    } || !declarations.IsSdkType(eventType, "Core.Events.Event", function.Scope))
+			Fail(expression, "HP2002", "A job completion requires a handler or Event<T>.Connect(handler).");
+
+		if (TypeOf(expression.Children[0].Children[0]) != result)
+			Fail(expression, "HP2002", "The completion event must match the native function result.");
+
+		HashSet<string> handlers = new(StringComparer.Ordinal);
+		foreach (var call in calls)
+		{
+			var arguments = JobArguments(call);
+			if (arguments.Count is < 1 or > 2 ||
+			    arguments[0] is not { Value: null, Children: [{ Kind: AstKind.Identifier }] })
+				Fail(call, "HP2005", "Connect requires a method name and an optional named rank.");
+
+			var callback = JobCompletion(arguments[0].Children[0], result);
+			if (!handlers.Add(callback.Name))
+				Fail(call, "HP2003", "Duplicate completion handler.");
+
+			IrSlot? rank = null;
+			if (arguments.Count == 2)
+			{
+				if (arguments[1] is not { Value: "rank", Children.Count: 1 })
+					Fail(arguments[1], "HP2005", "Expected named rank argument.");
+
+				var value = arguments[1].Children[0];
+				rank = Scalar(ConvertValue(LowerExpression(value, PrimitiveType.I32), PrimitiveType.I32, value), value);
+			}
+
+			completions.Add((callback, rank));
+		}
+	}
+
+	private FunctionSymbol JobCompletion(AstNode expression, ValueTypeSymbol result)
+	{
+		var completion = FindComponentMethod(expression.Value);
+		if (completion is null || completion.Initializer || completion.ChildDescriptions ||
+		    !completion.ReturnType.IsVoid ||
+		    (result.IsVoid
+			    ? completion.Parameters.Count != 0
+			    : completion.Parameters is not [{ Type: var parameter, Access: ParameterAccess.Copy }] ||
+			      parameter != result) ||
+		    !completion.Declaration.Children.Where(child => child.Kind == AstKind.Attributes)
+			    .SelectMany(child => child.Children).Any(attribute => attribute.Value == "NonBlocking"))
+			Fail(expression, "HP2002", "Completion must be a nonblocking instance method with the job result.");
+
+		return completion;
+	}
+}

@@ -964,6 +964,38 @@ impl Machine<'_, '_, '_, '_> {
 				self.push(index as u64 + 1)?
 			},
 			Instruction::DescribeConfigured(index) => self.describe_owned(frame, index, None)?,
+			Instruction::ScheduleJob {
+				target,
+				completions,
+				count,
+			} => {
+				let binding = self
+					.program
+					.function(target)
+					.and_then(|function| function.native())
+					.ok_or("invalid native job")?;
+				let base = self
+					.stack
+					.len()
+					.checked_sub(binding.parameters.len() + 1 + count)
+					.filter(|base| *base >= frame.stack_base)
+					.ok_or("operand stack underflow")?;
+				let context = self
+					.context
+					.as_mut()
+					.ok_or("job scheduling requires component")?;
+				let rank_index = base + binding.parameters.len();
+				let status = context.schedule_job(
+					binding,
+					&function.code()[completions..completions + count * 2],
+					self.stack[rank_index] as i32,
+					&self.stack[base..rank_index],
+					&self.stack[rank_index + 1..],
+					self.limits.stack_values,
+				)?;
+				self.stack.truncate(base);
+				self.push(u64::from(status))?;
+			},
 			Instruction::EmitEvent(event) | Instruction::EmitOwnedEvent(event) => {
 				let component = function
 					.component()

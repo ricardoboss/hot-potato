@@ -4,7 +4,9 @@ use crate::{
 		InlineEventRegistry, NativeJob, OwnedEventPayload, RebuildRequests, RuntimeEvent,
 	},
 	memory::{BORROW_OWNER, ObjectHandle, ObjectStore, ObjectStoreError, TEMP_OWNER},
-	scheduler::{AdmissionError, PayloadAccess, Scheduler, TimerError, TimerQueue, TimerTick},
+	scheduler::{
+		AdmissionError, Handler, PayloadAccess, Scheduler, TimerError, TimerQueue, TimerTick,
+	},
 };
 use core::num::NonZeroU64;
 
@@ -102,6 +104,48 @@ impl<'a> NativeContext<'a> {
 			.filter(|tick| tick.owner == self.owner && tick.deadline == deadline)
 			.and_then(|tick| tick.timer_handle)
 			.ok_or("tick has no component-owned timer")
+	}
+
+	pub(crate) fn schedule_job(
+		&mut self,
+		binding: &'static crate::NativeBinding,
+		completions: &[u8],
+		rank: i32,
+		request: &[u64],
+		ranks: &[u64],
+		max_words: usize,
+	) -> Result<u8, &'static str> {
+		let mut arguments = alloc::vec::Vec::new();
+		let mut handlers = alloc::vec::Vec::new();
+		if arguments.try_reserve_exact(request.len()).is_err()
+			|| handlers.try_reserve_exact(ranks.len()).is_err()
+		{
+			return Ok(3);
+		}
+
+		arguments.extend_from_slice(request);
+		let task = match NativeJob::prepare(binding, arguments, max_words) {
+			Ok(task) => task,
+			Err(rejected) if rejected.reason == AdmissionError::OutOfMemory => return Ok(3),
+			Err(_) => return Err("invalid native job request"),
+		};
+		for (&encoded, &rank) in completions.as_chunks::<2>().0.iter().zip(ranks) {
+			handlers.push(Handler {
+				component: self.owner,
+				function: usize::from(u16::from_le_bytes(encoded)),
+				rank: rank as i32,
+				access: PayloadAccess::Read,
+			});
+		}
+		match self.scheduler.submit_job(self.owner, rank, task, handlers) {
+			Ok(_) => Ok(0),
+			Err(rejected) => match rejected.reason {
+				AdmissionError::QueueFull => Ok(1),
+				AdmissionError::JobQueueFull => Ok(2),
+				AdmissionError::OutOfMemory => Ok(3),
+				_ => Err("invalid native job submission"),
+			},
+		}
 	}
 
 	pub(crate) fn emit_event(&mut self, event: u16, words: &[u64]) -> Result<u8, &'static str> {

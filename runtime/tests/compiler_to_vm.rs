@@ -41,7 +41,19 @@ fn compiler(repository: &Path) -> Command {
 		let output = Command::new("dotnet")
 			.arg("build")
 			.arg(repository.join("src/HotPotato.Cli"))
-			.args(["-c", "Release", "--disable-build-servers"])
+			.args([
+				"-c",
+				"Release",
+				"--disable-build-servers",
+				"--artifacts-path",
+			])
+			.arg(repository.join("runtime/target/test-cli"))
+			.arg(format!(
+				"-p:HotPotatoTestSdk={}",
+				repository
+					.join("runtime/tests/fixtures/Test.Native.hp")
+					.display()
+			))
 			.current_dir(repository)
 			.output()
 			.expect("Could not build Hot Potato compiler");
@@ -55,7 +67,7 @@ fn compiler(repository: &Path) -> Command {
 
 	let mut command = Command::new("dotnet");
 	command
-		.arg(repository.join("src/HotPotato.Cli/bin/Release/net11.0/hotpotato.dll"))
+		.arg(repository.join("runtime/target/test-cli/bin/HotPotato.Cli/release/hotpotato.dll"))
 		.current_dir(repository);
 	command
 }
@@ -2785,4 +2797,175 @@ class State : ComponentState<Root, void> {
 		);
 	}
 	assert!(!application.service(&program, 0, |_| {}).unwrap());
+}
+#[test]
+fn source_jobs_reserve_completions_and_return_the_typed_request() {
+	use hotpotato_vm::{
+		NativeBinding, NativeContext, Program, ScalarType,
+		application::{ApplicationLimits, NativeJob, VmApplication},
+		scheduler::Admission,
+	};
+	fn add(
+		_: Option<&mut NativeContext<'_>>,
+		arguments: &[u64],
+		results: &mut [u64],
+	) -> Result<(), &'static str> {
+		results[0] = arguments[0] + arguments[1];
+		Ok(())
+	}
+	fn notify(
+		_: Option<&mut NativeContext<'_>>,
+		_: &[u64],
+		_: &mut [u64],
+	) -> Result<(), &'static str> {
+		Ok(())
+	}
+	static BINDINGS: &[NativeBinding] = &[
+		NativeBinding {
+			name: "Test.Native.Add",
+			parameters: &[ScalarType::U32, ScalarType::U32],
+			return_layout: &[ScalarType::U32],
+			contextual: false,
+			effects: 0,
+			invoke: add,
+		},
+		NativeBinding {
+			name: "Test.Native.Notify",
+			parameters: &[],
+			return_layout: &[],
+			contextual: false,
+			effects: 0,
+			invoke: notify,
+		},
+	];
+	let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+	let directory = FixtureDirectory::new();
+	let source = directory.0.join("Job.hp");
+	let image = directory.0.join("Job.hpbc");
+	let original = r#"
+import Core.Components;
+import Core.Jobs;
+import Core.Events;
+import Test.Native;
+class Root : StatefulComponent<State> {}
+class State : ComponentState<Root, void> {
+    u32 value = 0;
+    [NonBlocking] public u32 Submit(u32 value) {
+        var request = new Request { Value = value, Increment = 2 };
+        return match Job.Schedule(Add, request, completion: Event<u32>.Connect(Complete, rank: 10).Connect(First), rank: -1) {
+            Ok => 0,
+            Error(rejected) => rejected.Payload.Value + rejected.Payload.Increment,
+        };
+    }
+    [NonBlocking] public u32 Signal() {
+        return match Job.Schedule(Notify, completion: Notified) {
+            Ok => 0,
+            Error(_) => 1,
+        };
+    }
+    [NonBlocking] void First(u32 result) { value = result * 2; }
+    [NonBlocking] void Complete(u32 result) { value = value + result; }
+    [NonBlocking] void Notified() { value++; }
+    [NonBlocking] public u32 Read() { return value; }
+}
+[EntryPoint, NonBlocking] public ComponentDescription Start() { return new Root(); }
+"#;
+	fs::write(&source, original).unwrap();
+	compile(repository, &source, &image);
+	let bytes = fs::read(&image).unwrap();
+	assert!(bytes.windows(4).any(|window| window == b"JOBS"));
+	let program = Program::load_with_bindings(&bytes, BINDINGS).unwrap();
+	let mut app = VmApplication::new(ApplicationLimits {
+		native_jobs: 1,
+		event_handlers: 2,
+		..ApplicationLimits::default()
+	})
+	.unwrap();
+	app.activate(&program).unwrap();
+	let find = |name| program.functions().position(|f| f.name() == name).unwrap();
+	let submit = find("Root.Submit");
+	let read = find("Root.Read");
+	let signal = find("Root.Signal");
+	assert_eq!(
+		app.invoke_component(&program, submit, &[40]).unwrap(),
+		Some(0)
+	);
+	assert_eq!(
+		app.invoke_component(&program, submit, &[99]).unwrap(),
+		Some(101)
+	);
+	let (id, task) = app.take_native_job().unwrap();
+	assert_eq!(app.invoke_component(&program, read, &[]).unwrap(), Some(0));
+	assert_eq!(
+		app.invoke_component(&program, signal, &[]).unwrap(),
+		Some(1)
+	);
+	let result = NativeJob::execute(task);
+	assert_eq!(
+		app.complete_native_job(&program, id, result, 0).unwrap(),
+		Admission::Queued
+	);
+	assert!(app.service(&program, 0, |_| {}).unwrap());
+	assert_eq!(app.invoke_component(&program, read, &[]).unwrap(), Some(84));
+	assert!(app.service(&program, 0, |_| {}).unwrap());
+	assert_eq!(
+		app.invoke_component(&program, read, &[]).unwrap(),
+		Some(126)
+	);
+	assert_eq!(
+		app.invoke_component(&program, signal, &[]).unwrap(),
+		Some(0)
+	);
+	let (id, task) = app.take_native_job().unwrap();
+	assert_eq!(
+		app.complete_native_job(&program, id, task.execute(), 0)
+			.unwrap(),
+		Admission::Queued
+	);
+	assert!(app.service(&program, 0, |_| {}).unwrap());
+	assert_eq!(
+		app.invoke_component(&program, read, &[]).unwrap(),
+		Some(127)
+	);
+
+	let mut constrained = VmApplication::new(ApplicationLimits {
+		native_jobs: 2,
+		event_handlers: 1,
+		..ApplicationLimits::default()
+	})
+	.unwrap();
+	constrained.activate(&program).unwrap();
+	assert_eq!(
+		constrained
+			.invoke_component(&program, submit, &[40])
+			.unwrap(),
+		Some(42)
+	);
+	assert!(constrained.take_native_job().is_none());
+
+	// The capability marker is required in addition to the verified operands.
+	let mut malformed = bytes.clone();
+	let marker = malformed
+		.windows(4)
+		.position(|window| window == b"JOBS")
+		.unwrap();
+	malformed.drain(marker..marker + 4);
+	assert!(Program::load_with_bindings(&malformed, BINDINGS).is_err());
+
+	for (needle, replacement) in [
+		("Job.Schedule(Add, request,", "Job.Schedule(Invalid, value,"),
+		(".Connect(First)", ".Connect(Complete)"),
+		(".Connect(First)", ".Connect(Notified)"),
+		("completion: Notified", "completion: Complete"),
+	] {
+		fs::write(&source, original.replace(needle, replacement)).unwrap();
+		let output = compiler(repository)
+			.arg("compile")
+			.arg(&source)
+			.arg("--output")
+			.arg(&image)
+			.output()
+			.unwrap();
+		assert!(!output.status.success());
+	}
 }

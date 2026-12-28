@@ -2,5 +2,6 @@
   <ItemGroup>
     <ProjectReference Include="../HotPotato.Syntax/HotPotato.Syntax.csproj" />
     <EmbeddedResource Include="../../sdk/*.hp" LogicalName="HotPotato.Sdk.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(HotPotatoTestSdk)" LogicalName="HotPotato.Sdk.%(Filename)%(Extension)" Condition="'$(HotPotatoTestSdk)' != ''" />
   </ItemGroup>
 </Project>

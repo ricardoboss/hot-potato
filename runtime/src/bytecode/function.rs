@@ -261,6 +261,52 @@ impl<'a> Function<'a> {
 					return Err("invalid component field index");
 				},
 
+				Instruction::ScheduleJob {
+					target,
+					completions,
+					count,
+				} => {
+					let binding = program
+						.function(target)
+						.and_then(|native| native.native())
+						.ok_or("invalid native job")?;
+					if !program.native_jobs
+						|| self.component.is_none()
+						|| self.is_child_description()
+						|| binding.contextual
+						|| binding.effects & 8 != 0
+						|| count == 0 || !binding
+						.parameters
+						.iter()
+						.chain(binding.return_layout)
+						.all(|ty| ty.is_integer() || *ty == ScalarType::Bool)
+					{
+						return Err("invalid native job");
+					}
+
+					let handlers = self.code[completions..completions + count * 2]
+						.as_chunks::<2>()
+						.0;
+					for (index, &encoded) in handlers.iter().enumerate() {
+						let completion = usize::from(u16::from_le_bytes(encoded));
+						if handlers[..index].contains(&encoded)
+							|| !program.function(completion).is_some_and(|handler| {
+								handler.component() == self.component
+									&& handler.is_nonblocking() && !handler.is_initializer()
+									&& !handler.is_child_description()
+									&& handler.return_layout().is_empty()
+									&& handler.parameter_count() == binding.return_layout.len()
+									&& binding
+										.return_layout
+										.iter()
+										.enumerate()
+										.all(|(index, ty)| handler.slot_type(index) == Some(*ty))
+							}) {
+							return Err("invalid native job completion");
+						}
+					}
+				},
+
 				Instruction::BindCallback(index)
 					if !program.function(index).is_some_and(|target| {
 						self.component.is_some()

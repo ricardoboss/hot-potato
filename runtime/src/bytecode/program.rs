@@ -17,6 +17,7 @@ pub struct Program<'a> {
 	list_layouts: Vec<Vec<ScalarType>>,
 	key_layouts: Vec<KeyLayout>,
 	event_layouts: Vec<EventLayout>,
+	pub(super) native_jobs: bool,
 }
 
 impl Program<'static> {
@@ -170,6 +171,13 @@ impl<'a> Program<'a> {
 				configuration: None,
 				events: 0..0,
 			});
+		}
+
+		let native_jobs = image
+			.get(reader.offset()..)
+			.is_some_and(|tail| tail.starts_with(b"JOBS"));
+		if native_jobs {
+			reader.take(4)?;
 		}
 
 		let mut list_layouts = Vec::new();
@@ -335,6 +343,7 @@ impl<'a> Program<'a> {
 			list_layouts,
 			key_layouts,
 			event_layouts,
+			native_jobs,
 		};
 		for function in program.functions() {
 			function.validate(&program, component_count)?;

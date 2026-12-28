@@ -37,4 +37,5 @@ public enum Opcode : byte
 	EmitEvent = 33,
 	EmitOwnedEvent = 34,
 	ConnectOwnedEvent = 35,
+	ScheduleJob = 36,
 }

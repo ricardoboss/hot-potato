@@ -108,7 +108,7 @@ fn runtime_exposes_boot_diagnostics() {
 		response.ends_with(
 			&[
 				boot.encode().as_slice(),
-				&[9, 1, 0, 5, 10, 7, 0, 1, 2, 3, 4, 5, 6, 7]
+				&[9, 1, 0, 5, 10, 8, 0, 1, 2, 3, 4, 5, 6, 7, 8]
 			]
 			.concat()
 		)
@@ -171,7 +171,7 @@ fn runtime_advertises_product_and_bytecode_versions() {
 	let length = u16::from_le_bytes(extended[1..3].try_into().unwrap()) as usize;
 	assert_eq!(
 		&extended[3 + length..],
-		&[9, 1, 0, 5, 10, 7, 0, 1, 2, 3, 4, 5, 6, 7]
+		&[9, 1, 0, 5, 10, 8, 0, 1, 2, 3, 4, 5, 6, 7, 8]
 	);
 	let record_length = u16::from_le_bytes(extended[3..5].try_into().unwrap()) as usize;
 	let name_length = u16::from_le_bytes(extended[5..7].try_into().unwrap()) as usize;

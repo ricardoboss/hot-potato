@@ -34,6 +34,7 @@ Hot Potato is an experimental toolchain. The syntax baseline is broader than the
 | Immutable copyable component configuration | Scalar, struct and enum init-only properties, defaults, constructors and `Description.Property` execute on the host |
 | Typed value keys | Host regression preserves state and timers across keyed sibling reordering; duplicate sibling keys are rejected |
 | Persistent component-owned event sources | First-class event declarations, inline typed emission, declarative connections, coalescing and atomic rewiring execute on the host. Chained connections support separately ranked subscribers. Owned lists and list-backed aggregates support readonly/mutable borrows, a single consumer and typed rejection; general class/native resource payloads remain in development |
+| Native worker jobs | One typed copyable request or no request, ranked completion chains, atomic reservations and typed rejection execute in the host VM. Owned job payloads and real device driver verification remain open |
 | Typed TimerTick dispatch, retained callback rebinding, incremental UART receive | Portable tests and ESP32 cross-build pass |
 | Component initialization hooks with typed error reporting | Implemented and tested on the host |
 | Source-level timer creation, typed subscriptions, one-shot and periodic operation | Implemented and verified on ESP32, including hot reload and failure recovery |

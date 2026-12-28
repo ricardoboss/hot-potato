@@ -54,6 +54,8 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 					break;
 				case AstKind.Class or AstKind.Struct when trustedSdk:
 					_ = sdkTypes.Add(Qualified(node, scope!));
+					if (node.Kind == AstKind.Struct && valueTypes.ContainsKey(Key(node, scope)))
+						ValidateValueType(node, scope);
 
 					break;
 				case AstKind.Struct or AstKind.Enum:

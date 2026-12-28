@@ -24,7 +24,9 @@ internal sealed partial class Declarations
 
 		foreach (var node in root.Children.Where(node =>
 			         node.Kind == AstKind.Enum || node.Kind == AstKind.Struct &&
-		         (!trustedSdk || Qualified(node, scope!) is "Core.Components.ValueKey" or "Core.Rejected")))
+		         (!trustedSdk || Qualified(node, scope!) is not (
+			         "Core.Components.ComponentKey" or "Core.Events.Event" or "Core.Timers.Timer" or
+			         "Core.Timers.TimerTick" or "Core.Jobs.Job"))))
 		{
 			var key = Key(node, scope);
 			if (!valueTypes.TryAdd(key, new(key, node, scope)))

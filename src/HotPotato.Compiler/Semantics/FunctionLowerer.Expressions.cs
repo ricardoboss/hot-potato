@@ -441,6 +441,9 @@ internal sealed partial class FunctionLowerer
 		if (FindEventEmission(node) is { } member)
 			return LowerEventEmission(node, member);
 
+		if (IsJobSchedule(node))
+			return LowerJobSchedule(node);
+
 		if (callee.Kind == AstKind.MemberAccess && NaturalType(callee.Children[0])?.ListElement is not null)
 			return LowerListCall(node);
 
@@ -629,6 +632,9 @@ internal sealed partial class FunctionLowerer
 
 		if (FindEventEmission(node) is { } memberEvent)
 			return declarations.EventResult(memberEvent.Payload, node);
+
+		if (IsJobSchedule(node))
+			return declarations.JobResult(JobRequest(JobTarget(node)), node);
 
 		if (node.Kind == AstKind.Call && ResolveFunction(node.Children[0]) is { } called)
 			return called.ReturnType;

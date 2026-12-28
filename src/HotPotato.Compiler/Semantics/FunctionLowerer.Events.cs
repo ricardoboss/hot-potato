@@ -142,8 +142,6 @@ internal sealed partial class FunctionLowerer
 		if (declarations.EventResult(member.Payload, node) is not { } type)
 			throw new LoweringException();
 
-		var result = NewValue(type);
-		var enumeration = type.Enumeration!;
 		var status = NewSlot(PrimitiveType.U8);
 		IReadOnlyList<IrSlot> returnedHandles =
 		[
@@ -154,6 +152,18 @@ internal sealed partial class FunctionLowerer
 		{
 			ReturnedHandles = returnedHandles,
 		});
+		return LowerAdmissionResult(node, type, payload, status, returnedHandles);
+	}
+
+	private BoundValue LowerAdmissionResult(
+		AstNode node,
+		ValueTypeSymbol type,
+		BoundValue payload,
+		IrSlot status,
+		IReadOnlyList<IrSlot> returnedHandles)
+	{
+		var result = NewValue(type);
+		var enumeration = type.Enumeration!;
 		var succeeded = NewBlock();
 		var failed = NewBlock();
 		var joined = NewBlock();
@@ -170,7 +180,7 @@ internal sealed partial class FunctionLowerer
 		var error = FieldValue(rejected, fields["Error"]);
 		var tag = EmitBinary(BinaryOperator.Subtract, status, EmitConstant(PrimitiveType.U8, 1, node), node);
 		CopyValue(error, new(error.Type, [tag]), node);
-		if (!member.Payload.IsVoid)
+		if (!payload.Type.IsVoid)
 		{
 			if (returnedHandles.Count != 0)
 			{
@@ -195,7 +205,7 @@ internal sealed partial class FunctionLowerer
 					recovered.Add(returned);
 				}
 
-				payload = new(member.Payload, recovered);
+				payload = new(payload.Type, recovered);
 			}
 
 			CopyValue(FieldValue(rejected, fields["Payload"]), payload, node);

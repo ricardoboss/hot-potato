@@ -160,6 +160,8 @@ internal sealed class ConstantEvaluator(
 					throw new ConstantEvaluationException("Descriptions require runtime storage.", release.Span);
 				case IrInstruction.EmitEvent emission:
 					throw new ConstantEvaluationException("Event emission requires a live component.", emission.Span);
+				case IrInstruction.ScheduleJob job:
+					throw new ConstantEvaluationException("Job scheduling requires a live component.", job.Span);
 				case IrInstruction.ConnectEvent connection:
 					throw new ConstantEvaluationException("Event connections require a live component.", connection.Span);
 				case IrInstruction.DescribeKeyed keyed:

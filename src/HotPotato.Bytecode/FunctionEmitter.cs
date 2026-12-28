@@ -146,6 +146,23 @@ internal sealed class FunctionEmitter(
 					Store(handle);
 
 				break;
+			case IrInstruction.ScheduleJob job:
+				foreach (var word in job.Request)
+					Load(word);
+
+				Load(job.Rank);
+				foreach (var completion in job.Completions)
+					Load(completion.Rank);
+
+				Write(Opcode.ScheduleJob);
+				writer.Write(checked((ushort)functions[job.Function]));
+				writer.Write(checked((ushort)job.Completions.Count));
+				foreach (var completion in job.Completions)
+					writer.Write(checked((ushort)functions[completion.Function]));
+
+				Store(job.Status);
+
+				break;
 			case IrInstruction.ConnectEvent connection:
 				Load(connection.Description);
 				Load(connection.Rank);

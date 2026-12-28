@@ -1,0 +1,8 @@
+public struct Request {
+    public u32 Value;
+    public u32 Increment;
+}
+
+public external u32 Add(Request request);
+public external void Notify();
+public external u32 Invalid(u32 first, u32 second);

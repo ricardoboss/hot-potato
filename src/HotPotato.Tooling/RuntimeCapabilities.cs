@@ -260,7 +260,8 @@ public sealed record RuntimeCapabilities(
 			     !BytecodeFeatures.Contains((byte)3) ||
 			     !BytecodeFeatures.Contains((byte)4) ||
 			     !BytecodeFeatures.Contains((byte)5) ||
-			     !BytecodeFeatures.Contains((byte)7)) &&
+			     !BytecodeFeatures.Contains((byte)7) ||
+			     !BytecodeFeatures.Contains((byte)8)) &&
 			    reader.BaseStream.Position < reader.BaseStream.Length)
 				ValidateComponentFeatures(reader);
 
@@ -288,6 +289,17 @@ public sealed record RuntimeCapabilities(
 			return;
 
 		var marker = ReadExactly(reader, 4);
+		if (marker.AsSpan().SequenceEqual("JOBS"u8))
+		{
+			if (!BytecodeFeatures.Contains((byte)8))
+				throw new IOException($"Runtime {ProductVersion} does not support native job submission.");
+
+			if (reader.BaseStream.Position == reader.BaseStream.Length)
+				return;
+
+			marker = ReadExactly(reader, 4);
+		}
+
 		if (marker.AsSpan().SequenceEqual("LIST"u8))
 		{
 			var layouts = reader.ReadUInt16();

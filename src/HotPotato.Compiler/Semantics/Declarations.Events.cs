@@ -5,11 +5,17 @@ namespace HotPotato.Compiler.Semantics;
 
 internal sealed partial class Declarations
 {
-	public ValueTypeSymbol? EventResult(ValueTypeSymbol payload, AstNode use)
+	public ValueTypeSymbol? EventResult(ValueTypeSymbol payload, AstNode use) =>
+		AdmissionResult(payload, "Core.Events.EventError", use);
+
+	public ValueTypeSymbol? JobResult(ValueTypeSymbol payload, AstNode use) =>
+		AdmissionResult(payload, "Core.Jobs.JobError", use);
+
+	private ValueTypeSymbol? AdmissionResult(ValueTypeSymbol payload, string errorName, AstNode use)
 	{
 		TypeDefinition Sdk(string name) => valueTypes.Values.Single(definition =>
 			definition.Scope is { Source.Package: "$sdk" } scope && Qualified(definition.Declaration, scope) == name);
-		if (BindEnum(Sdk("Core.Events.EventError"), [], use) is not { } error)
+		if (BindEnum(Sdk(errorName), [], use) is not { } error)
 			return null;
 
 		var errorType = new ValueTypeSymbol(null, null, error);

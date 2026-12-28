@@ -91,12 +91,12 @@ internal static class ComponentEffects
 
 		foreach (var instruction in instructions)
 		{
-			if (instruction is IrInstruction.StoreField or IrInstruction.EmitEvent ||
+			if (instruction is IrInstruction.StoreField or IrInstruction.EmitEvent or IrInstruction.ScheduleJob ||
 			    instruction is IrInstruction.AppendList append && borrowed.Contains(append.List.Index))
 				result |= EffectViolation.Mutation | EffectViolation.Impure;
 			if (instruction is IrInstruction.NewList or IrInstruction.AppendList
 			    or IrInstruction.DescribeConfigured or IrInstruction.DescribeKeyed
-			    or IrInstruction.ConnectEvent or IrInstruction.EmitEvent)
+			    or IrInstruction.ConnectEvent or IrInstruction.EmitEvent or IrInstruction.ScheduleJob)
 				result |= EffectViolation.Allocation;
 		}
 

@@ -37,6 +37,11 @@ pub(crate) enum Instruction {
 	ReleaseDescription,
 	EmitEvent(usize),
 	EmitOwnedEvent(usize),
+	ScheduleJob {
+		target: usize,
+		completions: usize,
+		count: usize,
+	},
 	DescribeKeyed {
 		component: usize,
 		key: usize,
@@ -130,6 +135,17 @@ impl Instruction {
 				event: usize::from(reader.u16()?),
 				handler: usize::from(reader.u16()?),
 				access: PayloadAccess::try_from(reader.u8()?)?,
+			},
+			36 => {
+				let target = usize::from(reader.u16()?);
+				let count = usize::from(reader.u16()?);
+				let completions = reader.offset();
+				reader.take(count * 2)?;
+				Self::ScheduleJob {
+					target,
+					completions,
+					count,
+				}
 			},
 			_ => return Err("unknown opcode"),
 		};

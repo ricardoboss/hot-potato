@@ -63,6 +63,14 @@ public abstract record IrInstruction(SourceSpan Span)
 		public IReadOnlyList<IrSlot> ReturnedHandles { get; init; } = [];
 	}
 
+	public sealed record ScheduleJob(
+		IrSlot Status,
+		string Function,
+		IrSlot Rank,
+		IReadOnlyList<IrSlot> Request,
+		IReadOnlyList<(string Function, IrSlot Rank)> Completions,
+		SourceSpan Span) : IrInstruction(Span);
+
 	public sealed record ConnectEvent(
 		IrSlot Description,
 		string Component,

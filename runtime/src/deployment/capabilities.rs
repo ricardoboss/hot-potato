@@ -70,7 +70,7 @@ pub(crate) fn encode(boot: Option<super::BootDiagnostics>) -> Result<Vec<u8>, &'
 	}
 
 	field(&mut payload, 9, &[super::RESTART])?;
-	field(&mut payload, 10, &[1, 2, 3, 4, 5, 6, 7])?;
+	field(&mut payload, 10, &[1, 2, 3, 4, 5, 6, 7, 8])?;
 
 	Ok(payload)
 }

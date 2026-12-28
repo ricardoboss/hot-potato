@@ -203,6 +203,19 @@ pub(super) fn validate(
 					};
 					push(&mut stack, result)?;
 				},
+				Instruction::ScheduleJob { target, count, .. } => {
+					let native = program
+						.function(target)
+						.and_then(|function| function.native())
+						.ok_or("invalid native job")?;
+					for _ in 0..=count {
+						pop(&mut stack, ScalarType::I32)?;
+					}
+					for &ty in native.parameters.iter().rev() {
+						pop(&mut stack, ty)?;
+					}
+					push(&mut stack, ScalarType::U8)?;
+				},
 				Instruction::Call(index) => {
 					let callee = program.function(index).ok_or("invalid function index")?;
 					for slot in (0..callee.parameter_count()).rev() {

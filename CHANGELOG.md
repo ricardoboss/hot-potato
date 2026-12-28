@@ -8,6 +8,8 @@
 
 ### Added
 
+- Added typed native job scheduling with copyable requests, no-input calls, ranked completion chains, and typed admission rejection.
+
 - Owned lists and list-backed aggregates in component events, with read-only/mutable borrowers, a single consuming handler, and zero-copy typed rejection recovery.
 
 - Owned list fields in inline structs and tagged enums, with typed handle slots, partial moves, disjoint borrows, borrowed matches and deterministic variant cleanup.

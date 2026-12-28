@@ -4,7 +4,7 @@
 
 - [ ] Extend immutable component configuration to owned values; extend event payloads to general classes and native resources as their ownership is implemented; implement typed parent child-failure handlers.
 - [ ] Extend move/borrow enforcement and deterministic cleanup to native job inputs and results.
-- [ ] Native worker jobs, typed completion events, cancellation, and cleanup.
+- [ ] Verify native jobs with a real device binding and complete owned job payload admission, completion, cancellation, and cleanup.
 - [ ] Per-application resource limits and runtime enforcement.
 - [ ] Compiler diagnostics for proven or credible resource-limit violations.
 - [ ] Watch restart on rude edits and interactive restart approval.

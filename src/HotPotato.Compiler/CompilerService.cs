@@ -146,6 +146,7 @@ public sealed class CompilerService
 				IrInstruction.Call call => call.Function,
 				IrInstruction.BindCallback callback => callback.Function,
 				IrInstruction.ConnectEvent connection => connection.Handler,
+
 				_ => null,
 			})
 			.OfType<string>()
@@ -199,8 +200,13 @@ public sealed class CompilerService
 
 		var referenced = functions.SelectMany(function => function.Blocks)
 			.SelectMany(block => block.Instructions)
-			.OfType<IrInstruction.Call>()
-			.Select(call => call.Function)
+			.Select(instruction => instruction switch
+			{
+				IrInstruction.Call call => call.Function,
+				IrInstruction.ScheduleJob job => job.Function,
+				_ => null,
+			})
+			.OfType<string>()
 			.ToHashSet(StringComparer.Ordinal);
 		functions.RemoveAll(function => function.ExternalEffects is not null && !referenced.Contains(function.Name));
 
