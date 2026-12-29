@@ -1,6 +1,6 @@
 use alloc::{borrow::Cow, vec::Vec};
 
-use crate::{NativeBinding, ScalarType};
+use crate::{NativeBinding, ScalarType, application::ApplicationLimits};
 
 use super::{
 	ComponentType, Function, Reader, component_metadata::ComponentMetadata,
@@ -19,6 +19,7 @@ pub struct Program<'a> {
 	event_layouts: Vec<EventLayout>,
 	pub(super) native_jobs: bool,
 	pub(super) owned_native_jobs: bool,
+	limits: ApplicationLimits,
 }
 
 impl Program<'static> {
@@ -331,6 +332,27 @@ impl<'a> Program<'a> {
 				component.events = start..event_layouts.len();
 			}
 		}
+		let mut limits = ApplicationLimits::default();
+		if image
+			.get(reader.offset()..)
+			.is_some_and(|tail| tail.starts_with(b"LIMT"))
+		{
+			reader.take(4)?;
+			let count = usize::from(reader.u8()?);
+			if count == 0 || count > ApplicationLimits::COUNT {
+				return Err("invalid resource limit table");
+			}
+			let mut seen = [false; ApplicationLimits::COUNT];
+			for _ in 0..count {
+				let id = reader.u8()?;
+				let value = reader.u32()?;
+				if id == 0 || usize::from(id) > seen.len() || seen[usize::from(id) - 1] {
+					return Err("invalid or duplicate application resource limit");
+				}
+				seen[usize::from(id) - 1] = true;
+				limits.set(id, value)?;
+			}
+		}
 		if reader.offset() != image.len() {
 			return Err("trailing bytecode data");
 		}
@@ -350,6 +372,7 @@ impl<'a> Program<'a> {
 			event_layouts,
 			native_jobs,
 			owned_native_jobs,
+			limits,
 		};
 		for function in program.functions() {
 			function.validate(&program, component_count)?;
@@ -394,6 +417,10 @@ impl<'a> Program<'a> {
 		}
 
 		Ok(program)
+	}
+
+	pub fn resource_limits(&self) -> ApplicationLimits {
+		self.limits
 	}
 
 	/// Resolve an unchanged component method into the new image's function table.

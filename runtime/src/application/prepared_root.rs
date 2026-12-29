@@ -6,7 +6,7 @@ use crate::{
 	vm::{VmDescription, execute_root_description},
 };
 
-pub(super) struct PreparedRoot {
+pub(crate) struct PreparedRoot {
 	pub description: ComponentDescription<String, Vec<u8>, Vec<u8>>,
 	pub state: Vec<u8>,
 	pub index: usize,

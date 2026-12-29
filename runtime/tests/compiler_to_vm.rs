@@ -3309,3 +3309,72 @@ fn execute_owned_job(
 		}
 	}
 }
+
+#[test]
+fn project_timer_limits_require_explicit_restart_and_enforce_admission() {
+	use hotpotato_vm::{
+		Program,
+		deployment::{Deployment, RESTART, RESTART_REQUIRED, UPLOAD},
+	};
+	let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+	let directory = FixtureDirectory::new();
+	let src = directory.0.join("src");
+	fs::create_dir(&src).unwrap();
+	fs::copy(
+		repository.join("examples/device/Timer.hp"),
+		src.join("Timer.hp"),
+	)
+	.unwrap();
+
+	let build = |timers| {
+		let version = hotpotato_vm::product_version();
+		let sdk = version.split('+').next().unwrap();
+		fs::write(
+			directory.0.join("hotpotato.toml"),
+			format!("[project]\nname = \"limits\"\nversion = \"0.1.0\"\nsdk = \"{sdk}\"\ntype = \"application\"\nnamespace = \"Limits\"\n[limits]\ntimers = {timers}\n"),
+		).unwrap();
+		let output = compiler(repository)
+			.arg("build")
+			.arg(&directory.0)
+			.output()
+			.unwrap();
+		assert!(
+			output.status.success(),
+			"{}",
+			String::from_utf8_lossy(&output.stderr)
+		);
+		fs::read(directory.0.join("build/debug/limits.hpbc")).unwrap()
+	};
+
+	let original = build(1);
+	assert_eq!(
+		Program::load(&original).unwrap().resource_limits().timers,
+		1
+	);
+	let mut deployment = Deployment::default();
+	deployment
+		.handle_at(UPLOAD, original.clone(), 1000)
+		.unwrap();
+	assert!(deployment.service(1100, |_| {}).unwrap());
+
+	let denied = build(0);
+	assert_eq!(Program::load(&denied).unwrap().resource_limits().timers, 0);
+	assert_eq!(
+		deployment
+			.handle_at(UPLOAD, denied.clone(), 1150)
+			.unwrap_err()
+			.status(),
+		RESTART_REQUIRED
+	);
+	assert!(deployment.service(1200, |_| {}).unwrap());
+	assert!(deployment.handle_at(RESTART, denied, 1250).is_err());
+	assert!(
+		deployment
+			.take_application_fault()
+			.unwrap()
+			.contains("TimerError.TimerLimit")
+	);
+	assert_eq!(deployment.next_wake(1250), None);
+	deployment.handle_at(UPLOAD, original, 1300).unwrap();
+	assert!(deployment.service(1400, |_| {}).unwrap());
+}

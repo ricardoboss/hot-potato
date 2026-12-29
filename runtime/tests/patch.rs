@@ -105,3 +105,54 @@ fn patch_can_grow_and_shrink_image() {
 	assert!(deployment.handle(INVOKE, b"G".to_vec()).is_err());
 	assert_eq!(deployment.handle(INVOKE, b"F".to_vec()).unwrap(), b"42");
 }
+
+fn limited(mut image: Vec<u8>, limits: &[(u8, u32)]) -> Vec<u8> {
+	image.extend_from_slice(b"LIMT");
+	image.push(limits.len() as u8);
+	for &(id, value) in limits {
+		image.push(id);
+		image.extend_from_slice(&value.to_le_bytes());
+	}
+
+	image
+}
+
+#[test]
+fn application_limit_changes_require_restart_and_validate_before_activation() {
+	use hotpotato_vm::deployment::{RESTART, RESTART_REQUIRED};
+
+	let original = application(&[("F", &answer(42))]);
+	let changed = limited(application(&[("F", &answer(9))]), &[(5, 0), (10, 20)]);
+	let mut deployment = Deployment::default();
+	deployment.handle(UPLOAD, original.clone()).unwrap();
+	assert_eq!(
+		deployment
+			.handle(UPLOAD, changed.clone())
+			.unwrap_err()
+			.status(),
+		RESTART_REQUIRED
+	);
+	assert_eq!(
+		deployment
+			.handle(PATCH, difference(&original, &changed))
+			.unwrap_err()
+			.status(),
+		RESTART_REQUIRED
+	);
+	assert_eq!(deployment.handle(INVOKE, b"F".to_vec()).unwrap(), b"42");
+	for limits in [&[(5, 17)][..], &[(5, 0), (5, 1)], &[(0, 1)], &[(10, 0)]] {
+		assert!(
+			deployment
+				.handle(RESTART, limited(application(&[("F", &answer(9))]), limits))
+				.is_err()
+		);
+	}
+	assert_eq!(deployment.handle(INVOKE, b"F".to_vec()).unwrap(), b"42");
+	deployment.handle(RESTART, changed.clone()).unwrap();
+	assert_eq!(deployment.handle(INVOKE, b"F".to_vec()).unwrap(), b"9");
+	let next = limited(application(&[("F", &answer(3))]), &[(10, 20), (5, 0)]);
+	deployment
+		.handle(PATCH, difference(&changed, &next))
+		.unwrap();
+	assert_eq!(deployment.handle(INVOKE, b"F".to_vec()).unwrap(), b"3");
+}

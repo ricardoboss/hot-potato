@@ -19,7 +19,7 @@ mod native_job;
 mod native_job_context;
 mod native_job_result;
 mod owned_payload;
-mod prepared_root;
+pub(crate) mod prepared_root;
 mod runtime_event;
 mod vm_application;
 mod vm_lifecycle;

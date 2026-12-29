@@ -71,7 +71,7 @@ pub(crate) fn encode(boot: Option<super::BootDiagnostics>) -> Result<Vec<u8>, &'
 	}
 
 	field(&mut payload, 9, &[super::RESTART])?;
-	field(&mut payload, 10, &[1, 2, 3, 4, 5, 6, 7, 8, 9])?;
+	field(&mut payload, 10, &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10])?;
 
 	advertise_limits(&mut payload, ApplicationLimits::default())?;
 
@@ -79,21 +79,7 @@ pub(crate) fn encode(boot: Option<super::BootDiagnostics>) -> Result<Vec<u8>, &'
 }
 
 fn advertise_limits(payload: &mut Vec<u8>, limits: ApplicationLimits) -> Result<(), &'static str> {
-	let values = [
-		limits.event_handlers,
-		limits.event_sources,
-		limits.event_subscriptions,
-		limits.native_jobs,
-		limits.timers,
-		limits.components,
-		limits.component_depth,
-		limits.objects,
-		limits.object_bytes,
-		limits.execution.instructions,
-		limits.execution.call_depth,
-		limits.execution.stack_values,
-		limits.execution.local_bytes,
-	];
+	let values = limits.values();
 	let mut encoded = [0; 13 * 5];
 	for (index, (bytes, value)) in encoded
 		.as_chunks_mut::<5>()

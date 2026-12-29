@@ -86,6 +86,10 @@ impl<T, J> ApplicationRuntime<T, J> {
 		(self.state == ApplicationState::Running).then_some(&mut self.scheduler)
 	}
 
+	pub fn has_running_job(&self) -> bool {
+		self.scheduler.has_running_job()
+	}
+
 	pub fn take_next_job(&mut self) -> Option<(JobId, J)> {
 		if self.state == ApplicationState::Running {
 			self.scheduler.take_next_job()

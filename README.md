@@ -84,11 +84,11 @@ See the [runtime walkthrough](runtime) and the [bytecode format](docs/bytecode.m
 
 ## C# formatting
 
-Restore the pinned JetBrains cleanup tool and use the repository's 120-column chop settings:
+Restore the pinned JetBrains cleanup tool and use the repository's 120-column chop settings for C# only:
 
 ```sh
 dotnet tool restore
-dotnet jb cleanupcode HotPotato.slnx "--profile=Built-in: Reformat Code" --no-build
+dotnet jb cleanupcode HotPotato.slnx "--profile=Built-in: Reformat Code" --no-build "--include=**/*.cs"
 ```
 
 ## SDK bindings

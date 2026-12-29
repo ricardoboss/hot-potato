@@ -60,7 +60,11 @@ internal static class InspectionCommand
 
 	public static int RunProject(ProjectGraph graph, Action<IrProgram> inspect)
 	{
-		return RunProject(graph.ReadSources(), inspect);
+		return RunProject(graph.ReadSources(),
+			program => inspect(program with
+			{
+				ResourceLimits = graph.Root.ResourceLimits
+			}));
 	}
 
 	public static int RunProject(IReadOnlyList<ProjectSource> sources, Action<IrProgram> inspect)

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using HotPotato.Compiler;
+using HotPotato.Compiler.Types;
 using HotPotato.Compiler.Ir;
 using NUnit.Framework;
 
@@ -277,6 +278,41 @@ public sealed class ProjectTests
 
 			Assert.That(() => ProjectManifest.Load(app),
 				Throws.TypeOf<ProjectException>().With.Message.Contains("[project].sdk"));
+		}
+		finally
+		{
+			DeleteFixture(fixture);
+		}
+	}
+
+	[Test]
+	public void ReadsApplicationResourceLimits()
+	{
+		var fixture = Directory.CreateTempSubdirectory("hp-limits-");
+
+		try
+		{
+			var app = Create(fixture.FullName,
+				"app",
+				"App",
+				"application",
+				"[limits]\ntimers = 0\nobjectBytes = 1024\ninstructions = 5000");
+			var limits = ProjectManifest.Load(app).ResourceLimits;
+			Assert.That(limits[ApplicationResourceLimit.Timers], Is.Zero);
+			Assert.That(limits[ApplicationResourceLimit.ObjectBytes], Is.EqualTo(1024));
+			Assert.That(limits[ApplicationResourceLimit.Instructions], Is.EqualTo(5000));
+
+			foreach (var invalid in new[]
+			         {
+				         "timers = -1", "unknown = 1", "instructions = 0", "components = 0"
+			         })
+			{
+				Create(fixture.FullName, "app", "App", "application", $"[limits]\n{invalid}");
+				Assert.That(() => ProjectManifest.Load(app), Throws.TypeOf<ProjectException>());
+			}
+
+			var library = Create(fixture.FullName, "lib", "Lib", "library", "[limits]\ntimers = 1");
+			Assert.That(() => ProjectManifest.Load(library), Throws.TypeOf<ProjectException>());
 		}
 		finally
 		{

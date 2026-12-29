@@ -72,6 +72,10 @@ impl<T, J> Scheduler<T, J> {
 		})
 	}
 
+	pub fn has_running_job(&self) -> bool {
+		self.jobs.iter().any(|job| job.running)
+	}
+
 	pub fn pending(&self) -> usize {
 		self.pending
 	}

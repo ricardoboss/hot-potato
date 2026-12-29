@@ -20,7 +20,7 @@ The component description itself is an immutable SDK-derived class; callers cons
 
 - Finalize the exact SDK base class surface and inherited override rules and parent failure handlers.
 - Finalize immutable configuration/key/connection types, general event sources and job APIs beyond the implemented timer contracts.
-- Define manifest resource-limit fields, advertised limits, measured defaults, and accounting rules for queue, timer, job, and execution budgets.
+- Measure resource budget defaults on target hardware and extend static diagnostics for resource use.
 - Resolve any remaining code-identity and dependency-granularity cases revealed by real component trees.
 
 ## Acceptance criteria
@@ -59,3 +59,7 @@ Decision (2026-12-28): "Owned blocking bindings are job-only (recommended)". Blo
 2026-12-29: The ESP32 device-only worker regression produced 119 timer ticks, 15 blocking job completions, no rejected requests, and the expected mutated two-element result. Production firmware was restored, rejected the isolated native binding before upload, and continued executing its existing application. Actual device driver APIs remain implementation tasks.
 
 2026-12-29: The runtime advertises the thirteen existing application resource maxima as extensible capability records. Host decoding rejects duplicate or incomplete records and preserves backward compatibility with runtimes that omit them; manifest overrides and activation policy remain open.
+
+Decision (2026-12-29): "Require hot restart for limit changes (recommended)". Effective application resource limits are fixed for the lifetime of an application. A change to effective limits requires explicit hot restart; ordinary compatible code changes retain live state. Validate candidate limits against the device ceilings before changing the running application.
+
+2026-12-29: Application manifests declare optional camel-case resource caps in [limits]; omitted resources use device ceilings. The runtime verifies the bytecode limit table, applies effective caps, and rejects limit-changing hot reload without restart. A busy native worker retains its old budget until completion; changing limits while it is running is rejected. Global debug invocations share the application object budget. Project build and VM tests verify timer exhaustion, rejection preserving live state, and recovery after an initialization failure.

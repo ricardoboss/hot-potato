@@ -6,8 +6,10 @@ using HotPotato.Bytecode;
 using HotPotato.Cli.Deployment;
 using HotPotato.Compiler;
 using HotPotato.Compiler.Ir;
+using HotPotato.Compiler.Types;
 using HotPotato.Projects;
 using HotPotato.Tooling;
+using Spectre.Console;
 
 namespace HotPotato.Cli.Commands;
 
@@ -129,6 +131,7 @@ internal static class WatchCommand
 			{
 				using var watcher = new ProjectWatcher(file);
 				IReadOnlyList<ProjectSource>? previous = null;
+				IReadOnlyDictionary<ApplicationResourceLimit, uint>? previousLimits = null;
 				await foreach (var _ in watcher.Watch(TimeSpan.FromMilliseconds(100), watchStop.Token))
 					Rebuild(action =>
 					{
@@ -139,12 +142,21 @@ internal static class WatchCommand
 							throw new ProjectException("Only application projects can be uploaded.");
 						var sources = graph.ReadSources();
 
-						if (previous is not null && SameSources(previous, sources))
+						if (previous is not null &&
+						    SameSources(previous, sources) &&
+						    previousLimits is not null &&
+						    previousLimits.OrderBy(pair => pair.Key)
+							    .SequenceEqual(graph.Root.ResourceLimits.OrderBy(pair => pair.Key)))
 							return 0;
 
 						previous = sources;
+						previousLimits = graph.Root.ResourceLimits;
 
-						return InspectionCommand.RunProject(sources, action);
+						return InspectionCommand.RunProject(sources,
+							program => action(program with
+							{
+								ResourceLimits = graph.Root.ResourceLimits
+							}));
 					});
 			}
 			else
@@ -181,8 +193,25 @@ internal static class WatchCommand
 							disconnected = true;
 							watchStop.Cancel();
 						});
-					CliFeedback.Success(
-						$"{deployment.Upload(bytes, full, restart)} ({stopwatch.ElapsedMilliseconds} ms compile + upload)");
+					string resultMessage;
+
+					try
+					{
+						resultMessage = deployment.Upload(bytes, full, restart);
+					}
+					catch (RestartRequiredException exception) when (!restart)
+					{
+						CliFeedback.Warning(exception.Message);
+
+						if (Console.IsInputRedirected ||
+						    Console.IsOutputRedirected ||
+						    !AnsiConsole.Confirm("Restart the application and lose its current state?", false))
+							return;
+
+						resultMessage = deployment.Upload(bytes, full, restart: true);
+					}
+
+					CliFeedback.Success($"{resultMessage} ({stopwatch.ElapsedMilliseconds} ms compile + upload)");
 
 					if (function is not null)
 					{

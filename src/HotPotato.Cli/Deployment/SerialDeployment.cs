@@ -106,6 +106,10 @@ internal sealed class SerialDeployment : IDisposable
 
 			return restart ? $"Restarted application ({image.Length} bytes)" : $"Uploaded {image.Length} bytes";
 		}
+		catch (RestartRequiredException)
+		{
+			throw;
+		}
 		catch
 		{
 			previousImage = null;
@@ -196,6 +200,7 @@ internal sealed class SerialDeployment : IDisposable
 			128 when !deploy => response.Payload,
 			130 when deploy => response.Payload,
 			129 => throw new PatchBaseMismatchException(Encoding.UTF8.GetString(response.Payload)),
+			135 => throw new RestartRequiredException(Encoding.UTF8.GetString(response.Payload)),
 			255 => throw new IOException(Encoding.UTF8.GetString(response.Payload)),
 			_ => throw new IOException("Invalid response status."),
 		};

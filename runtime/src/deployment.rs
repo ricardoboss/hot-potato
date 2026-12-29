@@ -1,9 +1,11 @@
 use alloc::{format, string::String, vec::Vec};
 
-use crate::application::{ApplicationLimits, NativeJob, VmApplication};
+use crate::Program;
+use crate::application::{
+	ApplicationLimits, NativeJob, VmApplication, prepared_root::PreparedRoot,
+};
 use crate::named_invocation::{NamedInvocation, format_fault};
 use crate::scheduler::JobId;
-use crate::{ExecutionLimits, Program, execute};
 
 mod boot_diagnostics;
 mod capabilities;
@@ -37,6 +39,7 @@ pub const RUNTIME_FAULT: u8 = 131;
 pub const APPLICATION_CRASHED: u8 = 132;
 pub const APPLICATION_OUTPUT: u8 = 133;
 pub const RUNTIME_STARTED: u8 = 134;
+pub const RESTART_REQUIRED: u8 = 135;
 pub const ERROR: u8 = 255;
 
 #[derive(Default)]
@@ -44,6 +47,7 @@ pub struct Deployment {
 	program: Option<Program<'static>>,
 	image_hash: [u8; 32],
 	application: Option<VmApplication>,
+	limits: ApplicationLimits,
 	application_fault: Option<String>,
 	boot: Option<BootDiagnostics>,
 }
@@ -182,11 +186,45 @@ impl Deployment {
 		if program.entry_point().is_none() {
 			return Err("device deployment requires an application entry point".into());
 		}
-		if self.application.is_none() {
-			self.application = Some(VmApplication::new(ApplicationLimits::default())?);
+		let limits = program.resource_limits();
+		let new_limits = self.application.is_some() && self.limits != limits;
+		if new_limits
+			&& !restart
+			&& !program.is_release_application()
+			&& self
+				.application
+				.as_ref()
+				.is_some_and(|application| application.root().is_some())
+		{
+			return Err(DeploymentError::RestartRequired);
 		}
+		if new_limits
+			&& self
+				.application
+				.as_ref()
+				.is_some_and(VmApplication::has_running_job)
+		{
+			return Err("cannot change resource limits while native work is running; retry after completion".into());
+		}
+		let result = if let Some(application) = self.application.as_mut()
+			&& !new_limits
+		{
+			application.replace_at(program, self.program.as_ref(), now, restart)
+		} else {
+			let candidate = PreparedRoot::evaluate(program, limits.execution)?;
+			let mut replacement = VmApplication::new(limits)?;
+			if let (Some(mut application), Some(previous)) =
+				(self.application.take(), &self.program)
+			{
+				application.stop(previous, now);
+			}
+			let result = replacement.activate_prepared(program, None, now, true, candidate);
+			self.application = Some(replacement);
+			self.limits = limits;
+			result
+		};
 		let application = self.application.as_mut().expect("application allocated");
-		if let Err(error) = application.replace_at(program, self.program.as_ref(), now, restart) {
+		if let Err(error) = result {
 			if application.initialization_failed() {
 				self.application_fault = Some(error.clone());
 			}
@@ -213,12 +251,7 @@ impl Deployment {
 		let result = if function.component().is_some() {
 			application.invoke_component_at(program, invocation.index, &invocation.arguments, now)
 		} else {
-			execute(
-				program,
-				invocation.index,
-				&invocation.arguments,
-				ExecutionLimits::default(),
-			)
+			application.invoke_global(program, invocation.index, &invocation.arguments)
 		}
 		.map_err(|error| {
 			let message = format_fault(program, error);
@@ -228,5 +261,59 @@ impl Deployment {
 			message
 		})?;
 		invocation.format_result(program, result)
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+	use crate::{NativeBinding, NativeInvoke};
+
+	#[test]
+	fn changed_resource_limits_wait_for_running_native_job() {
+		static BINDING: NativeBinding = NativeBinding {
+			name: "Test.Blocking",
+			parameters: &[],
+			return_layout: &[],
+			contextual: false,
+			effects: 0,
+			invoke: NativeInvoke::Direct(|_, _, _| Ok(())),
+		};
+		let mut image = b"HPBC\x01\x00\x01\x00".to_vec();
+		image.extend_from_slice(&[5, 0]);
+		image.extend_from_slice(b"Start");
+		image.extend_from_slice(&[10, 0, 0, 0, 0, 5, 0, 0, 0, 14, 13, 0, 0, 9]);
+		image.extend_from_slice(&[1, 0, 4, 0]);
+		image.extend_from_slice(b"Root");
+		image.extend_from_slice(&[0; 32]);
+		image.extend_from_slice(&[0, 0, 0, 0]);
+		let mut deployment = Deployment::default();
+		deployment.handle(UPLOAD, image.clone()).unwrap();
+		let application = deployment.application.as_mut().unwrap();
+		let owner = application.root().unwrap().id;
+		let job = NativeJob::prepare(&BINDING, Vec::new(), 0).unwrap();
+		let id = application
+			.schedule_native_job(
+				deployment.program.as_ref().unwrap(),
+				owner,
+				0,
+				job,
+				Vec::new(),
+			)
+			.unwrap();
+		let (running, task) = deployment.take_native_job().unwrap();
+		assert_eq!(running, id);
+		image.extend_from_slice(b"LIMT\x01\x05\x00\x00\x00\x00");
+		assert!(
+			deployment
+				.handle(RESTART, image.clone())
+				.unwrap_err()
+				.message()
+				.contains("native work is running")
+		);
+		assert!(deployment.application.as_ref().unwrap().root().is_some());
+		deployment.complete_native_job(id, task.execute(), 0);
+		deployment.handle(RESTART, image).unwrap();
+		assert_eq!(deployment.limits.timers, 0);
 	}
 }

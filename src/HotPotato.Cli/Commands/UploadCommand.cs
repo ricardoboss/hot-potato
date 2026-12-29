@@ -23,6 +23,10 @@ internal static class UploadCommand
 		{
 			Description = "Send the complete image",
 		};
+		var restart = new Option<bool>("--restart")
+		{
+			Description = "Restart the application and reset its state",
+		};
 		var trace = new Option<bool>("--trace-protocol")
 		{
 			Description = "Print decoded protocol requests and responses",
@@ -32,21 +36,23 @@ internal static class UploadCommand
 		command.Options.Add(port);
 		command.Options.Add(trace);
 		command.Options.Add(full);
+		command.Options.Add(restart);
 		command.SetAction(result => Upload(result.GetValue(file)!,
 			result.GetValue(port),
 			result.GetValue(trace),
-			result.GetValue(full)));
+			result.GetValue(full),
+			result.GetValue(restart)));
 
 		return command;
 	}
 
-	private static int Upload(string file, string? requestedPort, bool trace, bool full)
+	private static int Upload(string file, string? requestedPort, bool trace, bool full, bool restart)
 	{
 		try
 		{
 			if (Path.GetExtension(file).Equals(".hpbc", StringComparison.OrdinalIgnoreCase))
 			{
-				Send(DeviceDiscovery.SelectPort(requestedPort), File.ReadAllBytes(file), trace, full);
+				Send(DeviceDiscovery.SelectPort(requestedPort), File.ReadAllBytes(file), trace, full, restart);
 
 				return 0;
 			}
@@ -55,7 +61,8 @@ internal static class UploadCommand
 				program => Send(DeviceDiscovery.SelectPort(requestedPort),
 					BytecodeEmitter.EmitApplication(program).Bytes,
 					trace,
-					full));
+					full,
+					restart));
 		}
 		catch (Exception exception) when (exception is ProjectException or IOException or UnauthorizedAccessException
 			                                  or TimeoutException or InvalidOperationException or ArgumentException
@@ -67,9 +74,9 @@ internal static class UploadCommand
 		}
 	}
 
-	private static void Send(string port, byte[] image, bool trace, bool full)
+	private static void Send(string port, byte[] image, bool trace, bool full, bool restart)
 	{
 		using var deployment = new DeviceSession(port, trace);
-		CliFeedback.Success(deployment.Upload(image, full));
+		CliFeedback.Success(deployment.Upload(image, full, restart));
 	}
 }

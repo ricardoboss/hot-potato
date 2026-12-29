@@ -8,6 +8,8 @@
 
 ### Added
 
+- Application manifest resource budgets validated against advertised device ceilings; changed effective limits require an explicit hot restart.
+
 - Typed native job scheduling with copyable or list-backed owned requests, no-input calls, ranked completion chains, and typed admission rejection. Owned blocking bindings can only be scheduled as jobs.
 
 - Owned lists and list-backed aggregates in component events, with read-only/mutable borrowers, a single consuming handler, and zero-copy typed rejection recovery.

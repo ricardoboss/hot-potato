@@ -56,6 +56,12 @@ impl ObjectStore {
 		}
 	}
 
+	pub(crate) fn temporary_store(&mut self) -> Self {
+		let mut store = Self::new(self.object_limit, self.byte_limit);
+		store.shared = Some(self.detached_allocator().budget);
+		store
+	}
+
 	fn reserve_charge(&self, objects: usize, bytes: usize) -> Result<(), ObjectStoreError> {
 		if let Some(budget) = &self.shared {
 			return budget.reserve(objects, bytes);
@@ -441,5 +447,21 @@ mod tests {
 		assert_eq!(store.bytes(), 8);
 		store.release_owner(2);
 		assert_eq!((store.objects(), store.bytes()), (0, 0));
+	}
+
+	#[test]
+	fn temporary_invocation_storage_shares_and_releases_application_budget() {
+		let mut live = ObjectStore::new(2, 8);
+		live.allocate(1, 1, 5).unwrap();
+		{
+			let mut temporary = live.temporary_store();
+			assert_eq!(
+				temporary.allocate(2, 1, 4),
+				Err(ObjectStoreError::ByteLimit)
+			);
+			temporary.allocate(2, 1, 3).unwrap();
+			assert_eq!((live.objects(), live.bytes()), (2, 8));
+		}
+		assert_eq!((live.objects(), live.bytes()), (1, 5));
 	}
 }

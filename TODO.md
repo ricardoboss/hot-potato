@@ -4,9 +4,8 @@
 
 - [ ] Extend immutable component configuration to owned values; extend event payloads to general classes and native resources as their ownership is implemented; implement typed parent child-failure handlers.
 - [ ] Extend owned job payloads to general classes and native resources as their ownership is implemented.
-- [ ] Per-application resource limits and runtime enforcement.
 - [ ] Compiler diagnostics for proven or credible resource-limit violations.
-- [ ] Watch restart on rude edits and interactive restart approval.
+- [ ] Extend interactive watch restart approval to other rude edits.
 
 ## 2. Zed syntax highlighting
 

@@ -36,9 +36,11 @@ public static class BytecodeEmitter
 				layouts.Add(operation.ElementLayout);
 
 		var keyLayouts = program.Functions.SelectMany(function => function.Blocks)
-			.SelectMany(block => block.Instructions).OfType<IrInstruction.DescribeKeyed>()
+			.SelectMany(block => block.Instructions)
+			.OfType<IrInstruction.DescribeKeyed>()
 			.GroupBy(key => key.KeyType, StringComparer.Ordinal)
-			.Select(group => group.First()).ToList();
+			.Select(group => group.First())
+			.ToList();
 		var keys = keyLayouts.Select((key, index) => (key.KeyType, index))
 			.ToDictionary(pair => pair.KeyType, pair => pair.index, StringComparer.Ordinal);
 
@@ -106,8 +108,10 @@ public static class BytecodeEmitter
 				output.Write(checked((ushort)functions[method]));
 		}
 
-		var jobs = program.Functions.SelectMany(function => function.Blocks).SelectMany(block => block.Instructions)
-			.OfType<IrInstruction.ScheduleJob>().ToList();
+		var jobs = program.Functions.SelectMany(function => function.Blocks)
+			.SelectMany(block => block.Instructions)
+			.OfType<IrInstruction.ScheduleJob>()
+			.ToList();
 		if (jobs.Count != 0)
 			output.Write(jobs.Any(job => job.JobOnly) ? "JOB2"u8 : "JOBS"u8);
 
@@ -125,10 +129,12 @@ public static class BytecodeEmitter
 		}
 
 		if (program.Components.Any(component => component.Configuration.Count != 0) ||
-		    program.Functions.SelectMany(function => function.Blocks).SelectMany(block => block.Instructions)
-		        .Any(instruction => instruction is IrInstruction.ReleaseDescription))
+		    program.Functions.SelectMany(function => function.Blocks)
+			    .SelectMany(block => block.Instructions)
+			    .Any(instruction => instruction is IrInstruction.ReleaseDescription))
 		{
 			output.Write("CONF"u8);
+
 			foreach (var component in program.Components)
 			{
 				output.Write(checked((ushort)component.Configuration.Count));
@@ -141,6 +147,7 @@ public static class BytecodeEmitter
 		{
 			output.Write("KEYS"u8);
 			output.Write(checked((ushort)keyLayouts.Count));
+
 			foreach (var key in keyLayouts)
 			{
 				var name = Encoding.UTF8.GetBytes(key.KeyType);
@@ -161,9 +168,11 @@ public static class BytecodeEmitter
 			var owned = program.Components.SelectMany(component => component.Events)
 				.Any(member => member.Payload.Any(word => word.IsOwnedHandleSlot()));
 			output.Write(owned ? "EVN3"u8 : chained ? "EVN2"u8 : "EVNT"u8);
+
 			foreach (var component in program.Components)
 			{
 				output.Write(checked((ushort)component.Events.Count));
+
 				foreach (var member in component.Events)
 				{
 					output.Write(member.Coalescing ? (byte)1 : (byte)0);
@@ -171,6 +180,18 @@ public static class BytecodeEmitter
 					foreach (var word in member.Payload)
 						output.Write((byte)word);
 				}
+			}
+		}
+
+		if (program.ResourceLimits.Count != 0)
+		{
+			output.Write("LIMT"u8);
+			output.Write(checked((byte)program.ResourceLimits.Count));
+
+			foreach (var (limit, value) in program.ResourceLimits.OrderBy(pair => pair.Key))
+			{
+				output.Write((byte)limit);
+				output.Write(value);
 			}
 		}
 

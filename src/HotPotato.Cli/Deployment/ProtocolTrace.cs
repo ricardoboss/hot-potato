@@ -34,7 +34,8 @@ internal static class ProtocolTrace
 	{
 		var name = status switch
 		{
-			128 => "Success", 129 => "Base mismatch", 130 => "ApplicationChanged", 255 => "Error",
+			128 => "Success", 129 => "Base mismatch",
+			135 => "Restart required", 130 => "ApplicationChanged", 255 => "Error",
 			_ => $"Unknown ({status})",
 		};
 		var details = (command, status) switch

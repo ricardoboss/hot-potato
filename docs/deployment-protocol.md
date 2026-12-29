@@ -35,6 +35,7 @@ Immediately after the header, send exactly the declared number of bytes. CRC-32 
 | 132 | ApplicationCrashed | 0 | UTF-8 fault details (reserved for application lifecycle) | Active watchers |
 | 133 | ApplicationOutput | 0 | UTF-8 output (reserved for autonomous application activity) | Active watchers |
 | 134 | RuntimeStarted | 0 | Empty | Active watchers |
+| 135 | Restart required | Request ID | UTF-8 error | Requester |
 | 255 | Error | Request ID | UTF-8 error | Requester |
 
 The shared host session assigns nonzero correlation IDs and routes outcomes to the originating CLI command. ApplicationChanged is both the successful deployment response and the state-change notification. Restart validates the complete candidate and evaluates its entry point before replacing all live component instances, even if the image is unchanged. Emit it only after atomic activation; failed deployments do not broadcast. The host checks the returned fingerprint against its candidate image before caching it. The device does not address individual CLI processes.
@@ -58,10 +59,12 @@ Each field is encoded as tag u8, value length u16, then value bytes. Unknown tag
 | 7 | Reset cause | u8 | No |
 | 8 | Main-task stack bytes | u32 | No |
 | 9 | Optional supported commands | List of u8 command IDs (5 = Restart) | No |
-| 10 | Optional bytecode features | List of u8 feature IDs (1 = owned lists, 2 = configured component descriptions, 3 = typed component keys, 4 = component events, 5 = chained event connections, 6 = owned enum handle slots, 7 = owned event payloads, 8 = native job submission, 9 = owned native job payloads) | No |
+| 10 | Optional bytecode features | List of u8 feature IDs (1 = owned lists, 2 = configured component descriptions, 3 = typed component keys, 4 = component events, 5 = chained event connections, 6 = owned enum handle slots, 7 = owned event payloads, 8 = native job submission, 9 = owned native job payloads, 10 = application resource limits) | No |
 | 11 | Maximum application resource limits | List of records: resource ID u8, maximum u32 | No |
 
 Resource IDs: 1 = event handler slots, 2 = event sources, 3 = event subscriptions, 4 = native jobs, 5 = timers, 6 = components, 7 = component depth, 8 = object count, 9 = object bytes, 10 = instructions per invocation, 11 = call depth, 12 = operand stack words, 13 = local storage bytes. A limits field contains each known ID exactly once; future unknown IDs may be skipped.
+
+Application images may end with a LIMT metadata table: marker ASCII LIMT, entry count u8, then ID u8 and value u32 per entry. Omitted resources use the device maximum. The uploader checks explicit limits against advertised ceilings; the runtime validates them independently. A hot reload that changes effective limits returns status 135 (Restart required). Explicit restart reinitializes application resources; a running native job must finish before changing its allocation budget.
 
 Missing optional fields indicate unsupported features. The format is extensible without accepting obsolete unstructured capability strings.
 

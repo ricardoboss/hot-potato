@@ -115,3 +115,17 @@ hotpotato run Hello.hp Answer
 ```
 
 See the [command-line reference](/tools/cli/) for project and single-file command forms.
+
+
+## Application resource limits
+
+Application projects can reduce their resource limits below the device ceilings:
+
+```toml
+[limits]
+timers = 4
+eventHandlers = 8
+objectBytes = 4096
+```
+
+Omitted limits use the device maxima. Other supported keys are `eventSources`, `eventSubscriptions`, `nativeJobs`, `components`, `componentDepth`, `objects`, `instructions`, `callDepth`, `stackValues` and `localBytes`. Component and execution limits must be positive; other limits can be zero. Changing effective limits requires a hot restart (`hotpotato upload --restart`); an interactive watch session asks before restarting.

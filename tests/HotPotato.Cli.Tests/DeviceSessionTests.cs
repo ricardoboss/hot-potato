@@ -64,6 +64,33 @@ public sealed class DeviceSessionTests
 	}
 
 	[Test]
+	public async Task LocalWirePreservesRestartRequiredResponse()
+	{
+		var name = $"hotpotato-test-{Guid.NewGuid():N}";
+		using var server = new NamedPipeServerStream(name,
+			PipeDirection.InOut,
+			1,
+			PipeTransmissionMode.Byte,
+			PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+		using var client = new NamedPipeClientStream(".",
+			name,
+			PipeDirection.InOut,
+			PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+		using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+		var serve = Task.Run(async () =>
+		{
+			await server.WaitForConnectionAsync(timeout.Token);
+			await DeviceSessionWire.Serve(server,
+				(_, _, _, _) => throw new RestartRequiredException("Restart required"));
+		});
+		await client.ConnectAsync(timeout.Token);
+		Assert.That(DeviceSessionWire.WaitReady(client), Is.True);
+		Assert.That(() => DeviceSessionWire.Call(client, 1, [], false),
+			Throws.TypeOf<RestartRequiredException>().With.Message.EqualTo("Restart required"));
+		await serve.WaitAsync(timeout.Token);
+	}
+
+	[Test]
 	public async Task NotificationsBroadcastToOtherWatchersAndAllForUnsolicitedEvents()
 	{
 		var name = $"hotpotato-test-{Guid.NewGuid():N}";

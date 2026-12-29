@@ -1,5 +1,7 @@
 using System.Text.RegularExpressions;
+using System.Text.Json;
 using HotPotato.Compiler;
+using HotPotato.Compiler.Types;
 using HotPotato.Syntax;
 using Microsoft.Extensions.FileSystemGlobbing;
 using Semver;
@@ -42,6 +44,9 @@ public sealed partial class ProjectManifest
 
 	internal IReadOnlyDictionary<string, DependencySpec> Dependencies => document.Dependencies;
 
+	public IReadOnlyDictionary<ApplicationResourceLimit, uint> ResourceLimits { get; private init; } =
+		new Dictionary<ApplicationResourceLimit, uint>();
+
 	public static bool IsProjectInput(string path) => System.IO.Directory.Exists(path) ||
 	                                                  Path.GetFileName(path)
 		                                                  .Equals(FileName, StringComparison.OrdinalIgnoreCase);
@@ -73,7 +78,32 @@ public sealed partial class ProjectManifest
 		foreach (var (name, spec) in data.Dependencies)
 			ValidateDependency(file, name, spec);
 
-		var manifest = new ProjectManifest(file, data, sdkRange);
+		var limits = new Dictionary<ApplicationResourceLimit, uint>();
+
+		if (data.Limits.Count != 0 && project.Type != "application")
+			throw new ProjectException($"{file}: [limits] is only supported for applications.");
+
+		foreach (var (name, value) in data.Limits)
+		{
+			var limit = Enum.GetValues<ApplicationResourceLimit>()
+				.FirstOrDefault(candidate =>
+					JsonNamingPolicy.CamelCase.ConvertName(candidate.ToString()) == name);
+
+			if (limit == 0 ||
+			    value < 0 ||
+			    value > uint.MaxValue ||
+			    value == 0 &&
+			    limit is ApplicationResourceLimit.Components or ApplicationResourceLimit.ComponentDepth
+				    or >= ApplicationResourceLimit.Instructions)
+				throw new ProjectException($"{file}: invalid application resource limit '{name}' ({value}).");
+
+			limits.Add(limit, (uint)value);
+		}
+
+		var manifest = new ProjectManifest(file, data, sdkRange)
+		{
+			ResourceLimits = limits,
+		};
 		_ = manifest.SourceRoot;
 
 		return manifest;

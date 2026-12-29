@@ -87,6 +87,7 @@ public sealed class RuntimeCapabilitiesTests
 		writer.Write(Payload("test", [1], 1, 32768));
 		writer.Write((byte)11);
 		writer.Write((ushort)65);
+
 		foreach (var limit in Enum.GetValues<ApplicationResourceLimit>())
 		{
 			writer.Write((byte)limit);
@@ -105,11 +106,34 @@ public sealed class RuntimeCapabilitiesTests
 	}
 
 	[Test]
+	public void ValidatesApplicationLimitFeaturesAndDeviceCeilings()
+	{
+		byte[] image = [.. "HPBC"u8, 1, 0, 0, 0, 0, 0, .. "LIMT"u8, 1, 5, 2, 0, 0, 0];
+		var older = RuntimeCapabilities.Decode(Payload("older", [1], 1, 32768));
+		Assert.That(() => older.ValidateImage(image),
+			Throws.TypeOf<IOException>().With.Message.Contains("application resource limits"));
+
+		var capable = older with
+		{
+			BytecodeFeatures = [10],
+			ResourceLimits = new Dictionary<ApplicationResourceLimit, uint>
+			{
+				[ApplicationResourceLimit.Timers] = 2,
+			},
+		};
+		Assert.DoesNotThrow(() => capable.ValidateImage(image));
+		image[^4] = 3;
+		Assert.That(() => capable.ValidateImage(image),
+			Throws.TypeOf<IOException>().With.Message.Contains("exceeds device maximum 2"));
+	}
+
+	[Test]
 	public void RequiresAdvertisedOwnedListFeatureBeforeTransfer()
 	{
 		byte[] image = [72, 80, 66, 67, 1, 0, 1, 0, 1, 0, 70, 15, 0, 0, 1, 0, 15, 1, 0, 0, 0, 9];
 		var older = RuntimeCapabilities.Decode(Payload("older", [1], 1, 32768));
-		Assert.That(() => older.ValidateImage(image), Throws.TypeOf<IOException>().With.Message.Contains("owned lists"));
+		Assert.That(() => older.ValidateImage(image),
+			Throws.TypeOf<IOException>().With.Message.Contains("owned lists"));
 		var newer = RuntimeCapabilities.Decode([.. Payload("newer", [1], 1, 32768), 10, 1, 0, 1]);
 		Assert.DoesNotThrow(() => newer.ValidateImage(image));
 	}
@@ -202,6 +226,7 @@ public sealed class RuntimeCapabilitiesTests
 		var newer = RuntimeCapabilities.Decode([.. Payload("newer", [1], 1, 32768), 10, 3, 0, 1, 2, 3]);
 		Assert.DoesNotThrow(() => newer.ValidateImage(image));
 	}
+
 	[TestCase(false)]
 	[TestCase(true)]
 	public void RequiresEventCapabilityAfterKeyMetadata(bool chained)

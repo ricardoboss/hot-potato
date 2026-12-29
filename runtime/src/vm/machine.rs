@@ -46,11 +46,31 @@ pub fn execute_words(
 		program,
 		function_index,
 		arguments,
-		limits,
+		(limits, None),
 		None,
 		ExecutionOutput::Words,
 		|machine| machine.finish_words(function_index),
 	)
+}
+
+pub(crate) fn execute_in_store(
+	program: &Program<'_>,
+	function_index: usize,
+	arguments: &[u64],
+	limits: ExecutionLimits,
+	store: ObjectStore,
+) -> Result<Option<u64>, ExecutionError> {
+	require_scalar_return(program, function_index)?;
+	Ok(execute_with_state(
+		program,
+		function_index,
+		arguments,
+		(limits, Some(store)),
+		None,
+		ExecutionOutput::Words,
+		|machine| machine.finish_words(function_index),
+	)?
+	.pop())
 }
 
 pub fn execute_list(
@@ -64,7 +84,7 @@ pub fn execute_list(
 		program,
 		function_index,
 		arguments,
-		limits,
+		(limits, None),
 		None,
 		ExecutionOutput::List(layout),
 		|machine| machine.finish_list(layout),
@@ -119,7 +139,7 @@ pub(crate) fn execute_component_words_with_context(
 		program,
 		function_index,
 		arguments,
-		limits,
+		(limits, None),
 		Some((component, state, context)),
 		ExecutionOutput::Words,
 		|machine| machine.finish_words(function_index),
@@ -139,7 +159,7 @@ pub(crate) fn execute_component_descriptions(
 		program,
 		function_index,
 		&[],
-		limits,
+		(limits, None),
 		Some((component, state, Some(context))),
 		ExecutionOutput::Descriptions,
 		|machine| machine.finish_descriptions(),
@@ -155,7 +175,7 @@ pub(crate) fn execute_root_description(
 		program,
 		function_index,
 		&[],
-		limits,
+		(limits, None),
 		None,
 		ExecutionOutput::RootDescription,
 		|machine| {
@@ -218,7 +238,7 @@ fn execute_with_state<R>(
 	program: &Program<'_>,
 	function_index: usize,
 	arguments: &[u64],
-	limits: ExecutionLimits,
+	(limits, temporary): (ExecutionLimits, Option<ObjectStore>),
 	component: Option<(usize, &mut [u8], Option<NativeContext<'_>>)>,
 	output: ExecutionOutput<'_>,
 	finish: impl FnOnce(&mut Machine<'_, '_, '_, '_>) -> Result<R, &'static str>,
@@ -228,7 +248,7 @@ fn execute_with_state<R>(
 		Some((id, state, context)) => (Some((id, state)), context),
 		None => (None, None),
 	};
-	let memory = crate::application::ApplicationLimits::default();
+	let memory = program.resource_limits();
 	let mut machine = Machine {
 		program,
 		limits,
@@ -237,7 +257,8 @@ fn execute_with_state<R>(
 		frames: Vec::new(),
 		instance,
 		context,
-		temporary: ObjectStore::new(memory.objects, memory.object_bytes),
+		temporary: temporary
+			.unwrap_or_else(|| ObjectStore::new(memory.objects, memory.object_bytes)),
 		describing: matches!(output, ExecutionOutput::Descriptions),
 	};
 

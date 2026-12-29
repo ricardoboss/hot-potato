@@ -11,6 +11,7 @@ internal static class DeviceSessionWire
 	private const byte Trace = 1;
 	private const byte Success = 2;
 	private const byte Error = 3;
+	private const byte RestartRequired = 4;
 
 	public static bool WaitReady(Stream stream)
 	{
@@ -59,6 +60,8 @@ internal static class DeviceSessionWire
 					return reader.ReadString();
 				case Error:
 					throw new IOException(reader.ReadString());
+				case RestartRequired:
+					throw new RestartRequiredException(reader.ReadString());
 				default:
 					throw new IOException("Invalid local session response.");
 			}
@@ -118,7 +121,7 @@ internal static class DeviceSessionWire
 		{
 			_ = frames.Writer.TryWrite(Encode(writer =>
 			{
-				writer.Write(Error);
+				writer.Write(exception is RestartRequiredException ? RestartRequired : Error);
 				writer.Write(exception.Message);
 			}));
 		}

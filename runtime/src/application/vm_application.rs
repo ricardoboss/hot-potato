@@ -5,7 +5,7 @@ use crate::scheduler::{
 use crate::{
 	ExecutionError, ExecutionLimits, NativeContext, Program, ScalarType,
 	memory::{BORROW_OWNER, TEMP_OWNER},
-	vm::execute_component_words_with_context,
+	vm::{execute_component_words_with_context, execute_in_store},
 };
 use alloc::{string::String, vec::Vec};
 
@@ -63,6 +63,18 @@ impl VmApplication {
 	) -> Result<(), String> {
 		self.initialization_failed = false;
 		let candidate = PreparedRoot::evaluate(program, self.limits)?;
+		self.activate_prepared(program, previous, now, restart, candidate)
+	}
+
+	pub(crate) fn activate_prepared(
+		&mut self,
+		program: &Program<'_>,
+		previous: Option<&Program<'_>>,
+		now: u64,
+		restart: bool,
+		candidate: PreparedRoot,
+	) -> Result<(), String> {
+		self.initialization_failed = false;
 		if restart || program.is_release_application() || self.release {
 			self.tree.stop(
 				&mut VmLifecycle::new(program, self.limits, now),
@@ -95,6 +107,17 @@ impl VmApplication {
 		self.fault = None;
 		self.lifecycle_fault = None;
 		Ok(())
+	}
+
+	pub(crate) fn has_running_job(&self) -> bool {
+		self.runtime.has_running_job()
+	}
+
+	pub(crate) fn stop(&mut self, program: &Program<'_>, now: u64) {
+		self.tree.stop(
+			&mut VmLifecycle::new(program, self.limits, now),
+			&mut self.runtime,
+		);
 	}
 
 	pub(crate) fn initialization_failed(&self) -> bool {
@@ -456,6 +479,24 @@ impl VmApplication {
 		arguments: &[u64],
 	) -> Result<Option<u64>, ExecutionError> {
 		self.invoke_component_at(program, function, arguments, 0)
+	}
+
+	pub(crate) fn invoke_global(
+		&mut self,
+		program: &Program<'_>,
+		function: usize,
+		arguments: &[u64],
+	) -> Result<Option<u64>, ExecutionError> {
+		let store = self
+			.runtime
+			.objects()
+			.ok_or(ExecutionError {
+				function_index: function,
+				offset: 0,
+				message: "application is stopped",
+			})?
+			.temporary_store();
+		execute_in_store(program, function, arguments, self.limits, store)
 	}
 
 	pub(crate) fn invoke_component_at(

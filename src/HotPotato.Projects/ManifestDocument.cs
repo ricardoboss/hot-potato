@@ -6,5 +6,7 @@ internal sealed class ManifestDocument
 
 	public SourceSettings? Sources { get; set; }
 
+	public Dictionary<string, long> Limits { get; set; } = new(StringComparer.Ordinal);
+
 	public Dictionary<string, DependencySpec> Dependencies { get; set; } = new(StringComparer.Ordinal);
 }

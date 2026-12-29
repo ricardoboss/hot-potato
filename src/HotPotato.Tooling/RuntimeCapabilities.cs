@@ -17,6 +17,7 @@ public sealed record RuntimeCapabilities(
 	public IReadOnlyList<byte> BytecodeFeatures { get; init; } = [];
 
 	public RuntimeBootDiagnostics BootDiagnostics { get; init; } = new(null, null);
+
 	public IReadOnlyDictionary<ApplicationResourceLimit, uint> ResourceLimits { get; init; } =
 		new Dictionary<ApplicationResourceLimit, uint>();
 
@@ -119,14 +120,17 @@ public sealed record RuntimeCapabilities(
 	private static Dictionary<ApplicationResourceLimit, uint> DecodeResourceLimits(ReadOnlySpan<byte> value)
 	{
 		const int recordSize = 1 + sizeof(uint);
+
 		if (value.Length == 0 || value.Length % recordSize != 0)
 			throw InvalidCapabilities();
 
 		Dictionary<ApplicationResourceLimit, uint> result = [];
 		HashSet<byte> seen = [];
+
 		for (var offset = 0; offset < value.Length; offset += recordSize)
 		{
 			var id = value[offset];
+
 			if (id == 0 || !seen.Add(id))
 				throw InvalidCapabilities();
 
@@ -239,6 +243,7 @@ public sealed record RuntimeCapabilities(
 
 				var parameters = reader.ReadUInt16();
 				var slots = ReadExactly(reader, reader.ReadUInt16());
+
 				if (!BytecodeFeatures.Contains((byte)1) &&
 				    (slots.Contains((byte)PrimitiveType.ListHandle) || result.Contains((byte)PrimitiveType.ListHandle)))
 					throw new IOException($"Runtime {ProductVersion} does not support owned lists.");
@@ -289,14 +294,7 @@ public sealed record RuntimeCapabilities(
 						$"Native binding '{name}' is missing or incompatible on runtime {ProductVersion}.");
 			}
 
-			if ((!BytecodeFeatures.Contains((byte)2) ||
-			     !BytecodeFeatures.Contains((byte)3) ||
-			     !BytecodeFeatures.Contains((byte)4) ||
-			     !BytecodeFeatures.Contains((byte)5) ||
-			     !BytecodeFeatures.Contains((byte)7) ||
-			     !BytecodeFeatures.Contains((byte)8) ||
-			     !BytecodeFeatures.Contains((byte)9)) &&
-			    reader.BaseStream.Position < reader.BaseStream.Length)
+			if (reader.BaseStream.Position < reader.BaseStream.Length)
 				ValidateComponentFeatures(reader);
 
 			return mode;
@@ -310,6 +308,7 @@ public sealed record RuntimeCapabilities(
 	private void ValidateComponentFeatures(BinaryReader reader)
 	{
 		var count = reader.ReadUInt16();
+
 		for (var index = 0; index < count; index++)
 		{
 			_ = ReadExactly(reader, reader.ReadUInt16());
@@ -324,6 +323,7 @@ public sealed record RuntimeCapabilities(
 
 		var marker = ReadExactly(reader, 4);
 		var ownedJobs = marker.AsSpan().SequenceEqual("JOB2"u8);
+
 		if (ownedJobs || marker.AsSpan().SequenceEqual("JOBS"u8))
 		{
 			if (ownedJobs && !BytecodeFeatures.Contains((byte)9))
@@ -356,6 +356,7 @@ public sealed record RuntimeCapabilities(
 				throw new IOException($"Runtime {ProductVersion} does not support configured components.");
 			for (var index = 0; index < count; index++)
 				_ = ReadExactly(reader, reader.ReadUInt16());
+
 			if (reader.BaseStream.Position == reader.BaseStream.Length)
 				return;
 			marker = ReadExactly(reader, 4);
@@ -367,6 +368,7 @@ public sealed record RuntimeCapabilities(
 				throw new IOException($"Runtime {ProductVersion} does not support typed component keys.");
 
 			var layouts = reader.ReadUInt16();
+
 			for (var index = 0; index < layouts; index++)
 			{
 				_ = ReadExactly(reader, reader.ReadUInt16());
@@ -381,6 +383,7 @@ public sealed record RuntimeCapabilities(
 
 		var chained = marker.AsSpan().SequenceEqual("EVN2"u8);
 		var owned = marker.AsSpan().SequenceEqual("EVN3"u8);
+
 		if ((owned || chained || marker.AsSpan().SequenceEqual("EVNT"u8)) &&
 		    !BytecodeFeatures.Contains((byte)4))
 			throw new IOException($"Runtime {ProductVersion} does not support component events.");
@@ -390,6 +393,58 @@ public sealed record RuntimeCapabilities(
 
 		if (owned && !BytecodeFeatures.Contains((byte)7))
 			throw new IOException($"Runtime {ProductVersion} does not support owned event payloads.");
-	}
 
+		if (owned || chained || marker.AsSpan().SequenceEqual("EVNT"u8))
+		{
+			for (var component = 0; component < count; component++)
+			{
+				var events = reader.ReadUInt16();
+
+				for (var index = 0; index < events; index++)
+				{
+					_ = reader.ReadByte();
+					_ = ReadExactly(reader, reader.ReadUInt16());
+				}
+			}
+
+			if (reader.BaseStream.Position == reader.BaseStream.Length)
+				return;
+
+			marker = ReadExactly(reader, 4);
+		}
+
+		if (!marker.AsSpan().SequenceEqual("LIMT"u8))
+			throw new IOException("Unknown bytecode metadata.");
+
+		if (!BytecodeFeatures.Contains((byte)10))
+			throw new IOException($"Runtime {ProductVersion} does not support application resource limits.");
+
+		var limits = reader.ReadByte();
+		HashSet<ApplicationResourceLimit> seen = [];
+
+		if (limits == 0)
+			throw new IOException("Invalid application resource limit table.");
+
+		for (var index = 0; index < limits; index++)
+		{
+			var limit = (ApplicationResourceLimit)reader.ReadByte();
+			var requested = reader.ReadUInt32();
+
+			if (!Enum.IsDefined(limit) ||
+			    !seen.Add(limit) ||
+			    !ResourceLimits.TryGetValue(limit, out var maximum))
+				throw new IOException($"Invalid or unsupported application resource limit '{limit}'.");
+
+			if (requested > maximum)
+				throw new IOException(
+					$"Application resource limit {limit}: {requested} exceeds device maximum {maximum}.");
+			if (requested == 0 &&
+			    limit is ApplicationResourceLimit.Components or
+				    ApplicationResourceLimit.ComponentDepth or >= ApplicationResourceLimit.Instructions)
+				throw new IOException($"Application resource limit {limit} must be positive.");
+		}
+
+		if (reader.BaseStream.Position != reader.BaseStream.Length)
+			throw new IOException("Trailing bytecode metadata.");
+	}
 }
