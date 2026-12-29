@@ -1,17 +1,14 @@
 # Open to-dos
 
-## 1. Application lifecycle and event scheduling
+## First public prerelease priorities
 
-- [ ] Extend immutable component configuration to owned values; extend event payloads to general classes and native resources as their ownership is implemented; implement typed parent child-failure handlers.
-- [ ] Extend owned job payloads to general classes and native resources as their ownership is implemented.
-- [ ] Refine static resource-limit diagnostics across control flow, call depth, and event rates.
-- [ ] Extend interactive watch restart approval to other rude edits.
+Scope decision (2026-12-29): "Defer it and prioritize shipping", then "No wait, finish the in-flight work first". Defer the remaining lifecycle refinements and broader language/tooling work. The initial SDK must support an autonomous e-paper clock workflow. Only ownership and language functionality necessary for that workflow is a prerelease prerequisite.
 
-## 2. Zed syntax highlighting
+## 1. Zed syntax highlighting
 
 - [ ] Provide Hot Potato syntax highlighting in Zed before incremental compilation.
 
-## 3. Incremental compilation
+## 2. Incremental compilation
 
 - [ ] Cache independently compiled modules and source libraries.
 - [ ] Track transitive semantic and generic-specialization dependencies.
@@ -19,24 +16,33 @@
 - [ ] Link cached artifacts without adding runtime overhead.
 - [ ] Benchmark cold builds, unchanged builds, local changes, and dependency changes.
 
-## 4. First public prerelease candidate
+## 3. Basic native SDK and public prerelease
 
-- [ ] Review and settle [provisional architecture decisions](docs/adr/provisional).
-- [ ] Confirm the supported feature scope and known limitations, including a usable basic native SDK.
-- [ ] Implement and verify the agreed basic native SDK before public prerelease.
+- [ ] Settle release-scope [provisional architecture decisions](docs/adr/provisional) and confirm exact SDK APIs and known limitations.
+- [ ] Implement the minimal string/buffer and ownership support needed for native SDK APIs.
+- [ ] Implement and verify time, networking/server fetch and e-paper display control through native bindings; reuse the existing timer/event/job foundation.
+- [ ] Verify autonomous timer-triggered server fetch, rendering, display refresh and graceful failure on the target device.
 - [ ] Verify the installer, CLI, firmware, and website examples from a clean installation.
 - [ ] Verify lifecycle, timers, differential uploads, and incremental compilation end-to-end.
 - [ ] Prepare versioned artifacts, integrity manifest, and release notes from the [changelog](CHANGELOG.md).
 
+## Deferred work
+
+## 4. Application lifecycle and event scheduling refinements
+
+- [ ] Extend immutable component configuration to owned values; extend initialization failure callbacks to payload-carrying error enums.
+- [ ] Extend event and job payloads to general classes and native resources as their ownership is implemented, beyond the basic SDK requirements.
+- [ ] Refine static resource-limit diagnostics across control flow, call depth, and event rates.
+- [ ] Extend interactive watch restart approval to other rude edits.
+
 ## 5. Core language and device SDK
 
-- [ ] Classes, structs, enums, optional values, generic functions and types; extend ownership and borrow checking to classes, collections, and native resource handles before expanding the device SDK.
+- [ ] Classes, structs, enums, optional values, generic functions and types; extend ownership and borrow checking to general classes, collections, and native resource handles beyond the basic SDK.
 - [ ] Component state auto-properties with asymmetric accessor visibility, including public getters and private setters; debugger access to readable properties.
 - [ ] Remaining effect analysis and enforcement.
 - [ ] Floating-point, character, immutable strings, borrowed slices, arrays, and collections.
 - [ ] Offline target capability manifests.
 - [ ] GPIO, SPI, I²C, display drivers, flash, SD, power, and sleep APIs through native bindings.
-- [ ] Complete an autonomous e-paper clock application.
 
 ## 6. Developer tooling and deployment
 
