@@ -39,7 +39,20 @@ A fixed array such as `u8[4]` has a compile-time length and inline storage. An e
 
 Characters use single quotes, strings double quotes. A character represents a Unicode scalar, not a UTF-8 byte; a byte may compare against the ordinal value of a character without narrowing. Producing a byte from a character requires a checked conversion.
 
-Immutable strings use UTF-8. A slice is a borrowed view; byte-oriented operations do not decode characters or copy the string. The planned interpolation form permits variable names only, such as `$"{name}"`. Double the braces to produce literal braces.
+Strings own immutable UTF-8 bytes. Literals create a bounded allocation; `move` transfers ownership and `borrow` grants read-only access. `Clone()` creates an independent owned copy. `ByteLength` is the number of UTF-8 bytes, not Unicode characters. Equality compares bytes ordinally.
+
+```hotpotato-run TextBytes | 6
+public u32 TextBytes() {
+    var text = "\u00e4\U0001f600";
+    var copy = text.Clone();
+    if (text == copy) {
+        return copy.ByteLength;
+    }
+    return 0;
+}
+```
+
+Borrowed slices, Unicode scalar iteration, numeric text formatting and interpolation are not implemented yet. The planned interpolation form permits variable names only, such as `$"{name}"`. Double the braces to produce literal braces.
 
 The `examples/text/FirstWord.hp` fixture uses byte offsets and a space comparison. Its library method names are provisional.
 

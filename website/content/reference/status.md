@@ -18,7 +18,7 @@ Hot Potato is an experimental toolchain. The syntax baseline is broader than the
 | Complete RAM image upload and named invocation over USB | Implemented and tested on hardware |
 | Shared host queue, correlated USB responses and live deployment notifications | Implemented and tested with autonomous timer events |
 | Float and character execution | Not implemented yet |
-| Immutable UTF-8 strings | Owned literals, byte length, clone, ordinal equality, scoped borrows/moves and typed job payloads execute; interpolation, slices and owned component fields remain planned |
+| Immutable UTF-8 strings | Owned literals, byte length, clone, ordinal equality, scoped borrows/moves and typed job payloads execute; timer-driven string event verified on ESP32; interpolation, slices and owned component fields remain planned |
 | SDK-derived descriptions and separate state classes | Compile and execute component trees with immutable copyable configuration, typed structural keys, and protected lifecycle methods |
 | Inline structs and type-generic struct specialization | Executable: field initialization, access, value copying, parameters and returns |
 | Basic tagged enums, Result and try | Executable: typed payloads, payload-free success, propagation and flat exhaustive matching |

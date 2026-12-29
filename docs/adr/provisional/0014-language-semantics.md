@@ -20,3 +20,5 @@ Decision (2026-12-29): "Owned immutable strings first (recommended)". Materializ
 
 - Approve the remaining observable semantics and library contracts as each feature enters scope.
 - Validate the resulting parser, compiler, bytecode and runtime behavior with executable examples and negative diagnostics.
+
+2026-12-29: Alpha 36 verified owned UTF-8 strings end-to-end. Compiler/VM regressions cover literals, explicit cloning and moves, read-only borrow, ordinal equality, byte length, mixed typed enum slots, rejected native-job ownership, and ranked string event transfer. The ESP32 timer-driven example delivered 126 additional string events in six seconds, with a six-byte UTF-8 payload. Older firmware rejected the new format before transfer. Release replacement and full-depth lifecycle tests still pass at the existing guarded stack limit.
