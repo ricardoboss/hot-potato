@@ -8,9 +8,11 @@
 
 Cache compilation artifacts on the development host; statically link one application image. Recompile only affected modules and libraries, preserve transitive semantic and generic-specialization dependencies, and add no runtime overhead.
 
+Decision (2026-12-29): "Source-file artifacts (recommended)". Cache lowered functions grouped by source file rather than whole packages. Rebuild the shared declaration model, then link one bytecode image on the host. Unchanged files within a project can reuse their artifacts when their semantic dependencies are unchanged.
+
 ## Decisions needed
 
-- Define the cache artifact format, compilation unit, dependency graph and semantic identities.
+- Define the cache artifact format, dependency graph and semantic identities.
 - Define cache keys, invalidation of ordinary source changes versus exported API changes, compiler/SDK/target changes, and generic specialization dependencies.
 - Define integrity checks, cleanup policy, linking and relocation identities, and determinism requirements.
 

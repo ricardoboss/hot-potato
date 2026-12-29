@@ -16,6 +16,8 @@ Decision (2026-12-28): "I really want syntax highlighting in Zed" and "Yeah, agr
 
 Decision (2026-12-29): "Keep the Zed extension in Hot Potato (recommended)". Keep the lightweight Tree-sitter grammar and Zed highlighting queries in this repository. Install locally as a development extension first; publication and language-server integration are deferred.
 
+Decision (2026-12-29): "Skip icons for now". Defer the optional Zed icon theme for Hot Potato files; syntax highlighting does not depend on it.
+
 ## Decisions needed
 
 - Decide publication and distribution of the Zed extension; other editor integrations remain open.
