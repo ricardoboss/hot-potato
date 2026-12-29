@@ -4,11 +4,7 @@
 
 Scope decision (2026-12-29): "Defer it and prioritize shipping", then "No wait, finish the in-flight work first". Defer the remaining lifecycle refinements and broader language/tooling work. The initial SDK must support an autonomous e-paper clock workflow. Only ownership and language functionality necessary for that workflow is a prerelease prerequisite.
 
-## 1. Zed syntax highlighting
-
-- [ ] Verify the prepared local Zed syntax extension in the editor before incremental compilation. Grammar and highlighting validation pass.
-
-## 2. Incremental compilation
+## 1. Incremental compilation
 
 - [ ] Cache independently compiled modules and source libraries.
 - [ ] Track transitive semantic and generic-specialization dependencies.
@@ -16,7 +12,7 @@ Scope decision (2026-12-29): "Defer it and prioritize shipping", then "No wait, 
 - [ ] Link cached artifacts without adding runtime overhead.
 - [ ] Benchmark cold builds, unchanged builds, local changes, and dependency changes.
 
-## 3. Basic native SDK and public prerelease
+## 2. Basic native SDK and public prerelease
 
 - [ ] Settle release-scope [provisional architecture decisions](docs/adr/provisional) and confirm exact SDK APIs and known limitations.
 - [ ] Implement the minimal string/buffer and ownership support needed for native SDK APIs.
@@ -28,14 +24,14 @@ Scope decision (2026-12-29): "Defer it and prioritize shipping", then "No wait, 
 
 ## Deferred work
 
-## 4. Application lifecycle and event scheduling refinements
+## 3. Application lifecycle and event scheduling refinements
 
 - [ ] Extend immutable component configuration to owned values; extend initialization failure callbacks to payload-carrying error enums.
 - [ ] Extend event and job payloads to general classes and native resources as their ownership is implemented, beyond the basic SDK requirements.
 - [ ] Refine static resource-limit diagnostics across control flow, call depth, and event rates.
 - [ ] Extend interactive watch restart approval to other rude edits.
 
-## 5. Core language and device SDK
+## 4. Core language and device SDK
 
 - [ ] Classes, structs, enums, optional values, generic functions and types; extend ownership and borrow checking to general classes, collections, and native resource handles beyond the basic SDK.
 - [ ] Component state auto-properties with asymmetric accessor visibility, including public getters and private setters; debugger access to readable properties.
@@ -44,9 +40,9 @@ Scope decision (2026-12-29): "Defer it and prioritize shipping", then "No wait, 
 - [ ] Offline target capability manifests.
 - [ ] GPIO, SPI, I²C, display drivers, flash, SD, power, and sleep APIs through native bindings.
 
-## 6. Developer tooling and deployment
+## 5. Developer tooling and deployment
 
-- [ ] Editor/IDE support: syntax highlighting, completion, diagnostics, symbol navigation, and manifest-based project/source/dependency model.
+- [ ] Extend editor/IDE support with completion, diagnostics, symbol navigation, and a manifest-based project/source/dependency model.
 - [ ] IDE tooling integration: build/run, discover devices, upload, watch, protocol diagnostics, and debug the running application, runtime and device.
 - [ ] Source debugger: breakpoints, stepping, stack and local inspection while the resident runtime remains responsive.
 - [ ] Measure and expose stack high-water and heap headroom through safe target APIs; symbolize native panic addresses using the matching firmware debug artifacts.
