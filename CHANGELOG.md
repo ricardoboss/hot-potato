@@ -8,6 +8,8 @@
 
 ### Added
 
+- In-repository Zed development extension for Hot Potato syntax highlighting and bracket matching.
+
 - Typed child initialization failure callbacks with inferred application error types and guaranteed nonblocking delivery after cleanup; runtime failures remain diagnostics.
 
 - Compiler resource-limit diagnostics for guaranteed local/operand-storage violations and potential timer, event and native-job admission failures.

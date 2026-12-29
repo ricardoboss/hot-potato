@@ -9,6 +9,7 @@ Hot Potato is an experimental toolchain. The syntax baseline is broader than the
 | --- | --- |
 | Lexing, parsing, syntax AST, Mermaid inspection | Implemented |
 | Formatting and source-highlighted diagnostics | Implemented |
+| Zed syntax highlighting | Local development extension; grammar and queries verified against SDK and examples. Editor installation verification pending |
 | Signed and unsigned integer operations, booleans, local slots, functions, scalar control flow | Executable subset |
 | Compile-time scalar constant evaluation | Implemented for supported expressions |
 | Host bytecode VM and classic ESP32 VM | Tested on PC and physical ESP32 |
@@ -37,7 +38,7 @@ Hot Potato is an experimental toolchain. The syntax baseline is broader than the
 | Persistent component-owned event sources | First-class event declarations, inline typed emission, declarative connections, coalescing and atomic rewiring execute on the host. Chained connections support separately ranked subscribers. Owned lists and list-backed aggregates support readonly/mutable borrows, a single consumer and typed rejection; general class/native resource payloads remain in development |
 | Native worker jobs | One typed request or no request, ranked completion chains, atomic reservations and typed rejection execute in the host VM. Owned lists and list-backed aggregates move across the worker boundary without copying. A blocking worker and concurrent timer dispatch are verified on ESP32; application-specific device drivers remain open |
 | Typed TimerTick dispatch, retained callback rebinding, incremental UART receive | Portable tests and ESP32 cross-build pass |
-| Component initialization hooks and typed parent failure callbacks | Implemented and tested on the host |
+| Component initialization hooks and typed parent failure callbacks | Verified on ESP32 |
 | Source-level timer creation, typed subscriptions, one-shot and periodic operation | Implemented and verified on ESP32, including hot reload and failure recovery |
 | Hardware reset diagnostics and opt-in native panic capture | Verified on ESP32 |
 | Heterogeneous child lists and component reconciliation | Verified on ESP32, including explicit rebuilds and retained sibling timers |

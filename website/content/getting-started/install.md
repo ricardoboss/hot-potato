@@ -42,3 +42,7 @@ Extract a later bundle and run its installer. The installation selects the newer
 ## Choose where to run
 
 Start on your computer with [your first program](/getting-started/first-program/). When you are ready for hardware, [prepare an embedded device](/getting-started/device/).
+
+## Zed syntax highlighting
+
+In a source checkout, run `.\editors\zed\Prepare-DevExtension.ps1` from the repository root. In Zed, invoke **zed: install dev extension** and select the printed directory. The extension adds syntax highlighting and bracket matching for `.hp` files. Completion, diagnostics and the debugger are not implemented yet in the editor extension.

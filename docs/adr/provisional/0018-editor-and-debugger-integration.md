@@ -27,3 +27,5 @@ Decision (2026-12-29): "Keep the Zed extension in Hot Potato (recommended)". Kee
 - Approve the editor and shared tooling architecture.
 - Open a real multi-file project, resolve a source dependency, show highlighting/completion/diagnostics and navigate symbols.
 - Build, upload, watch and debug a running application through the editor with the existing device/session semantics.
+
+2026-12-29: The pinned Tree-sitter CLI regenerates the ABI 15 parser and validates the lexical corpus, 49 SDK/example files and highlight/bracket queries. Local development manifest is generated against a committed grammar revision. Live editor installation verification remains open.

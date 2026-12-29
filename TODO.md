@@ -6,7 +6,7 @@ Scope decision (2026-12-29): "Defer it and prioritize shipping", then "No wait, 
 
 ## 1. Zed syntax highlighting
 
-- [ ] Provide Hot Potato syntax highlighting in Zed before incremental compilation.
+- [ ] Verify the prepared local Zed syntax extension in the editor before incremental compilation. Grammar and highlighting validation pass.
 
 ## 2. Incremental compilation
 
