@@ -45,4 +45,4 @@ Start on your computer with [your first program](/getting-started/first-program/
 
 ## Zed syntax highlighting
 
-In a source checkout, run `.\editors\zed\Prepare-DevExtension.ps1` from the repository root. In Zed, invoke **zed: install dev extension** and select the printed directory. The extension adds syntax highlighting and bracket matching for `.hp` files. Completion, diagnostics and the debugger are not implemented yet in the editor extension.
+In a source checkout, run `.\editors\zed\Prepare-DevExtension.ps1` from the repository root. In Zed, invoke **zed: install dev extension** and select the printed directory. The extension adds syntax highlighting and bracket matching for `.hp` files, including recognizable type references in declarations, generic arguments, and object construction. Completion, diagnostics and the debugger are not implemented yet in the editor extension.

@@ -24,6 +24,20 @@ try {
     $sample = Join-Path $root 'examples/projects/event-monitor/src/Sensor.hp'
     Invoke-TreeSitter @('highlight', '--grammar-path', '.', '--check', '--quiet', $sample) | Out-Null
     Invoke-TreeSitter @('query', '--grammar-path', '.', '../languages/hot-potato/brackets.scm', $sample, '--quiet')
+    $main = Join-Path $root 'examples/projects/event-monitor/src/Main.hp'
+    $captures = Invoke-TreeSitter @('query', '--grammar-path', '.', '../languages/hot-potato/highlights.scm', $main)
+    $typeCaptures = $captures | Where-Object { $_ -match ' - type, ' } | Sort-Object -Unique
+    foreach ($type in 'StatefulComponent', 'ApplicationState', 'ComponentState', 'List', 'ComponentDescription', 'Sensor', 'Heartbeat', 'Application') {
+        $expected = [regex]::Matches([IO.File]::ReadAllText($main), "\b$([regex]::Escape($type))\b").Count
+        if (@($typeCaptures -match ('text: `' + [regex]::Escape($type) + '`$')).Count -ne $expected) {
+            throw "Missing type highlight: $type"
+        }
+    }
+    foreach ($value in 'Changed', 'Period', 'OnReading', 'latest') {
+        if ($typeCaptures -match ('text: `' + [regex]::Escape($value) + '`$')) {
+            throw "Unexpected type highlight: $value"
+        }
+    }
     Write-Output "Validated $($sources.Count) SDK and example files."
 } finally {
     Pop-Location
