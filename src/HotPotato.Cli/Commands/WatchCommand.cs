@@ -5,6 +5,7 @@ using System.Text;
 using HotPotato.Bytecode;
 using HotPotato.Cli.Deployment;
 using HotPotato.Compiler;
+using HotPotato.Compiler.Caching;
 using HotPotato.Compiler.Ir;
 using HotPotato.Compiler.Types;
 using HotPotato.Projects;
@@ -130,6 +131,7 @@ internal static class WatchCommand
 			if (project)
 			{
 				using var watcher = new ProjectWatcher(file);
+				CompilationCache? cache = null;
 				IReadOnlyList<ProjectSource>? previous = null;
 				IReadOnlyDictionary<ApplicationResourceLimit, uint>? previousLimits = null;
 				await foreach (var _ in watcher.Watch(TimeSpan.FromMilliseconds(100), watchStop.Token))
@@ -152,7 +154,8 @@ internal static class WatchCommand
 						previous = sources;
 						previousLimits = graph.Root.ResourceLimits;
 
-						return InspectionCommand.RunProject(sources, action, graph.Root.ResourceLimits);
+						cache ??= new CompilationCache(Path.Combine(graph.Root.Directory, "build", "cache", "ir"));
+						return InspectionCommand.RunProject(sources, action, graph.Root.ResourceLimits, cache);
 					});
 			}
 			else

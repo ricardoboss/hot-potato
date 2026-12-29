@@ -31,7 +31,7 @@ The compiler collects signatures and constants, resolves primitive types and bin
 
 A statically linked image contains a format signature, version, function declarations, typed local-slot metadata and instructions. The VM operates on the encoded instructions, not the AST. Source locations are tracked by the compiler separately.
 
-The compiler currently emits straightforward instructions rather than aggressively optimizing control flow. The project resolver restores a dependency graph, discovers sources and derives namespaces from each manifest and directory structure. Semantic binding enforces package and file visibility before statically linking source libraries. Incremental compilation and offline target manifests remain design goals.
+The compiler currently emits straightforward instructions rather than aggressively optimizing control flow. The project resolver restores a dependency graph, discovers sources and derives namespaces from each manifest and directory structure. Semantic binding enforces package and file visibility before statically linking source libraries. A project-local cache reuses typed IR for unchanged source files and conservative visible-declaration fingerprints invalidate dependent artifacts. Watch also retains ASTs and IR in memory. Whole-program checks and bytecode linking still run on the host; offline target manifests remain planned.
 
 ## Project boundaries
 

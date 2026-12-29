@@ -1,4 +1,5 @@
 using HotPotato.Compiler;
+using HotPotato.Compiler.Caching;
 using HotPotato.Projects;
 using HotPotato.Compiler.Ir;
 using HotPotato.Compiler.Types;
@@ -61,15 +62,19 @@ internal static class InspectionCommand
 
 	public static int RunProject(ProjectGraph graph, Action<IrProgram> inspect)
 	{
-		return RunProject(graph.ReadSources(), inspect, graph.Root.ResourceLimits);
+		return RunProject(graph.ReadSources(),
+			inspect,
+			graph.Root.ResourceLimits,
+			new CompilationCache(Path.Combine(graph.Root.Directory, "build", "cache", "ir")));
 	}
 
 	public static int RunProject(
 		IReadOnlyList<ProjectSource> sources,
 		Action<IrProgram> inspect,
-		IReadOnlyDictionary<ApplicationResourceLimit, uint>? limits = null)
+		IReadOnlyDictionary<ApplicationResourceLimit, uint>? limits = null,
+		CompilationCache? cache = null)
 	{
-		var result = new CompilerService().Compile(sources, limits);
+		var result = new CompilerService().Compile(sources, limits, cache);
 
 		var console = AnsiConsole.Create(new AnsiConsoleSettings
 		{

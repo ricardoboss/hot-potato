@@ -1,8 +1,33 @@
+using System.Text.Json.Serialization;
 using HotPotato.Compiler.Types;
 using HotPotato.Syntax;
 
 namespace HotPotato.Compiler.Ir;
 
+[JsonDerivedType(typeof(IrInstruction.NewList), nameof(IrInstruction.NewList))]
+[JsonDerivedType(typeof(IrInstruction.AppendList), nameof(IrInstruction.AppendList))]
+[JsonDerivedType(typeof(IrInstruction.ListLength), nameof(IrInstruction.ListLength))]
+[JsonDerivedType(typeof(IrInstruction.ListGet), nameof(IrInstruction.ListGet))]
+[JsonDerivedType(typeof(IrInstruction.ReleaseList), nameof(IrInstruction.ReleaseList))]
+[JsonDerivedType(typeof(IrInstruction.BindCallback), nameof(IrInstruction.BindCallback))]
+[JsonDerivedType(typeof(IrInstruction.TimerDeadline), nameof(IrInstruction.TimerDeadline))]
+[JsonDerivedType(typeof(IrInstruction.DescribeComponent), nameof(IrInstruction.DescribeComponent))]
+[JsonDerivedType(typeof(IrInstruction.DescribeConfigured), nameof(IrInstruction.DescribeConfigured))]
+[JsonDerivedType(typeof(IrInstruction.DescribeKeyed), nameof(IrInstruction.DescribeKeyed))]
+[JsonDerivedType(typeof(IrInstruction.EmitEvent), nameof(IrInstruction.EmitEvent))]
+[JsonDerivedType(typeof(IrInstruction.ScheduleJob), nameof(IrInstruction.ScheduleJob))]
+[JsonDerivedType(typeof(IrInstruction.ConnectEvent), nameof(IrInstruction.ConnectEvent))]
+[JsonDerivedType(typeof(IrInstruction.LoadConfiguration), nameof(IrInstruction.LoadConfiguration))]
+[JsonDerivedType(typeof(IrInstruction.ReleaseDescription), nameof(IrInstruction.ReleaseDescription))]
+[JsonDerivedType(typeof(IrInstruction.Constant), nameof(IrInstruction.Constant))]
+[JsonDerivedType(typeof(IrInstruction.LoadGlobal), nameof(IrInstruction.LoadGlobal))]
+[JsonDerivedType(typeof(IrInstruction.LoadField), nameof(IrInstruction.LoadField))]
+[JsonDerivedType(typeof(IrInstruction.StoreField), nameof(IrInstruction.StoreField))]
+[JsonDerivedType(typeof(IrInstruction.Copy), nameof(IrInstruction.Copy))]
+[JsonDerivedType(typeof(IrInstruction.CopyPacked), nameof(IrInstruction.CopyPacked))]
+[JsonDerivedType(typeof(IrInstruction.Convert), nameof(IrInstruction.Convert))]
+[JsonDerivedType(typeof(IrInstruction.Binary), nameof(IrInstruction.Binary))]
+[JsonDerivedType(typeof(IrInstruction.Call), nameof(IrInstruction.Call))]
 public abstract record IrInstruction(SourceSpan Span)
 {
 	public abstract record ListOperation(IReadOnlyList<PrimitiveType> ElementLayout, SourceSpan Span)

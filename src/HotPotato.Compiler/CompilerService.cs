@@ -1,3 +1,4 @@
+using HotPotato.Compiler.Caching;
 using HotPotato.Compiler.Ir;
 using HotPotato.Compiler.Semantics;
 using HotPotato.Compiler.Types;
@@ -8,19 +9,26 @@ namespace HotPotato.Compiler;
 
 public sealed class CompilerService
 {
+	private static readonly Lazy<(IReadOnlyList<(AstNode Ast, ProjectSource Project)> Units,
+		IReadOnlyList<SyntaxDiagnostic> Diagnostics)> sdkDeclarations = new(LoadSdk);
+
 	public CompilationResult Compile(string text, string? path = null) =>
 		Compile(new HotPotatoParserService().Parse(text, path));
 
-	public CompilationResult Compile(ParseResult parsed) => CompileCore([(parsed, null)]);
+	public CompilationResult Compile(ParseResult parsed) => CompileCore([(ParsedSource.From(parsed), null)]);
 
 	public CompilationResult Compile(
 		IReadOnlyList<ProjectSource> sources,
-		IReadOnlyDictionary<ApplicationResourceLimit, uint>? limits = null)
+		IReadOnlyDictionary<ApplicationResourceLimit, uint>? limits = null,
+		CompilationCache? cache = null)
 	{
+		cache?.Prepare(sources);
 		var parser = new HotPotatoParserService();
 		var result = CompileCore([
-			.. sources.Select(source => (parser.Parse(source.Source.Text, source.Source.Path), (ProjectSource?)source))
-		]);
+			.. sources.Select(source => (
+				cache?.Parse(source, parser) ?? ParsedSource.From(parser.Parse(source.Source.Text, source.Source.Path)),
+				(ProjectSource?)source)),
+		], cache);
 		if (result.Program is not { } program || limits is null || limits.Count == 0)
 			return result;
 
@@ -36,38 +44,22 @@ public sealed class CompilerService
 		};
 	}
 
-	private static CompilationResult CompileCore(IReadOnlyList<(ParseResult Parsed, ProjectSource? Project)> units)
+	private static CompilationResult CompileCore(
+		IReadOnlyList<(ParsedSource Parsed, ProjectSource? Project)> units,
+		CompilationCache? cache = null)
 	{
 		var source = units.Count == 0 ? new SourceText("") : units[0].Parsed.Source;
 		var diagnostics = units.SelectMany(unit => unit.Parsed.Diagnostics).ToList();
 		var declarations = new Declarations(diagnostics);
-		var assembly = typeof(CompilerService).Assembly;
-		const string prefix = "HotPotato.Sdk.";
-
-		var sdkUnits = new List<(AstNode Ast, ProjectSource Project)>();
-
-		foreach (var resource in assembly.GetManifestResourceNames()
-			         .Where(name => name.StartsWith(prefix, StringComparison.Ordinal)))
-		{
-			var ns = resource[prefix.Length..^".hp".Length];
-			using var stream = assembly.GetManifestResourceStream(resource)!;
-			using var reader = new StreamReader(stream);
-			var parsedSdk = new HotPotatoParserService().Parse(reader.ReadToEnd(), $"sdk/{ns}.hp");
-			diagnostics.AddRange(parsedSdk.Diagnostics);
-
-			if (AstBuilder.Build(parsedSdk) is { } sdk)
-			{
-				ProjectSource sdkProject = new(parsedSdk.Source, "$sdk", ns, $"{ns}.hp", new HashSet<string>());
-				sdkUnits.Add((sdk, sdkProject));
-			}
-		}
+		var (sdkUnits, sdkDiagnostics) = sdkDeclarations.Value;
+		diagnostics.AddRange(sdkDiagnostics);
 
 		foreach (var (ast, project) in sdkUnits)
 			declarations.PredeclareValueTypes(ast, project, trustedSdk: true);
 		foreach (var (ast, project) in sdkUnits)
 			declarations.Collect(ast, project, trustedSdk: true);
 
-		var asts = units.Select(unit => (Ast: AstBuilder.Build(unit.Parsed), unit.Project))
+		var asts = units.Select(unit => (Ast: unit.Parsed.Ast, unit.Project))
 			.Where(unit => unit.Ast is not null)
 			.ToList();
 		foreach (var (ast, project) in asts)
@@ -80,10 +72,10 @@ public sealed class CompilerService
 		if (diagnostics.Count != 0)
 			return new(source, null, diagnostics);
 
-		var functions = new List<IrFunction>();
-		foreach (var function in declarations.Functions.Values)
-			if (new FunctionLowerer(function, declarations, diagnostics).Lower() is { } lowered)
-				functions.Add(lowered);
+		var keys = cache is null ? null : new CompilationCacheKeys(
+			[.. asts.Where(unit => unit.Project is not null).Select(unit => (unit.Ast!, unit.Project!))],
+			sdkUnits);
+		var functions = CachedFunctionLowering.Lower(declarations, diagnostics, cache, keys);
 
 		ComponentEffects.Validate(functions, declarations, diagnostics);
 		var initializers = new Dictionary<string, IrFunction>(StringComparer.Ordinal);
@@ -237,6 +229,34 @@ public sealed class CompilerService
 				Components = components,
 			},
 			diagnostics);
+	}
+
+	private static (IReadOnlyList<(AstNode Ast, ProjectSource Project)> Units,
+		IReadOnlyList<SyntaxDiagnostic> Diagnostics) LoadSdk()
+	{
+		var diagnostics = new List<SyntaxDiagnostic>();
+		var assembly = typeof(CompilerService).Assembly;
+		const string prefix = "HotPotato.Sdk.";
+
+		var sdkUnits = new List<(AstNode Ast, ProjectSource Project)>();
+
+		foreach (var resource in assembly.GetManifestResourceNames()
+			         .Where(name => name.StartsWith(prefix, StringComparison.Ordinal)))
+		{
+			var ns = resource[prefix.Length..^".hp".Length];
+			using var stream = assembly.GetManifestResourceStream(resource)!;
+			using var reader = new StreamReader(stream);
+			var parsedSdk = new HotPotatoParserService().Parse(reader.ReadToEnd(), $"sdk/{ns}.hp");
+			diagnostics.AddRange(parsedSdk.Diagnostics);
+
+			if (AstBuilder.Build(parsedSdk) is { } sdk)
+			{
+				ProjectSource sdkProject = new(parsedSdk.Source, "$sdk", ns, $"{ns}.hp", new HashSet<string>());
+				sdkUnits.Add((sdk, sdkProject));
+			}
+		}
+
+		return (sdkUnits, diagnostics);
 	}
 
 	private static string FieldInitializer(ComponentSymbol component, ComponentFieldSymbol field) =>

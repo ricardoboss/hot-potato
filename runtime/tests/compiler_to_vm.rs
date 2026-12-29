@@ -3054,6 +3054,52 @@ class State : ComponentState<Root, void> {
 "#;
 	fs::write(&source, original).unwrap();
 	compile(repository, &source, &image);
+
+	// The job IR includes ranked completion tuples and returned handles; a persistent
+	// project cache must round-trip them without changing the linked image.
+	let project = directory.0.join("cached-job");
+	fs::create_dir_all(project.join("src")).unwrap();
+	fs::write(
+		project.join("hotpotato.toml"),
+		r#"
+[project]
+name = "cached-job"
+version = "0.1.0"
+sdk = ">=0.1.0-alpha.14 <0.2.0"
+type = "application"
+namespace = "CachedJob"
+"#,
+	)
+	.unwrap();
+	fs::write(project.join("src/Main.hp"), original).unwrap();
+	let build = || {
+		let output = compiler(repository)
+			.arg("build")
+			.arg(&project)
+			.output()
+			.unwrap();
+		assert!(
+			output.status.success(),
+			"{}",
+			String::from_utf8_lossy(&output.stderr)
+		);
+		fs::read(project.join("build/debug/cached-job.hpbc")).unwrap()
+	};
+	let cold = build();
+	let artifact = fs::read_dir(project.join("build/cache/ir"))
+		.unwrap()
+		.next()
+		.unwrap()
+		.unwrap()
+		.path();
+	let written = fs::metadata(&artifact).unwrap().modified().unwrap();
+	let warm = build();
+	assert_eq!(cold, warm);
+	assert_eq!(
+		fs::metadata(&artifact).unwrap().modified().unwrap(),
+		written
+	);
+	Program::load_with_bindings(&warm, BINDINGS).unwrap();
 	let bytes = fs::read(&image).unwrap();
 	assert!(bytes.windows(4).any(|window| window == b"JOB2"));
 	let program = Program::load_with_bindings(&bytes, BINDINGS).unwrap();

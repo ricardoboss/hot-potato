@@ -16,12 +16,13 @@ An accepted ADR records a settled contract, not a promise that every feature is 
 - [0008 — Documentation website and playground](0008-developer-website.md)
 - [0009 — Versioned toolchain distribution](0009-packaged-toolchain.md)
 
+- [0013 — Incremental compiler artifacts and linking](0013-incremental-build-cache.md)
+
 ## Provisional
 
 - [0010 — Composite representation and application memory](provisional/0010-value-layout-and-memory.md)
 - [0011 — Lifecycle SDK and resource contracts](provisional/0011-lifecycle-sdk-and-limits.md)
 - [0012 — Native ABI, resources, and target manifests](provisional/0012-native-abi-and-targets.md)
-- [0013 — Incremental compiler artifacts and linking](provisional/0013-incremental-build-cache.md)
 - [0014 — Remaining language and standard-library semantics](provisional/0014-language-semantics.md)
 - [0015 — Ownership, effect proofs, and fault cleanup](provisional/0015-ownership-effects-and-fault-analysis.md)
 - [0016 — Persistent deployment and power behavior](provisional/0016-persistent-deployment-and-power.md)

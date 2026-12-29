@@ -9,5 +9,6 @@
     <PackageReference Include="NUnit" />
     <PackageReference Include="NUnit3TestAdapter" />
     <None Include="../../examples/basics/Fibonacci.hp" Link="Examples/basics/Fibonacci.hp" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../examples/projects/event-monitor/src/*.hp" Link="EventMonitor/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

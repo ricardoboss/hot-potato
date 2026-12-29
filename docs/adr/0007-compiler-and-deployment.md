@@ -53,7 +53,7 @@ Use the portable host VM for automated compiler-to-execution tests and native bi
 
 ## Further decisions
 
-Remaining composite layout, ABI and resource decisions are tracked in [ADR 0010](provisional/0010-value-layout-and-memory.md) and [ADR 0012](provisional/0012-native-abi-and-targets.md). Independent compilation artifacts, cache invalidation and linking identity are tracked in [ADR 0013](provisional/0013-incremental-build-cache.md). Flash persistence and boot/recovery are tracked in [ADR 0016](provisional/0016-persistent-deployment-and-power.md). The accepted architecture does not imply full implementation of the language, compiler or lifecycle.
+Remaining composite layout, ABI and resource decisions are tracked in [ADR 0010](provisional/0010-value-layout-and-memory.md) and [ADR 0012](provisional/0012-native-abi-and-targets.md). Independent compilation artifacts, cache invalidation and linking identity are implemented as recorded in [ADR 0013](0013-incremental-build-cache.md). Flash persistence and boot/recovery are tracked in [ADR 0016](provisional/0016-persistent-deployment-and-power.md). The accepted architecture does not imply full implementation of the language, compiler or lifecycle.
 
 ## Implementation evidence
 

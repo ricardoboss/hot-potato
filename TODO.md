@@ -4,13 +4,9 @@
 
 Scope decision (2026-12-29): "Defer it and prioritize shipping", then "No wait, finish the in-flight work first". Defer the remaining lifecycle refinements and broader language/tooling work. The initial SDK must support an autonomous e-paper clock workflow. Only ownership and language functionality necessary for that workflow is a prerelease prerequisite.
 
-## 1. Incremental compilation
+## 1. Release deployment stack safety
 
-- [ ] Cache independently compiled modules and source libraries.
-- [ ] Track transitive semantic and generic-specialization dependencies.
-- [ ] Validate cache integrity and invalidate affected compilation artifacts.
-- [ ] Link cached artifacts without adding runtime overhead.
-- [ ] Benchmark cold builds, unchanged builds, local changes, and dependency changes.
+- [ ] Resolve the ESP32 stack-canary fault when replacing a near-limit Debug image with a Release application containing child timer initializers; verify guarded activation and recovery on hardware at the advertised component depth.
 
 ## 2. Shared language server
 
@@ -24,7 +20,7 @@ Scope decision (2026-12-29): "Defer it and prioritize shipping", then "No wait, 
 - [ ] Implement and verify time, networking/server fetch and e-paper display control through native bindings; reuse the existing timer/event/job foundation.
 - [ ] Verify autonomous timer-triggered server fetch, rendering, display refresh and graceful failure on the target device.
 - [ ] Verify the installer, CLI, firmware, and website examples from a clean installation.
-- [ ] Verify lifecycle, timers, differential uploads, and incremental compilation end-to-end.
+- [ ] Verify lifecycle, timers, differential uploads, incremental compilation, and both Debug and Release builds end-to-end.
 - [ ] Prepare versioned artifacts, integrity manifest, and release notes from the [changelog](CHANGELOG.md).
 
 ## Deferred work
@@ -51,6 +47,7 @@ Scope decision (2026-12-29): "Defer it and prioritize shipping", then "No wait, 
 - [ ] IDE tooling integration: build/run, discover devices, upload, watch, protocol diagnostics, and debug the running application, runtime and device.
 - [ ] Source debugger: breakpoints, stepping, stack and local inspection while the resident runtime remains responsive.
 - [ ] Measure and expose stack high-water and heap headroom through safe target APIs; symbolize native panic addresses using the matching firmware debug artifacts.
+- [ ] Release-only bytecode optimization and compact final images; benchmark size, speed, and semantic equivalence with Debug.
 - [ ] Flash application storage and automatic startup.
 - [ ] SDK/toolchain version selection and updates.
 - [ ] Wi-Fi deployment, additional supported hosts and targets.

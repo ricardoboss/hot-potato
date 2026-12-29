@@ -43,3 +43,29 @@ One near-limit sample (32,705 bytes): full save-to-upload 2,957 ms, 81-byte patc
 With a real application root (187 generated functions, 32,646 bytes): full save-to-upload 2,971 ms, 81-byte patch 135 ms, distributed 1,932-byte patch 313 ms. The 1,152-byte application uploaded in 123 ms, and its 81-byte patch took 29 ms. The 65,532-byte host-only build took 124 ms. Single samples; the 32 KiB device limit is unchanged.
 
 Alpha.17 retained the verified image in RAM and switched the UART adapter to safe HAL APIs. At 32,646 bytes: full save-to-upload 3,028 ms, 81-byte patch 196 ms, distributed 1,932-byte patch 409 ms (one sample each). The same image limit remains.
+
+## 2026-12-29: source-file IR cache
+
+The Native AOT CLI supports a persistent project-local IR cache. Compare separate process builds (including restore and artifact writes) with the earlier CLI using:
+
+```powershell
+.\benchmarks\Measure-Compilation.ps1 -Cli hotpotato -BaselineCli C:\path\to\previous\hotpotato.exe
+```
+
+Median of three builds per input on Windows, with four application function groups and a local source-library dependency:
+
+| Functions | Image (bytes) | Previous (ms) | Cold (ms) | Unchanged (ms) | Local body edit (ms) | Library body edit (ms) | Library API edit (ms) |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 187 | 32,688 | 119 | 143 | 121 | 118 | 100 | 132 |
+| 750 | 130,650 | 404 | 386 | 285 | 341 | 333 | 357 |
+
+Small separate-process builds are similar in speed; startup, parsing and declaration binding remain. Large unchanged builds benefit from reusing lowered IR. All compared images matched. The 130,650-byte image is a host-only benchmark, not an ESP32 upload.
+
+With the existing five-file 32,737-byte device fixture, the physical ESP32 accepted all changes with both CLIs. Median of three small edits:
+
+| Transfer | Previous compile + upload | Incremental compile + upload |
+| --- | ---: | ---: |
+| Full image | 3,058 ms | 3,034 ms |
+| 81-byte patch | 242 ms | 178 ms |
+
+The 81-byte wire transfer remained 157–158 ms, so the improvement comes from less host work. Watch retains the parsed syntax and IR in memory and updates the on-disk artifact on a miss. Timings exclude debounce and optional invocation.

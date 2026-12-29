@@ -64,6 +64,8 @@ hotpotato watch --invoke Monitor.Sample
 
 Build creates `build/debug/monitor.hpbc` and its source map. Use `--configuration Release` to select the Release output directory; Release activation restarts the root and excludes debug invocation; flash persistence and optimization remain planned.
 
+Project builds, uploads and watch automatically reuse unchanged source-file IR in the ignored `build/cache/ir` directory. Deleting that directory forces a clean build. Debug and Release share the same cached IR; final linking produces the selected configuration.
+
 Every application and library declares a compatible SDK version range. The active SDK must satisfy the ranges of all projects in the dependency graph. Use comparison ranges such as `>=0.1.0-alpha.14 <0.2.0` or caret ranges such as `^0.1.0`. Automatic SDK selection is planned.
 
 ## Source and namespace rules
