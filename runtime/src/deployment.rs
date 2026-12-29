@@ -212,16 +212,11 @@ impl Deployment {
 			application.replace_at(program, self.program.as_ref(), now, restart)
 		} else {
 			let candidate = PreparedRoot::evaluate(program, limits.execution)?;
-			let mut replacement = VmApplication::new(limits)?;
-			if let (Some(mut application), Some(previous)) =
-				(self.application.take(), &self.program)
-			{
-				application.stop(previous, now);
-			}
-			let result = replacement.activate_prepared(program, None, now, true, candidate);
-			self.application = Some(replacement);
-			self.limits = limits;
-			result
+			self.allocate_application(limits, now)?;
+			self.application
+				.as_mut()
+				.expect("application allocated")
+				.activate_prepared(program, None, now, true, candidate)
 		};
 		let application = self.application.as_mut().expect("application allocated");
 		if let Err(error) = result {
@@ -230,6 +225,22 @@ impl Deployment {
 			}
 			return Err(error.into());
 		}
+		Ok(())
+	}
+
+	// Keep allocation/replacement temporaries off the native stack during VM execution.
+	#[inline(never)]
+	fn allocate_application(
+		&mut self,
+		limits: ApplicationLimits,
+		now: u64,
+	) -> Result<(), DeploymentError> {
+		let replacement = VmApplication::new(limits)?;
+		if let (Some(mut application), Some(previous)) = (self.application.take(), &self.program) {
+			application.stop(previous, now);
+		}
+		self.application = Some(replacement);
+		self.limits = limits;
 		Ok(())
 	}
 

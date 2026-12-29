@@ -7,6 +7,6 @@ use super::{ComponentDescription, ComponentInstance};
 pub(super) struct ReconciliationFrame<T, K, C, S> {
 	pub(super) node: ComponentInstance<T, K, C, S>,
 	pub(super) previous_children: Vec<ComponentInstance<T, K, C, S>>,
-	pub(super) desired: Enumerate<IntoIter<ComponentDescription<T, K, C>>>,
+	pub(super) desired: Option<Enumerate<IntoIter<ComponentDescription<T, K, C>>>>,
 	pub(super) depth: usize,
 }
