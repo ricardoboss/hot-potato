@@ -15,7 +15,7 @@ Remove the unexpected character.
 
 ```diff HP1001
 - i32 Answer() { return @42; }
-+ i32 Answer() { return 42; }
++ i32 Answer() { return 4; }
 ```
 
 ## HP1002 — Unexpected token {#hp1002}
@@ -101,13 +101,13 @@ Use the declared parameter.
 The syntax is recognized, but the compiler does not yet support the feature in executable programs.
 
 ```hotpotato-error HP2001
-string Answer() { return "42"; }
+char Answer() { return '4'; }
 ```
 
 Use an implemented feature if it fits your program. See [feature status](/reference/status/).
 
 ```diff HP2001
-- string Answer() { return "42"; }
+- char Answer() { return '4'; }
 + i32 Answer() { return 42; }
 ```
 
