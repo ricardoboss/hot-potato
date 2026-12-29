@@ -20,10 +20,12 @@ Decision (2026-12-29): "Skip icons for now". Defer the optional Zed icon theme f
 
 Decision (2026-12-29): "There's also no auto complete or context aware completions. We can improve that area before we tackle the SDK expansion". Move context-aware editor completion ahead of the basic native SDK milestone.
 
+Decision (2026-12-29): "Shared compiler-backed language server (recommended)". Reuse the compiler's type and project model through a language server launched by the installed Hot Potato toolchain. Zed is the first client; other editors may use the same server. Start with context-aware completion for locals, parameters, members and visible SDK/project symbols, including incomplete unsaved documents. Broader IDE/debugger capabilities remain separate.
+
 ## Decisions needed
 
 - Decide publication and distribution of the Zed extension; other editor integrations remain open.
-- Choose how to share language intelligence and project integration rather than duplicating parser, compiler and resolver behavior across editor plugins.
+- Define the language-server protocol transport, project snapshot and incomplete-source analysis mechanisms.
 - Define debugger transport, debug adapter and IDE integration boundaries, including multi-client behavior.
 
 ## Acceptance criteria
