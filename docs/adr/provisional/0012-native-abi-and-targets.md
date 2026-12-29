@@ -10,6 +10,8 @@ Generate SDK declarations and registrations from one versioned binding manifest.
 
 External bindings that need runtime-managed services receive a restricted runtime context; native resource operations are not dedicated timer-specific VM instructions. The context carries the owning component identity, monotonic time and access to bounded managed resource operations, without exposing pointers or scheduler internals to Hot Potato code. Decision (2026-12-28): "Restricted context for external bindings".
 
+Decision (2026-12-29): "Wi-Fi + HTTP(S) client first (recommended)". The first networking SDK supports Wi-Fi connectivity and bounded HTTP(S) request/response jobs using the existing native worker. Raw TCP/UDP socket APIs and Wi-Fi deployment are deferred. HTTPS must validate the server certificate. The credentials/provisioning contract and precise request/response API remain to be decided.
+
 ## Decisions needed
 
 - Extend the scalar ABI to aggregate values, typed results, opaque resource handles, and borrow/ownership lifetimes; implement restricted contextual runtime services.
