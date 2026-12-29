@@ -13,5 +13,6 @@ TestResults/
 build/
 
 /editors/zed/extension.toml
+/editors/zed/extension.wasm
 /editors/zed/grammars/
 /editors/zed/grammar/node_modules/

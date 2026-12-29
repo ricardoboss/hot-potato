@@ -17,6 +17,7 @@ An accepted ADR records a settled contract, not a promise that every feature is 
 - [0009 — Versioned toolchain distribution](0009-packaged-toolchain.md)
 
 - [0013 — Incremental compiler artifacts and linking](0013-incremental-build-cache.md)
+- [0019 — Shared compiler-backed language server](0019-language-server.md)
 
 ## Provisional
 
