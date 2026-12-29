@@ -129,3 +129,5 @@ objectBytes = 4096
 ```
 
 Omitted limits use the device maxima. Other supported keys are `eventSources`, `eventSubscriptions`, `nativeJobs`, `components`, `componentDepth`, `objects`, `instructions`, `callDepth`, `stackValues` and `localBytes`. Component and execution limits must be positive; other limits can be zero. Changing effective limits requires a hot restart (`hotpotato upload --restart`); an interactive watch session asks before restarting.
+
+The compiler reports errors when a function or call cannot fit its declared local or operand storage. It warns about potential timer, event and job admission failures; recoverable rejection remains legal. Dynamic workloads are checked by the runtime.

@@ -8,5 +8,5 @@ public sealed record CompilationResult(
 	IrProgram? Program,
 	IReadOnlyList<SyntaxDiagnostic> Diagnostics)
 {
-	public bool Succeeded => Program is not null && Diagnostics.Count == 0;
+	public bool Succeeded => Program is not null && Diagnostics.All(diagnostic => diagnostic.IsWarning);
 }

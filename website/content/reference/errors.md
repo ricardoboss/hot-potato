@@ -316,3 +316,12 @@ Remove the guarantee if mutation is intentional, or make the function read-only.
       void Reset() { count = 0; }
   }
 ```
+
+
+## HP2013 — Resource storage exceeds the application limit {#hp2013}
+
+An application declares a resource budget smaller than a function's required local storage or a call's required operand stack. Increase the corresponding `localBytes` or `stackValues` limit in the project manifest, or reduce storage required by the function.
+
+## HP2014 — Possible resource admission rejection {#hp2014}
+
+The configured finite budget may reject a timer creation, event connection or job submission. Increase the relevant limit or handle the typed rejection. This warning does not prevent building the application.

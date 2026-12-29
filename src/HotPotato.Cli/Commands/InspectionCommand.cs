@@ -1,6 +1,7 @@
 using HotPotato.Compiler;
 using HotPotato.Projects;
 using HotPotato.Compiler.Ir;
+using HotPotato.Compiler.Types;
 using HotPotato.Syntax;
 using Spectre.Console;
 
@@ -60,18 +61,15 @@ internal static class InspectionCommand
 
 	public static int RunProject(ProjectGraph graph, Action<IrProgram> inspect)
 	{
-		return RunProject(graph.ReadSources(),
-			program => inspect(program with
-			{
-				ResourceLimits = graph.Root.ResourceLimits
-			}));
+		return RunProject(graph.ReadSources(), inspect, graph.Root.ResourceLimits);
 	}
 
-	public static int RunProject(IReadOnlyList<ProjectSource> sources, Action<IrProgram> inspect)
+	public static int RunProject(
+		IReadOnlyList<ProjectSource> sources,
+		Action<IrProgram> inspect,
+		IReadOnlyDictionary<ApplicationResourceLimit, uint>? limits = null)
 	{
-		var result = new CompilerService().Compile(sources);
-		if (result is { Succeeded: true, Program: { } program, })
-			inspect(program);
+		var result = new CompilerService().Compile(sources, limits);
 
 		var console = AnsiConsole.Create(new AnsiConsoleSettings
 		{
@@ -85,7 +83,10 @@ internal static class InspectionCommand
 			DiagnosticRenderer.Write(console, source, diagnostic);
 		}
 
-		return result.Diagnostics.Count == 0 ? 0 : 1;
+		if (result is { Succeeded: true, Program: { } program, })
+			inspect(program);
+
+		return result.Succeeded ? 0 : 1;
 	}
 
 	private static string? ReadSource(string file)
@@ -111,6 +112,6 @@ internal static class InspectionCommand
 		foreach (var diagnostic in diagnostics)
 			DiagnosticRenderer.Write(console, source, diagnostic);
 
-		return diagnostics.Count == 0 ? 0 : 1;
+		return diagnostics.All(diagnostic => diagnostic.IsWarning) ? 0 : 1;
 	}
 }

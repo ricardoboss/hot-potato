@@ -14,7 +14,9 @@ internal static class DiagnosticRenderer
 		var lastLine = Math.Min(lines.Length, last.Line + 1);
 		var digits = lastLine.ToString().Length;
 		var codeWidth = Math.Max(1, console.Profile.Width - digits - 12);
-		var card = new DiagnosticCard(console, diagnostic.Code, diagnostic.Message, source.Path ?? "<source>");
+		var color = diagnostic.IsWarning ? "yellow" : "red";
+		var code = diagnostic.IsWarning ? $"warning {diagnostic.Code}" : diagnostic.Code;
+		var card = new DiagnosticCard(console, code, diagnostic.Message, source.Path ?? "<source>", color);
 		var highlighter = new HotPotatoParserService().Tokenize(source.Text, source.Path);
 		var offset = source.SpanAt(firstLine, 1, 0).Start;
 
@@ -39,7 +41,7 @@ internal static class DiagnosticRenderer
 				var prefix = $" {gutter} {label} │ ";
 				var expanded = ExpandTabs(line[chunkStart..chunkEnd]);
 				var colored = SourceHighlighter.RenderRange(highlighter, offset + chunkStart, chunkLength);
-				card.Add(prefix + expanded, $" [red]{gutter}[/] [grey]{label} │[/] " + colored);
+				card.Add(prefix + expanded, $" [{color}]{gutter}[/] [grey]{label} │[/] " + colored);
 
 				var point = start == end;
 				var marked = active &&
@@ -60,7 +62,7 @@ internal static class DiagnosticRenderer
 					number == last.Line && localEnd == end);
 				var padding = new string(' ', column);
 				var margin = new string(' ', digits);
-				card.Add($"   {margin} │ {padding}{marker}", $"   [grey]{margin} │[/] {padding}[red]{marker}[/]");
+				card.Add($"   {margin} │ {padding}{marker}", $"   [grey]{margin} │[/] {padding}[{color}]{marker}[/]");
 			}
 
 			offset += lines[number - 1].Length + 1;

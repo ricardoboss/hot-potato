@@ -49,4 +49,50 @@ public sealed class ProjectBuildTests
 			fixture.Delete(true);
 		}
 	}
+
+	[Test]
+	public async Task ResourceWarningsDoNotPreventBuildButDefiniteViolationsDo()
+	{
+		var fixture = Directory.CreateTempSubdirectory("hp-project-limit-");
+
+		try
+		{
+			var version = await CliProcess.Run("--version");
+			var sdk = version.Output.Trim().Split('+')[0];
+			var manifest = Path.Combine(fixture.FullName, "hotpotato.toml");
+			var source = fixture.CreateSubdirectory("src");
+			File.WriteAllText(Path.Combine(source.FullName, "Main.hp"), """
+				import Core.Components;
+				import Core.Timers;
+				class Root : StatefulComponent<State> {}
+				class State : ComponentState<Root, TimerError> {
+				    public override Result<void, TimerError> Initialize() {
+				        var timer = try Timer.Create();
+				        try timer.StartPeriodic(100);
+				        return Ok();
+				    }
+				}
+				[EntryPoint, NonBlocking] public ComponentDescription Start() { return new Root(); }
+				""");
+			var project = $"[project]\nname = \"example\"\nversion = \"0.1.0\"\nsdk = \"{sdk}\"\n" +
+			              "type = \"application\"\nnamespace = \"Example\"\n[limits]\n";
+			File.WriteAllText(manifest, project + "timers = 0\n");
+			var warning = await CliProcess.RunInDirectory(fixture.FullName, "build");
+			Assert.That(warning.ExitCode, Is.Zero, warning.Error);
+			Assert.That(warning.Error, Does.Contain("warning HP2014").And.Contain("allows no timers"));
+			var image = Path.Combine(fixture.FullName, "build", "debug", "example.hpbc");
+			var previous = File.ReadAllBytes(image);
+
+			File.WriteAllText(manifest, project + "localBytes = 1\n");
+			var error = await CliProcess.RunInDirectory(fixture.FullName, "build");
+			Assert.That(error.ExitCode, Is.EqualTo(1));
+			Assert.That(error.Error, Does.Contain("HP2013").And.Contain("local bytes"));
+			Assert.That(File.ReadAllBytes(image), Is.EqualTo(previous));
+		}
+		finally
+		{
+			fixture.Delete(true);
+		}
+	}
+
 }

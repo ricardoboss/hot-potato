@@ -3,7 +3,12 @@ using Spectre.Console.Rendering;
 
 namespace HotPotato.Cli;
 
-internal sealed class DiagnosticCard(IAnsiConsole console, string code, string message, string path)
+internal sealed class DiagnosticCard(
+	IAnsiConsole console,
+	string code,
+	string message,
+	string path,
+	string color = "red")
 {
 	private readonly List<(string Plain, string Markup)> rows = [];
 
@@ -25,7 +30,7 @@ internal sealed class DiagnosticCard(IAnsiConsole console, string code, string m
 			footer = "…" + footer;
 
 		console.MarkupLine(
-			$"[grey]╭─[/] [red]{Markup.Escape(code)}[/] " +
+			$"[grey]╭─[/] [{color}]{Markup.Escape(code)}[/] " +
 			$"[grey]{new string('─', Math.Max(0, width - code.GetCellWidth() - 1))}╮[/]");
 		WriteWrapped(Markup.Escape(message), width);
 		console.MarkupLine($"[grey]├{new string('─', width + 2)}┤[/]");

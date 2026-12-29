@@ -152,11 +152,7 @@ internal static class WatchCommand
 						previous = sources;
 						previousLimits = graph.Root.ResourceLimits;
 
-						return InspectionCommand.RunProject(sources,
-							program => action(program with
-							{
-								ResourceLimits = graph.Root.ResourceLimits
-							}));
+						return InspectionCommand.RunProject(sources, action, graph.Root.ResourceLimits);
 					});
 			}
 			else
@@ -202,12 +198,14 @@ internal static class WatchCommand
 					catch (RestartRequiredException exception) when (!restart)
 					{
 						CliFeedback.Warning(exception.Message);
+						stopwatch.Stop();
 
 						if (Console.IsInputRedirected ||
 						    Console.IsOutputRedirected ||
 						    !AnsiConsole.Confirm("Restart the application and lose its current state?", false))
 							return;
 
+						stopwatch.Start();
 						resultMessage = deployment.Upload(bytes, full, restart: true);
 					}
 

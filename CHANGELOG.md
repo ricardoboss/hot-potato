@@ -8,6 +8,8 @@
 
 ### Added
 
+- Compiler resource-limit diagnostics for guaranteed local/operand-storage violations and potential timer, event and native-job admission failures.
+
 - Application manifest resource budgets validated against advertised device ceilings; changed effective limits require an explicit hot restart.
 
 - Typed native job scheduling with copyable or list-backed owned requests, no-input calls, ranked completion chains, and typed admission rejection. Owned blocking bindings can only be scheduled as jobs.

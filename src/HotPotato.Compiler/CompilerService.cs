@@ -1,5 +1,6 @@
 using HotPotato.Compiler.Ir;
 using HotPotato.Compiler.Semantics;
+using HotPotato.Compiler.Types;
 using HotPotato.Syntax;
 using HotPotato.Syntax.Ast;
 
@@ -12,13 +13,27 @@ public sealed class CompilerService
 
 	public CompilationResult Compile(ParseResult parsed) => CompileCore([(parsed, null)]);
 
-	public CompilationResult Compile(IReadOnlyList<ProjectSource> sources)
+	public CompilationResult Compile(
+		IReadOnlyList<ProjectSource> sources,
+		IReadOnlyDictionary<ApplicationResourceLimit, uint>? limits = null)
 	{
 		var parser = new HotPotatoParserService();
-
-		return CompileCore([
+		var result = CompileCore([
 			.. sources.Select(source => (parser.Parse(source.Source.Text, source.Source.Path), (ProjectSource?)source))
 		]);
+		if (result.Program is not { } program || limits is null || limits.Count == 0)
+			return result;
+
+		program = program with
+		{
+			ResourceLimits = limits,
+		};
+		var diagnostics = ResourceLimitAnalyzer.Analyze(program);
+		return result with
+		{
+			Program = diagnostics.All(diagnostic => diagnostic.IsWarning) ? program : null,
+			Diagnostics = [.. result.Diagnostics, .. diagnostics],
+		};
 	}
 
 	private static CompilationResult CompileCore(IReadOnlyList<(ParseResult Parsed, ProjectSource? Project)> units)
@@ -125,7 +140,13 @@ public sealed class CompilerService
 					null,
 					[new(AstKind.Return, expression.Span, null, [expression])]);
 				var name = FieldInitializer(component, field);
-				var symbol = new FunctionSymbol(name, field.Field.Type, [], field.Declaration, body, component.StateScope);
+				var symbol = new FunctionSymbol(
+					name,
+					field.Field.Type,
+					[],
+					field.Declaration,
+					body,
+					component.StateScope);
 				if (new FunctionLowerer(symbol, declarations, diagnostics).Lower() is { } initializer)
 					initializers.Add(name, initializer);
 			}
