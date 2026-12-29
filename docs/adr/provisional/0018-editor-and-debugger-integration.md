@@ -14,9 +14,11 @@
 
 Decision (2026-12-28): "I really want syntax highlighting in Zed" and "Yeah, agreed. But let's finish the current slice first". Implement Zed syntax highlighting first; broader project-aware language intelligence and debugger integration remain separate work.
 
+Decision (2026-12-29): "Keep the Zed extension in Hot Potato (recommended)". Keep the lightweight Tree-sitter grammar and Zed highlighting queries in this repository. Install locally as a development extension first; publication and language-server integration are deferred.
+
 ## Decisions needed
 
-- Choose the implementation and distribution of the Zed syntax extension; other editor integrations remain open.
+- Decide publication and distribution of the Zed extension; other editor integrations remain open.
 - Choose how to share language intelligence and project integration rather than duplicating parser, compiler and resolver behavior across editor plugins.
 - Define debugger transport, debug adapter and IDE integration boundaries, including multi-client behavior.
 

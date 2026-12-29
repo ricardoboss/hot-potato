@@ -1,0 +1,79 @@
+==================
+Hot Potato lexical syntax
+==================
+import Core.Timers;
+public class Clock : StatefulComponent<ClockState> {
+    [NonBlocking]
+    public void Tick(TimerTick tick) {
+        var count = <u32>0x2a + 0b01;
+        var text = $"tick {count}";
+        var character = '\n';
+        var value = "escaped \"quote\"";
+        // class "comment"
+        /* comment with { brackets } */
+        if (true && null != count) { return; }
+    }
+}
+---
+
+(source_file
+  (keyword)
+  (identifier)
+  (punctuation)
+  (identifier)
+  (punctuation)
+  (keyword)
+  (keyword)
+  (identifier)
+  (punctuation)
+  (identifier)
+  (operator)
+  (identifier)
+  (operator)
+  (block
+    (bracketed
+      (identifier))
+    (keyword)
+    (builtin_type)
+    (identifier)
+    (parenthesized
+      (identifier)
+      (identifier))
+    (block
+      (keyword)
+      (identifier)
+      (operator)
+      (operator)
+      (builtin_type)
+      (operator)
+      (number)
+      (operator)
+      (number)
+      (punctuation)
+      (keyword)
+      (identifier)
+      (operator)
+      (interpolated_string)
+      (punctuation)
+      (keyword)
+      (identifier)
+      (operator)
+      (character)
+      (punctuation)
+      (keyword)
+      (identifier)
+      (operator)
+      (string)
+      (punctuation)
+      (line_comment)
+      (block_comment)
+      (keyword)
+      (parenthesized
+        (boolean)
+        (operator)
+        (null_literal)
+        (operator)
+        (identifier))
+      (block
+        (keyword)
+        (punctuation)))))

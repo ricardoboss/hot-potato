@@ -11,3 +11,7 @@ TestResults/
 **/.cargo/local.toml
 /dist/
 build/
+
+/editors/zed/extension.toml
+/editors/zed/grammars/
+/editors/zed/grammar/node_modules/
