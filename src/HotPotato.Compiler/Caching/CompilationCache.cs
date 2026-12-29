@@ -5,7 +5,7 @@ using HotPotato.Syntax;
 
 namespace HotPotato.Compiler.Caching;
 
-public sealed class CompilationCache(string directory)
+public sealed class CompilationCache(string? directory = null)
 {
 	private const int DigestLength = 32;
 	private readonly Dictionary<string, ParsedSource> syntax = new(StringComparer.Ordinal);
@@ -20,6 +20,7 @@ public sealed class CompilationCache(string directory)
 	internal ParsedSource Parse(ProjectSource source, HotPotatoParserService parser)
 	{
 		var identity = CompilationCacheKeys.Identity(source);
+
 		if (syntax.TryGetValue(identity, out var previous) && previous.Source.Text == source.Source.Text)
 			return previous;
 
@@ -44,6 +45,7 @@ public sealed class CompilationCache(string directory)
 		var functions = memory.TryGetValue(identity, out var previous) && previous.Key.SequenceEqual(key)
 			? previous.Functions
 			: ReadArtifact(identity, key);
+
 		if (functions is not null && functions.Select(function => function.Name).SequenceEqual(functionNames))
 		{
 			memory[identity] = (key, functions);
@@ -59,17 +61,23 @@ public sealed class CompilationCache(string directory)
 
 	private IrFunction[]? ReadArtifact(string identity, byte[] key)
 	{
+		if (directory is null)
+			return null;
+
 		try
 		{
 			var path = ArtifactPath(identity);
+
 			if (!File.Exists(path))
 				return null;
 
 			var bytes = File.ReadAllBytes(path);
+
 			if (bytes.Length <= DigestLength * 2 || !bytes.AsSpan(0, DigestLength).SequenceEqual(key))
 				return null;
 
 			var payload = bytes.AsSpan(DigestLength * 2);
+
 			if (!bytes.AsSpan(DigestLength, DigestLength).SequenceEqual(SHA256.HashData(payload)))
 				return null;
 
@@ -84,12 +92,18 @@ public sealed class CompilationCache(string directory)
 	internal void Write(string identity, byte[] key, IrFunction[] functions)
 	{
 		memory[identity] = (key, functions);
+
+		if (directory is null)
+			return;
+
 		var target = ArtifactPath(identity);
 		var temporary = target + "." + Guid.NewGuid().ToString("N") + ".tmp";
+
 		try
 		{
 			var payload = JsonSerializer.SerializeToUtf8Bytes(functions, CacheJsonContext.Default.IrFunctionArray);
 			Directory.CreateDirectory(directory);
+
 			using (var stream = File.Open(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
 			{
 				stream.Write(key);
@@ -115,5 +129,5 @@ public sealed class CompilationCache(string directory)
 		}
 	}
 
-	private string ArtifactPath(string identity) => Path.Combine(directory, identity + ".hpic");
+	private string ArtifactPath(string identity) => Path.Combine(directory!, identity + ".hpic");
 }

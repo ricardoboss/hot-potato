@@ -1,0 +1,148 @@
+using HotPotato.Compiler;
+using HotPotato.Compiler.Caching;
+using HotPotato.Projects;
+using HotPotato.Syntax;
+
+namespace HotPotato.Cli.LanguageServer;
+
+internal sealed class EditorWorkspace
+{
+	private static readonly StringComparer paths =
+		OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+	private readonly Dictionary<string, OpenDocument> documents = new(paths);
+	private readonly ProjectResolver resolver = new();
+	private readonly CompilerService compiler = new();
+	private readonly Dictionary<string, CompilationCache> caches = new(paths);
+
+	public IReadOnlyCollection<OpenDocument> Documents => documents.Values;
+
+	public OpenDocument? Find(string uri) => documents.GetValueOrDefault(FilePath(uri));
+
+	public void Open(string uri, string text, int version)
+	{
+		var path = FilePath(uri);
+		documents[path] = new(uri, path, text, version);
+	}
+
+	public void Change(string uri, string text, int version)
+	{
+		var path = FilePath(uri);
+		if (documents.TryGetValue(path, out var existing) && version > existing.Version)
+			documents[path] = existing with
+			{
+				Text = text,
+				Version = version,
+			};
+	}
+
+	public void Close(string uri) => _ = documents.Remove(FilePath(uri));
+
+	public IEnumerable<(OpenDocument Document, IReadOnlyList<SyntaxDiagnostic> Diagnostics)> Diagnostics()
+	{
+		var groups = documents.Values.GroupBy(ProjectDirectory, paths);
+		var projectDiagnostics = new Dictionary<string, IReadOnlyList<SyntaxDiagnostic>>(paths);
+
+		foreach (var group in groups)
+		{
+			if (group.Key is null)
+			{
+				foreach (var document in group)
+					yield return (document, compiler.Compile(document.Text, document.Path).Diagnostics);
+
+				continue;
+			}
+
+			var errors = AnalyzeProject(group.Key, group);
+			projectDiagnostics[group.Key] = errors;
+
+			foreach (var document in group)
+				yield return (document,
+					errors.Where(diagnostic => paths.Equals(diagnostic.Span.Path, document.Path)).ToArray());
+		}
+
+		foreach (var key in caches.Keys.Where(key => !projectDiagnostics.ContainsKey(key)).ToArray())
+			_ = caches.Remove(key);
+	}
+
+	private IReadOnlyList<SyntaxDiagnostic> AnalyzeProject(string directory, IEnumerable<OpenDocument> open)
+	{
+		try
+		{
+			var graph = resolver.ReadSnapshot(directory);
+			var sources = Sources(graph);
+			if (!caches.TryGetValue(directory, out var cache))
+				caches.Add(directory, cache = new());
+
+			var diagnostics = compiler.Compile(sources, graph.Root.ResourceLimits, cache).Diagnostics.ToList();
+			foreach (var document in open)
+				if (!sources.Any(source => paths.Equals(source.Source.Path, document.Path)))
+					diagnostics.Add(new("HPProject",
+						"File is excluded from the project source rules.",
+						document.Source.Span(0, 0)));
+
+			return diagnostics;
+		}
+		catch (Exception exception) when (exception is ProjectException or IOException or UnauthorizedAccessException)
+		{
+			return
+			[
+				.. open.Select(document => new SyntaxDiagnostic("HPProject",
+					exception.Message,
+					document.Source.Span(0, 0)))
+			];
+		}
+	}
+
+	public IReadOnlyList<CompletionSymbol> Complete(OpenDocument document, int offset)
+	{
+		try
+		{
+			var graph = Graph(document);
+
+			if (graph is null)
+			{
+				ProjectSource source = new(document.Source,
+					"standalone",
+					"Standalone",
+					Path.GetFileName(document.Path),
+					new HashSet<string>());
+
+				return compiler.Complete([source], document.Path, offset);
+			}
+
+			var sources = Sources(graph);
+			var path = sources.FirstOrDefault(source => paths.Equals(source.Source.Path, document.Path))?.Source.Path;
+
+			return path is null ? [] : compiler.Complete(sources, path, offset);
+		}
+		catch (Exception exception) when (exception is ProjectException or IOException or UnauthorizedAccessException)
+		{
+			return [];
+		}
+	}
+
+	private IReadOnlyList<ProjectSource> Sources(ProjectGraph graph) =>
+		graph.ReadSources(documents.ToDictionary(pair => pair.Key, pair => pair.Value.Text, paths));
+
+	private ProjectGraph? Graph(OpenDocument document) =>
+		ProjectDirectory(document) is { } directory ? resolver.ReadSnapshot(directory) : null;
+
+	private static string? ProjectDirectory(OpenDocument document)
+	{
+		for (var directory = Path.GetDirectoryName(document.Path);
+		     directory is not null;
+		     directory = Path.GetDirectoryName(directory))
+			if (File.Exists(Path.Combine(directory, ProjectManifest.FileName)))
+				return directory;
+
+		return null;
+	}
+
+	private static string FilePath(string uri)
+	{
+		if (!Uri.TryCreate(uri, UriKind.Absolute, out var value) || !value.IsFile)
+			throw new ArgumentException("Only file documents are supported.", nameof(uri));
+
+		return Path.GetFullPath(value.LocalPath);
+	}
+}

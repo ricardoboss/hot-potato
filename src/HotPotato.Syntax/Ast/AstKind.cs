@@ -80,4 +80,5 @@ public enum AstKind
 	Keep,
 	Foreach,
 	ExpressionStatement,
+	Invalid,
 }

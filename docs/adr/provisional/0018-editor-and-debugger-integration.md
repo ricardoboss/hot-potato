@@ -26,10 +26,14 @@ Decision (2026-12-29): "The target should be an LSP that can be reused in multip
 
 Decision (2026-12-29): "Read-only project snapshots (recommended)". Language analysis resolves the existing local project graph and locked Git cache without network requests, restoring missing snapshots, or changing project files. Missing or damaged dependencies produce an actionable diagnostic; explicit build/restore remains responsible for restoration.
 
+Decision (2026-12-29): "Recovery-aware semantic analysis (recommended)". Editor analysis retains recoverable fragments of the existing parser's concrete tree and uses compiler declaration/type resolution. It does not repair or rewrite source text and does not widen strict build acceptance.
+
+The CLI exposes `hotpotato lsp` using standard Content-Length-framed JSON-RPC on stdin/stdout, with UTF-16 positions and full text document synchronization. Diagnostics compile current editor overlays using a process-local incremental cache; completion uses recovered declarations and existing expression fragments without rewriting source. Zed launches the same executable from PATH.
+
 ## Decisions needed
 
 - Decide publication and distribution of the Zed extension; other editor integrations remain open.
-- Define the language-server protocol transport, project snapshot and incomplete-source analysis mechanisms.
+- Verify editor navigation and additional LSP features beyond diagnostics/completion.
 - Define debugger transport, debug adapter and IDE integration boundaries, including multi-client behavior.
 
 ## Acceptance criteria
@@ -39,3 +43,5 @@ Decision (2026-12-29): "Read-only project snapshots (recommended)". Language ana
 - Build, upload, watch and debug a running application through the editor with the existing device/session semantics.
 
 2026-12-29: The pinned Tree-sitter CLI regenerates the ABI 15 parser and validates the lexical corpus, 49 SDK/example files and highlight/bracket queries. Local development manifest is generated against a committed grammar revision. Verified installation in Zed 1.33.0 on Windows: Zed compiled the WASM grammar, registered Hot Potato for .hp files, and highlighted Sensor.hp (keywords, types, attributes, literals, and function calls) without manual language selection. Verified type-reference highlighting after rebuilding the local extension: Main.hp and Heartbeat.hp show inherited types, generic arguments, return types and construction types; the regression checks every occurrence of the affected names and rejects false type captures for ordinary members.
+
+2026-12-29: Read-only project snapshots, unsaved overlay source rules, strict syntax regression, typed timer member completion, visible project types and lexical scope regressions pass. The CLI-level protocol regression verifies versioned diagnostics, completion for an unsaved project file, clearing diagnostics after correction/close, and no lockfile/build/source writes. The Zed launcher builds for wasm32-wasip2.

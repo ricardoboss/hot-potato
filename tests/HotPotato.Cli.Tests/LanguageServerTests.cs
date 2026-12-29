@@ -1,0 +1,190 @@
+using System.Diagnostics;
+using System.Text.Json;
+using HotPotato.Cli.LanguageServer;
+using NUnit.Framework;
+
+namespace HotPotato.Cli.Tests;
+
+public sealed class LanguageServerTests
+{
+	[Test]
+	public async Task PublishesVersionedDiagnosticsAndCompletesUnsavedProjectSource()
+	{
+		var fixture = Directory.CreateTempSubdirectory("hp-lsp-");
+
+		try
+		{
+			var src = fixture.CreateSubdirectory("src");
+			File.WriteAllText(Path.Combine(fixture.FullName, "hotpotato.toml"),
+				"""
+				[project]
+				name = "editor"
+				version = "0.1.0"
+				sdk = ">=0.1.0-alpha.1 <0.2.0"
+				type = "library"
+				namespace = "Editor"
+				""");
+			var path = Path.Combine(src.FullName, "New.hp");
+			var uri = new Uri(path).AbsoluteUri;
+			var incomplete = "import Core.Timers; public Result<void, TimerError> F() { " +
+			                 "var timer = try Timer.Create(); timer. }";
+			var fixedText = "public i32 Value() { return 42; }";
+			using var requests = new MemoryStream();
+			var transport = new MessageTransport(Stream.Null, requests);
+			Send(transport,
+				new
+				{
+					jsonrpc = "2.0",
+					id = 1,
+					method = "initialize",
+				});
+			Send(transport,
+				new
+				{
+					jsonrpc = "2.0",
+					method = "textDocument/didOpen",
+					@params = new
+					{
+						textDocument = new
+						{
+							uri,
+							languageId = "hot-potato",
+							version = 1,
+							text = incomplete,
+						},
+					},
+				});
+			Send(transport,
+				new
+				{
+					jsonrpc = "2.0",
+					id = 2,
+					method = "textDocument/completion",
+					@params = new
+					{
+						textDocument = new
+						{
+							uri,
+						},
+						position = new
+						{
+							line = 0,
+							character = incomplete.IndexOf("timer. ", StringComparison.Ordinal) + 6,
+						},
+					},
+				});
+			Send(transport,
+				new
+				{
+					jsonrpc = "2.0",
+					method = "textDocument/didChange",
+					@params = new
+					{
+						textDocument = new
+						{
+							uri,
+							version = 2,
+						},
+						contentChanges = new[]
+						{
+							new
+							{
+								text = fixedText,
+							},
+						},
+					},
+				});
+			Send(transport,
+				new
+				{
+					jsonrpc = "2.0",
+					method = "textDocument/didClose",
+					@params = new
+					{
+						textDocument = new
+						{
+							uri,
+						},
+					},
+				});
+			Send(transport,
+				new
+				{
+					jsonrpc = "2.0",
+					id = 3,
+					method = "shutdown",
+				});
+			Send(transport,
+				new
+				{
+					jsonrpc = "2.0",
+					method = "exit",
+				});
+			requests.Position = 0;
+
+			var cli = Path.Combine(TestContext.CurrentContext.TestDirectory, "Cli", "hotpotato.dll");
+			var start = new ProcessStartInfo("dotnet")
+			{
+				RedirectStandardInput = true,
+				RedirectStandardOutput = true,
+				RedirectStandardError = true,
+				UseShellExecute = false,
+				CreateNoWindow = true,
+			};
+			start.ArgumentList.Add(cli);
+			start.ArgumentList.Add("lsp");
+			using var process = Process.Start(start)!;
+			using var responses = new MemoryStream();
+			var responseTask = process.StandardOutput.BaseStream.CopyToAsync(responses);
+			var errorTask = process.StandardError.ReadToEndAsync();
+			await requests.CopyToAsync(process.StandardInput.BaseStream);
+			process.StandardInput.Close();
+			using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+
+			try
+			{
+				await process.WaitForExitAsync(timeout.Token);
+			}
+			finally
+			{
+				if (!process.HasExited)
+					process.Kill();
+			}
+
+			await responseTask;
+			Assert.That(process.ExitCode, Is.Zero, await errorTask);
+
+			responses.Position = 0;
+			var reader = new MessageTransport(responses, Stream.Null);
+			var messages = new List<JsonElement>();
+			while (reader.Read() is { } message)
+				using (message)
+					messages.Add(message.RootElement.Clone());
+
+			Assert.That(messages[0].GetProperty("id").GetInt32(), Is.EqualTo(1));
+			var error = messages[1].GetProperty("params");
+			Assert.That(error.GetProperty("version").GetInt32(), Is.EqualTo(1));
+			Assert.That(error.GetProperty("diagnostics").GetArrayLength(), Is.GreaterThan(0));
+			var names = messages[2]
+				.GetProperty("result")
+				.EnumerateArray()
+				.Select(candidate => candidate.GetProperty("label").GetString())
+				.ToArray();
+			Assert.That(names, Does.Contain("StartPeriodic").And.Not.Contain("Create"));
+			Assert.That(messages[3].GetProperty("params").GetProperty("version").GetInt32(), Is.EqualTo(2));
+			Assert.That(messages[3].GetProperty("params").GetProperty("diagnostics").GetArrayLength(), Is.Zero);
+			Assert.That(messages[4].GetProperty("params").GetProperty("diagnostics").GetArrayLength(), Is.Zero);
+			Assert.That(messages[5].GetProperty("id").GetInt32(), Is.EqualTo(3));
+			Assert.That(File.Exists(path), Is.False);
+			Assert.That(File.Exists(Path.Combine(fixture.FullName, "hotpotato.lock")), Is.False);
+			Assert.That(Directory.Exists(Path.Combine(fixture.FullName, "build")), Is.False);
+		}
+		finally
+		{
+			fixture.Delete(recursive: true);
+		}
+	}
+
+	private static void Send<T>(MessageTransport transport, T message) =>
+		transport.Send(json => JsonSerializer.Serialize(json, message));
+}

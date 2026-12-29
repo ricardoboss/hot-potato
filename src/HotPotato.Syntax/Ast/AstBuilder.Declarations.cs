@@ -2,9 +2,9 @@ using HotPotato.Grammar;
 
 namespace HotPotato.Syntax.Ast;
 
-public static partial class AstBuilder
+public sealed partial class AstBuilder
 {
-	private static AstNode Declaration(SyntaxNode node)
+	private AstNode Declaration(SyntaxNode node)
 	{
 		var rules = Rules(node).ToArray();
 		var declaration = Lower(rules[^1]);
@@ -19,7 +19,7 @@ public static partial class AstBuilder
 		};
 	}
 
-	private static AstNode Declared(SyntaxNode node, AstKind kind)
+	private AstNode Declared(SyntaxNode node, AstKind kind)
 	{
 		var name = kind == AstKind.Accessor
 			? Tokens(node)
@@ -46,7 +46,7 @@ public static partial class AstBuilder
 		return Make(node, kind, name, children);
 	}
 
-	private static AstNode Parameter(SyntaxNode node, AstKind kind)
+	private AstNode Parameter(SyntaxNode node, AstKind kind)
 	{
 		var name = TokenText(node, SyntaxTokenKind.Identifier) ?? (Has(node, "_") ? "_" : null);
 		var children = Rules(node).Select(Lower).ToList();
@@ -56,7 +56,7 @@ public static partial class AstBuilder
 		return Make(node, kind, name, children);
 	}
 
-	private static AstNode Type(SyntaxNode node)
+	private AstNode Type(SyntaxNode node)
 	{
 		var rules = Rules(node).ToArray();
 		var baseRule = rules.FirstOrDefault(rule =>
@@ -76,7 +76,7 @@ public static partial class AstBuilder
 		return type;
 	}
 
-	private static AstNode CallableType(SyntaxNode node)
+	private AstNode CallableType(SyntaxNode node)
 	{
 		var rules = Rules(node).ToArray();
 		var type = Lower(rules.Single(rule => rule.RuleKind == SyntaxRuleKind.OrdinaryType));

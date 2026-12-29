@@ -3,11 +3,34 @@ using HotPotato.Grammar;
 namespace HotPotato.Syntax.Ast;
 
 /// <summary>Lower the successful concrete syntax tree into a compact, compiler-owned AST.</summary>
-public static partial class AstBuilder
+public sealed partial class AstBuilder
 {
-	public static AstNode? Build(ParseResult result) => result.Succeeded ? Lower(result.Root) : null;
+	private readonly bool recovering;
 
-	private static AstNode Lower(SyntaxNode node) => node.RuleKind switch
+	private AstBuilder(bool recovering = false) => this.recovering = recovering;
+
+	public static AstNode? Build(ParseResult result) => result.Succeeded ? new AstBuilder().Lower(result.Root) : null;
+
+	/// <summary>Retain successfully parsed fragments for editor analysis without accepting them for compilation.</summary>
+	public static AstNode BuildRecovered(ParseResult result) => new AstBuilder(recovering: true).Lower(result.Root);
+
+	private AstNode Lower(SyntaxNode node)
+	{
+		if (!recovering)
+			return LowerCore(node);
+
+		try
+		{
+			return LowerCore(node);
+		}
+		catch (Exception exception) when (exception is InvalidOperationException or ArgumentOutOfRangeException
+			                                  or IndexOutOfRangeException)
+		{
+			return Make(node, AstKind.Invalid, children: Rules(node).Select(Lower));
+		}
+	}
+
+	private AstNode LowerCore(SyntaxNode node) => node.RuleKind switch
 	{
 		SyntaxRuleKind.CompilationUnit => Children(node, AstKind.Program),
 		SyntaxRuleKind.TopLevelDeclaration or SyntaxRuleKind.MemberDeclaration => Declaration(node),
@@ -97,36 +120,36 @@ public static partial class AstBuilder
 		_ => throw new InvalidOperationException($"No AST lowering for {node.RuleKind}"),
 	};
 
-	private static IEnumerable<SyntaxNode> Rules(SyntaxNode node) =>
+	private IEnumerable<SyntaxNode> Rules(SyntaxNode node) =>
 		node.Children.Where(child => child.RuleKind is not null);
 
-	private static IEnumerable<SyntaxNode> Tokens(SyntaxNode node) =>
-		node.Children.Where(child => child.Token is not null);
+	private IEnumerable<SyntaxNode> Tokens(SyntaxNode node) =>
+		node.Children.Where(child => child.Token is not null && (!recovering || !child.IsError));
 
-	private static string? TokenText(SyntaxNode node, SyntaxTokenKind kind) =>
+	private string? TokenText(SyntaxNode node, SyntaxTokenKind kind) =>
 		Tokens(node).FirstOrDefault(token => token.Token?.Kind == kind)?.Token?.Text;
 
-	private static string? FirstToken(SyntaxNode node) => Tokens(node).FirstOrDefault()?.Token?.Text;
+	private string? FirstToken(SyntaxNode node) => Tokens(node).FirstOrDefault()?.Token?.Text;
 
-	private static SyntaxTokenKind? FirstTokenKind(SyntaxNode node) => Tokens(node).FirstOrDefault()?.Token?.Kind;
+	private SyntaxTokenKind? FirstTokenKind(SyntaxNode node) => Tokens(node).FirstOrDefault()?.Token?.Kind;
 
-	private static string Text(SyntaxNode node) => node.Token?.Text ?? string.Concat(node.Children.Select(Text));
+	private string Text(SyntaxNode node) => node.Token?.Text ?? string.Concat(node.Children.Select(Text));
 
-	private static bool Has(SyntaxNode node, string text) => Tokens(node).Any(token => token.Token?.Text == text);
+	private bool Has(SyntaxNode node, string text) => Tokens(node).Any(token => token.Token?.Text == text);
 
-	private static bool Has(SyntaxNode node, SyntaxTokenKind kind) =>
+	private bool Has(SyntaxNode node, SyntaxTokenKind kind) =>
 		Tokens(node).Any(token => token.Token?.Kind == kind);
 
-	private static SourceSpan Cover(SourceSpan start, SourceSpan end) =>
+	private SourceSpan Cover(SourceSpan start, SourceSpan end) =>
 		start with
 		{
 			Length = end.Start + end.Length - start.Start,
 		};
 
-	private static AstNode Children(SyntaxNode node, AstKind kind) =>
+	private AstNode Children(SyntaxNode node, AstKind kind) =>
 		Make(node, kind, children: Rules(node).Select(Lower));
 
-	private static AstNode Make(SyntaxNode source,
+	private AstNode Make(SyntaxNode source,
 		AstKind kind,
 		string? value = null,
 		IEnumerable<AstNode>? children = null) =>

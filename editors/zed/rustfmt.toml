@@ -1,0 +1,5 @@
+hard_tabs = true
+tab_spaces = 4
+newline_style = "Unix"
+match_block_trailing_comma = true
+merge_derives = false

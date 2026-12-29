@@ -10,6 +10,8 @@
 
 ### Added
 
+- Editor-independent language server (`hotpotato lsp`) with read-only project snapshots, unsaved document overlays, live diagnostics, recovery-aware compiler completion, and a Zed launcher.
+
 - Persistent per-source typed IR cache shared by project builds, uploads and watch; declaration changes invalidate visible dependent files conservatively, and watch reuses unchanged parsed source in memory.
 
 - In-repository Zed development extension for Hot Potato syntax highlighting (including type references) and bracket matching.

@@ -32,6 +32,23 @@ public sealed class HotPotatoParserService
 		return new ParseResult(source, tree, tokens, [.. diagnostics]);
 	}
 
+	/// <summary>Parse an existing expression fragment for editor queries.</summary>
+	public ParseResult ParseExpression(string text, string? path = null)
+	{
+		var source = new SourceText(text, path);
+		var diagnostics = new List<SyntaxDiagnostic>();
+		var (stream, tokens) = Lex(source, diagnostics);
+		var parser = new HotPotatoParser(stream);
+		parser.RemoveErrorListeners();
+		parser.AddErrorListener(new SyntaxErrorListener(source, diagnostics));
+		var root = parser.expression();
+		if (stream.LA(1) != TokenConstants.EOF)
+			diagnostics.Add(
+				new("HP1002", "Unexpected token after expression.", source.Span(stream.LT(1).StartIndex, 1)));
+
+		return new(source, new SyntaxTreeBuilder(source).Build(root), tokens, [.. diagnostics]);
+	}
+
 	private static (CommonTokenStream Stream, SyntaxToken[] Tokens) Lex(SourceText source,
 		List<SyntaxDiagnostic> diagnostics)
 	{

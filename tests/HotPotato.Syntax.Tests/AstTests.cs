@@ -31,6 +31,21 @@ public sealed class AstTests
 	public void RefusesToLowerInvalidSyntax() =>
 		Assert.That(AstBuilder.Build(new HotPotatoParserService().Parse("i32 F() { return ;")), Is.Null);
 
+	[Test]
+	public void RecoversReceiverAndPreviousLocalsWithoutAcceptingIncompleteBuild()
+	{
+		var parsed = new HotPotatoParserService().Parse("void F() { var timer = 42; timer. }");
+		Assert.That(parsed.Succeeded, Is.False);
+		Assert.That(AstBuilder.Build(parsed), Is.Null);
+		var recovered = AstBuilder.BuildRecovered(parsed);
+		var nodes = Descendants(recovered).ToArray();
+		Assert.That(nodes.Any(node => node is { Kind: AstKind.Variable, Value: "timer", }), Is.True);
+		var receiver = AstBuilder.Build(new HotPotatoParserService().ParseExpression("timer"));
+		Assert.That(receiver, Is.Not.Null);
+		Assert.That(receiver!.Kind, Is.EqualTo(AstKind.Identifier));
+		Assert.That(receiver.Value, Is.EqualTo("timer"));
+	}
+
 	private static IEnumerable<AstNode> Descendants(AstNode node) =>
 		new[]
 		{

@@ -7,7 +7,7 @@ using HotPotato.Syntax.Ast;
 
 namespace HotPotato.Compiler;
 
-public sealed class CompilerService
+public sealed partial class CompilerService
 {
 	private static readonly Lazy<(IReadOnlyList<(AstNode Ast, ProjectSource Project)> Units,
 		IReadOnlyList<SyntaxDiagnostic> Diagnostics)> sdkDeclarations = new(LoadSdk);
@@ -25,10 +25,13 @@ public sealed class CompilerService
 		cache?.Prepare(sources);
 		var parser = new HotPotatoParserService();
 		var result = CompileCore([
-			.. sources.Select(source => (
-				cache?.Parse(source, parser) ?? ParsedSource.From(parser.Parse(source.Source.Text, source.Source.Path)),
-				(ProjectSource?)source)),
-		], cache);
+				.. sources.Select(source => (
+					cache?.Parse(source, parser) ??
+					ParsedSource.From(parser.Parse(source.Source.Text, source.Source.Path)),
+					(ProjectSource?)source)),
+			],
+			cache);
+
 		if (result.Program is not { } program || limits is null || limits.Count == 0)
 			return result;
 
@@ -37,11 +40,32 @@ public sealed class CompilerService
 			ResourceLimits = limits,
 		};
 		var diagnostics = ResourceLimitAnalyzer.Analyze(program);
+
 		return result with
 		{
 			Program = diagnostics.All(diagnostic => diagnostic.IsWarning) ? program : null,
 			Diagnostics = [.. result.Diagnostics, .. diagnostics],
 		};
+	}
+
+	private static Declarations CollectDeclarations(
+		IReadOnlyList<(AstNode Ast, ProjectSource? Project)> units,
+		List<SyntaxDiagnostic> diagnostics)
+	{
+		var declarations = new Declarations(diagnostics);
+		var (sdkUnits, sdkDiagnostics) = sdkDeclarations.Value;
+		diagnostics.AddRange(sdkDiagnostics);
+		foreach (var (ast, project) in sdkUnits)
+			declarations.PredeclareValueTypes(ast, project, trustedSdk: true);
+		foreach (var (ast, project) in sdkUnits)
+			declarations.Collect(ast, project, trustedSdk: true);
+		foreach (var (ast, project) in units)
+			declarations.PredeclareValueTypes(ast, project);
+		foreach (var (ast, project) in units)
+			declarations.Collect(ast, project);
+		declarations.ValidateImports();
+
+		return declarations;
 	}
 
 	private static CompilationResult CompileCore(
@@ -50,31 +74,21 @@ public sealed class CompilerService
 	{
 		var source = units.Count == 0 ? new SourceText("") : units[0].Parsed.Source;
 		var diagnostics = units.SelectMany(unit => unit.Parsed.Diagnostics).ToList();
-		var declarations = new Declarations(diagnostics);
-		var (sdkUnits, sdkDiagnostics) = sdkDeclarations.Value;
-		diagnostics.AddRange(sdkDiagnostics);
-
-		foreach (var (ast, project) in sdkUnits)
-			declarations.PredeclareValueTypes(ast, project, trustedSdk: true);
-		foreach (var (ast, project) in sdkUnits)
-			declarations.Collect(ast, project, trustedSdk: true);
-
 		var asts = units.Select(unit => (Ast: unit.Parsed.Ast, unit.Project))
 			.Where(unit => unit.Ast is not null)
+			.Select(unit => (Ast: unit.Ast!, unit.Project))
 			.ToList();
-		foreach (var (ast, project) in asts)
-			declarations.PredeclareValueTypes(ast!, project);
-		foreach (var (ast, project) in asts)
-			declarations.Collect(ast!, project);
-
-		declarations.ValidateImports();
+		var declarations = CollectDeclarations(asts, diagnostics);
+		var (sdkUnits, _) = sdkDeclarations.Value;
 
 		if (diagnostics.Count != 0)
 			return new(source, null, diagnostics);
 
-		var keys = cache is null ? null : new CompilationCacheKeys(
-			[.. asts.Where(unit => unit.Project is not null).Select(unit => (unit.Ast!, unit.Project!))],
-			sdkUnits);
+		var keys = cache is null
+			? null
+			: new CompilationCacheKeys(
+				[.. asts.Where(unit => unit.Project is not null).Select(unit => (unit.Ast!, unit.Project!))],
+				sdkUnits);
 		var functions = CachedFunctionLowering.Lower(declarations, diagnostics, cache, keys);
 
 		ComponentEffects.Validate(functions, declarations, diagnostics);
@@ -90,19 +104,26 @@ public sealed class CompilerService
 			.ToDictionary(global => global.Name, StringComparer.Ordinal);
 
 		Dictionary<string, IReadOnlyList<string>> configurationDefaults = new(StringComparer.Ordinal);
+
 		foreach (var component in declarations.Components.Values)
 		foreach (var property in component.Configuration.Values)
 			if (property.Initializer is { } expression)
 			{
 				var name = component.ConfigurationDefault(property);
-				var body = new AstNode(AstKind.Block, expression.Span, null,
+				var body = new AstNode(AstKind.Block,
+					expression.Span,
+					null,
 					[new(AstKind.Return, expression.Span, null, [expression])]);
 				var symbol = new FunctionSymbol(name, property.Type, [], property.Declaration, body, component.Scope);
+
 				if (new FunctionLowerer(symbol, declarations, diagnostics).Lower() is { } initializer)
 				{
 					initializers.Add(name, initializer);
-					configurationDefaults.Add(name, [.. Enumerable.Range(0, property.Type.Layout.Count)
-						.Select(word => component.ConfigurationDefault(property, word))]);
+					configurationDefaults.Add(name,
+					[
+						.. Enumerable.Range(0, property.Type.Layout.Count)
+							.Select(word => component.ConfigurationDefault(property, word))
+					]);
 				}
 			}
 
@@ -165,7 +186,8 @@ public sealed class CompilerService
 			.OfType<string>()
 			.ToHashSet(StringComparer.Ordinal);
 		functions.RemoveAll(function =>
-			function.Initializer is null && !function.ChildDescriptions &&
+			function.Initializer is null &&
+			!function.ChildDescriptions &&
 			!referencedMethods.Contains(function.Name) &&
 			declarations.Functions[function.Name] is
 			{
@@ -192,10 +214,16 @@ public sealed class CompilerService
 
 				return new IrComponent(component.Name, fields, methods, identity)
 				{
-					Configuration = [.. component.Configuration.Values.SelectMany(property =>
-						Enumerable.Range(0, property.Type.Layout.Count).Select(property.Field))],
-					Events = [.. component.Events.Values.Select(member =>
-						new IrEvent(member.Name, member.Payload.Layout, member.Coalescing))],
+					Configuration =
+					[
+						.. component.Configuration.Values.SelectMany(property =>
+							Enumerable.Range(0, property.Type.Layout.Count).Select(property.Field))
+					],
+					Events =
+					[
+						.. component.Events.Values.Select(member =>
+							new IrEvent(member.Name, member.Payload.Layout, member.Coalescing))
+					],
 				};
 			})
 			.ToList();
@@ -207,9 +235,10 @@ public sealed class CompilerService
 		var configurationWords = configurationDefaults.Values.SelectMany(names => names)
 			.ToHashSet(StringComparer.Ordinal);
 		var globals = evaluated.Values.Where(global =>
-			declarations.Globals.ContainsKey(global.Name) ||
-			((defaults.ContainsKey(global.Name) || configurationWords.Contains(global.Name)) &&
-			 referencedDefaults.Contains(global.Name))).ToList();
+				declarations.Globals.ContainsKey(global.Name) ||
+				((defaults.ContainsKey(global.Name) || configurationWords.Contains(global.Name)) &&
+				 referencedDefaults.Contains(global.Name)))
+			.ToList();
 
 		var referenced = functions.SelectMany(function => function.Blocks)
 			.SelectMany(block => block.Instructions)

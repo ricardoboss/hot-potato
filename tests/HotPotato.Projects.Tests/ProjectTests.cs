@@ -88,8 +88,11 @@ public sealed class ProjectTests
 			var graph = resolver.Restore(app);
 			var locked = File.ReadAllText(lockPath);
 			var lockTime = File.GetLastWriteTimeUtc(lockPath);
-			Assert.That(resolver.ReadSnapshot(app).ReadSources()
-				.Single(source => source.Package == "lib").Source.Text, Does.Contain("42"));
+			Assert.That(resolver.ReadSnapshot(app)
+					.ReadSources()
+					.Single(source => source.Package == "lib")
+					.Source.Text,
+				Does.Contain("42"));
 			Assert.That(File.GetLastWriteTimeUtc(lockPath), Is.EqualTo(lockTime));
 			Assert.That(File.ReadAllText(lockPath), Does.Contain(first));
 			Assert.That(graph.Projects.Single(project => project.Manifest.Name == "lib").Cached, Is.True);
@@ -220,6 +223,20 @@ public sealed class ProjectTests
 			File.WriteAllText(Path.Combine(app, "code", "Ignore", "Invalid.hp"), "invalid");
 			var graph = new ProjectResolver(sdkVersion: "1.2.3").Restore(app);
 			Assert.That(graph.ReadSources().Single().Namespace, Is.EqualTo("App.Math"));
+			var existing = Path.Combine(app, "code", "Math", "Value.hp");
+			var unsaved = Path.Combine(app, "code", "Math", "New.hp");
+			var excluded = Path.Combine(app, "code", "Ignore", "New.hp");
+			var overlays = new Dictionary<string, string>
+			{
+				[existing] = "public i32 Value() { return 43; }",
+				[unsaved] = "public i32 Other() { return 44; }",
+				[excluded] = "invalid",
+			};
+			var snapshot = graph.ReadSources(overlays);
+			Assert.That(snapshot.Select(source => source.Namespace), Is.All.EqualTo("App.Math"));
+			Assert.That(snapshot.Select(source => source.Source.Text), Is.EquivalentTo(overlays.Values.Take(2)));
+			Assert.That(File.Exists(unsaved), Is.False);
+			Assert.That(File.ReadAllText(existing), Does.Contain("42"));
 		}
 		finally
 		{

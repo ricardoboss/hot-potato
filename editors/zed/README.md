@@ -1,6 +1,6 @@
 # Hot Potato for Zed
 
-Syntax highlighting for `.hp` files, matching brackets and line comments. Type resolution, completion, diagnostics and the debugger belong to the separate language-server work.
+Syntax highlighting, brackets, live diagnostics and context-aware completion for `.hp` files. The extension runs the installed `hotpotato lsp` executable through the standard Language Server Protocol. Install the CLI first and ensure it is on PATH. The language server reads existing dependencies and keeps unsaved changes in memory; run `hotpotato restore` for missing dependencies. Navigation and debugging remain planned.
 
 The grammar derives its keyword and punctuation vocabulary from the compiler's ANTLR grammar. Its Tree-sitter parser is intentionally lexical: it tolerates incomplete edits without duplicating compiler semantics.
 
@@ -20,6 +20,6 @@ Commit the generated grammar and parser before preparing the dev extension, sinc
 .\editors\zed\Prepare-DevExtension.ps1
 ```
 
-In Zed, invoke **zed: install dev extension** and select the printed directory. The generated manifest references the local checkout via a file URL. Zed compiles the pinned parser using its WASI SDK. Install the dev extension again after regenerating and committing the parser.
+In Zed, invoke **zed: install dev extension** and select the printed directory. The generated manifest references the local checkout via a file URL. Zed compiles the pinned parser using its WASI SDK and the language-server launcher using Rust's `wasm32-wasip2` target. Install the dev extension again after regenerating and committing the parser.
 
 See [Zed's extension documentation](https://zed.dev/docs/extensions/developing-extensions) for troubleshooting and installation.

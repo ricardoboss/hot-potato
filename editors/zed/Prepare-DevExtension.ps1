@@ -16,13 +16,20 @@ name = "Hot Potato"
 version = "0.1.0"
 schema_version = 1
 authors = ["Hot Potato contributors"]
-description = "Syntax highlighting for Hot Potato"
+description = "Language support for Hot Potato"
 repository = "$uri"
 
 [grammars.hot_potato]
 repository = "$uri"
 rev = "$revision"
 path = "$grammar"
+
+[language_servers.hot-potato]
+name = "Hot Potato"
+languages = ["Hot Potato"]
+
+[language_servers.hot-potato.language_ids]
+"Hot Potato" = "hot-potato"
 "@
 [IO.File]::WriteAllText((Join-Path $PSScriptRoot 'extension.toml'), $manifest + "`n", [Text.UTF8Encoding]::new($false))
 Write-Output $PSScriptRoot

@@ -2,23 +2,23 @@ using HotPotato.Grammar;
 
 namespace HotPotato.Syntax.Ast;
 
-public static partial class AstBuilder
+public sealed partial class AstBuilder
 {
-	private static AstNode Assignment(SyntaxNode node)
+	private AstNode Assignment(SyntaxNode node)
 	{
 		var rules = Rules(node).ToArray();
 
 		return Make(node, AstKind.Assignment, Text(rules[1]), [Lower(rules[0]), Lower(rules[2])]);
 	}
 
-	private static AstNode Conditional(SyntaxNode node)
+	private AstNode Conditional(SyntaxNode node)
 	{
 		var rules = Rules(node).ToArray();
 
 		return rules.Length == 1 ? Lower(rules[0]) : Make(node, AstKind.Conditional, children: rules.Select(Lower));
 	}
 
-	private static AstNode Binary(SyntaxNode node)
+	private AstNode Binary(SyntaxNode node)
 	{
 		var left = Lower(node.Children[0]);
 
@@ -35,7 +35,7 @@ public static partial class AstBuilder
 		return left;
 	}
 
-	private static AstNode Unary(SyntaxNode node)
+	private AstNode Unary(SyntaxNode node)
 	{
 		var rules = Rules(node).ToArray();
 
@@ -51,7 +51,7 @@ public static partial class AstBuilder
 			rules.Select(Lower));
 	}
 
-	private static AstNode Postfix(SyntaxNode node)
+	private AstNode Postfix(SyntaxNode node)
 	{
 		var parts = Rules(node).ToArray();
 		var result = Lower(parts[0]);
@@ -79,7 +79,7 @@ public static partial class AstBuilder
 		return result;
 	}
 
-	private static AstNode GenericTypeReceiver(SyntaxNode node)
+	private AstNode GenericTypeReceiver(SyntaxNode node)
 	{
 		var rules = Rules(node).ToArray();
 		var receiver = Make(rules[0], AstKind.Type, Text(rules[0]), [Lower(rules[1])]);
@@ -90,7 +90,7 @@ public static partial class AstBuilder
 			[receiver]);
 	}
 
-	private static AstNode Primary(SyntaxNode node)
+	private AstNode Primary(SyntaxNode node)
 	{
 		var rules = Rules(node).ToArray();
 
@@ -98,7 +98,7 @@ public static partial class AstBuilder
 		    [
 			    {
 				    RuleKind: SyntaxRuleKind.TypedNumericLiteral or SyntaxRuleKind.MatchExpression
-					    or SyntaxRuleKind.GenericTypeReceiver,
+				    or SyntaxRuleKind.GenericTypeReceiver,
 			    } literal,
 		    ])
 			return Lower(literal);

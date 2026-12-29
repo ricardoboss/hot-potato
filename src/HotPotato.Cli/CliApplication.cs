@@ -17,6 +17,7 @@ internal static class CliApplication
 		root.Subcommands.Add(WatchCommand.Create());
 		root.Subcommands.Add(InvokeCommand.Create());
 		root.Subcommands.Add(FormatCommand.Create());
+		root.Subcommands.Add(LanguageServerCommand.Create());
 		root.Subcommands.Add(DevCommand.Create());
 
 		return root;

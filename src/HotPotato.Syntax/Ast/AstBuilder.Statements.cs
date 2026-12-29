@@ -2,9 +2,9 @@ using HotPotato.Grammar;
 
 namespace HotPotato.Syntax.Ast;
 
-public static partial class AstBuilder
+public sealed partial class AstBuilder
 {
-	private static AstNode Local(SyntaxNode node)
+	private AstNode Local(SyntaxNode node)
 	{
 		var children = Rules(node).Select(Lower).ToList();
 		if (Has(node, SyntaxTokenKind.KeywordVar))
@@ -15,7 +15,7 @@ public static partial class AstBuilder
 		return Make(node, AstKind.Variable, TokenText(node, SyntaxTokenKind.Identifier), children);
 	}
 
-	private static AstNode Statement(SyntaxNode node)
+	private AstNode Statement(SyntaxNode node)
 	{
 		var rules = Rules(node).ToArray();
 		var keyword = FirstTokenKind(node);
@@ -46,7 +46,7 @@ public static partial class AstBuilder
 		};
 	}
 
-	private static AstNode MatchArm(SyntaxNode node)
+	private AstNode MatchArm(SyntaxNode node)
 	{
 		var children = Rules(node).Select(Lower).ToArray();
 
@@ -58,7 +58,7 @@ public static partial class AstBuilder
 		return Make(node, AstKind.MatchArm, children: children);
 	}
 
-	private static AstNode Pattern(SyntaxNode node)
+	private AstNode Pattern(SyntaxNode node)
 	{
 		var rules = Rules(node).ToArray();
 		var name = rules.FirstOrDefault(rule => rule.RuleKind == SyntaxRuleKind.QualifiedName);

@@ -168,7 +168,9 @@ public sealed partial class ProjectManifest
 				"Specify a path or Git repository, with at most one Git reference.");
 	}
 
-	public IReadOnlyList<ProjectSource> ReadSources(IReadOnlySet<string> dependencies)
+	public IReadOnlyList<ProjectSource> ReadSources(
+		IReadOnlySet<string> dependencies,
+		IReadOnlyDictionary<string, string>? overlays = null)
 	{
 		var root = SourceRoot;
 
@@ -182,12 +184,27 @@ public sealed partial class ProjectManifest
 		foreach (var exclude in settings.Exclude)
 			matcher.AddExclude(exclude);
 
+		var pathComparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 		var paths = matcher.GetResultsInFullPath(root)
 			.Where(path => Path.GetExtension(path) == ".hp")
-			.Order(StringComparer.Ordinal);
+			.ToHashSet(pathComparer);
+
+		foreach (var path in overlays?.Keys ?? [])
+		{
+			var relative = Path.GetRelativePath(root, path);
+
+			if (Path.IsPathRooted(relative) ||
+			    relative == ".." ||
+			    relative.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+				continue;
+
+			if (Path.GetExtension(path) == ".hp" && matcher.Match(relative).HasMatches)
+				_ = paths.Add(path);
+		}
+
 		var sources = new List<ProjectSource>();
 
-		foreach (var path in paths)
+		foreach (var path in paths.Order(StringComparer.Ordinal))
 		{
 			var relative = Path.GetRelativePath(root, path).Replace('\\', '/');
 			var segments = relative.Split('/')[..^1];
@@ -196,7 +213,10 @@ public sealed partial class ProjectManifest
 				throw new ProjectException($"{path}: source directory names must be valid namespace identifiers.");
 
 			var ns = string.Join('.', (string[])[Namespace, .. segments]);
-			sources.Add(new(new SourceText(System.IO.File.ReadAllText(path), path), Name, ns, relative, dependencies));
+			var text = overlays?.TryGetValue(path, out var overlay) == true
+				? overlay
+				: System.IO.File.ReadAllText(path);
+			sources.Add(new(new SourceText(text, path), Name, ns, relative, dependencies));
 		}
 
 		return sources;
