@@ -3,11 +3,12 @@ use crate::{
 	memory::ObjectStore,
 	scheduler::{Delivery, Handler, Scheduler, TimerQueue},
 };
-use alloc::vec::Vec;
+use alloc::{collections::TryReserveError, vec::Vec};
 
 use super::{
 	ApplicationRuntime, ApplicationState, ComponentDescription, ComponentError, ComponentInstance,
 	ComponentLifecycle, InlineEventRegistry, RebuildRequests,
+	reconciliation_frame::ReconciliationFrame,
 };
 
 /// Reconcile at an application event boundary, never while a handler is executing.
@@ -22,6 +23,9 @@ pub struct ComponentTree<T, K, C, S> {
 type Node<T, K, C, S> = ComponentInstance<T, K, C, S>;
 type Outcome<T, K, C, V, E, F> = Result<V, ComponentError<T, K, C, E, F>>;
 type NodeOutcome<T, K, C, S, E, F> = Outcome<T, K, C, Node<T, K, C, S>, E, F>;
+type PreparedNode<T, K, C, S> = (Node<T, K, C, S>, Vec<Node<T, K, C, S>>);
+type PreparedNodeOutcome<T, K, C, S, E, F> = Outcome<T, K, C, PreparedNode<T, K, C, S>, E, F>;
+type FrameOutcome<T, K, C, S, E, F> = Outcome<T, K, C, ReconciliationFrame<T, K, C, S>, E, F>;
 
 impl<T: Eq, K: Eq, C: Eq, S> ComponentTree<T, K, C, S> {
 	pub fn new(max_components: usize, max_depth: usize) -> Self {
@@ -109,63 +113,101 @@ impl<T: Eq, K: Eq, C: Eq, S> ComponentTree<T, K, C, S> {
 		lifecycle: &mut L,
 		runtime: &mut ApplicationRuntime<P, J>,
 	) -> Outcome<T, K, C, bool, L::InitializationError, L::Fault> {
-		let Some(root) = self.root.take() else {
+		let Some(root) = self.root.as_ref() else {
 			return Ok(false);
 		};
-		let available = self.max_components - Self::node_count(&root);
-		let mut root = Some(root);
-		let result = self.rebuild_node(&mut root, id, 0, available, lifecycle, runtime);
+		let path = match Self::path_to(root, id, self.max_depth) {
+			Ok(Some(path)) => path,
+			Ok(None) => return Ok(false),
+			Err(_) => {
+				self.stop(lifecycle, runtime);
+				return Err(ComponentError::OutOfMemory);
+			},
+		};
+		let available = self.max_components - Self::node_count(root);
+		let mut root = self.root.take();
+		let result = self.rebuild_at_path(&mut root, &path, available, lifecycle, runtime);
 		self.root = root;
 		if result.is_err() {
 			self.stop(lifecycle, runtime);
 		}
 
-		result
+		result.map(|()| true)
 	}
 
 	fn node_count(node: &Node<T, K, C, S>) -> usize {
 		1 + node.children.iter().map(Self::node_count).sum::<usize>()
 	}
 
-	fn rebuild_node<P, J, L: ComponentLifecycle<T, K, C, S, P, J>>(
-		&mut self,
-		node: &mut Option<Node<T, K, C, S>>,
+	/// Find the target before invoking its lifecycle, so ancestor search frames
+	/// are never alive during application execution.
+	fn path_to(
+		root: &Node<T, K, C, S>,
 		id: u64,
+		max_depth: usize,
+	) -> Result<Option<Vec<usize>>, TryReserveError> {
+		let mut path = Vec::new();
+		let mut pending = Vec::new();
+		path.try_reserve_exact(max_depth)?;
+		pending.try_reserve_exact(max_depth)?;
+		pending.push((root, 0));
+		while let Some((node, next_child)) = pending.last_mut() {
+			let node = *node;
+			if node.id == id {
+				return Ok(Some(path));
+			}
+			let index = *next_child;
+			if let Some(child) = node.children.get(index) {
+				*next_child += 1;
+				path.push(index);
+				pending.push((child, 0));
+			} else {
+				pending.pop();
+				path.pop();
+			}
+		}
+
+		Ok(None)
+	}
+
+	fn rebuild_at_path<P, J, L: ComponentLifecycle<T, K, C, S, P, J>>(
+		&mut self,
+		root: &mut Option<Node<T, K, C, S>>,
+		path: &[usize],
+		available: usize,
+		lifecycle: &mut L,
+		runtime: &mut ApplicationRuntime<P, J>,
+	) -> Outcome<T, K, C, (), L::InitializationError, L::Fault> {
+		if let Some((&index, ancestors)) = path.split_last() {
+			let mut parent = root.as_mut().expect("live root");
+			for &ancestor in ancestors {
+				parent = &mut parent.children[ancestor];
+			}
+			let current = parent.children.remove(index);
+			let replacement =
+				self.rebuild_subtree(current, path.len(), available, lifecycle, runtime)?;
+			parent.children.insert(index, replacement);
+		} else {
+			let current = root.take().expect("live root");
+			*root = Some(self.rebuild_subtree(current, 0, available, lifecycle, runtime)?);
+		}
+
+		Ok(())
+	}
+
+	fn rebuild_subtree<P, J, L: ComponentLifecycle<T, K, C, S, P, J>>(
+		&mut self,
+		mut node: Node<T, K, C, S>,
 		depth: usize,
 		available: usize,
 		lifecycle: &mut L,
 		runtime: &mut ApplicationRuntime<P, J>,
-	) -> Outcome<T, K, C, bool, L::InitializationError, L::Fault> {
-		let current = node.as_mut().expect("live node");
-		if current.id == id {
-			let mut remaining = available + Self::node_count(current) - 1;
-			let mut current = node.take().expect("live node");
-			let children = core::mem::take(&mut current.children);
-			let replacement = self.reconcile_children(
-				current,
-				children,
-				depth,
-				&mut remaining,
-				lifecycle,
-				runtime,
-			)?;
-			*node = Some(replacement);
-			return Ok(true);
-		}
-
-		for index in 0..current.children.len() {
-			let mut child = Some(current.children.remove(index));
-			let result =
-				self.rebuild_node(&mut child, id, depth + 1, available, lifecycle, runtime);
-			if let Some(child) = child {
-				current.children.insert(index, child);
-			}
-			if result? {
-				return Ok(true);
-			}
-		}
-
-		Ok(false)
+	) -> NodeOutcome<T, K, C, S, L::InitializationError, L::Fault> {
+		let mut remaining = available + Self::node_count(&node) - 1;
+		let children = core::mem::take(&mut node.children);
+		let frame =
+			Self::prepare_children(node, children, depth, &mut remaining, lifecycle, runtime)?;
+		self.reconcile_frames(frame, &mut remaining, lifecycle, runtime)
 	}
 
 	pub fn dispatch_next<P, J, R, L: ComponentLifecycle<T, K, C, S, P, J>>(
@@ -276,12 +318,34 @@ impl<T: Eq, K: Eq, C: Eq, S> ComponentTree<T, K, C, S> {
 	fn reconcile_node<P, J, L: ComponentLifecycle<T, K, C, S, P, J>>(
 		&mut self,
 		old: Option<Node<T, K, C, S>>,
-		mut description: ComponentDescription<T, K, C>,
+		description: ComponentDescription<T, K, C>,
 		location: (usize, usize),
 		remaining: &mut usize,
 		lifecycle: &mut L,
 		runtime: &mut ApplicationRuntime<P, J>,
 	) -> NodeOutcome<T, K, C, S, L::InitializationError, L::Fault> {
+		let (node, previous_children) =
+			self.prepare_node(old, description, location, remaining, lifecycle, runtime)?;
+		let frame = Self::prepare_children(
+			node,
+			previous_children,
+			location.1,
+			remaining,
+			lifecycle,
+			runtime,
+		)?;
+		self.reconcile_frames(frame, remaining, lifecycle, runtime)
+	}
+
+	fn prepare_node<P, J, L: ComponentLifecycle<T, K, C, S, P, J>>(
+		&mut self,
+		old: Option<Node<T, K, C, S>>,
+		mut description: ComponentDescription<T, K, C>,
+		location: (usize, usize),
+		remaining: &mut usize,
+		lifecycle: &mut L,
+		runtime: &mut ApplicationRuntime<P, J>,
+	) -> PreparedNodeOutcome<T, K, C, S, L::InitializationError, L::Fault> {
 		let (position, depth) = location;
 		if *remaining == 0 || depth >= self.max_depth {
 			if let Some(old) = old {
@@ -350,25 +414,17 @@ impl<T: Eq, K: Eq, C: Eq, S> ComponentTree<T, K, C, S> {
 			position,
 			children: Vec::new(),
 		};
-		self.reconcile_children(
-			node,
-			previous_children,
-			depth,
-			remaining,
-			lifecycle,
-			runtime,
-		)
+		Ok((node, previous_children))
 	}
 
-	fn reconcile_children<P, J, L: ComponentLifecycle<T, K, C, S, P, J>>(
-		&mut self,
+	fn prepare_children<P, J, L: ComponentLifecycle<T, K, C, S, P, J>>(
 		mut node: Node<T, K, C, S>,
 		mut previous_children: Vec<Node<T, K, C, S>>,
 		depth: usize,
 		remaining: &mut usize,
 		lifecycle: &mut L,
 		runtime: &mut ApplicationRuntime<P, J>,
-	) -> NodeOutcome<T, K, C, S, L::InitializationError, L::Fault> {
+	) -> FrameOutcome<T, K, C, S, L::InitializationError, L::Fault> {
 		let id = node.id;
 		let desired =
 			match lifecycle.describe_children(id, &mut node.state, &node.description, runtime) {
@@ -416,44 +472,102 @@ impl<T: Eq, K: Eq, C: Eq, S> ComponentTree<T, K, C, S> {
 			}
 		}
 
-		for (position, description) in desired.into_iter().enumerate() {
-			let matching = previous_children.iter().position(|child| {
+		Ok(ReconciliationFrame {
+			node,
+			previous_children,
+			desired: desired.into_iter().enumerate(),
+			depth,
+		})
+	}
+
+	/// A bounded work stack replaces recursive reconciliation. Parent nodes
+	/// remain suspended on the heap while their children execute lifecycle code.
+	fn reconcile_frames<P, J, L: ComponentLifecycle<T, K, C, S, P, J>>(
+		&mut self,
+		frame: ReconciliationFrame<T, K, C, S>,
+		remaining: &mut usize,
+		lifecycle: &mut L,
+		runtime: &mut ApplicationRuntime<P, J>,
+	) -> NodeOutcome<T, K, C, S, L::InitializationError, L::Fault> {
+		let mut frames = Vec::new();
+		if frames
+			.try_reserve_exact(self.max_depth - frame.depth)
+			.is_err()
+		{
+			Self::remove_children(frame.previous_children, lifecycle, runtime);
+			Self::remove_tree(frame.node, lifecycle, runtime);
+			return Err(ComponentError::OutOfMemory);
+		}
+		frames.push(frame);
+		loop {
+			let parent = frames.last_mut().expect("pending component");
+			let Some((position, description)) = parent.desired.next() else {
+				let completed = frames.pop().expect("completed component");
+				Self::remove_children(completed.previous_children, lifecycle, runtime);
+				if let Some(parent) = frames.last_mut() {
+					parent.node.children.push(completed.node);
+					continue;
+				}
+
+				return Ok(completed.node);
+			};
+			let matching = parent.previous_children.iter().position(|child| {
 				child.description.same_identity(&description)
 					&& (description.key.is_some() || child.position == position)
 			});
-			let old = matching.map(|index| previous_children.remove(index));
-			match self.reconcile_node(
-				old,
-				description,
-				(position, depth + 1),
-				remaining,
-				lifecycle,
-				runtime,
-			) {
-				Ok(child) => node.children.push(child),
+			let old = matching.map(|index| parent.previous_children.remove(index));
+			let depth = parent.depth + 1;
+			let result = self
+				.prepare_node(
+					old,
+					description,
+					(position, depth),
+					remaining,
+					lifecycle,
+					runtime,
+				)
+				.and_then(|(node, previous_children)| {
+					Self::prepare_children(
+						node,
+						previous_children,
+						depth,
+						remaining,
+						lifecycle,
+						runtime,
+					)
+				});
+			match result {
+				Ok(child) => frames.push(child),
 				Err(ComponentError::Initialization(description, error)) => {
 					if let Err(error) = lifecycle.child_failed(
-						id,
-						&mut node.state,
-						&node.description,
+						parent.node.id,
+						&mut parent.node.state,
+						&parent.node.description,
 						description,
 						error,
 						runtime,
 					) {
-						Self::remove_children(previous_children, lifecycle, runtime);
-						Self::remove_tree(node, lifecycle, runtime);
+						Self::remove_frames(frames, lifecycle, runtime);
 						return Err(ComponentError::Fault(error));
 					}
 				},
 				Err(error) => {
-					Self::remove_children(previous_children, lifecycle, runtime);
-					Self::remove_tree(node, lifecycle, runtime);
+					Self::remove_frames(frames, lifecycle, runtime);
 					return Err(error);
 				},
 			}
 		}
-		Self::remove_children(previous_children, lifecycle, runtime);
-		Ok(node)
+	}
+
+	fn remove_frames<P, J, L: ComponentLifecycle<T, K, C, S, P, J>>(
+		mut frames: Vec<ReconciliationFrame<T, K, C, S>>,
+		lifecycle: &mut L,
+		runtime: &mut ApplicationRuntime<P, J>,
+	) {
+		while let Some(frame) = frames.pop() {
+			Self::remove_children(frame.previous_children, lifecycle, runtime);
+			Self::remove_tree(frame.node, lifecycle, runtime);
+		}
 	}
 
 	fn remove_children<P, J, L: ComponentLifecycle<T, K, C, S, P, J>>(
@@ -467,11 +581,24 @@ impl<T: Eq, K: Eq, C: Eq, S> ComponentTree<T, K, C, S> {
 	}
 
 	fn remove_tree<P, J, L: ComponentLifecycle<T, K, C, S, P, J>>(
-		node: Node<T, K, C, S>,
+		mut node: Node<T, K, C, S>,
 		lifecycle: &mut L,
 		runtime: &mut ApplicationRuntime<P, J>,
 	) {
-		Self::remove_children(node.children, lifecycle, runtime);
+		// Post-order, first-to-last removal, without allocating during fault cleanup.
+		while !node.children.is_empty() {
+			let mut parent = &mut node;
+			while parent
+				.children
+				.first()
+				.is_some_and(|child| !child.children.is_empty())
+			{
+				parent = &mut parent.children[0];
+			}
+			let leaf = parent.children.remove(0);
+			runtime.invalidate_component(leaf.id);
+			lifecycle.remove(leaf.id, Some(leaf.state));
+		}
 		runtime.invalidate_component(node.id);
 		lifecycle.remove(node.id, Some(node.state));
 	}

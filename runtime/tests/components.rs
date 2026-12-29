@@ -19,6 +19,7 @@ fn description(kind: u8, key: Option<&'static str>, configuration: u32, code: u8
 
 #[derive(Default)]
 struct Fixture {
+	chain_depth: Option<u8>,
 	desired: Vec<Description>,
 	removed: Vec<(u64, Option<u32>)>,
 	initialized: Vec<u64>,
@@ -54,6 +55,14 @@ impl ComponentLifecycle<u8, &'static str, u32, u32, u32> for Fixture {
 		_: &mut ApplicationRuntime<u32>,
 	) -> Result<Vec<Description>, Self::Fault> {
 		self.described.push(id);
+		if let Some(depth) = self.chain_depth {
+			let kind = description.component_type + 1;
+			return Ok(if kind <= depth {
+				vec![crate::description(kind, None, u32::from(kind), 1)]
+			} else {
+				vec![]
+			});
+		}
 		Ok(if description.component_type == 0 {
 			self.desired.clone()
 		} else {
@@ -487,4 +496,65 @@ fn rebuild_reconciles_only_the_requested_subtree() {
 	assert_eq!(tree.root().unwrap().children().len(), 1);
 	assert_eq!(tree.root().unwrap().children()[0].id, first);
 	assert!(fixture.removed.contains(&(second, Some(20))));
+}
+
+#[test]
+fn full_depth_rebuild_and_overflow_cleanup_preserve_order() {
+	use hotpotato_vm::application::ApplicationState;
+
+	let mut fixture = Fixture {
+		chain_depth: Some(7),
+		..Fixture::default()
+	};
+	let mut tree = ComponentTree::new(16, 8);
+	let mut runtime = ApplicationRuntime::<u32>::new(ApplicationLimits::default()).unwrap();
+	tree.reconcile(description(0, None, 0, 1), &mut fixture, &mut runtime)
+		.unwrap();
+
+	let ids = fixture.initialized.clone();
+	assert_eq!(ids.len(), 8);
+	let penultimate = ids[6];
+	let original_leaf = ids[7];
+	*tree.state_mut(penultimate).unwrap() = 65;
+	fixture.described.clear();
+	fixture.chain_depth = Some(6);
+	assert!(
+		tree.rebuild(penultimate, &mut fixture, &mut runtime)
+			.unwrap()
+	);
+	assert_eq!(fixture.described, vec![penultimate]);
+	assert_eq!(fixture.removed, vec![(original_leaf, Some(7))]);
+	assert_eq!(tree.state_mut(penultimate), Some(&mut 65));
+
+	fixture.chain_depth = Some(7);
+	assert!(
+		tree.rebuild(penultimate, &mut fixture, &mut runtime)
+			.unwrap()
+	);
+	let new_leaf = *fixture.initialized.last().unwrap();
+	assert_ne!(new_leaf, original_leaf);
+	assert_eq!(tree.state_mut(new_leaf), Some(&mut 7));
+	fixture.removed.clear();
+
+	fixture.chain_depth = Some(8);
+	assert!(matches!(
+		tree.rebuild(new_leaf, &mut fixture, &mut runtime),
+		Err(ComponentError::LimitExceeded)
+	));
+	assert!(tree.root().is_none());
+	assert_eq!(runtime.state(), ApplicationState::Stopped);
+	let removed = fixture
+		.removed
+		.iter()
+		.map(|(id, _)| *id)
+		.collect::<Vec<_>>();
+	let mut expected = vec![new_leaf];
+	expected.extend(ids[..7].iter().rev());
+	assert_eq!(removed, expected);
+
+	fixture.chain_depth = Some(7);
+	tree.reconcile(description(0, None, 0, 1), &mut fixture, &mut runtime)
+		.unwrap();
+	assert!(tree.root().is_some());
+	assert_eq!(runtime.state(), ApplicationState::Running);
 }

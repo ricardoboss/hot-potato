@@ -3476,3 +3476,112 @@ fn child_initialization_callbacks_are_bounded_and_only_receive_application_error
 		assert!(deployment.take_application_fault().is_none());
 	}
 }
+
+#[test]
+fn full_depth_timer_initialization_and_rebuild_survive_release_replacement() {
+	use hotpotato_vm::{
+		Program,
+		application::{ApplicationLimits, VmApplication},
+		deployment::{Deployment, INVOKE, UPLOAD},
+	};
+
+	let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+	let directory = FixtureDirectory::new();
+	let project = directory.0.join("deep-lifecycle");
+	let source = project.join("src/Main.hp");
+	fs::create_dir_all(project.join("src")).unwrap();
+	let original = include_str!("fixtures/DeepLifecycle.hp");
+	fs::write(&source, original).unwrap();
+	fs::write(
+		project.join("hotpotato.toml"),
+		r#"
+[project]
+name = "deep-lifecycle"
+version = "0.1.0"
+sdk = ">=0.1.0-alpha.14 <0.2.0"
+type = "application"
+namespace = "DeepLifecycle"
+"#,
+	)
+	.unwrap();
+	let build = |configuration: &str| {
+		let output = compiler(repository)
+			.arg("build")
+			.arg(&project)
+			.args(["--configuration", configuration])
+			.output()
+			.unwrap();
+		assert!(
+			output.status.success(),
+			"{}",
+			String::from_utf8_lossy(&output.stderr)
+		);
+		fs::read(project.join(format!(
+			"build/{}/deep-lifecycle.hpbc",
+			configuration.to_lowercase()
+		)))
+		.unwrap()
+	};
+
+	let debug = build("Debug");
+	let release = build("Release");
+	let program = Program::load(&debug).unwrap();
+	let mut application = VmApplication::new(ApplicationLimits::default()).unwrap();
+	application.activate(&program).unwrap();
+	let mut leaf = application.root().unwrap();
+	for _ in 0..7 {
+		assert_eq!(leaf.children().len(), 1);
+		leaf = &leaf.children()[0];
+	}
+	assert!(leaf.children().is_empty());
+	let leaf_id = leaf.id;
+	let count = program
+		.functions()
+		.position(|function| function.name() == "DeepLifecycle.Leaf.Count")
+		.unwrap();
+
+	for now in (50..=500).step_by(50) {
+		while application.service(&program, now, |_| {}).unwrap() {}
+	}
+	let mut leaf = application.root().unwrap();
+	for _ in 0..7 {
+		leaf = &leaf.children()[0];
+	}
+	assert_eq!(leaf.id, leaf_id);
+	assert_eq!(
+		application.invoke_component(&program, count, &[]),
+		Ok(Some(10))
+	);
+
+	let mut deployment = Deployment::default();
+	deployment.handle_at(UPLOAD, debug.clone(), 0).unwrap();
+	deployment.handle_at(UPLOAD, release, 1000).unwrap();
+	assert!(
+		deployment
+			.handle(INVOKE, b"DeepLifecycle.Leaf.Count".to_vec())
+			.is_err()
+	);
+	for now in (1050..=1500).step_by(50) {
+		while deployment.service(now, |_| {}).unwrap() {}
+	}
+	assert!(deployment.take_application_fault().is_none());
+	assert!(deployment.next_wake(1500).is_some());
+
+	fs::write(&source, original.replace("Remaining = 5", "Remaining = 6")).unwrap();
+	let over_depth = build("Release");
+	assert!(deployment.handle_at(UPLOAD, over_depth, 1600).is_err());
+	assert!(
+		deployment
+			.take_application_fault()
+			.unwrap()
+			.contains("component tree limit exceeded")
+	);
+	assert_eq!(deployment.next_wake(1600), None);
+	deployment.handle_at(UPLOAD, debug, 1700).unwrap();
+	assert_eq!(
+		deployment
+			.handle(INVOKE, b"DeepLifecycle.Leaf.Count".to_vec())
+			.unwrap(),
+		b"0"
+	);
+}

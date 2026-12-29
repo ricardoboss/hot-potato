@@ -4,6 +4,8 @@
 
 ### Changed
 
+- Component reconciliation and subtree rebuilds use a bounded iterative work stack instead of nested native call frames; fault cleanup no longer recursively drops the component tree.
+
 - Local variables and component fields use compact type-width storage, reducing runtime RAM usage and initial field data in bytecode.
 
 ### Added

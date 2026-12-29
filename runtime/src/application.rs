@@ -21,6 +21,7 @@ mod native_job_context;
 mod native_job_result;
 mod owned_payload;
 pub(crate) mod prepared_root;
+mod reconciliation_frame;
 mod runtime_event;
 mod vm_application;
 mod vm_lifecycle;

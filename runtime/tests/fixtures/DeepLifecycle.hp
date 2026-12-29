@@ -1,0 +1,65 @@
+import Core.Components;
+import Core.Timers;
+
+class Root : StatelessComponent {
+    protected override List<ComponentDescription> DescribeChildren() {
+        return [new Branch { Remaining = 5 }];
+    }
+}
+
+class Branch : StatefulComponent<BranchState> {
+    public u32 Remaining { get; init; }
+}
+
+class BranchState : ComponentState<Branch, TimerError> {
+    bool rebuilt = false;
+
+    public override Result<void, TimerError> Initialize() {
+        var timer = try Timer.Create();
+        try timer.Tick.Subscribe(Tick);
+        try timer.StartPeriodic(250);
+
+        return Ok();
+    }
+
+    protected override List<ComponentDescription> DescribeChildren() {
+        if (Description.Remaining == 0) {
+            return [new Leaf()];
+        }
+
+        return [new Branch { Remaining = Description.Remaining - 1 }];
+    }
+
+    [NonBlocking]
+    void Tick(TimerTick tick) {
+        if (rebuilt) { return; }
+
+        if (Description.Remaining == 0) {
+            rebuilt = true;
+            RequestRebuild();
+        }
+    }
+}
+
+public class Leaf : StatefulComponent<LeafState> {}
+
+class LeafState : ComponentState<Leaf, TimerError> {
+    u32 count = 0;
+
+    public override Result<void, TimerError> Initialize() {
+        var timer = try Timer.Create();
+        try timer.Tick.Subscribe(Tick);
+        try timer.StartPeriodic(50);
+
+        return Ok();
+    }
+
+    [NonBlocking]
+    void Tick(TimerTick tick) { count++; }
+
+    [NonBlocking]
+    public u32 Count() { return count; }
+}
+
+[EntryPoint, NonBlocking]
+public ComponentDescription Start() { return new Root(); }
