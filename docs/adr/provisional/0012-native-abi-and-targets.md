@@ -14,7 +14,9 @@ Decision (2026-12-29): "Wi-Fi + HTTP(S) client first (recommended)". The first n
 
 Decision (2026-12-29): "Device-owned Wi-Fi configuration (recommended)". Provision credentials through the device CLI, separately from application source and bytecode. The resident runtime owns connectivity across application replacement; application code cannot read saved credentials. Credentials must not enter upload traces or diagnostics.
 
-The portable deployment runtime now accepts an immutable target binding table alongside core bindings, rejecting duplicate symbolic names. Capability advertisement and full, restart, and differential activation use the same registry. The compiler-to-VM regression verifies these paths; the ESP32 cross-build passes. Offline target manifests and actual platform drivers remain open.
+The portable deployment runtime now accepts an immutable target binding table alongside core bindings, rejecting duplicate symbolic names. Capability advertisement and full, restart, and differential activation use the same registry. The compiler-to-VM regression verifies these paths; the ESP32 cross-build passes. Actual platform drivers remain open.
+
+Decision (2026-12-29): "Bundle supported target manifests with SDK (recommended)". The active SDK embeds the manifests for supported boards and their generated declarations for offline checking. A target selected in the project manifest or by the CLI determines which declarations are available; target-independent projects see only core declarations. The binding catalog generates each target manifest, its SDK declarations, and the platform registration. Projects can select a target in `[project].target` or with `--target`; the selected declarations participate in the IR cache key, project watch and language-server analysis. The initial board is bundled; a test-only target fixture verifies compile-time visibility and runtime activation.
 
 ## Decisions needed
 

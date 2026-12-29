@@ -13,11 +13,14 @@ internal static class IrCommand
 			Description = "Source file",
 		};
 		file.CompletionSources.Add(CompletionSources.SourcePaths);
+		var target = TargetOption.Create();
 		var command = new Command("ir", "Compile source to typed intermediate representation");
 		command.Arguments.Add(file);
+		command.Options.Add(target);
 		command.SetAction(result =>
 			InspectionCommand.RunCompilation(result.GetValue(file)!,
-				program => Console.Write(IrTextWriter.Write(program))));
+				program => Console.Write(IrTextWriter.Write(program)),
+				result.GetValue(target)));
 
 		return command;
 	}

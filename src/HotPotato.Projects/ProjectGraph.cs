@@ -4,6 +4,26 @@ namespace HotPotato.Projects;
 
 public sealed record ProjectGraph(ProjectManifest Root, IReadOnlyList<ResolvedProject> Projects)
 {
+	public string? ResolveTarget(string? requestedTarget = null)
+	{
+		var target = requestedTarget ?? Root.Target;
+
+		if (target is not null && !TargetManifest.Ids.Contains(target, StringComparer.Ordinal))
+			throw new ProjectException(
+				$"Unknown target '{target}'. Supported targets: {string.Join(", ", TargetManifest.Ids)}.");
+
+		foreach (var project in Projects)
+		{
+			if (project.Manifest == Root || project.Manifest.Target is not { } required || target == required)
+				continue;
+
+			throw new ProjectException(
+				$"{project.Manifest.File}: target '{required}' is required; select it in [project].target or --target.");
+		}
+
+		return target;
+	}
+
 	public IReadOnlyList<ProjectSource> ReadSources(IReadOnlyDictionary<string, string>? overlays = null) =>
 	[
 		.. Projects.SelectMany(project =>

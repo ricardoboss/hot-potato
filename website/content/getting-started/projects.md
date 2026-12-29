@@ -68,6 +68,17 @@ Project builds, uploads and watch automatically reuse unchanged source-file IR i
 
 Every application and library declares a compatible SDK version range. The active SDK must satisfy the ranges of all projects in the dependency graph. Use comparison ranges such as `>=0.1.0-alpha.14 <0.2.0` or caret ranges such as `^0.1.0`. Automatic SDK selection is planned.
 
+## Target selection
+
+Core-only projects do not need a target. Select a bundled board for target-specific SDK APIs:
+
+```toml
+[project]
+target = "lilygo-t5-v2-4-q299-a"
+```
+
+Add the target key to the existing project table, or pass `--target lilygo-t5-v2-4-q299-a` to build, compile, run, upload or watch. Compile against the SDK's bundled target declarations; upload validates the device's actual native bindings. Board-specific driver APIs are not implemented yet.
+
 ## Source and namespace rules
 
 By default, every `.hp` under `src/` is included recursively. Set the base namespace in the manifest; directory names define subnamespaces. A declaration is file-private by default, `internal` within the package, or `public` across packages.

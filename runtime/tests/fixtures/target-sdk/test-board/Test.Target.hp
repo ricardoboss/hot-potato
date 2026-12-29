@@ -1,0 +1,2 @@
+[Pure, NoAlloc, NonBlocking]
+public external u32 Probe(u32 value);

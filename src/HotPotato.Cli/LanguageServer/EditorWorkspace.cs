@@ -73,7 +73,9 @@ internal sealed class EditorWorkspace
 			if (!caches.TryGetValue(directory, out var cache))
 				caches.Add(directory, cache = new());
 
-			var diagnostics = compiler.Compile(sources, graph.Root.ResourceLimits, cache).Diagnostics.ToList();
+			var diagnostics = new CompilerService(graph.ResolveTarget())
+				.Compile(sources, graph.Root.ResourceLimits, cache)
+				.Diagnostics.ToList();
 			foreach (var document in open)
 				if (!sources.Any(source => paths.Equals(source.Source.Path, document.Path)))
 					diagnostics.Add(new("HPProject",
@@ -113,7 +115,7 @@ internal sealed class EditorWorkspace
 			var sources = Sources(graph);
 			var path = sources.FirstOrDefault(source => paths.Equals(source.Source.Path, document.Path))?.Source.Path;
 
-			return path is null ? [] : compiler.Complete(sources, path, offset);
+			return path is null ? [] : new CompilerService(graph.ResolveTarget()).Complete(sources, path, offset);
 		}
 		catch (Exception exception) when (exception is ProjectException or IOException or UnauthorizedAccessException)
 		{

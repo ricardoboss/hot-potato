@@ -34,6 +34,8 @@ public sealed partial class ProjectManifest
 
 	public string Sdk => document.Project!.Sdk!;
 
+	public string? Target => document.Project!.Target;
+
 	internal SemVersionRange SdkRange { get; }
 
 	public string Namespace => document.Project!.Namespace!;
@@ -74,6 +76,10 @@ public sealed partial class ProjectManifest
 
 		if (string.IsNullOrWhiteSpace(project.Sdk) || !SemVersionRange.TryParse(project.Sdk, out var sdkRange))
 			throw new ProjectException($"{file}: [project].sdk must be a valid semantic version range.");
+
+		if (project.Target is { } target && !TargetManifest.Ids.Contains(target, StringComparer.Ordinal))
+			throw new ProjectException(
+				$"{file}: unknown target '{target}'. Supported targets: {string.Join(", ", TargetManifest.Ids)}.");
 
 		foreach (var (name, spec) in data.Dependencies)
 			ValidateDependency(file, name, spec);

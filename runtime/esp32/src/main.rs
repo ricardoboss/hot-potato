@@ -9,6 +9,7 @@ use hotpotato_vm::deployment::{
 };
 use std::{io::Write, sync::LazyLock, time::Instant};
 
+mod generated_bindings;
 mod native_worker;
 mod uart;
 use native_worker::ResidentWorker;
@@ -101,7 +102,8 @@ fn main() {
 		reason: reset_cause(),
 		main_stack_bytes: CONFIG_ESP_MAIN_TASK_STACK_SIZE,
 	};
-	let mut deployment = Deployment::with_boot_diagnostics(boot);
+	let mut deployment = Deployment::with_target_bindings(generated_bindings::BINDINGS, Some(boot))
+		.expect("invalid target binding registry");
 	let mut worker = ResidentWorker::default();
 	let mut receiver = FrameReceiver::default();
 	let mut last_byte = milliseconds();

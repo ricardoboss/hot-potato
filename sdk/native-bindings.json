@@ -1,5 +1,11 @@
 {
   "schema": 1,
+  "targets": [
+    {
+      "id": "lilygo-t5-v2-4-q299-a",
+      "registry": "runtime/esp32/src/generated_bindings.rs"
+    }
+  ],
   "bindings": [
     {
       "namespace": "Core.Bits",

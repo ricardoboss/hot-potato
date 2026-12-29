@@ -29,7 +29,7 @@ Scope decision (2026-12-29): "Defer it and prioritize shipping", then "No wait, 
 - [ ] Component state auto-properties with asymmetric accessor visibility, including public getters and private setters; debugger access to readable properties.
 - [ ] Remaining effect analysis and enforcement.
 - [ ] Floating-point, character, immutable strings, borrowed slices, arrays, and collections.
-- [ ] Offline target capability manifests.
+- [ ] Expand bundled target manifests with additional supported boards and capabilities.
 - [ ] GPIO, SPI, I²C, display drivers, flash, SD, power, and sleep APIs through native bindings.
 
 ## 4. Developer tooling and deployment

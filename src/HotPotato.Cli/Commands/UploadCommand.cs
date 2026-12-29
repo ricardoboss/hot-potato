@@ -31,22 +31,25 @@ internal static class UploadCommand
 		{
 			Description = "Print decoded protocol requests and responses",
 		};
+		var target = TargetOption.Create();
 		var command = new Command("upload", "Validate and replace the device application in RAM");
 		command.Arguments.Add(file);
 		command.Options.Add(port);
 		command.Options.Add(trace);
 		command.Options.Add(full);
 		command.Options.Add(restart);
+		command.Options.Add(target);
 		command.SetAction(result => Upload(result.GetValue(file)!,
 			result.GetValue(port),
 			result.GetValue(trace),
 			result.GetValue(full),
-			result.GetValue(restart)));
+			result.GetValue(restart),
+			result.GetValue(target)));
 
 		return command;
 	}
 
-	private static int Upload(string file, string? requestedPort, bool trace, bool full, bool restart)
+	private static int Upload(string file, string? requestedPort, bool trace, bool full, bool restart, string? target)
 	{
 		try
 		{
@@ -62,7 +65,8 @@ internal static class UploadCommand
 					BytecodeEmitter.EmitApplication(program).Bytes,
 					trace,
 					full,
-					restart));
+					restart),
+				target);
 		}
 		catch (Exception exception) when (exception is ProjectException or IOException or UnauthorizedAccessException
 			                                  or TimeoutException or InvalidOperationException or ArgumentException

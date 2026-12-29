@@ -54,6 +54,7 @@ fn compiler(repository: &Path) -> Command {
 					.join("runtime/tests/fixtures/Test.Native.hp")
 					.display()
 			))
+			.arg("-p:HotPotatoTestTarget=true")
 			.current_dir(repository)
 			.output()
 			.expect("Could not build Hot Potato compiler");
@@ -3834,4 +3835,132 @@ fn timer_strings_cross_ranked_event_connections_without_leaking() {
 			Some(6)
 		);
 	}
+}
+
+#[test]
+fn target_sdk_declarations_require_selection_and_execute_on_matching_runtime() {
+	use hotpotato_vm::{
+		NativeBinding, NativeContext, NativeInvoke, ScalarType,
+		deployment::{Deployment, INVOKE, UPLOAD},
+	};
+
+	fn probe(
+		_: Option<&mut NativeContext<'_>>,
+		arguments: &[u64],
+		results: &mut [u64],
+	) -> Result<(), &'static str> {
+		results[0] = arguments[0] + 1;
+		Ok(())
+	}
+
+	static TARGET: &[NativeBinding] = &[NativeBinding {
+		name: "Test.Target.Probe",
+		parameters: &[ScalarType::U32],
+		return_layout: &[ScalarType::U32],
+		contextual: false,
+		effects: 13,
+		invoke: NativeInvoke::Direct(probe),
+	}];
+
+	let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+	let directory = FixtureDirectory::new();
+	let source = directory.0.join("Target.hp");
+	let code = "import Core.Components; import Test.Target; class Root : StatelessComponent {} [EntryPoint, NonBlocking] public ComponentDescription Start() { return new Root(); } [NonBlocking] public u32 Answer() { return Probe(<u32>41); }";
+	fs::write(&source, code).unwrap();
+	let image = directory.0.join("out.hpbc");
+
+	for target in [None, Some("lilygo-t5-v2-4-q299-a")] {
+		let mut command = compiler(repository);
+		command
+			.arg("compile")
+			.arg(&source)
+			.arg("--output")
+			.arg(&image);
+		if let Some(target) = target {
+			command.arg("--target").arg(target);
+		}
+
+		let output = command.output().unwrap();
+		assert!(!output.status.success());
+		assert!(String::from_utf8_lossy(&output.stderr).contains("Test.Target"));
+		assert!(!image.exists());
+	}
+
+	let output = compiler(repository)
+		.arg("compile")
+		.arg(&source)
+		.args(["--target", "test-board", "--output"])
+		.arg(&image)
+		.output()
+		.unwrap();
+	assert!(
+		output.status.success(),
+		"{}",
+		String::from_utf8_lossy(&output.stderr)
+	);
+
+	let mut default = Deployment::default();
+	assert!(default.handle(UPLOAD, fs::read(&image).unwrap()).is_err());
+	let mut targeted = Deployment::with_target_bindings(TARGET, None).unwrap();
+	targeted.handle(UPLOAD, fs::read(&image).unwrap()).unwrap();
+	assert_eq!(targeted.handle(INVOKE, b"Answer".to_vec()).unwrap(), b"42");
+
+	let project = directory.0.join("project");
+	fs::create_dir_all(project.join("src")).unwrap();
+	fs::write(project.join("src/Main.hp"), code).unwrap();
+	let manifest = project.join("hotpotato.toml");
+	let base = "[project]\nname = \"targetapp\"\nversion = \"0.1.0\"\nsdk = \">=0.1.0-alpha.14 <0.2.0\"\ntype = \"application\"\nnamespace = \"TargetApp\"\n";
+	fs::write(&manifest, base).unwrap();
+	let build = compiler(repository)
+		.arg("build")
+		.arg(&project)
+		.output()
+		.unwrap();
+	assert!(!build.status.success());
+	let build = compiler(repository)
+		.arg("build")
+		.arg(&project)
+		.args(["--target", "test-board"])
+		.output()
+		.unwrap();
+	assert!(
+		build.status.success(),
+		"{}",
+		String::from_utf8_lossy(&build.stderr)
+	);
+	fs::write(&manifest, format!("{base}target = \"test-board\"\n")).unwrap();
+	let build = compiler(repository)
+		.arg("build")
+		.arg(&project)
+		.output()
+		.unwrap();
+	assert!(
+		build.status.success(),
+		"{}",
+		String::from_utf8_lossy(&build.stderr)
+	);
+	let project_image = project.join("build/debug/targetapp.hpbc");
+	targeted
+		.handle(UPLOAD, fs::read(&project_image).unwrap())
+		.unwrap();
+	assert_eq!(
+		targeted
+			.handle(INVOKE, b"TargetApp.Answer".to_vec())
+			.unwrap(),
+		b"42"
+	);
+
+	let previous = fs::read(&project_image).unwrap();
+	fs::write(
+		&manifest,
+		format!("{base}target = \"lilygo-t5-v2-4-q299-a\"\n"),
+	)
+	.unwrap();
+	let build = compiler(repository)
+		.arg("build")
+		.arg(&project)
+		.output()
+		.unwrap();
+	assert!(!build.status.success());
+	assert_eq!(fs::read(project_image).unwrap(), previous);
 }

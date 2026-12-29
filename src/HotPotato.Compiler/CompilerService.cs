@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using HotPotato.Compiler.Caching;
 using HotPotato.Compiler.Ir;
 using HotPotato.Compiler.Semantics;
@@ -7,10 +8,14 @@ using HotPotato.Syntax.Ast;
 
 namespace HotPotato.Compiler;
 
-public sealed partial class CompilerService
+public sealed partial class CompilerService(string? target = null)
 {
-	private static readonly Lazy<(IReadOnlyList<(AstNode Ast, ProjectSource Project)> Units,
-		IReadOnlyList<SyntaxDiagnostic> Diagnostics)> sdkDeclarations = new(LoadSdk);
+	private static readonly ConcurrentDictionary<string, Lazy<SdkDeclarationSet>> sdkDeclarations =
+		new(StringComparer.Ordinal);
+	private readonly TargetManifest? selectedTarget = target is null ? null : TargetManifest.Get(target);
+
+	private SdkDeclarationSet SdkDeclarations =>
+		sdkDeclarations.GetOrAdd(selectedTarget?.Id ?? "", _ => new(() => LoadSdk(selectedTarget))).Value;
 
 	public CompilationResult Compile(string text, string? path = null) =>
 		Compile(new HotPotatoParserService().Parse(text, path));
@@ -48,12 +53,12 @@ public sealed partial class CompilerService
 		};
 	}
 
-	private static Declarations CollectDeclarations(
+	private Declarations CollectDeclarations(
 		IReadOnlyList<(AstNode Ast, ProjectSource? Project)> units,
 		List<SyntaxDiagnostic> diagnostics)
 	{
 		var declarations = new Declarations(diagnostics);
-		var (sdkUnits, sdkDiagnostics) = sdkDeclarations.Value;
+		var (sdkUnits, sdkDiagnostics) = SdkDeclarations;
 		diagnostics.AddRange(sdkDiagnostics);
 		foreach (var (ast, project) in sdkUnits)
 			declarations.PredeclareValueTypes(ast, project, trustedSdk: true);
@@ -68,7 +73,7 @@ public sealed partial class CompilerService
 		return declarations;
 	}
 
-	private static CompilationResult CompileCore(
+	private CompilationResult CompileCore(
 		IReadOnlyList<(ParsedSource Parsed, ProjectSource? Project)> units,
 		CompilationCache? cache = null)
 	{
@@ -79,7 +84,7 @@ public sealed partial class CompilerService
 			.Select(unit => (Ast: unit.Ast!, unit.Project))
 			.ToList();
 		var declarations = CollectDeclarations(asts, diagnostics);
-		var (sdkUnits, _) = sdkDeclarations.Value;
+		var (sdkUnits, _) = SdkDeclarations;
 
 		if (diagnostics.Count != 0)
 			return new(source, null, diagnostics);
@@ -260,22 +265,37 @@ public sealed partial class CompilerService
 			diagnostics);
 	}
 
-	private static (IReadOnlyList<(AstNode Ast, ProjectSource Project)> Units,
-		IReadOnlyList<SyntaxDiagnostic> Diagnostics) LoadSdk()
+	private static SdkDeclarationSet LoadSdk(TargetManifest? target)
 	{
 		var diagnostics = new List<SyntaxDiagnostic>();
 		var assembly = typeof(CompilerService).Assembly;
 		const string prefix = "HotPotato.Sdk.";
 
 		var sdkUnits = new List<(AstNode Ast, ProjectSource Project)>();
+		var resources = assembly.GetManifestResourceNames();
+		foreach (var resource in resources.Where(name => name.StartsWith(prefix, StringComparison.Ordinal)))
+			Load(resource, resource[prefix.Length..^".hp".Length], "sdk");
 
-		foreach (var resource in assembly.GetManifestResourceNames()
-			         .Where(name => name.StartsWith(prefix, StringComparison.Ordinal)))
+		if (target is not null)
 		{
-			var ns = resource[prefix.Length..^".hp".Length];
+			var targetPrefix = $"{TargetManifest.DeclarationPrefix}{target.Id}/";
+
+			foreach (var declaration in target.Declarations)
+			{
+				var name = $"{targetPrefix}{declaration}.hp";
+				var resource = resources.SingleOrDefault(value => value.Replace('\\', '/') == name) ??
+				               throw new InvalidOperationException($"Missing target SDK declaration: {name}.");
+				Load(resource, declaration, $"sdk/targets/{target.Id}");
+			}
+		}
+
+		return new(sdkUnits, diagnostics);
+
+		void Load(string resource, string ns, string directory)
+		{
 			using var stream = assembly.GetManifestResourceStream(resource)!;
 			using var reader = new StreamReader(stream);
-			var parsedSdk = new HotPotatoParserService().Parse(reader.ReadToEnd(), $"sdk/{ns}.hp");
+			var parsedSdk = new HotPotatoParserService().Parse(reader.ReadToEnd(), $"{directory}/{ns}.hp");
 			diagnostics.AddRange(parsedSdk.Diagnostics);
 
 			if (AstBuilder.Build(parsedSdk) is { } sdk)
@@ -284,8 +304,6 @@ public sealed partial class CompilerService
 				sdkUnits.Add((sdk, sdkProject));
 			}
 		}
-
-		return (sdkUnits, diagnostics);
 	}
 
 	private static string FieldInitializer(ComponentSymbol component, ComponentFieldSymbol field) =>

@@ -18,15 +18,17 @@ internal static class CompileCommand
 			Description = "Bytecode output path (defaults to the source name with .hpbc extension)",
 		};
 		output.CompletionSources.Add(CompletionSources.BytecodePaths);
+		var target = TargetOption.Create();
 		var command = new Command("compile", "Compile source to executable bytecode");
 		command.Arguments.Add(file);
 		command.Options.Add(output);
-		command.SetAction(result => Compile(result.GetValue(file)!, result.GetValue(output)));
+		command.Options.Add(target);
+		command.SetAction(result => Compile(result.GetValue(file)!, result.GetValue(output), result.GetValue(target)));
 
 		return command;
 	}
 
-	private static int Compile(string file, string? output)
+	private static int Compile(string file, string? output, string? target)
 	{
 		try
 		{
@@ -47,7 +49,8 @@ internal static class CompileCommand
 					var image = BytecodeEmitter.Emit(program);
 					File.WriteAllBytes(destination, image.Bytes);
 					CliFeedback.Success($"{destination} ({image.Bytes.Length} bytes)");
-				});
+				},
+				target);
 		}
 		catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or OverflowException)
 		{

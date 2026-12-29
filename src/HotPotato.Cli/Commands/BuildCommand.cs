@@ -22,15 +22,18 @@ internal static class BuildCommand
 			DefaultValueFactory = _ => "Debug",
 		};
 		configuration.AcceptOnlyFromAmong("Debug", "Release");
+		var target = TargetOption.Create();
 		var command = new Command("build", "Build an application or library project");
 		command.Arguments.Add(project);
 		command.Options.Add(configuration);
-		command.SetAction(result => Build(result.GetValue(project)!, result.GetValue(configuration)!));
+		command.Options.Add(target);
+		command.SetAction(result =>
+			Build(result.GetValue(project)!, result.GetValue(configuration)!, result.GetValue(target)));
 
 		return command;
 	}
 
-	private static int Build(string path, string configuration)
+	private static int Build(string path, string configuration, string? target)
 	{
 		try
 		{
@@ -77,7 +80,8 @@ internal static class BuildCommand
 					writer.WriteEndArray();
 					writer.Flush();
 					CliFeedback.Success($"{destination} ({image.Bytes.Length} bytes)");
-				});
+				},
+				target);
 		}
 		catch (Exception exception) when (exception is ProjectException or IOException or UnauthorizedAccessException
 			                                  or OverflowException or ArgumentException or InvalidOperationException)

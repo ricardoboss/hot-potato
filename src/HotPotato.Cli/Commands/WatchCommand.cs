@@ -48,12 +48,14 @@ internal static class WatchCommand
 		{
 			Description = "Print decoded protocol requests and responses",
 		};
+		var target = TargetOption.Create();
 		var command = new Command("watch", "Compile and safely replace a device application on save");
 		command.Arguments.Add(file);
 		command.Options.Add(port);
 		command.Options.Add(trace);
 		command.Options.Add(full);
 		command.Options.Add(restart);
+		command.Options.Add(target);
 		command.Options.Add(function);
 		command.Options.Add(arguments);
 		command.SetAction((result, cancellationToken) => Watch(result.GetValue(file)!,
@@ -63,6 +65,7 @@ internal static class WatchCommand
 			result.GetValue(trace),
 			result.GetValue(full),
 			result.GetValue(restart),
+			result.GetValue(target),
 			cancellationToken));
 
 		return command;
@@ -86,6 +89,7 @@ internal static class WatchCommand
 		bool trace,
 		bool full,
 		bool restart,
+		string? requestedTarget,
 		CancellationToken cancellationToken)
 	{
 		var project = ProjectManifest.IsProjectInput(file);
@@ -133,6 +137,7 @@ internal static class WatchCommand
 				using var watcher = new ProjectWatcher(file);
 				CompilationCache? cache = null;
 				IReadOnlyList<ProjectSource>? previous = null;
+				string? previousTarget = null;
 				IReadOnlyDictionary<ApplicationResourceLimit, uint>? previousLimits = null;
 				await foreach (var _ in watcher.Watch(TimeSpan.FromMilliseconds(100), watchStop.Token))
 					Rebuild(action =>
@@ -143,24 +148,28 @@ internal static class WatchCommand
 						if (!graph.Root.IsApplication)
 							throw new ProjectException("Only application projects can be uploaded.");
 						var sources = graph.ReadSources();
+						var target = graph.ResolveTarget(requestedTarget);
 
 						if (previous is not null &&
 						    SameSources(previous, sources) &&
+						    previousTarget == target &&
 						    previousLimits is not null &&
 						    previousLimits.OrderBy(pair => pair.Key)
 							    .SequenceEqual(graph.Root.ResourceLimits.OrderBy(pair => pair.Key)))
 							return 0;
 
 						previous = sources;
+						previousTarget = target;
 						previousLimits = graph.Root.ResourceLimits;
 
 						cache ??= new CompilationCache(Path.Combine(graph.Root.Directory, "build", "cache", "ir"));
-						return InspectionCommand.RunProject(sources, action, graph.Root.ResourceLimits, cache);
+
+						return InspectionCommand.RunProject(sources, action, graph.Root.ResourceLimits, cache, target);
 					});
 			}
 			else
 				await foreach (var source in SourceWatcher.Watch(file, TimeSpan.FromMilliseconds(100), watchStop.Token))
-					Rebuild(action => InspectionCommand.RunCompilation(file, source, action));
+					Rebuild(action => InspectionCommand.RunCompilation(file, source, action, requestedTarget));
 		}
 		catch (OperationCanceledException) when (watchStop.IsCancellationRequested)
 		{

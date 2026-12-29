@@ -24,17 +24,22 @@ internal static class RunCommand
 			Description = "Scalar function arguments",
 			Arity = ArgumentArity.ZeroOrMore,
 		};
+		var target = TargetOption.Create();
 		var command = new Command("run", "Run a Hot Potato function in the local VM");
 		command.Arguments.Add(file);
 		command.Arguments.Add(function);
 		command.Arguments.Add(arguments);
+		command.Options.Add(target);
 		command.SetAction(result =>
-			Run(result.GetValue(file)!, result.GetValue(function), result.GetValue(arguments) ?? []));
+			Run(result.GetValue(file)!,
+				result.GetValue(function),
+				result.GetValue(arguments) ?? [],
+				result.GetValue(target)));
 
 		return command;
 	}
 
-	private static int Run(string file, string? function, string[] arguments)
+	private static int Run(string file, string? function, string[] arguments, string? target)
 	{
 		if (!ProjectManifest.IsProjectInput(file) &&
 		    !new[]
@@ -65,7 +70,8 @@ internal static class RunCommand
 			{
 				temporary = Path.GetTempFileName();
 				var status = InspectionCommand.RunProgram(file,
-					program => File.WriteAllBytes(temporary, BytecodeEmitter.Emit(program).Bytes));
+					program => File.WriteAllBytes(temporary, BytecodeEmitter.Emit(program).Bytes),
+					target);
 
 				if (status != 0)
 					return status;

@@ -30,51 +30,53 @@ internal static class InspectionCommand
 		return Report(result.Source, result.Diagnostics);
 	}
 
-	public static int RunCompilation(string file, Action<IrProgram> inspect)
+	public static int RunCompilation(string file, Action<IrProgram> inspect, string? target = null)
 	{
 		if (ReadSource(file) is not { } text)
 			return 1;
 
-		return RunCompilation(file, text, inspect);
+		return RunCompilation(file, text, inspect, target);
 	}
 
-	public static int RunCompilation(string file, string text, Action<IrProgram> inspect)
+	public static int RunCompilation(string file, string text, Action<IrProgram> inspect, string? target = null)
 	{
-		var result = new CompilerService().Compile(text, file);
+		var result = new CompilerService(target).Compile(text, file);
 		if (result is { Succeeded: true, Program: { } program, })
 			inspect(program);
 
 		return Report(result.Source, result.Diagnostics);
 	}
 
-	public static int RunProgram(string input, Action<IrProgram> inspect)
+	public static int RunProgram(string input, Action<IrProgram> inspect, string? target = null)
 	{
 		if (!ProjectManifest.IsProjectInput(input))
-			return RunCompilation(input, inspect);
+			return RunCompilation(input, inspect, target);
 
 		var graph = new ProjectResolver().Restore(input);
 
 		if (!graph.Root.IsApplication)
 			throw new ProjectException("Only application projects can be run or uploaded.");
 
-		return RunProject(graph, inspect);
+		return RunProject(graph, inspect, target);
 	}
 
-	public static int RunProject(ProjectGraph graph, Action<IrProgram> inspect)
+	public static int RunProject(ProjectGraph graph, Action<IrProgram> inspect, string? target = null)
 	{
 		return RunProject(graph.ReadSources(),
 			inspect,
 			graph.Root.ResourceLimits,
-			new CompilationCache(Path.Combine(graph.Root.Directory, "build", "cache", "ir")));
+			new CompilationCache(Path.Combine(graph.Root.Directory, "build", "cache", "ir")),
+			graph.ResolveTarget(target));
 	}
 
 	public static int RunProject(
 		IReadOnlyList<ProjectSource> sources,
 		Action<IrProgram> inspect,
 		IReadOnlyDictionary<ApplicationResourceLimit, uint>? limits = null,
-		CompilationCache? cache = null)
+		CompilationCache? cache = null,
+		string? target = null)
 	{
-		var result = new CompilerService().Compile(sources, limits, cache);
+		var result = new CompilerService(target).Compile(sources, limits, cache);
 
 		var console = AnsiConsole.Create(new AnsiConsoleSettings
 		{
