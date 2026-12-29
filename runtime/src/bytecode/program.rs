@@ -19,6 +19,7 @@ pub struct Program<'a> {
 	event_layouts: Vec<EventLayout>,
 	pub(super) native_jobs: bool,
 	pub(super) owned_native_jobs: bool,
+	initialization_callbacks: bool,
 	limits: ApplicationLimits,
 }
 
@@ -353,6 +354,13 @@ impl<'a> Program<'a> {
 				limits.set(id, value)?;
 			}
 		}
+		let initialization_callbacks = image
+			.get(reader.offset()..)
+			.is_some_and(|tail| tail.starts_with(b"FAIL"));
+		if initialization_callbacks {
+			reader.take(4)?;
+		}
+
 		if reader.offset() != image.len() {
 			return Err("trailing bytecode data");
 		}
@@ -372,6 +380,7 @@ impl<'a> Program<'a> {
 			event_layouts,
 			native_jobs,
 			owned_native_jobs,
+			initialization_callbacks,
 			limits,
 		};
 		for function in program.functions() {
@@ -458,6 +467,29 @@ impl<'a> Program<'a> {
 			core::str::from_utf8(&self.image[layout.name.clone()]).expect("verified key type"),
 			&layout.words,
 		))
+	}
+
+	pub(crate) fn valid_initialization_callback(&self, child: usize, handler: usize) -> bool {
+		if !self.initialization_callbacks {
+			return false;
+		}
+
+		let Some(initializer) = self
+			.functions()
+			.find(|f| f.is_initializer() && f.component() == Some(child))
+		else {
+			return false;
+		};
+		let Some(tag) = initializer.initialization_error_tag() else {
+			return false;
+		};
+		self.function(handler).is_some_and(|target| {
+			target.component().is_some()
+				&& target.is_nonblocking()
+				&& target.return_layout().is_empty()
+				&& target.parameter_count() == 1
+				&& target.slot_type(0) == Some(tag)
+		})
 	}
 
 	pub fn event_layout(&self, component: usize, event: usize) -> Option<(bool, &[u8])> {

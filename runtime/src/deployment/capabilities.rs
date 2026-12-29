@@ -71,7 +71,7 @@ pub(crate) fn encode(boot: Option<super::BootDiagnostics>) -> Result<Vec<u8>, &'
 	}
 
 	field(&mut payload, 9, &[super::RESTART])?;
-	field(&mut payload, 10, &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10])?;
+	field(&mut payload, 10, &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11])?;
 
 	advertise_limits(&mut payload, ApplicationLimits::default())?;
 

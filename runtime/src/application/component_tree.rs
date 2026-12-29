@@ -297,8 +297,10 @@ impl<T: Eq, K: Eq, C: Eq, S> ComponentTree<T, K, C, S> {
 				previous_children = old.children;
 				if old.description.preserves_instance(&description) {
 					let connections = core::mem::take(&mut description.connections);
+					let failure_handler = description.failure_handler;
 					description = old.description;
 					description.connections = connections;
+					description.failure_handler = failure_handler;
 					Some((old.id, old.state))
 				} else {
 					runtime.invalidate_component(old.id);
@@ -430,7 +432,18 @@ impl<T: Eq, K: Eq, C: Eq, S> ComponentTree<T, K, C, S> {
 			) {
 				Ok(child) => node.children.push(child),
 				Err(ComponentError::Initialization(description, error)) => {
-					lifecycle.child_failed(id, description, error, runtime)
+					if let Err(error) = lifecycle.child_failed(
+						id,
+						&mut node.state,
+						&node.description,
+						description,
+						error,
+						runtime,
+					) {
+						Self::remove_children(previous_children, lifecycle, runtime);
+						Self::remove_tree(node, lifecycle, runtime);
+						return Err(ComponentError::Fault(error));
+					}
 				},
 				Err(error) => {
 					Self::remove_children(previous_children, lifecycle, runtime);

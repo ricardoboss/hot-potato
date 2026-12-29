@@ -14,6 +14,7 @@ mod component_error;
 mod component_instance;
 mod component_lifecycle;
 mod component_tree;
+mod initialization_failure;
 mod inline_event_layout;
 mod native_job;
 mod native_job_context;

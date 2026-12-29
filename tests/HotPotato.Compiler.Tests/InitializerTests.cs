@@ -14,7 +14,9 @@ public sealed class InitializerTests
 	{
 		var source = "import Core.Components; enum E { Bad } class Root : StatefulComponent<RootState> {} " +
 		             $"class RootState : ComponentState<Root, {errorType}> {{ " +
-		             "protected override List<ComponentDescription> DescribeChildren() { return []; } " + method + " }";
+		             "protected override List<ComponentDescription> DescribeChildren() { return []; } " +
+		             method +
+		             " }";
 		var result = new CompilerService().Compile(source);
 		Assert.That(result.Diagnostics.Any(diagnostic => diagnostic.Code == "HP2002"), Is.EqualTo(invalid));
 	}
@@ -47,5 +49,44 @@ public sealed class InitializerTests
 			}
 			""");
 		Assert.That(result.Diagnostics.Any(diagnostic => diagnostic.Message.Contains("Function overloads")), Is.True);
+	}
+
+	[TestCase("E", "E", "[NonBlocking]", "InitializationFailed = Failed", true)]
+	[TestCase("E", "Other", "[NonBlocking]", "InitializationFailed = Failed", false)]
+	[TestCase("void", "E", "[NonBlocking]", "InitializationFailed = Failed", false)]
+	[TestCase("Payload", "Payload", "[NonBlocking]", "InitializationFailed = Failed", false)]
+	[TestCase("E", "E", "", "InitializationFailed = Failed", false)]
+	[TestCase("E", "E", "[NonBlocking]", "InitializationFailed = Missing", false)]
+	[TestCase("E", "E", "[NonBlocking]", "InitializationFailed = Failed, InitializationFailed = Failed", false)]
+	public void ValidatesInferredChildFailureCallback(
+		string errorType,
+		string parameterType,
+		string attributes,
+		string wiring,
+		bool valid)
+	{
+		var result = new CompilerService().Compile($$"""
+			import Core.Components;
+			enum E { Bad }
+			enum Other { Bad }
+			enum Payload { Bad(u32 code) }
+			class Root : StatefulComponent<RootState> {}
+			class RootState : ComponentState<Root, void> {
+			    protected override List<ComponentDescription> DescribeChildren() {
+			        return [new Child { {{wiring}} }];
+			    }
+			    {{attributes}}
+			    void Failed({{parameterType}} error) {}
+			}
+			class Child : StatefulComponent<ChildState> {}
+			class ChildState : ComponentState<Child, {{errorType}}> {}
+			[EntryPoint, NonBlocking]
+			public ComponentDescription Start() { return new Root(); }
+			""");
+		Assert.That(result.Succeeded, Is.EqualTo(valid), string.Join("\n", result.Diagnostics));
+
+		if (errorType == "Payload")
+			Assert.That(result.Diagnostics.Any(diagnostic =>
+				diagnostic.Message.Contains("payload-carrying error enums")), Is.True);
 	}
 }

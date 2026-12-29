@@ -3378,3 +3378,55 @@ fn project_timer_limits_require_explicit_restart_and_enforce_admission() {
 	deployment.handle_at(UPLOAD, original, 1300).unwrap();
 	assert!(deployment.service(1400, |_| {}).unwrap());
 }
+
+#[test]
+fn child_initialization_callbacks_are_bounded_and_only_receive_application_errors() {
+	use hotpotato_vm::deployment::{Deployment, INVOKE, UPLOAD};
+	let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+	let directory = FixtureDirectory::new();
+	let source = directory.0.join("ChildFailure.hp");
+	let image = directory.0.join("ChildFailure.hpbc");
+	let original = include_str!("fixtures/ChildFailure.hp");
+	fs::write(&source, original).unwrap();
+	compile(repository, &source, &image);
+	let mut bytes = fs::read(image).unwrap();
+	assert!(bytes.ends_with(b"FAIL"));
+	let marker = bytes.split_off(bytes.len() - 4);
+	assert!(hotpotato_vm::Program::load(&bytes).is_err());
+	for (sources, expected_count, expected_value, diagnostic) in [
+		(1, b"1", b"42".as_slice(), "TimerError.InvalidDuration"),
+		(0, b"0", b"0".as_slice(), "event source limit exceeded"),
+	] {
+		let mut deployment = Deployment::default();
+		let mut candidate = bytes.clone();
+		candidate.extend_from_slice(b"LIMT");
+		candidate.push(3);
+		for (id, value) in [(1, 0u32), (2, sources), (5, 1)] {
+			candidate.push(id);
+			candidate.extend_from_slice(&value.to_le_bytes());
+		}
+		candidate.extend_from_slice(&marker);
+		deployment.handle_at(UPLOAD, candidate, 0).unwrap();
+		assert_eq!(
+			deployment
+				.handle(INVOKE, b"Root.Failures".to_vec())
+				.unwrap(),
+			expected_count
+		);
+		assert_eq!(
+			deployment.handle(INVOKE, b"Root.Last".to_vec()).unwrap(),
+			expected_value
+		);
+		assert_eq!(
+			deployment.handle(INVOKE, b"Good.Alive".to_vec()).unwrap(),
+			b"7"
+		);
+		assert!(
+			deployment
+				.take_application_diagnostic()
+				.unwrap()
+				.contains(diagnostic)
+		);
+		assert!(deployment.take_application_fault().is_none());
+	}
+}

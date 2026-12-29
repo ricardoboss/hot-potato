@@ -9,6 +9,7 @@ pub struct ComponentDescription<T, K, C> {
 	pub key: Option<K>,
 	pub configuration: C,
 	pub connections: Vec<ComponentConnection>,
+	pub failure_handler: Option<crate::scheduler::Handler>,
 	pub code_identity: [u8; 32],
 }
 

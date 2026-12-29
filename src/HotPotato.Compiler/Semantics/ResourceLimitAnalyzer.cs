@@ -42,26 +42,32 @@ internal static class ResourceLimitAnalyzer
 					.. block.Instructions.OfType<IrInstruction.Call>()
 						.Where(call => call.Function == "Core.Timers.Timer.Create")
 				];
-				if (timers.Length != 0 && Limit(ApplicationResourceLimit.Timers) is { } timerLimit &&
+				if (timers.Length != 0 &&
+				    Limit(ApplicationResourceLimit.Timers) is { } timerLimit &&
 				    timers.Length > timerLimit)
-					Warn(timers[0].Span, timerLimit == 0
-						? "Timer creation will be rejected because the application allows no timers."
-						: $"Creating {timers.Length} timers may exceed the {timerLimit} timer slots.");
+					Warn(timers[0].Span,
+						timerLimit == 0
+							? "Timer creation will be rejected because the application allows no timers."
+							: $"Creating {timers.Length} timers may exceed the {timerLimit} timer slots.");
 
 				IrInstruction.ScheduleJob[] jobs = [.. block.Instructions.OfType<IrInstruction.ScheduleJob>()];
-				if (jobs.Length != 0 && Limit(ApplicationResourceLimit.NativeJobs) is { } jobLimit &&
+				if (jobs.Length != 0 &&
+				    Limit(ApplicationResourceLimit.NativeJobs) is { } jobLimit &&
 				    jobs.Length > jobLimit)
-					Warn(jobs[0].Span, jobLimit == 0
-						? "Job submission will be rejected because the application allows no native jobs."
-						: $"Submitting {jobs.Length} jobs here may exceed the application's {jobLimit} job slots.");
+					Warn(jobs[0].Span,
+						jobLimit == 0
+							? "Job submission will be rejected because the application allows no native jobs."
+							: $"Submitting {jobs.Length} jobs here may exceed the application's {jobLimit} job slots.");
 
 				var reservations = jobs.Sum(job => job.Completions.Count);
-				if (reservations != 0 && Limit(ApplicationResourceLimit.EventHandlers) is { } slots &&
+				if (reservations != 0 &&
+				    Limit(ApplicationResourceLimit.EventHandlers) is { } slots &&
 				    reservations > slots)
 					Warn(jobs[0].Span,
 						$"These jobs may reserve {reservations} completion slots, but only {slots} are available.");
 
 				foreach (var connections in block.Instructions.OfType<IrInstruction.ConnectEvent>()
+					         .Where(connection => !connection.IsInitializationFailure)
 					         .GroupBy(connection => (connection.Description, connection.Event)))
 				{
 					var count = connections.Count();
@@ -93,6 +99,9 @@ internal static class ResourceLimitAnalyzer
 		}
 
 		void Warn(SourceSpan span, string message) =>
-			diagnostics.Add(new("HP2014", message, span) { IsWarning = true });
+			diagnostics.Add(new("HP2014", message, span)
+			{
+				IsWarning = true
+			});
 	}
 }

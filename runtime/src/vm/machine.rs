@@ -530,6 +530,23 @@ impl Machine<'_, '_, '_, '_> {
 			.enumerate()
 		{
 			let connection = Self::decode_connection(record)?;
+			if connection.event == crate::application::ComponentConnection::INITIALIZATION_FAILURE {
+				if connection.handler.rank != 0
+					|| connection.handler.access != PayloadAccess::Read
+					|| !self
+						.program
+						.valid_initialization_callback(component, connection.handler.function)
+					|| bytes[connections..connections + index * CONNECTION_BYTES]
+						.as_chunks::<CONNECTION_BYTES>()
+						.0
+						.iter()
+						.any(|prior| prior[..2] == record[..2])
+				{
+					return None;
+				}
+				continue;
+			}
+
 			let (_, layout) = self
 				.program
 				.event_layout(component, connection.event as usize)?;
@@ -593,6 +610,7 @@ impl Machine<'_, '_, '_, '_> {
 				configuration: Vec::new(),
 				key: None,
 				connections: Vec::new(),
+				failure_handler: None,
 			});
 		}
 		let mut configuration = self
@@ -622,12 +640,18 @@ impl Machine<'_, '_, '_, '_> {
 			None
 		};
 		let mut connections = Vec::new();
+		let mut failure_handler = None;
 		let records = &configuration[connections_offset..configuration.len() - 6];
 		connections
 			.try_reserve_exact(records.len() / CONNECTION_BYTES)
 			.map_err(|_| "out of memory")?;
 		for record in records.as_chunks::<CONNECTION_BYTES>().0 {
-			connections.push(Self::decode_connection(record).ok_or("invalid connection")?);
+			let connection = Self::decode_connection(record).ok_or("invalid connection")?;
+			if connection.event == crate::application::ComponentConnection::INITIALIZATION_FAILURE {
+				failure_handler = Some(connection.handler);
+			} else {
+				connections.push(connection);
+			}
 		}
 
 		if configuration_size == 0 {
@@ -640,6 +664,7 @@ impl Machine<'_, '_, '_, '_> {
 			configuration,
 			key,
 			connections,
+			failure_handler,
 		})
 	}
 
@@ -780,7 +805,11 @@ impl Machine<'_, '_, '_, '_> {
 		access: PayloadAccess,
 	) -> Result<(), &'static str> {
 		let rank = self.pop(frame.stack_base)?;
-		if !ScalarType::I32.valid_bits(rank) {
+		if !ScalarType::I32.valid_bits(rank)
+			|| (event
+				== usize::from(crate::application::ComponentConnection::INITIALIZATION_FAILURE)
+				&& rank != 0)
+		{
 			return Err("invalid event connection rank");
 		}
 		let value = self.pop(frame.stack_base)?;
@@ -833,8 +862,9 @@ impl Machine<'_, '_, '_, '_> {
 						.iter()
 						.any(|record| {
 							record[..2] == (event as u16).to_le_bytes()
-								&& record[2..4] == (handler as u16).to_le_bytes()
-								&& record[8..16] == owner.to_le_bytes()
+								&& (event == usize::from(crate::application::ComponentConnection::INITIALIZATION_FAILURE)
+									|| (record[2..4] == (handler as u16).to_le_bytes()
+										&& record[8..16] == owner.to_le_bytes()))
 						}) {
 					return Err("invalid or duplicate event connection");
 				}

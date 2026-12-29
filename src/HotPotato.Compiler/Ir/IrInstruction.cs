@@ -72,6 +72,7 @@ public abstract record IrInstruction(SourceSpan Span)
 		SourceSpan Span) : IrInstruction(Span)
 	{
 		public bool JobOnly { get; init; }
+
 		public IReadOnlyList<IrSlot> ReturnedHandles { get; init; } = [];
 	}
 
@@ -83,6 +84,10 @@ public abstract record IrInstruction(SourceSpan Span)
 		IrSlot Rank,
 		SourceSpan Span) : IrInstruction(Span)
 	{
+		public const int InitializationFailure = ushort.MaxValue;
+
+		public bool IsInitializationFailure => Event == InitializationFailure;
+
 		public EventPayloadAccess Access { get; init; }
 	}
 

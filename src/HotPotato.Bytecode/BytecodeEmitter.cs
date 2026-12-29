@@ -163,6 +163,7 @@ public static class BytecodeEmitter
 		{
 			var chained = program.Functions.Any(function => function.Blocks.SelectMany(block => block.Instructions)
 				.OfType<IrInstruction.ConnectEvent>()
+				.Where(connection => !connection.IsInitializationFailure)
 				.GroupBy(connection => (connection.Description, connection.Event))
 				.Any(group => group.Skip(1).Any()));
 			var owned = program.Components.SelectMany(component => component.Events)
@@ -194,6 +195,12 @@ public static class BytecodeEmitter
 				output.Write(value);
 			}
 		}
+
+		if (program.Functions.SelectMany(function => function.Blocks)
+		    .SelectMany(block => block.Instructions)
+		    .OfType<IrInstruction.ConnectEvent>()
+		    .Any(connection => connection.IsInitializationFailure))
+			output.Write("FAIL"u8);
 
 		return new(image.ToArray(), sourceMap);
 	}

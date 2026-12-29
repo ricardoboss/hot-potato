@@ -1,0 +1,47 @@
+import Core.Components;
+import Core.Events;
+import Core.Timers;
+class Root : StatefulComponent<RootState> {}
+class RootState : ComponentState<Root, void> {
+    u32 failures = 0;
+    u32 last = 0;
+    protected override List<ComponentDescription> DescribeChildren() {
+        return [new Child {
+            InitializationFailed = Failed,
+            Changed = Event<u32>.Connect(Changed)
+        }, new Good()];
+    }
+    [NonBlocking]
+    void Failed(TimerError error) {
+        failures++;
+        last = match error {
+            InvalidHandle => 99, Armed => 99, InvalidDuration => 42,
+            QueueFull => 99, TimerLimit => 99, OutOfMemory => 99,
+            SubscriptionLimit => 99, DuplicateSubscription => 99, MissingSubscription => 99
+        };
+    }
+    [NonBlocking]
+    void Changed(u32 value) {}
+    [NonBlocking]
+    public u32 Failures() { return failures; }
+    [NonBlocking]
+    public u32 Last() { return last; }
+}
+class Child : StatefulComponent<ChildState> { public event u32 Changed; }
+class ChildState : ComponentState<Child, TimerError> {
+    public override Result<void, TimerError> Initialize() {
+        _ = try Timer.Create();
+        return Error(TimerError.InvalidDuration);
+    }
+}
+class Good : StatefulComponent<GoodState> {}
+class GoodState : ComponentState<Good, TimerError> {
+    public override Result<void, TimerError> Initialize() {
+        _ = try Timer.Create();
+        return Ok();
+    }
+    [NonBlocking]
+    public u32 Alive() { return 7; }
+}
+[EntryPoint, NonBlocking]
+public ComponentDescription Start() { return new Root(); }

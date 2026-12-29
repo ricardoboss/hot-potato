@@ -57,11 +57,13 @@ internal sealed partial class Declarations
 	private void CollectComponent(AstNode node, SourceScope? scope)
 	{
 		var definition = classTypes[Key(node, scope)];
+
 		if (node.Children.Where(child => child.Kind == AstKind.Attributes)
 		    .SelectMany(child => child.Children)
 		    .Any(attribute => attribute.Value is "Stateful" or "Stateless"))
 		{
 			Report(node, "HP2002", "Component classes must extend the SDK component base classes.");
+
 			return;
 		}
 
@@ -131,35 +133,53 @@ internal sealed partial class Declarations
 			if (property.Value == "Key")
 			{
 				Report(property, "HP2002", "Key is inherited from ComponentDescription.");
+
+				continue;
+			}
+
+			if (property.Value == "InitializationFailed" && component.StateTypeName != component.Name)
+			{
+				Report(property, "HP2002", "InitializationFailed is inherited from StatefulComponent.");
+
 				continue;
 			}
 
 			var accessors = property.Children.Where(child => child.Kind == AstKind.Accessor).ToList();
-			if (accessors.Count != 2 || !accessors.Any(accessor => accessor.Value == "get") ||
+
+			if (accessors.Count != 2 ||
+			    !accessors.Any(accessor => accessor.Value == "get") ||
 			    !accessors.Any(accessor => accessor.Value == "init") ||
 			    accessors.Any(accessor => accessor.Children.Any(child => child.Kind != AstKind.Visibility)))
 			{
-				Report(property, "HP2002",
+				Report(property,
+					"HP2002",
 					"Component configuration requires auto-properties with get and init accessors.");
+
 				continue;
 			}
 
 			var typeNode = property.Children.FirstOrDefault(child => child.Kind == AstKind.Type);
+
 			if (!TryValueType(typeNode, property, out var type, component.Scope))
 				continue;
 
-			if (type.IsOwned || type.Layout.Count == 0 ||
+			if (type.IsOwned ||
+			    type.Layout.Count == 0 ||
 			    type.Layout.Any(word => !word.IsInteger() && word != PrimitiveType.Bool))
 			{
 				Unsupported(property, "Configuration requiring owned or native resource values");
+
 				continue;
 			}
 
 			var initializer = property.Children.LastOrDefault(child => child.Kind is not
 				(AstKind.Type or AstKind.Visibility or AstKind.Accessor));
 			if (!component.Configuration.TryAdd(property.Value!,
-				new(property.Value!, component.Configuration.Values.Sum(field => field.Type.Layout.Count),
-					    type, property, initializer)))
+				    new(property.Value!,
+					    component.Configuration.Values.Sum(field => field.Type.Layout.Count),
+					    type,
+					    property,
+					    initializer)))
 				Report(property, "HP2003", $"Duplicate configuration property '{property.Value}'.");
 		}
 	}
@@ -175,7 +195,9 @@ internal sealed partial class Declarations
 				continue;
 			}
 
-			if (member.Value == "Key" || component.Configuration.ContainsKey(member.Value!) ||
+			if (member.Value == "Key" ||
+			    member.Value == "InitializationFailed" && component.StateTypeName != component.Name ||
+			    component.Configuration.ContainsKey(member.Value!) ||
 			    component.Events.ContainsKey(member.Value!))
 			{
 				Report(member, "HP2003", $"Duplicate component member '{member.Value}'.");
@@ -184,7 +206,9 @@ internal sealed partial class Declarations
 			}
 
 			var attributes = member.Children.Where(child => child.Kind == AstKind.Attributes)
-				.SelectMany(child => child.Children).ToList();
+				.SelectMany(child => child.Children)
+				.ToList();
+
 			if (attributes.Any(attribute => attribute.Value != "Coalescing") || attributes.Count > 1)
 			{
 				Report(member, "HP2002", "Only the Coalescing attribute is allowed on an event.");
@@ -193,6 +217,7 @@ internal sealed partial class Declarations
 			}
 
 			var typeNode = member.Children.FirstOrDefault(child => child.Kind == AstKind.Type);
+
 			if (!TryValueType(typeNode, member, out var type, component.Scope))
 				continue;
 
@@ -271,6 +296,7 @@ internal sealed partial class Declarations
 		}
 
 		var constructors = description.Declaration.Children.Where(child => child.Kind == AstKind.Constructor).ToList();
+
 		if (constructors.Count > 1)
 			Unsupported(constructors[1], "Constructor overloads");
 		else if (constructors is [var constructor])
@@ -297,12 +323,12 @@ internal sealed partial class Declarations
 			if (sdkStateful && member.Value == "Description")
 			{
 				Report(member, "HP2002", "Description is an inherited read-only property.");
+
 				continue;
 			}
 
 			if (member.Kind == AstKind.Field)
 			{
-
 				if (sdkStateless)
 				{
 					Report(member, "HP2002", "A stateless component cannot have persistent instance fields.");

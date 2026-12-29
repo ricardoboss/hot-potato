@@ -12,6 +12,7 @@ fn description(kind: u8, key: Option<&'static str>, configuration: u32, code: u8
 		key,
 		configuration,
 		connections: Vec::new(),
+		failure_handler: None,
 		code_identity: [code; 32],
 	}
 }
@@ -22,6 +23,7 @@ struct Fixture {
 	removed: Vec<(u64, Option<u32>)>,
 	initialized: Vec<u64>,
 	failed: Vec<&'static str>,
+	fault_on_child_failure: bool,
 	described: Vec<u64>,
 }
 
@@ -33,10 +35,11 @@ impl ComponentLifecycle<u8, &'static str, u32, u32, u32> for Fixture {
 		&mut self,
 		id: u64,
 		description: &Description,
-		_: &mut ApplicationRuntime<u32>,
+		runtime: &mut ApplicationRuntime<u32>,
 	) -> Result<u32, Self::InitializationError> {
 		self.initialized.push(id);
 		if description.configuration == 999 {
+			runtime.objects().unwrap().allocate(id, 7, 16).unwrap();
 			Err("invalid configuration")
 		} else {
 			Ok(description.configuration)
@@ -65,11 +68,24 @@ impl ComponentLifecycle<u8, &'static str, u32, u32, u32> for Fixture {
 	fn child_failed(
 		&mut self,
 		_: u64,
+		parent_state: &mut u32,
+		_: &Description,
 		description: Description,
 		_: Self::InitializationError,
-		_: &mut ApplicationRuntime<u32>,
-	) {
+		runtime: &mut ApplicationRuntime<u32>,
+	) -> Result<(), Self::Fault> {
+		assert_eq!(runtime.objects().unwrap().bytes(), 0);
+		assert_eq!(
+			self.removed.last(),
+			Some(&(*self.initialized.last().unwrap(), None))
+		);
 		self.failed.push(description.key.unwrap_or("unkeyed"));
+		*parent_state += 1;
+		if self.fault_on_child_failure {
+			return Err("callback fault");
+		}
+
+		Ok(())
 	}
 }
 
@@ -168,7 +184,7 @@ fn failed_child_is_cleaned_up_and_other_children_remain_active() {
 	};
 	let mut tree = ComponentTree::new(8, 4);
 	let mut runtime = ApplicationRuntime::<u32>::new(ApplicationLimits {
-		event_handlers: 8,
+		event_handlers: 0,
 		event_sources: 0,
 		event_subscriptions: 0,
 		native_jobs: 2,
@@ -183,6 +199,7 @@ fn failed_child_is_cleaned_up_and_other_children_remain_active() {
 	tree.reconcile(description(0, None, 0, 1), &mut fixture, &mut runtime)
 		.unwrap();
 	assert_eq!(fixture.failed, vec!["bad"]);
+	assert_eq!(tree.root().unwrap().state, 1);
 	assert_eq!(tree.root().unwrap().children().len(), 1);
 	assert_eq!(
 		tree.root().unwrap().children()[0].description.key,
@@ -197,6 +214,45 @@ fn failed_child_is_cleaned_up_and_other_children_remain_active() {
 	assert!(tree.root().is_none());
 	assert!(fixture.removed.contains(&(good, Some(20))));
 	assert!(fixture.removed.contains(&(fixture.initialized[3], None)));
+}
+
+#[test]
+fn fault_in_child_failure_callback_cleans_up_the_tree() {
+	let mut fixture = Fixture {
+		desired: vec![
+			description(2, Some("good"), 20, 1),
+			description(1, Some("bad"), 999, 1),
+		],
+		fault_on_child_failure: true,
+		..Fixture::default()
+	};
+	let mut tree = ComponentTree::new(8, 4);
+	let mut runtime = ApplicationRuntime::<u32>::new(ApplicationLimits {
+		event_handlers: 8,
+		event_sources: 0,
+		event_subscriptions: 0,
+		native_jobs: 2,
+		timers: 4,
+		components: 16,
+		component_depth: 8,
+		objects: 8,
+		object_bytes: 64,
+		execution: ExecutionLimits::default(),
+	})
+	.unwrap();
+	assert!(matches!(
+		tree.reconcile(description(0, None, 0, 1), &mut fixture, &mut runtime),
+		Err(ComponentError::Fault("callback fault"))
+	));
+	assert!(tree.root().is_none());
+	assert_eq!(fixture.failed, vec!["bad"]);
+	assert!(
+		fixture
+			.removed
+			.contains(&(fixture.initialized[1], Some(20)))
+	);
+	assert!(fixture.removed.contains(&(fixture.initialized[2], None)));
+	assert!(fixture.removed.contains(&(fixture.initialized[0], Some(1))));
 }
 
 #[test]

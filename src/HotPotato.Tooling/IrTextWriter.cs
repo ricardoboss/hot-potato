@@ -69,9 +69,11 @@ public static class IrTextWriter
 	private static string Describe(IrInstruction instruction) => instruction switch
 	{
 		IrInstruction.NewList create => $"{Declaration(create.Target)} = new-list {Layout(create.ElementLayout)}",
-		IrInstruction.AppendList append => $"list-append {Slot(append.List)}, {string.Join(", ", append.Values.Select(Slot))}",
+		IrInstruction.AppendList append =>
+			$"list-append {Slot(append.List)}, {string.Join(", ", append.Values.Select(Slot))}",
 		IrInstruction.ListLength length => $"{Declaration(length.Target)} = list-length {Slot(length.List)}",
-		IrInstruction.ListGet get => $"{string.Join(", ", get.Targets.Select(Declaration))} = list-get {Slot(get.List)}, {Slot(get.Index)}",
+		IrInstruction.ListGet get =>
+			$"{string.Join(", ", get.Targets.Select(Declaration))} = list-get {Slot(get.List)}, {Slot(get.Index)}",
 		IrInstruction.ReleaseList release => $"list-release {Slot(release.List)}",
 		IrInstruction.BindCallback callback => $"{Declaration(callback.Target)} = bind-callback {callback.Function}",
 		IrInstruction.TimerDeadline deadline =>
@@ -83,13 +85,15 @@ public static class IrTextWriter
 			$"{Declaration(job.Status)} = schedule-job {job.Function}, " +
 			$"completions {string.Join(", ", job.Completions.Select(completion => completion.Function))}, " +
 			$"rank {job.Rank.Index}",
+		IrInstruction.ConnectEvent { IsInitializationFailure: true } failure =>
+			$"{Slot(failure.Description)} = connect initialization failure to {failure.Handler}",
 		IrInstruction.ConnectEvent connection =>
 			$"{Slot(connection.Description)} = connect {connection.Component}.{connection.Event} " +
 			$"to {connection.Handler} rank {Slot(connection.Rank)}",
 		IrInstruction.DescribeKeyed keyed => $"{Slot(keyed.Target)} = describe {keyed.Component} " +
 		                                     $"key {keyed.KeyType} {string.Join(", ", keyed.KeyValues.Select(Slot))}",
 		IrInstruction.DescribeConfigured configured => $"{Slot(configured.Target)} = describe {configured.Component} " +
-		                                                        string.Join(", ", configured.Values.Select(Slot)),
+		                                               string.Join(", ", configured.Values.Select(Slot)),
 		IrInstruction.LoadConfiguration configuration =>
 			$"{Declaration(configuration.Target)} = load-configuration {configuration.Field.Name}",
 		IrInstruction.DescribeComponent description => $"{Slot(description.Target)} = describe {description.Component}",

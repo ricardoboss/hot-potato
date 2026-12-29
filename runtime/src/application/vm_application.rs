@@ -336,7 +336,7 @@ impl VmApplication {
 				Ok(rebuilt) => return Ok(rebuilt),
 				Err(error) => {
 					self.lifecycle_fault = Some(match error {
-						ComponentError::Initialization(_, error) => error,
+						ComponentError::Initialization(_, error) => alloc::format!("{error}"),
 						ComponentError::Fault(error) => error,
 						ComponentError::LimitExceeded => {
 							String::from("component tree limit exceeded")

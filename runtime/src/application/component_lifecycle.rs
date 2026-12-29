@@ -31,11 +31,14 @@ pub trait ComponentLifecycle<T, K, C, S, P, J = ()> {
 	) -> Result<Vec<ComponentDescription<T, K, C>>, Self::Fault>;
 	/// Perform deterministic, nonblocking cleanup after runtime resource invalidation.
 	fn remove(&mut self, id: u64, state: Option<S>);
+	/// Observe an initialization failure after invalidating the failed child's resources.
 	fn child_failed(
 		&mut self,
 		parent: u64,
+		parent_state: &mut S,
+		parent_description: &ComponentDescription<T, K, C>,
 		description: ComponentDescription<T, K, C>,
 		error: Self::InitializationError,
 		runtime: &mut ApplicationRuntime<P, J>,
-	);
+	) -> Result<(), Self::Fault>;
 }

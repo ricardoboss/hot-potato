@@ -50,6 +50,7 @@ impl PreparedRoot {
 			key: description.key,
 			configuration: description.configuration,
 			connections: description.connections,
+			failure_handler: description.failure_handler,
 			code_identity: *layout.code_identity(),
 		})
 	}

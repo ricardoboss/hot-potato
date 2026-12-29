@@ -1,6 +1,6 @@
 use super::{
 	ApplicationRuntime, ComponentDescription, ComponentLifecycle, InlineEventLayout, NativeJob,
-	RuntimeEvent, prepared_root::PreparedRoot,
+	RuntimeEvent, initialization_failure::InitializationFailure, prepared_root::PreparedRoot,
 };
 use crate::{
 	ExecutionLimits, NativeContext, Program, ScalarType,
@@ -50,7 +50,7 @@ impl<'a, 'image> VmLifecycle<'a, 'image> {
 impl ComponentLifecycle<String, Vec<u8>, Vec<u8>, Vec<u8>, RuntimeEvent, NativeJob>
 	for VmLifecycle<'_, '_>
 {
-	type InitializationError = String;
+	type InitializationError = InitializationFailure;
 	type Fault = String;
 
 	fn configure_connections(
@@ -58,7 +58,7 @@ impl ComponentLifecycle<String, Vec<u8>, Vec<u8>, Vec<u8>, RuntimeEvent, NativeJ
 		owner: u64,
 		description: &mut ComponentDescription<String, Vec<u8>, Vec<u8>>,
 		runtime: &mut ApplicationRuntime<RuntimeEvent, NativeJob>,
-	) -> Result<(), String> {
+	) -> Result<(), InitializationFailure> {
 		let component = self.index(description)?;
 		let connections = core::mem::take(&mut description.connections);
 		let (events, scheduler) = runtime.events().ok_or("application is stopped")?;
@@ -146,7 +146,7 @@ impl ComponentLifecycle<String, Vec<u8>, Vec<u8>, Vec<u8>, RuntimeEvent, NativeJ
 		owner: u64,
 		description: &ComponentDescription<String, Vec<u8>, Vec<u8>>,
 		runtime: &mut ApplicationRuntime<RuntimeEvent, NativeJob>,
-	) -> Result<Vec<u8>, String> {
+	) -> Result<Vec<u8>, InitializationFailure> {
 		let component = self.index(description)?;
 		runtime
 			.objects()
@@ -189,8 +189,11 @@ impl ComponentLifecycle<String, Vec<u8>, Vec<u8>, Vec<u8>, RuntimeEvent, NativeJ
 				Some(context),
 			)
 			.map_err(|error| crate::named_invocation::format_fault(self.program, error))?;
-			if let Some(error) = function.initialization_failure(&words)? {
-				return Err(format!("{}: {error}", function.name()));
+			if let Some((tag, error)) = function.initialization_failure(&words)? {
+				return Err(InitializationFailure::Application {
+					tag,
+					diagnostic: format!("{}: {error}", function.name()),
+				});
 			}
 		}
 
@@ -241,14 +244,52 @@ impl ComponentLifecycle<String, Vec<u8>, Vec<u8>, Vec<u8>, RuntimeEvent, NativeJ
 
 	fn child_failed(
 		&mut self,
-		_: u64,
+		parent: u64,
+		parent_state: &mut Vec<u8>,
+		parent_description: &ComponentDescription<String, Vec<u8>, Vec<u8>>,
 		description: ComponentDescription<String, Vec<u8>, Vec<u8>>,
-		error: String,
-		_: &mut ApplicationRuntime<RuntimeEvent, NativeJob>,
-	) {
+		error: InitializationFailure,
+		runtime: &mut ApplicationRuntime<RuntimeEvent, NativeJob>,
+	) -> Result<(), String> {
 		self.diagnostics.push(format!(
 			"Child {} initialization failed: {error}",
 			description.component_type
 		));
+		if let (InitializationFailure::Application { tag, .. }, Some(handler)) =
+			(error, description.failure_handler)
+		{
+			let child = self.index(&description)?;
+			let component = self.index(parent_description)?;
+			if handler.component != parent
+				|| !self
+					.program
+					.valid_initialization_callback(child, handler.function)
+				|| self
+					.program
+					.function(handler.function)
+					.and_then(|target| target.component())
+					!= Some(component)
+			{
+				return Err("invalid initialization failure callback owner".into());
+			}
+			let (timers, scheduler, objects, rebuilds, events) =
+				runtime.services().ok_or("application is stopped")?;
+			let context = NativeContext::new(
+				parent, self.now, timers, scheduler, objects, rebuilds, events,
+			)
+			.for_description(&parent_description.configuration);
+			execute_component_words_with_context(
+				self.program,
+				component,
+				handler.function,
+				parent_state,
+				&[u64::from(tag)],
+				self.limits,
+				Some(context),
+			)
+			.map_err(|error| crate::named_invocation::format_fault(self.program, error))?;
+		}
+
+		Ok(())
 	}
 }

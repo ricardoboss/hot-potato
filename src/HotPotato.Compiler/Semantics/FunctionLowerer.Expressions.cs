@@ -19,8 +19,9 @@ internal sealed partial class FunctionLowerer
 				return LowerListLiteral(node, context);
 			case AstKind.IndexAccess when NaturalType(node.Children[0])?.ListElement is not null:
 				return LowerListIndex(node);
-			case AstKind.New when node.Children[0] is { Kind: AstKind.Type, Value: { } description, Children.Count: 0, } &&
-			                      declarations.FindComponents(description, function.Scope) is [var concrete]:
+			case AstKind.New
+				when node.Children[0] is { Kind: AstKind.Type, Value: { } description, Children.Count: 0, } &&
+				     declarations.FindComponents(description, function.Scope) is [var concrete]:
 				return LowerDirectDescription(node, concrete);
 			case AstKind.New:
 				return LowerStructConstruction(node);
@@ -74,7 +75,9 @@ internal sealed partial class FunctionLowerer
 		var initialized = new HashSet<string>(StringComparer.Ordinal);
 		HashSet<string> overrides = new(StringComparer.Ordinal);
 		BoundValue? key = null;
+		FunctionSymbol? failureHandler = null;
 		List<(ComponentEventSymbol Event, FunctionSymbol Handler, IrSlot Rank)> connections = [];
+
 		if (component.Constructor is { } constructor)
 		{
 			if (!ConstructorAccessible(component, constructor))
@@ -89,7 +92,7 @@ internal sealed partial class FunctionLowerer
 				values.AddRange(NewValue(property.Type).Slots);
 
 		foreach (var initializer in node.Children.FirstOrDefault(child => child.Kind == AstKind.ObjectInitializer)
-		         ?.Children ?? [])
+			         ?.Children ?? [])
 		{
 			if (initializer.Value == "Key")
 			{
@@ -97,12 +100,24 @@ internal sealed partial class FunctionLowerer
 					Fail(initializer, "HP2003", "Duplicate component key initializer.");
 
 				var expression = initializer.Children.Single();
+
 				if (expression is { Kind: AstKind.Literal, Value: "null" })
 					continue;
 
 				key = LowerExpression(expression);
 				if (key.Type.Structure?.IsValueKey != true)
 					Fail(expression, "HP2002", "A component key requires a typed ValueKey<T>.");
+
+				continue;
+			}
+
+			if (initializer.Value == "InitializationFailed" && component.StateTypeName != component.Name)
+			{
+				if (!overrides.Add("InitializationFailed"))
+					Fail(initializer, "HP2003", "Duplicate initialization failure callback.");
+
+				failureHandler = LowerInitializationFailureCallback(initializer, component);
+
 				continue;
 			}
 
@@ -125,12 +140,13 @@ internal sealed partial class FunctionLowerer
 
 			_ = initialized.Add(property.Name);
 			var value = ConvertValue(LowerExpression(initializer.Children.Single(), property.Type),
-				property.Type, initializer);
+				property.Type,
+				initializer);
 			CopyValue(ConfigurationValue(values, property), value, initializer);
 		}
 
 		foreach (var property in component.Configuration.Values
-		         .Where(property => !initialized.Contains(property.Name)))
+			         .Where(property => !initialized.Contains(property.Name)))
 		{
 			if (property.Initializer is null)
 				Fail(node, "HP2002", $"Configuration property '{property.Name}' requires an initializer.");
@@ -143,8 +159,12 @@ internal sealed partial class FunctionLowerer
 		}
 
 		if (key is not null)
-			Emit(new IrInstruction.DescribeKeyed(target.Slots.Single(), component.Name, values,
-				ValueTypeSymbol.StructuralIdentity(key.Type), key.Slots, node.Span));
+			Emit(new IrInstruction.DescribeKeyed(target.Slots.Single(),
+				component.Name,
+				values,
+				ValueTypeSymbol.StructuralIdentity(key.Type),
+				key.Slots,
+				node.Span));
 		else if (values.Count == 0)
 			Emit(new IrInstruction.DescribeComponent(target.Slots.Single(), component.Name, node.Span));
 		else
@@ -166,13 +186,49 @@ internal sealed partial class FunctionLowerer
 				},
 			});
 
+		if (failureHandler is not null)
+			Emit(new IrInstruction.ConnectEvent(
+				target.Slots.Single(),
+				component.Name,
+				IrInstruction.ConnectEvent.InitializationFailure,
+				failureHandler.Name,
+				EmitConstant(PrimitiveType.I32, 0, node),
+				node.Span));
+
 		return target;
+	}
+
+	private FunctionSymbol LowerInitializationFailureCallback(AstNode initializer, ComponentSymbol component)
+	{
+		var error = component.Methods.Values.SingleOrDefault(method => method.Initializer)?.InitializationError;
+		if (error is null)
+			Fail(initializer, "HP2002", "An infallible component cannot have an initialization failure callback.");
+
+		if (error.Layout.Count != 1)
+			Unsupported(initializer, "Initialization failure callbacks for payload-carrying error enums");
+
+		var expression = initializer.Children.Single();
+		var handler = expression.Kind == AstKind.Identifier ? FindComponentMethod(expression.Value) : null;
+		if (handler is null ||
+		    !handler.ReturnType.IsVoid ||
+		    handler.Parameters is not [{ Type.Enumeration: var parameter, Access: ParameterAccess.Copy }] ||
+		    parameter != error ||
+		    !handler.Declaration.Children.Where(child => child.Kind == AstKind.Attributes)
+			    .SelectMany(child => child.Children)
+			    .Any(attribute => attribute.Value == "NonBlocking"))
+			Fail(expression,
+				"HP2002",
+				"An initialization failure callback must be a nonblocking parent method with the child's error type.");
+
+		return handler;
 	}
 
 	private bool ConstructorAccessible(ComponentSymbol component, FunctionSymbol constructor)
 	{
 		var visibility = constructor.Declaration.Children
-			.FirstOrDefault(child => child.Kind == AstKind.Visibility)?.Value;
+			.FirstOrDefault(child => child.Kind == AstKind.Visibility)
+			?.Value;
+
 		return visibility == "public" ||
 		       visibility == "internal" && component.Scope?.Source.Package == function.Scope?.Source.Package ||
 		       function.ConfigurationConstructor == component ||
@@ -186,13 +242,18 @@ internal sealed partial class FunctionLowerer
 	{
 		var visibility = property.Declaration.Children.FirstOrDefault(child => child.Kind == AstKind.Visibility)?.Value;
 		var accessorVisibility = property.Declaration.Children.First(child => child.Kind == AstKind.Accessor &&
-		    child.Value == accessor).Children.FirstOrDefault(child => child.Kind == AstKind.Visibility)?.Value;
+		                                                                      child.Value == accessor)
+			.Children.FirstOrDefault(child => child.Kind == AstKind.Visibility)
+			?.Value;
+
 		return Accessible(visibility) && (accessorVisibility is null || Accessible(accessorVisibility));
 
 		bool Accessible(string? value) => value == "public" ||
-		    value == "internal" && component.Scope?.Source.Package == function.Scope?.Source.Package ||
-		    function.ConfigurationConstructor == component ||
-		    function.Component?.Name == component.Name && component.StateTypeName == component.Name;
+		                                  value == "internal" &&
+		                                  component.Scope?.Source.Package == function.Scope?.Source.Package ||
+		                                  function.ConfigurationConstructor == component ||
+		                                  function.Component?.Name == component.Name &&
+		                                  component.StateTypeName == component.Name;
 	}
 
 	private ConfigurationPropertySymbol? FindConfiguration(AstNode node)
@@ -204,14 +265,16 @@ internal sealed partial class FunctionLowerer
 		{
 			{ Kind: AstKind.Identifier, } when component.StateTypeName == component.Name && Find(node.Value) is null =>
 				node.Value,
-			{
-				Kind: AstKind.MemberAccess,
-				Children: [{ Kind: AstKind.Identifier, Value: "Description", }],
-			} when component.StateTypeName != component.Name && Find("Description") is null => node.Value,
+			{ Kind: AstKind.MemberAccess, Children: [{ Kind: AstKind.Identifier, Value: "Description", }], } when
+				component.StateTypeName != component.Name && Find("Description") is null => node.Value,
 			_ => null,
 		};
-		return name is not null && component.Configuration.TryGetValue(name, out var property) &&
-		       ConfigurationAccessible(component, property, "get") ? property : null;
+
+		return name is not null &&
+		       component.Configuration.TryGetValue(name, out var property) &&
+		       ConfigurationAccessible(component, property, "get")
+			? property
+			: null;
 	}
 
 	private IrSlot LowerLiteral(AstNode node, PrimitiveType? context)
@@ -263,7 +326,9 @@ internal sealed partial class FunctionLowerer
 			return value;
 		}
 
-		if (node.Kind == AstKind.MemberAccess && node.Value == "Length" && NaturalType(node.Children[0])?.ListElement is not null)
+		if (node.Kind == AstKind.MemberAccess &&
+		    node.Value == "Length" &&
+		    NaturalType(node.Children[0])?.ListElement is not null)
 			return LowerListLength(node);
 
 		if (node.Kind == AstKind.MemberAccess &&
@@ -307,18 +372,20 @@ internal sealed partial class FunctionLowerer
 			{
 				RequireLive(owner, node, view);
 				if (activeBorrows.Any(active =>
-				    active.Binding == owner && active.Mutable && RegionsOverlap(active.Value, view)))
+					    active.Binding == owner && active.Mutable && RegionsOverlap(active.Value, view)))
 					Fail(node, "HP2002", $"Value '{owner.Name}' is mutably borrowed.");
 
 				if (view.Type.IsOwned)
 					Fail(node, "HP2002", $"Owned field '{node.Value}' must be moved or borrowed.");
 
 				owner.Read = true;
+
 				return view;
 			}
 
 			var aggregate = LowerExpression(node.Children[0]);
 			var selected = SelectStructField(aggregate, node);
+
 			if (!aggregate.Type.IsOwned)
 				return selected;
 
@@ -328,6 +395,7 @@ internal sealed partial class FunctionLowerer
 			var copy = NewValue(selected.Type);
 			CopyValue(copy, selected, node);
 			ReleaseOwnedValue(aggregate, node);
+
 			return copy;
 		}
 
@@ -356,7 +424,8 @@ internal sealed partial class FunctionLowerer
 		}
 
 		if (node is { Kind: AstKind.Identifier, Value: "Description", } &&
-		    function.Component is { } component && component.StateTypeName != component.Name)
+		    function.Component is { } component &&
+		    component.StateTypeName != component.Name)
 			Unsupported(node, "Whole component description value access");
 
 		if (EnumMember(node) is { } member)
@@ -438,6 +507,7 @@ internal sealed partial class FunctionLowerer
 	private BoundValue? LowerCall(AstNode node, FunctionSymbol? targetOverride = null)
 	{
 		var callee = node.Children[0];
+
 		if (FindEventEmission(node) is { } member)
 			return LowerEventEmission(node, member);
 
@@ -491,6 +561,7 @@ internal sealed partial class FunctionLowerer
 			var parameter = target.Parameters[index];
 			var expected = parameter.Type;
 			var expression = argument.Children.Single();
+
 			if (parameter.Access is ParameterAccess.Borrow or ParameterAccess.BorrowMutable)
 			{
 				var mutable = parameter.Access == ParameterAccess.BorrowMutable;
@@ -598,7 +669,9 @@ internal sealed partial class FunctionLowerer
 		if (node.Kind == AstKind.IndexAccess && NaturalType(node.Children[0])?.ListElement is { } element)
 			return element;
 
-		if (node.Kind == AstKind.MemberAccess && node.Value == "Length" && NaturalType(node.Children[0])?.ListElement is not null)
+		if (node.Kind == AstKind.MemberAccess &&
+		    node.Value == "Length" &&
+		    NaturalType(node.Children[0])?.ListElement is not null)
 			return PrimitiveType.U32;
 
 		if (node.Kind == AstKind.MemberAccess &&

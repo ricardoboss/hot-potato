@@ -127,6 +127,22 @@ public sealed class RuntimeCapabilitiesTests
 			Throws.TypeOf<IOException>().With.Message.Contains("exceeds device maximum 2"));
 	}
 
+
+	[Test]
+	public void RequiresInitializationFailureCallbackFeature()
+	{
+		byte[] image = [.. "HPBC"u8, 1, 0, 0, 0, 0, 0, .. "FAIL"u8];
+		var older = RuntimeCapabilities.Decode(Payload("older", [1], 1, 32768));
+		Assert.That(() => older.ValidateImage(image),
+			Throws.TypeOf<IOException>().With.Message.Contains("initialization failure callbacks"));
+
+		var capable = older with
+		{
+			BytecodeFeatures = [11]
+		};
+		Assert.DoesNotThrow(() => capable.ValidateImage(image));
+	}
+
 	[Test]
 	public void RequiresAdvertisedOwnedListFeatureBeforeTransfer()
 	{

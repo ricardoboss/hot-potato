@@ -127,10 +127,28 @@ impl<'a> Function<'a> {
 		self.code.first() == Some(&20)
 	}
 
+	pub(super) fn initialization_error_tag(&self) -> Option<ScalarType> {
+		if !self.is_initializer() {
+			return None;
+		}
+		let mut reader = super::Reader::at(self.code, 1);
+		let width = reader.u8().ok()?;
+		reader.name().ok()?;
+		if reader.u16().ok()? == 0 {
+			return None;
+		}
+
+		match width {
+			1 => Some(ScalarType::U8),
+			2 => Some(ScalarType::U16),
+			_ => None,
+		}
+	}
+
 	pub(crate) fn initialization_failure(
 		&self,
 		words: &[u64],
-	) -> Result<Option<alloc::string::String>, &'static str> {
+	) -> Result<Option<(u16, alloc::string::String)>, &'static str> {
 		let mut reader = super::Reader::at(self.code, 1);
 		let width = reader.u8()?;
 		let error_type = reader.name()?;
@@ -147,7 +165,10 @@ impl<'a> Function<'a> {
 				for _ in 0..tag {
 					reader.name()?;
 				}
-				Ok(Some(alloc::format!("{error_type}.{}", reader.name()?)))
+				Ok(Some((
+					tag as u16,
+					alloc::format!("{error_type}.{}", reader.name()?),
+				)))
 			},
 			_ => Err("invalid initializer result"),
 		}
@@ -367,6 +388,27 @@ impl<'a> Function<'a> {
 						}) =>
 				{
 					return Err("invalid event emission");
+				},
+				Instruction::ConnectEvent {
+					component,
+					event,
+					handler,
+					access,
+				} if event
+					== usize::from(
+						crate::application::ComponentConnection::INITIALIZATION_FAILURE,
+					) =>
+				{
+					if access != crate::scheduler::PayloadAccess::Read
+						|| self.component.is_none()
+						|| program
+							.function(handler)
+							.and_then(|target| target.component())
+							!= self.component || !program
+						.valid_initialization_callback(component, handler)
+					{
+						return Err("invalid initialization failure callback");
+					}
 				},
 				Instruction::ConnectEvent {
 					component,

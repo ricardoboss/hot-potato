@@ -7,4 +7,5 @@ pub(crate) struct VmDescription {
 	pub configuration: Vec<u8>,
 	pub key: Option<Vec<u8>>,
 	pub connections: Vec<ComponentConnection>,
+	pub failure_handler: Option<crate::scheduler::Handler>,
 }

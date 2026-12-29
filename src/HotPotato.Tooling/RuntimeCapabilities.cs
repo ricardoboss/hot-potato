@@ -413,36 +413,47 @@ public sealed record RuntimeCapabilities(
 			marker = ReadExactly(reader, 4);
 		}
 
-		if (!marker.AsSpan().SequenceEqual("LIMT"u8))
+		if (marker.AsSpan().SequenceEqual("LIMT"u8))
+		{
+			if (!BytecodeFeatures.Contains((byte)10))
+				throw new IOException($"Runtime {ProductVersion} does not support application resource limits.");
+
+			var limits = reader.ReadByte();
+			HashSet<ApplicationResourceLimit> seen = [];
+
+			if (limits == 0)
+				throw new IOException("Invalid application resource limit table.");
+
+			for (var index = 0; index < limits; index++)
+			{
+				var limit = (ApplicationResourceLimit)reader.ReadByte();
+				var requested = reader.ReadUInt32();
+
+				if (!Enum.IsDefined(limit) ||
+				    !seen.Add(limit) ||
+				    !ResourceLimits.TryGetValue(limit, out var maximum))
+					throw new IOException($"Invalid or unsupported application resource limit '{limit}'.");
+
+				if (requested > maximum)
+					throw new IOException(
+						$"Application resource limit {limit}: {requested} exceeds device maximum {maximum}.");
+				if (requested == 0 &&
+				    limit is ApplicationResourceLimit.Components or
+					    ApplicationResourceLimit.ComponentDepth or >= ApplicationResourceLimit.Instructions)
+					throw new IOException($"Application resource limit {limit} must be positive.");
+			}
+
+			if (reader.BaseStream.Position == reader.BaseStream.Length)
+				return;
+
+			marker = ReadExactly(reader, 4);
+		}
+
+		if (!marker.AsSpan().SequenceEqual("FAIL"u8))
 			throw new IOException("Unknown bytecode metadata.");
 
-		if (!BytecodeFeatures.Contains((byte)10))
-			throw new IOException($"Runtime {ProductVersion} does not support application resource limits.");
-
-		var limits = reader.ReadByte();
-		HashSet<ApplicationResourceLimit> seen = [];
-
-		if (limits == 0)
-			throw new IOException("Invalid application resource limit table.");
-
-		for (var index = 0; index < limits; index++)
-		{
-			var limit = (ApplicationResourceLimit)reader.ReadByte();
-			var requested = reader.ReadUInt32();
-
-			if (!Enum.IsDefined(limit) ||
-			    !seen.Add(limit) ||
-			    !ResourceLimits.TryGetValue(limit, out var maximum))
-				throw new IOException($"Invalid or unsupported application resource limit '{limit}'.");
-
-			if (requested > maximum)
-				throw new IOException(
-					$"Application resource limit {limit}: {requested} exceeds device maximum {maximum}.");
-			if (requested == 0 &&
-			    limit is ApplicationResourceLimit.Components or
-				    ApplicationResourceLimit.ComponentDepth or >= ApplicationResourceLimit.Instructions)
-				throw new IOException($"Application resource limit {limit} must be positive.");
-		}
+		if (!BytecodeFeatures.Contains((byte)11))
+			throw new IOException($"Runtime {ProductVersion} does not support initialization failure callbacks.");
 
 		if (reader.BaseStream.Position != reader.BaseStream.Length)
 			throw new IOException("Trailing bytecode metadata.");
