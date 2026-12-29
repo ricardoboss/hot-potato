@@ -1,9 +1,12 @@
 use alloc::vec::Vec;
 
 use super::{MAX_PAYLOAD, patch::PATCH_VERSION};
-use crate::application::ApplicationLimits;
+use crate::{application::ApplicationLimits, native_registry::NativeRegistry};
 
-pub(crate) fn encode(boot: Option<super::BootDiagnostics>) -> Result<Vec<u8>, &'static str> {
+pub(crate) fn encode(
+	boot: Option<super::BootDiagnostics>,
+	registry: NativeRegistry,
+) -> Result<Vec<u8>, &'static str> {
 	let version = crate::product_version().as_bytes();
 	let mut payload = Vec::new();
 	payload
@@ -15,7 +18,7 @@ pub(crate) fn encode(boot: Option<super::BootDiagnostics>) -> Result<Vec<u8>, &'
 	field(&mut payload, 4, &(MAX_PAYLOAD as u32).to_le_bytes())?;
 	let mut bindings = Vec::new();
 	let mut extended_bindings = Vec::new();
-	for binding in crate::generated_bindings::BINDINGS {
+	for binding in registry.iter() {
 		let extended = binding.contextual
 			|| binding.return_layout.len() > 1
 			|| binding

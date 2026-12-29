@@ -376,13 +376,78 @@ fn generated_sdk_native_call() {
 			.unwrap(),
 		b"31"
 	);
-	let mut invalid = bytes;
+	let mut invalid = bytes.clone();
 	let offset = invalid
 		.windows(b"Core.Bits.LeadingZeroCount".len())
 		.position(|name| name == b"Core.Bits.LeadingZeroCount")
 		.unwrap();
 	invalid[offset] = b'X';
-	assert!(deployment.handle(UPLOAD, invalid).is_err());
+	assert!(deployment.handle(UPLOAD, invalid.clone()).is_err());
+
+	static TARGET: &[NativeBinding] = &[NativeBinding {
+		name: "Xore.Bits.LeadingZeroCount",
+		..BINDING
+	}];
+	static CORE_DUPLICATE: &[NativeBinding] = &[BINDING];
+	assert!(Deployment::with_target_bindings(CORE_DUPLICATE, None).is_err());
+
+	let mut targeted = Deployment::with_target_bindings(TARGET, None).unwrap();
+	use hotpotato_vm::deployment::{PATCH, PING, RESTART};
+	use sha2::{Digest, Sha256};
+
+	let core_capabilities = deployment.handle(PING, vec![]).unwrap();
+	let target_capabilities = targeted.handle(PING, vec![]).unwrap();
+	for (capabilities, expected) in [(&core_capabilities, false), (&target_capabilities, true)] {
+		assert_eq!(
+			capabilities
+				.windows(TARGET[0].name.len())
+				.any(|name| name == TARGET[0].name.as_bytes()),
+			expected
+		);
+		assert!(
+			capabilities
+				.windows(BINDING.name.len())
+				.any(|name| name == BINDING.name.as_bytes())
+		);
+	}
+
+	targeted.handle(UPLOAD, invalid.clone()).unwrap();
+	assert_eq!(
+		targeted
+			.handle(
+				INVOKE,
+				b"Count\0"
+					.iter()
+					.copied()
+					.chain(b"1".iter().copied())
+					.collect()
+			)
+			.unwrap(),
+		b"31"
+	);
+	targeted.handle(RESTART, bytes.clone()).unwrap();
+	let mut delta = vec![1];
+	delta.extend_from_slice(&Sha256::digest(&bytes));
+	delta.extend_from_slice(&Sha256::digest(&invalid));
+	delta.extend_from_slice(&(invalid.len() as u16).to_le_bytes());
+	delta.push(1);
+	delta.extend_from_slice(&(invalid.len() as u16).to_le_bytes());
+	delta.extend_from_slice(&invalid);
+	assert!(deployment.handle(PATCH, delta.clone()).is_err());
+	targeted.handle(PATCH, delta).unwrap();
+	assert_eq!(
+		targeted
+			.handle(
+				INVOKE,
+				b"Count\0"
+					.iter()
+					.copied()
+					.chain(b"1".iter().copied())
+					.collect()
+			)
+			.unwrap(),
+		b"31"
+	);
 	assert_eq!(
 		deployment
 			.handle(

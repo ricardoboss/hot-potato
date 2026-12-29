@@ -1,6 +1,6 @@
 use alloc::vec::Vec;
 
-use crate::{NativeBinding, ScalarType, instruction::Instruction};
+use crate::{NativeBinding, ScalarType, instruction::Instruction, native_registry::NativeRegistry};
 
 #[derive(Debug)]
 pub struct Function<'a> {
@@ -74,10 +74,7 @@ impl<'a> Function<'a> {
 		self.code
 	}
 
-	pub(crate) fn bind_native(
-		&mut self,
-		bindings: &'static [NativeBinding],
-	) -> Result<(), &'static str> {
+	pub(crate) fn bind_native(&mut self, bindings: NativeRegistry) -> Result<(), &'static str> {
 		if self.code.first() == Some(&0) {
 			let (effects, contextual) = match self.code {
 				[0, effects] => (*effects, false),

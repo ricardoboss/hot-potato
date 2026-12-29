@@ -1,11 +1,11 @@
 use alloc::{format, string::String, vec::Vec};
 
-use crate::Program;
 use crate::application::{
 	ApplicationLimits, NativeJob, VmApplication, prepared_root::PreparedRoot,
 };
 use crate::named_invocation::{NamedInvocation, format_fault};
 use crate::scheduler::JobId;
+use crate::{NativeBinding, Program, native_registry::NativeRegistry};
 
 mod boot_diagnostics;
 mod capabilities;
@@ -44,6 +44,7 @@ pub const ERROR: u8 = 255;
 
 #[derive(Default)]
 pub struct Deployment {
+	registry: NativeRegistry,
 	program: Option<Program<'static>>,
 	image_hash: [u8; 32],
 	application: Option<VmApplication>,
@@ -53,6 +54,16 @@ pub struct Deployment {
 }
 
 impl Deployment {
+	pub fn with_target_bindings(
+		target: &'static [NativeBinding],
+		boot: Option<BootDiagnostics>,
+	) -> Result<Self, &'static str> {
+		Ok(Self {
+			registry: NativeRegistry::with_target(target)?,
+			boot,
+			..Self::default()
+		})
+	}
 	pub fn with_boot_diagnostics(boot: BootDiagnostics) -> Self {
 		Self {
 			boot: Some(boot),
@@ -72,7 +83,7 @@ impl Deployment {
 	) -> Result<Vec<u8>, DeploymentError> {
 		match command {
 			UPLOAD | RESTART => {
-				let program = Program::load_owned(payload)?;
+				let program = Program::load_owned_with_registry(payload, self.registry)?;
 
 				self.activate_application(&program, now, command == RESTART)?;
 				self.image_hash = patch::fingerprint(program.image());
@@ -86,7 +97,7 @@ impl Deployment {
 					&self.image_hash,
 					&payload,
 				)?;
-				let program = Program::load_owned(image)?;
+				let program = Program::load_owned_with_registry(image, self.registry)?;
 				if program.is_release_application()
 					|| self
 						.program
@@ -107,7 +118,9 @@ impl Deployment {
 				.invoke(&payload, now)
 				.map(String::into_bytes)
 				.map_err(Into::into),
-			PING if payload.is_empty() => capabilities::encode(self.boot).map_err(Into::into),
+			PING if payload.is_empty() => {
+				capabilities::encode(self.boot, self.registry).map_err(Into::into)
+			},
 			_ => Err("invalid command".into()),
 		}
 	}

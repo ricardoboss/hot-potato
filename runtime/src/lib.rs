@@ -19,6 +19,7 @@ mod native_context;
 mod native_direct_invoke;
 mod native_functions;
 mod native_invoke;
+mod native_registry;
 mod generated_bindings {
 	include!("generated_bindings.rs");
 }

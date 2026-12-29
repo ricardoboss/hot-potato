@@ -1,6 +1,8 @@
 use alloc::{borrow::Cow, vec::Vec};
 
-use crate::{NativeBinding, ScalarType, application::ApplicationLimits};
+use crate::{
+	NativeBinding, ScalarType, application::ApplicationLimits, native_registry::NativeRegistry,
+};
 
 use super::{
 	ComponentType, Function, Reader, component_metadata::ComponentMetadata,
@@ -25,7 +27,14 @@ pub struct Program<'a> {
 
 impl Program<'static> {
 	pub fn load_owned(image: Vec<u8>) -> Result<Self, &'static str> {
-		Self::load_image(Cow::Owned(image), crate::generated_bindings::BINDINGS)
+		Self::load_owned_with_registry(image, NativeRegistry::default())
+	}
+
+	pub(crate) fn load_owned_with_registry(
+		image: Vec<u8>,
+		registry: NativeRegistry,
+	) -> Result<Self, &'static str> {
+		Self::load_image(Cow::Owned(image), registry)
 	}
 }
 
@@ -38,13 +47,13 @@ impl<'a> Program<'a> {
 		image: &'a [u8],
 		bindings: &'static [NativeBinding],
 	) -> Result<Self, &'static str> {
-		Self::load_image(Cow::Borrowed(image), bindings)
+		Self::load_image(
+			Cow::Borrowed(image),
+			NativeRegistry::from_bindings(bindings),
+		)
 	}
 
-	fn load_image(
-		image: Cow<'a, [u8]>,
-		bindings: &'static [NativeBinding],
-	) -> Result<Self, &'static str> {
+	fn load_image(image: Cow<'a, [u8]>, bindings: NativeRegistry) -> Result<Self, &'static str> {
 		let mut reader = Reader::at(&image, 0);
 
 		if reader.take(4)? != b"HPBC" || reader.u16()? != crate::BYTECODE_VERSION {
