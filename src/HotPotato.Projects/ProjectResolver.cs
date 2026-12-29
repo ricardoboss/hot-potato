@@ -22,7 +22,11 @@ public sealed class ProjectResolver(string? cacheDirectory = null, string? sdkVe
 		                                                "cache",
 		                                                "git"));
 
-	public ProjectGraph Restore(string path, bool update = false)
+	public ProjectGraph Restore(string path, bool update = false) => Resolve(path, update, snapshot: false);
+
+	public ProjectGraph ReadSnapshot(string path) => Resolve(path, update: false, snapshot: true);
+
+	private ProjectGraph Resolve(string path, bool update, bool snapshot)
 	{
 		var root = ProjectManifest.Load(path);
 		var lockPath = Path.Combine(root.Directory, ProjectManifest.LockFileName);
@@ -38,6 +42,9 @@ public sealed class ProjectResolver(string? cacheDirectory = null, string? sdkVe
 		var ordered = new List<ResolvedProject>();
 
 		Visit(root, root.Name, null);
+		if (snapshot)
+			return new(root, ordered);
+
 		var current = new LockDocument
 		{
 			Git =
@@ -108,8 +115,20 @@ public sealed class ProjectResolver(string? cacheDirectory = null, string? sdkVe
 					var key = (repository, dependency.Reference);
 					var commit = used.TryGetValue(key, out var already) ? already.Commit :
 						!update && locked.TryGetValue(key, out var prior) ? prior.Commit : null;
-					dependencyCache = cache.Resolve(repository, dependency.Reference, commit, out var resolved);
-					used[key] = new(repository, dependency.Reference, resolved);
+					if (snapshot)
+					{
+						if (commit is null)
+							throw new ProjectException(
+								$"{manifest.File}: Git dependency '{name}' is not locked. Run hotpotato restore.");
+
+						dependencyCache = cache.ReadSnapshot(repository, commit);
+						used[key] = new(repository, dependency.Reference, commit);
+					}
+					else
+					{
+						dependencyCache = cache.Resolve(repository, dependency.Reference, commit, out var resolved);
+						used[key] = new(repository, dependency.Reference, resolved);
+					}
 					directory = ProjectManifest.ResolveInside(dependencyCache, dependency.Subdir ?? ".");
 				}
 

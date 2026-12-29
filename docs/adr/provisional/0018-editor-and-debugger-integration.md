@@ -24,6 +24,8 @@ Decision (2026-12-29): "Shared compiler-backed language server (recommended)". R
 
 Decision (2026-12-29): "The target should be an LSP that can be reused in multiple different editor frontends" and "It should also be able to provide diagnostic feedback and context aware suggestions". Use the standard Language Server Protocol, not a Zed-specific protocol. Live compiler diagnostics and context-aware suggestions on incomplete unsaved documents are in the prerelease tooling scope.
 
+Decision (2026-12-29): "Read-only project snapshots (recommended)". Language analysis resolves the existing local project graph and locked Git cache without network requests, restoring missing snapshots, or changing project files. Missing or damaged dependencies produce an actionable diagnostic; explicit build/restore remains responsible for restoration.
+
 ## Decisions needed
 
 - Decide publication and distribution of the Zed extension; other editor integrations remain open.

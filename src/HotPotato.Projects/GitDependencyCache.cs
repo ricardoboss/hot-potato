@@ -9,7 +9,7 @@ internal sealed class GitDependencyCache(string cacheRoot)
 {
 	public string Resolve(string repository, string reference, string? commit, out string resolvedCommit)
 	{
-		var key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(repository))).ToLowerInvariant();
+		var key = RepositoryKey(repository);
 		var root = Path.Combine(cacheRoot, key);
 		Directory.CreateDirectory(root);
 		using var mutex = new Mutex(false, $"HotPotato.Git.{key}");
@@ -66,6 +66,18 @@ internal sealed class GitDependencyCache(string cacheRoot)
 			mutex.ReleaseMutex();
 		}
 	}
+
+	internal string ReadSnapshot(string repository, string commit)
+	{
+		var directory = Path.Combine(cacheRoot, RepositoryKey(repository), commit);
+		if (!Directory.Exists(directory))
+			throw new ProjectException($"Git dependency {repository} at {commit} is not restored. Run hotpotato restore.");
+
+		return ValidateSnapshot(directory);
+	}
+
+	private static string RepositoryKey(string repository) =>
+		Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(repository))).ToLowerInvariant();
 
 	private static string ValidateSnapshot(string directory)
 	{

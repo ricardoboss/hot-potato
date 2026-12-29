@@ -79,8 +79,18 @@ public sealed class ProjectTests
 				"[dependencies]\nlib = { git = \"../lib\", branch = \"main\" }");
 			Write(app, "main.hp", "import Lib; public i32 Answer() { return Value(); }");
 			var resolver = new ProjectResolver(Path.Combine(fixture.FullName, "cache"), sdkVersion: "1.2.3");
-			var graph = resolver.Restore(app);
 			var lockPath = Path.Combine(app, ProjectManifest.LockFileName);
+			Assert.That(() => resolver.ReadSnapshot(app),
+				Throws.TypeOf<ProjectException>().With.Message.Contains("hotpotato restore"));
+			Assert.That(File.Exists(lockPath), Is.False);
+			Assert.That(Directory.Exists(Path.Combine(fixture.FullName, "cache")), Is.False);
+
+			var graph = resolver.Restore(app);
+			var locked = File.ReadAllText(lockPath);
+			var lockTime = File.GetLastWriteTimeUtc(lockPath);
+			Assert.That(resolver.ReadSnapshot(app).ReadSources()
+				.Single(source => source.Package == "lib").Source.Text, Does.Contain("42"));
+			Assert.That(File.GetLastWriteTimeUtc(lockPath), Is.EqualTo(lockTime));
 			Assert.That(File.ReadAllText(lockPath), Does.Contain(first));
 			Assert.That(graph.Projects.Single(project => project.Manifest.Name == "lib").Cached, Is.True);
 			Assert.That(graph.ReadSources().Single(source => source.Package == "lib").Source.Text, Does.Contain("42"));
@@ -106,14 +116,22 @@ public sealed class ProjectTests
 			Assert.That(File.ReadAllText(lockPath), Does.Contain(second).And.Not.Contain(first));
 
 			var snapshot = updated.Projects.Single(project => project.Manifest.Name == "lib").Manifest.Directory;
-			var locked = File.ReadAllText(lockPath);
+			locked = File.ReadAllText(lockPath);
 			Write(snapshot, "value.hp", "public i32 Value() { return 99; }");
+			Assert.That(() => resolver.ReadSnapshot(app),
+				Throws.TypeOf<ProjectException>()
+					.With.Message.Contains(snapshot)
+					.And.Message.Contains("hotpotato restore"));
 			Assert.That(() => resolver.Restore(app),
 				Throws.TypeOf<ProjectException>()
 					.With.Message.Contains(snapshot)
 					.And.Message.Contains("hotpotato restore"));
 			Assert.That(File.ReadAllText(lockPath), Is.EqualTo(locked));
 			Directory.Move(snapshot, Path.Combine(fixture.FullName, "damaged"));
+			Assert.That(() => resolver.ReadSnapshot(app),
+				Throws.TypeOf<ProjectException>().With.Message.Contains("hotpotato restore"));
+			Assert.That(Directory.Exists(snapshot), Is.False);
+			Assert.That(File.ReadAllText(lockPath), Is.EqualTo(locked));
 			Assert.That(resolver.Restore(app).ReadSources().Single(source => source.Package == "lib").Source.Text,
 				Does.Contain("43"));
 			Assert.That(File.ReadAllText(lockPath), Is.EqualTo(locked));
