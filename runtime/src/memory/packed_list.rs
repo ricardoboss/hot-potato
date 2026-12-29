@@ -201,6 +201,20 @@ impl PackedList {
 		Ok(&mut object.bytes_mut()[3..])
 	}
 
+	/// Shorten a detached byte buffer without copying or releasing its reserved capacity.
+	pub fn truncate_detached_u8(
+		object: &mut OwnedObject,
+		length: usize,
+	) -> Result<(), ObjectStoreError> {
+		if length > Self::detached_u8(object)?.len() {
+			return Err(ObjectStoreError::Bounds);
+		}
+
+		object.bytes.truncate(3 + length);
+
+		Ok(())
+	}
+
 	pub(crate) fn detach_owned(
 		store: &mut ObjectStore,
 		handle: ObjectHandle,

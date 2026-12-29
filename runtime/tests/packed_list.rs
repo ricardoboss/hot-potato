@@ -53,3 +53,20 @@ fn list_growth_rejects_bad_values_and_budget_overflow_without_losing_elements() 
 	PackedList::release(&mut store, list, 1, &layout).unwrap();
 	assert_eq!(store.bytes(), 0);
 }
+
+#[test]
+fn detached_byte_buffer_truncation_retains_capacity_charge_and_bounds() {
+	let mut store = ObjectStore::new(1, 11);
+	let allocator = store.detached_allocator();
+	let mut buffer = PackedList::allocate_detached(&allocator, &[ScalarType::U8], 8).unwrap();
+	PackedList::detached_u8_mut(&mut buffer).unwrap()[..3].copy_from_slice(b"abc");
+	assert_eq!(PackedList::truncate_detached_u8(&mut buffer, 3), Ok(()));
+	assert_eq!(PackedList::detached_u8(&buffer).unwrap(), b"abc");
+	assert_eq!(
+		PackedList::truncate_detached_u8(&mut buffer, 4),
+		Err(ObjectStoreError::Bounds)
+	);
+	assert_eq!(store.bytes(), 11);
+	drop(buffer);
+	assert_eq!(store.bytes(), 0);
+}

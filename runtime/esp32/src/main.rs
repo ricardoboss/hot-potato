@@ -9,7 +9,10 @@ use hotpotato_vm::deployment::{
 };
 use std::{io::Write, sync::LazyLock, time::Instant};
 
-mod generated_bindings;
+mod generated_bindings {
+	include!("generated_bindings.rs");
+}
+mod native_functions;
 mod native_worker;
 mod uart;
 use native_worker::ResidentWorker;

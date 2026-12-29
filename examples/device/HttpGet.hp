@@ -1,0 +1,82 @@
+import Core.Components;
+import Core.Jobs;
+import Core.Timers;
+import Device.Http;
+import Device.Http.HttpClient;
+
+public class HttpMonitor : StatefulComponent<HttpMonitorState> {}
+
+class HttpMonitorState : ComponentState<HttpMonitor, TimerError> {
+    bool pending = false;
+    u32 status = 0;
+    u32 bytes = 0;
+    u32 failures = 0;
+
+    public override Result<void, TimerError> Initialize() {
+        var timer = try Timer.Create();
+        try timer.Tick.Subscribe(Tick);
+        try timer.StartPeriodic(5000);
+
+        return Ok();
+    }
+
+    [NonBlocking]
+    void Tick(TimerTick tick) {
+        if (pending) {
+            return;
+        }
+
+        var url = "https://example.com/";
+        var request = new GetRequest {
+            Url = move url,
+            TimeoutMilliseconds = 3000,
+            MaximumResponseBytes = 2048,
+        };
+        pending = match Job.Schedule(Get, move request, completion: Complete) {
+            Ok => true,
+            Error(rejected) => Reject(move rejected),
+        };
+    }
+
+    [NonBlocking]
+    bool Reject(move Rejected<GetRequest, JobError> rejected) {
+        failures++;
+        _ = move rejected;
+
+        return false;
+    }
+
+    [NonBlocking]
+    void Complete(move Result<HttpResponse, HttpError> response) {
+        status = match move response {
+            Ok(value) => Observe(move value),
+            Error(error) => Failed(error),
+        };
+        pending = false;
+    }
+
+    [NonBlocking]
+    u32 Observe(move HttpResponse response) {
+        bytes = response.Body.Length;
+        return response.Status;
+    }
+
+    [NonBlocking]
+    u32 Failed(HttpError error) {
+        bytes = 0;
+        failures++;
+        return 0;
+    }
+
+    [NonBlocking]
+    public u32 Status() { return status; }
+
+    [NonBlocking]
+    public u32 Bytes() { return bytes; }
+
+    [NonBlocking]
+    public u32 Failures() { return failures; }
+}
+
+[EntryPoint, NonBlocking]
+public ComponentDescription Start() { return new HttpMonitor(); }

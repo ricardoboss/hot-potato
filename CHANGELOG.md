@@ -10,6 +10,8 @@
 
 ### Added
 
+- Target-specific bounded HTTP(S) GET jobs with owned request strings, budgeted response bytes, HTTP status, and typed errors. Wi-Fi provisioning and network verification remain open.
+
 - Bundled target manifests and target-scoped SDK declarations, selected through the project manifest or `--target`; upload validates actual device bindings.
 
 - Owned immutable UTF-8 strings with literals, ordinal equality, explicit cloning, byte length, moves, read-only borrows, typed enum payloads, and native-job transfer.

@@ -1,0 +1,18 @@
+public struct GetRequest {
+    public string Url;
+    public u32 TimeoutMilliseconds;
+    public u32 MaximumResponseBytes;
+}
+
+public struct HttpResponse {
+    public u16 Status;
+    public List<u8> Body;
+}
+
+public enum HttpError {
+    InvalidRequest,
+    Timeout,
+    Transport,
+    ResponseTooLarge,
+    OutOfMemory,
+}

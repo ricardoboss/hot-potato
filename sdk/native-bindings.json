@@ -3,10 +3,28 @@
   "targets": [
     {
       "id": "lilygo-t5-v2-4-q299-a",
-      "registry": "runtime/esp32/src/generated_bindings.rs"
+      "registry": "runtime/esp32/src/generated_bindings.rs",
+      "sources": ["Device.Http"]
     }
   ],
   "bindings": [
+    {
+      "namespace": "Device.Http.HttpClient",
+      "name": "Get",
+      "target": "lilygo-t5-v2-4-q299-a",
+      "return": "Result<Device.Http.HttpResponse, Device.Http.HttpError>",
+      "returnLayout": ["u8", "u16", "OptionalListHandle"],
+      "parameters": [
+        {
+          "name": "request",
+          "type": "Device.Http.GetRequest",
+          "access": "move",
+          "layout": ["StringHandle", "u32", "u32"]
+        }
+      ],
+      "effects": [],
+      "implementation": "http_get"
+    },
     {
       "namespace": "Core.Bits",
       "name": "LeadingZeroCount",

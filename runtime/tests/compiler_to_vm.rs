@@ -3964,3 +3964,140 @@ fn target_sdk_declarations_require_selection_and_execute_on_matching_runtime() {
 	assert!(!build.status.success());
 	assert_eq!(fs::read(project_image).unwrap(), previous);
 }
+
+#[test]
+fn http_sdk_job_transfers_owned_response_and_reports_typed_errors() {
+	use hotpotato_vm::{
+		NativeBinding, NativeInvoke, ScalarType,
+		application::NativeJobContext,
+		deployment::{Deployment, INVOKE, UPLOAD},
+		memory::{PackedList, PackedString},
+	};
+
+	fn mock_get(context: &mut NativeJobContext<'_>) -> Result<(), &'static str> {
+		let url = context.take_string(0)?.ok_or("missing URL")?;
+		let url = PackedString::detached(&url).unwrap();
+		assert_eq!(context.argument_word(1)?, 500);
+		let max = context.argument_word(2)? as usize;
+		if url != "https://example.invalid/" {
+			context.set_result_word(0, 1)?;
+			return context.set_result_word(1, 0);
+		}
+		if max < 3 {
+			context.set_result_word(0, 1)?;
+			return context.set_result_word(1, 3);
+		}
+		let mut result = match context.allocate_list(&[ScalarType::U8], max) {
+			Ok(result) => result,
+			Err(_) => {
+				context.set_result_word(0, 1)?;
+				return context.set_result_word(1, 4);
+			},
+		};
+		PackedList::detached_u8_mut(&mut result).unwrap()[..3].copy_from_slice(b"abc");
+		PackedList::truncate_detached_u8(&mut result, 3).unwrap();
+		context.set_result_word(0, 0)?;
+		context.set_result_word(1, 404)?;
+		context.set_result_list(2, result)
+	}
+
+	static TARGET: &[NativeBinding] = &[NativeBinding {
+		name: "Device.Http.HttpClient.Get",
+		parameters: &[ScalarType::StringHandle, ScalarType::U32, ScalarType::U32],
+		return_layout: &[
+			ScalarType::U8,
+			ScalarType::U16,
+			ScalarType::OptionalListHandle,
+		],
+		contextual: false,
+		effects: 0,
+		invoke: NativeInvoke::Job(mock_get),
+	}];
+	let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+	let directory = FixtureDirectory::new();
+	let source = directory.0.join("Http.hp");
+	let image = directory.0.join("Http.hpbc");
+	fs::write(
+		&source,
+		r#"
+import Core.Components;
+import Core.Jobs;
+import Device.Http;
+import Device.Http.HttpClient;
+
+public class Root : StatefulComponent<State> {}
+class State : ComponentState<Root, void> {
+    u32 value = 0;
+    [NonBlocking] public u32 Submit(bool valid, u32 maximum) {
+        var url = "https://example.invalid/";
+        if (!valid) { url = "invalid"; }
+        var request = new GetRequest {
+            Url = move url,
+            TimeoutMilliseconds = 500,
+            MaximumResponseBytes = maximum,
+        };
+        return match Job.Schedule(Get, move request, completion: Complete) {
+            Ok => 0,
+            Error(rejected) => Recover(move rejected),
+        };
+    }
+    [NonBlocking] u32 Recover(move Rejected<GetRequest, JobError> rejected) {
+        return rejected.Payload.Url.ByteLength;
+    }
+    [NonBlocking] void Complete(move Result<HttpResponse, HttpError> response) {
+        value = match move response {
+            Ok(result) => result.Status + result.Body.Length,
+            Error(error) => match error {
+                InvalidRequest => 1001,
+                Timeout => 1002,
+                Transport => 1003,
+                ResponseTooLarge => 1004,
+                OutOfMemory => 1005,
+            },
+        };
+    }
+    [NonBlocking] public u32 Current() { return value; }
+}
+[EntryPoint, NonBlocking] public ComponentDescription Start() { return new Root(); }
+"#,
+	)
+	.unwrap();
+	let output = compiler(repository)
+		.arg("compile")
+		.arg(&source)
+		.args(["--target", "lilygo-t5-v2-4-q299-a", "--output"])
+		.arg(&image)
+		.output()
+		.unwrap();
+	assert!(
+		output.status.success(),
+		"{}",
+		String::from_utf8_lossy(&output.stderr)
+	);
+
+	let mut device = Deployment::with_target_bindings(TARGET, None).unwrap();
+	device.handle(UPLOAD, fs::read(image).unwrap()).unwrap();
+	for (valid, limit, expected) in [
+		(true, 20, b"407".as_slice()),
+		(false, 20, b"1001"),
+		(true, 2, b"1004"),
+		(true, 9000, b"1005"),
+	]
+	.into_iter()
+	.cycle()
+	.take(40)
+	{
+		let invocation = format!("Root.Submit\0{}\0{limit}", u8::from(valid));
+		assert_eq!(
+			device.handle(INVOKE, invocation.into_bytes()).unwrap(),
+			b"0"
+		);
+		let (id, task) = device.take_native_job().unwrap();
+		device.complete_native_job(id, task.execute(), 0);
+		assert!(device.service(0, |_| {}).unwrap());
+		assert_eq!(
+			device.handle(INVOKE, b"Root.Current".to_vec()).unwrap(),
+			expected
+		);
+	}
+}
