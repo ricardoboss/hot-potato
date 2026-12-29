@@ -4,16 +4,12 @@
 
 Scope decision (2026-12-29): "Defer it and prioritize shipping", then "No wait, finish the in-flight work first". Defer the remaining lifecycle refinements and broader language/tooling work. The initial SDK must support an autonomous e-paper clock workflow. Only ownership and language functionality necessary for that workflow is a prerelease prerequisite.
 
-## 1. Release deployment stack safety
-
-- [ ] Resolve the ESP32 stack-canary fault when replacing a near-limit Debug image with a Release application containing child timer initializers; verify guarded activation and recovery on hardware at the advertised component depth.
-
-## 2. Shared language server
+## 1. Shared language server
 
 - [ ] Implement a standard editor-independent LSP server before expanding the native SDK, with live compiler diagnostics and context-aware suggestions for locals, members, imported types and incomplete source.
 - [ ] Settle the shared language-intelligence design in the [editor ADR](docs/adr/provisional/0018-editor-and-debugger-integration.md); verify on a real Hot Potato project.
 
-## 3. Basic native SDK and public prerelease
+## 2. Basic native SDK and public prerelease
 
 - [ ] Settle release-scope [provisional architecture decisions](docs/adr/provisional) and confirm exact SDK APIs and known limitations.
 - [ ] Implement the minimal string/buffer and ownership support needed for native SDK APIs.
@@ -25,14 +21,14 @@ Scope decision (2026-12-29): "Defer it and prioritize shipping", then "No wait, 
 
 ## Deferred work
 
-## 4. Application lifecycle and event scheduling refinements
+## 3. Application lifecycle and event scheduling refinements
 
 - [ ] Extend immutable component configuration to owned values; extend initialization failure callbacks to payload-carrying error enums.
 - [ ] Extend event and job payloads to general classes and native resources as their ownership is implemented, beyond the basic SDK requirements.
 - [ ] Refine static resource-limit diagnostics across control flow, call depth, and event rates.
 - [ ] Extend interactive watch restart approval to other rude edits.
 
-## 5. Core language and device SDK
+## 4. Core language and device SDK
 
 - [ ] Classes, structs, enums, optional values, generic functions and types; extend ownership and borrow checking to general classes, collections, and native resource handles beyond the basic SDK.
 - [ ] Component state auto-properties with asymmetric accessor visibility, including public getters and private setters; debugger access to readable properties.
@@ -41,7 +37,7 @@ Scope decision (2026-12-29): "Defer it and prioritize shipping", then "No wait, 
 - [ ] Offline target capability manifests.
 - [ ] GPIO, SPI, I²C, display drivers, flash, SD, power, and sleep APIs through native bindings.
 
-## 6. Developer tooling and deployment
+## 5. Developer tooling and deployment
 
 - [ ] Extend editor/IDE support with symbol navigation and richer manifest-based project/source/dependency presentation.
 - [ ] IDE tooling integration: build/run, discover devices, upload, watch, protocol diagnostics, and debug the running application, runtime and device.
