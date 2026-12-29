@@ -94,7 +94,8 @@ internal static class ComponentEffects
 			if (instruction is IrInstruction.StoreField or IrInstruction.EmitEvent or IrInstruction.ScheduleJob ||
 			    instruction is IrInstruction.AppendList append && borrowed.Contains(append.List.Index))
 				result |= EffectViolation.Mutation | EffectViolation.Impure;
-			if (instruction is IrInstruction.NewList or IrInstruction.AppendList
+			if (instruction is IrInstruction.NewList or IrInstruction.AppendList or IrInstruction.NewString
+			    or IrInstruction.CloneString
 			    or IrInstruction.DescribeConfigured or IrInstruction.DescribeKeyed
 			    or IrInstruction.ConnectEvent or IrInstruction.EmitEvent or IrInstruction.ScheduleJob)
 				result |= EffectViolation.Allocation;

@@ -165,6 +165,21 @@ public sealed class RuntimeCapabilitiesTests
 		Assert.DoesNotThrow(() => newer.ValidateImage(image));
 	}
 
+	[TestCase((byte)PrimitiveType.StringHandle)]
+	[TestCase((byte)PrimitiveType.OptionalStringHandle)]
+	public void RequiresStringCapabilityBeforeTransfer(byte type)
+	{
+		byte[] image = [72, 80, 66, 67, 1, 0, 1, 0, 1, 0, 70, type, 0, 0, 1, 0, type, 1, 0, 0, 0, 9];
+		var older = RuntimeCapabilities.Decode(Payload("older", [1], 1, 32768));
+		Assert.That(() => older.ValidateImage(image),
+			Throws.TypeOf<IOException>().With.Message.Contains("owned strings"));
+		var newer = older with
+		{
+			BytecodeFeatures = [12],
+		};
+		Assert.DoesNotThrow(() => newer.ValidateImage(image));
+	}
+
 	[Test]
 	public void RequiresNativeJobCapabilityBeforeTransfer()
 	{

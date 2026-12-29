@@ -341,6 +341,13 @@ internal sealed partial class Declarations
 				if (!TryType(typeNode, member, out var type, scope))
 					continue;
 
+				if (type.IsOwnedHandleSlot())
+				{
+					Unsupported(member, "Owned component state fields");
+
+					continue;
+				}
+
 				if (type == PrimitiveType.Void)
 				{
 					Report(member, "HP2002", "A field cannot have type void.");

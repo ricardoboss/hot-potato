@@ -46,6 +46,7 @@ internal static class ComponentFingerprint
 		}
 
 		writer.Write(component.Configuration.Count);
+
 		foreach (var property in component.Configuration.Values)
 		{
 			writer.Write(property.Name);
@@ -63,6 +64,7 @@ internal static class ComponentFingerprint
 		{
 			writer.Write("events");
 			writer.Write(component.Events.Count);
+
 			foreach (var member in component.Events.Values)
 			{
 				writer.Write(member.Name);
@@ -146,6 +148,37 @@ internal static class ComponentFingerprint
 	{
 		switch (instruction)
 		{
+			case IrInstruction.NewString create:
+				writer.Write((byte)20);
+				writer.Write(create.Target.Index);
+				writer.Write(create.Text);
+
+				break;
+			case IrInstruction.ReleaseString release:
+				writer.Write((byte)21);
+				writer.Write(release.Value.Index);
+
+				break;
+			case IrInstruction.CloneString clone:
+				writer.Write((byte)22);
+				writer.Write(clone.Target.Index);
+				writer.Write(clone.Value.Index);
+
+				break;
+			case IrInstruction.StringByteLength length:
+				writer.Write((byte)23);
+				writer.Write(length.Target.Index);
+				writer.Write(length.Value.Index);
+
+				break;
+			case IrInstruction.StringEqual equal:
+				writer.Write((byte)24);
+				writer.Write(equal.Target.Index);
+				writer.Write(equal.Left.Index);
+				writer.Write(equal.Right.Index);
+				writer.Write(equal.Invert);
+
+				break;
 			case IrInstruction.ListOperation operation:
 				writer.Write((byte)13);
 				writer.Write(operation.ElementLayout.Count);
@@ -203,6 +236,7 @@ internal static class ComponentFingerprint
 			case IrInstruction.ReleaseDescription release:
 				writer.Write((byte)18);
 				writer.Write(release.Description.Index);
+
 				break;
 			case IrInstruction.EmitEvent emission:
 				writer.Write((byte)(emission.ReturnedHandles.Count == 0 ? 21 : 22));
@@ -225,6 +259,7 @@ internal static class ComponentFingerprint
 				writer.Write(job.Status.Index);
 				writer.Write(job.Function);
 				writer.Write(job.Completions.Count);
+
 				foreach (var completion in job.Completions)
 				{
 					writer.Write(completion.Function);

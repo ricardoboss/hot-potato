@@ -69,15 +69,17 @@ internal sealed partial class FunctionLowerer
 		if (type.Enumeration is { IsOwned: true, } enumeration)
 		{
 			var scalarOffset = 0;
-			var handleIndex = enumeration.HandleOffset;
+			var handles = HandleSlots(value, enumeration);
+
 			foreach (var slot in payload.SelectMany(field => field.Slots))
 			{
 				if (slot.Type.IsOwnedHandleSlot())
 				{
-					var target = value.Slots[handleIndex++];
+					var target = handles[slot.Type.OptionalHandle()].Dequeue();
 					Emit(slot.Type == target.Type
 						? new IrInstruction.Copy(target, slot, node.Span)
 						: new IrInstruction.Convert(target, slot, node.Span));
+
 					continue;
 				}
 
@@ -111,21 +113,25 @@ internal sealed partial class FunctionLowerer
 	private IReadOnlyList<BoundValue> UnpackEnum(BoundValue value, EnumCaseSymbol @case, AstNode node)
 	{
 		var result = new List<BoundValue>();
+
 		if (value.Type.Enumeration is { IsOwned: true, } enumeration)
 		{
 			var scalarOffset = 0;
-			var handleIndex = enumeration.HandleOffset;
+			var handles = HandleSlots(value, enumeration);
+
 			foreach (var type in @case.Payload)
 			{
 				var field = NewValue(type);
+
 				foreach (var slot in field.Slots)
 				{
 					if (slot.Type.IsOwnedHandleSlot())
 					{
-						var source = value.Slots[handleIndex++];
+						var source = handles[slot.Type.OptionalHandle()].Dequeue();
 						Emit(slot.Type == source.Type
 							? new IrInstruction.Copy(slot, source, node.Span)
 							: new IrInstruction.Convert(slot, source, node.Span));
+
 						continue;
 					}
 
@@ -159,6 +165,11 @@ internal sealed partial class FunctionLowerer
 
 		return result;
 	}
+
+	private static Dictionary<PrimitiveType, Queue<IrSlot>> HandleSlots(BoundValue value, EnumSymbol enumeration) =>
+		value.Slots.Skip(enumeration.HandleOffset)
+			.GroupBy(slot => slot.Type)
+			.ToDictionary(group => group.Key, group => new Queue<IrSlot>(group));
 
 	private IrSlot IsCase(BoundValue value, EnumCaseSymbol @case, AstNode node)
 	{
@@ -228,16 +239,18 @@ internal sealed partial class FunctionLowerer
 		if (covered.Count != enumeration.Cases.Count)
 			Fail(node, "HP2002", "An enum match must cover every case.");
 
-		var mutableBorrow = borrowed && arms.Any(arm =>
-		{
-			var pattern = arm.Children[0];
-			var member = enumeration.Cases[pattern.Value!];
-			var owned = pattern.Children.Zip(member.Payload)
-				.Where(pair => pair.Second.IsOwned && pair.First.Value != "_")
-				.Select(pair => pair.First.Value!)
-				.ToHashSet(StringComparer.Ordinal);
-			return RequiresMutablePatternBorrow(arm.Children[^1], owned);
-		});
+		var mutableBorrow = borrowed &&
+		                    arms.Any(arm =>
+		                    {
+			                    var pattern = arm.Children[0];
+			                    var member = enumeration.Cases[pattern.Value!];
+			                    var owned = pattern.Children.Zip(member.Payload)
+				                    .Where(pair => pair.Second.IsOwned && pair.First.Value != "_")
+				                    .Select(pair => pair.First.Value!)
+				                    .ToHashSet(StringComparer.Ordinal);
+
+			                    return RequiresMutablePatternBorrow(arm.Children[^1], owned);
+		                    });
 		var borrow = borrowed ? BorrowValue(subjectNode, mutableBorrow) : default;
 		if (borrowed)
 			subject = borrow.Value;
@@ -269,13 +282,18 @@ internal sealed partial class FunctionLowerer
 			for (var j = 0; j < payload.Count; j++)
 			{
 				var binding = pattern.Children[j];
+
 				if (binding.Value != "_")
 				{
 					var access = borrowed && payload[j].Type.IsOwned
 						? mutableBorrow ? ParameterAccess.BorrowMutable : ParameterAccess.Borrow
 						: ParameterAccess.Copy;
-					Declare(new(binding.Value!, payload[j], binding,
-						access != ParameterAccess.BorrowMutable, access: access), binding);
+					Declare(new(binding.Value!,
+							payload[j],
+							binding,
+							access != ParameterAccess.BorrowMutable,
+							access: access),
+						binding);
 				}
 				else if (!borrowed)
 					ReleaseOwnedValue(payload[j], binding);
@@ -310,15 +328,19 @@ internal sealed partial class FunctionLowerer
 			AstKind.MemberAccess or AstKind.IndexAccess => Root(value.Children[0]),
 			_ => null,
 		};
+
 		if (node is { Kind: AstKind.Unary, Value: "borrow mutable", Children: [var target] } &&
-		    Root(target) is { } borrowed && names.Contains(borrowed))
+		    Root(target) is { } borrowed &&
+		    names.Contains(borrowed))
 			return true;
 
 		if (node is
 		    {
 			    Kind: AstKind.Call,
 			    Children: [{ Kind: AstKind.MemberAccess, Value: "Add", Children: [var receiver] }, ..],
-		    } && Root(receiver) is { } called && names.Contains(called))
+		    } &&
+		    Root(receiver) is { } called &&
+		    names.Contains(called))
 			return true;
 
 		return node.Children.Any(child => RequiresMutablePatternBorrow(child, names));

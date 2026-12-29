@@ -7,7 +7,7 @@ Scope decision (2026-12-29): "Defer it and prioritize shipping", then "No wait, 
 ## 1. Basic native SDK and public prerelease
 
 - [ ] Settle release-scope [provisional architecture decisions](docs/adr/provisional) and confirm exact SDK APIs and known limitations.
-- [ ] Implement the minimal string/buffer and ownership support needed for native SDK APIs.
+- [ ] Complete remaining text and byte-buffer helpers needed by the concrete initial native SDK (owned immutable UTF-8 strings and byte lists are implemented).
 - [ ] Implement and verify time, networking/server fetch and e-paper display control through native bindings; reuse the existing timer/event/job foundation.
 - [ ] Verify autonomous timer-triggered server fetch, rendering, display refresh and graceful failure on the target device.
 - [ ] Verify the installer, CLI, firmware, and website examples from a clean installation.

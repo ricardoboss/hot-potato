@@ -4,6 +4,11 @@ using HotPotato.Syntax;
 
 namespace HotPotato.Compiler.Ir;
 
+[JsonDerivedType(typeof(IrInstruction.NewString), nameof(IrInstruction.NewString))]
+[JsonDerivedType(typeof(IrInstruction.ReleaseString), nameof(IrInstruction.ReleaseString))]
+[JsonDerivedType(typeof(IrInstruction.CloneString), nameof(IrInstruction.CloneString))]
+[JsonDerivedType(typeof(IrInstruction.StringByteLength), nameof(IrInstruction.StringByteLength))]
+[JsonDerivedType(typeof(IrInstruction.StringEqual), nameof(IrInstruction.StringEqual))]
 [JsonDerivedType(typeof(IrInstruction.NewList), nameof(IrInstruction.NewList))]
 [JsonDerivedType(typeof(IrInstruction.AppendList), nameof(IrInstruction.AppendList))]
 [JsonDerivedType(typeof(IrInstruction.ListLength), nameof(IrInstruction.ListLength))]
@@ -30,6 +35,19 @@ namespace HotPotato.Compiler.Ir;
 [JsonDerivedType(typeof(IrInstruction.Call), nameof(IrInstruction.Call))]
 public abstract record IrInstruction(SourceSpan Span)
 {
+	public abstract record StringOperation(SourceSpan Span) : IrInstruction(Span);
+
+	public sealed record NewString(IrSlot Target, string Text, SourceSpan Span) : StringOperation(Span);
+
+	public sealed record ReleaseString(IrSlot Value, SourceSpan Span) : StringOperation(Span);
+
+	public sealed record CloneString(IrSlot Target, IrSlot Value, SourceSpan Span) : StringOperation(Span);
+
+	public sealed record StringByteLength(IrSlot Target, IrSlot Value, SourceSpan Span) : StringOperation(Span);
+
+	public sealed record StringEqual(IrSlot Target, IrSlot Left, IrSlot Right, bool Invert, SourceSpan Span)
+		: StringOperation(Span);
+
 	public abstract record ListOperation(IReadOnlyList<PrimitiveType> ElementLayout, SourceSpan Span)
 		: IrInstruction(Span);
 

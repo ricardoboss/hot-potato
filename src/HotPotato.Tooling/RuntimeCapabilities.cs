@@ -253,6 +253,13 @@ public sealed record RuntimeCapabilities(
 				     result.Contains((byte)PrimitiveType.OptionalListHandle)))
 					throw new IOException($"Runtime {ProductVersion} does not support owned enum handles.");
 
+				if (!BytecodeFeatures.Contains((byte)12) &&
+				    (slots.Any(slot =>
+					     slot is (byte)PrimitiveType.StringHandle or (byte)PrimitiveType.OptionalStringHandle) ||
+				     result.Any(slot =>
+					     slot is (byte)PrimitiveType.StringHandle or (byte)PrimitiveType.OptionalStringHandle)))
+					throw new IOException($"Runtime {ProductVersion} does not support owned strings.");
+
 				var length = reader.ReadUInt32();
 
 				if (length > reader.BaseStream.Length - reader.BaseStream.Position)

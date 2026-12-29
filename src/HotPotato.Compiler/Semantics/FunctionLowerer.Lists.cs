@@ -29,6 +29,7 @@ internal sealed partial class FunctionLowerer
 	{
 		var list = NewList(type, node);
 		var element = type.ListElement!;
+
 		foreach (var expression in node.Children)
 		{
 			var value = ConvertValue(LowerExpression(expression, element), element, expression);
@@ -61,11 +62,12 @@ internal sealed partial class FunctionLowerer
 					$"Cannot mutate a read-only {(view.Type.ListElement is null ? "value" : "list")} '{node.Value}'.");
 
 			if (activeBorrows.Any(active =>
-			    active.Binding == binding && RegionsOverlap(active.Value, view) && (mutable || active.Mutable)))
+				    active.Binding == binding && RegionsOverlap(active.Value, view) && (mutable || active.Mutable)))
 				Fail(node, "HP2002", $"Conflicting borrow of '{binding.Name}'.");
 
 			activeBorrows.Add((binding, view, mutable));
 			binding.Read = true;
+
 			return (view, binding);
 		}
 
@@ -81,6 +83,7 @@ internal sealed partial class FunctionLowerer
 		if (borrow.Binding is not { } binding)
 		{
 			ReleaseOwnedValue(borrow.Value, node);
+
 			return;
 		}
 
@@ -113,8 +116,9 @@ internal sealed partial class FunctionLowerer
 			Fail(node, "HP2002", "Owned list elements cannot be copied by indexing.");
 
 		var index = Scalar(ConvertValue(LowerExpression(node.Children[1], PrimitiveType.U32),
-			PrimitiveType.U32,
-			node.Children[1]), node.Children[1]);
+				PrimitiveType.U32,
+				node.Children[1]),
+			node.Children[1]);
 		var target = NewValue(element);
 		Emit(new IrInstruction.ListGet(target.Slots,
 			borrow.Value.Slots.Single(),
@@ -155,13 +159,14 @@ internal sealed partial class FunctionLowerer
 	private void RequireUnborrowed(LocalBinding binding, AstNode node, BoundValue? view = null)
 	{
 		if (activeBorrows.Any(active => active.Binding == binding &&
-		    RegionsOverlap(active.Value, view ?? binding.Value)))
+		                                RegionsOverlap(active.Value, view ?? binding.Value)))
 			Fail(node, "HP2002", $"Value '{binding.Name}' is borrowed.");
 	}
 
 	private BoundValue LowerMove(AstNode node, ValueTypeSymbol? context)
 	{
 		var expression = node.Children.Single();
+
 		if (FindLocalValue(expression, out var binding) is { } view && binding is not null)
 		{
 			if (!binding.OwnsValue || !view.Type.IsOwned)
@@ -175,6 +180,7 @@ internal sealed partial class FunctionLowerer
 				binding.MovedSlots.UnionWith(view.Slots.Select(slot => slot.Index));
 
 			binding.Read = true;
+
 			return view;
 		}
 
@@ -192,6 +198,8 @@ internal sealed partial class FunctionLowerer
 
 		if (value.Type.ListElement is { } element)
 			Emit(new IrInstruction.ReleaseList(value.Slots.Single(), element.Layout, node.Span));
+		else if (value.Type.Scalar == PrimitiveType.StringHandle)
+			Emit(new IrInstruction.ReleaseString(value.Slots.Single(), node.Span));
 		else if (value.Type.Scalar == PrimitiveType.ComponentDescription)
 			Emit(new IrInstruction.ReleaseDescription(value.Slots.Single(), node.Span));
 		else if (value.Type.Structure is { } structure)
@@ -201,10 +209,12 @@ internal sealed partial class FunctionLowerer
 		{
 			var join = NewBlock();
 			var cases = enumeration.Cases.Values.ToList();
+
 			for (var index = 0; index < cases.Count; index++)
 			{
 				var member = cases[index];
 				BlockBuilder? next = null;
+
 				if (index != cases.Count - 1)
 				{
 					var selected = NewBlock();

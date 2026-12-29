@@ -20,6 +20,8 @@ pub enum ScalarType {
 	TimerCallback,
 	ListHandle,
 	OptionalListHandle,
+	StringHandle,
+	OptionalStringHandle,
 }
 
 impl TryFrom<u8> for ScalarType {
@@ -44,6 +46,8 @@ impl TryFrom<u8> for ScalarType {
 			14 => Ok(Self::TimerCallback),
 			15 => Ok(Self::ListHandle),
 			16 => Ok(Self::OptionalListHandle),
+			17 => Ok(Self::StringHandle),
+			18 => Ok(Self::OptionalStringHandle),
 			_ => Err("invalid scalar type"),
 		}
 	}
@@ -63,6 +67,8 @@ impl ScalarType {
 			| Self::EventHandle
 			| Self::ListHandle
 			| Self::OptionalListHandle
+			| Self::StringHandle
+			| Self::OptionalStringHandle
 			| Self::ComponentDescription => 8,
 		}
 	}
@@ -110,11 +116,35 @@ impl ScalarType {
 				| Self::TimerCallback
 				| Self::ListHandle
 				| Self::OptionalListHandle
+				| Self::StringHandle
+				| Self::OptionalStringHandle
 		)
 	}
 
 	pub(crate) fn is_owned_handle_slot(self) -> bool {
-		matches!(self, Self::ListHandle | Self::OptionalListHandle)
+		matches!(
+			self,
+			Self::ListHandle
+				| Self::OptionalListHandle
+				| Self::StringHandle
+				| Self::OptionalStringHandle
+		)
+	}
+
+	pub(crate) fn is_string_handle(self) -> bool {
+		matches!(self, Self::StringHandle | Self::OptionalStringHandle)
+	}
+
+	pub(crate) fn is_optional_handle(self) -> bool {
+		matches!(self, Self::OptionalListHandle | Self::OptionalStringHandle)
+	}
+
+	pub(crate) fn optional_handle(self) -> Self {
+		match self {
+			Self::ListHandle | Self::OptionalListHandle => Self::OptionalListHandle,
+			Self::StringHandle | Self::OptionalStringHandle => Self::OptionalStringHandle,
+			_ => self,
+		}
 	}
 
 	pub fn valid_bits(self, bits: u64) -> bool {
@@ -133,8 +163,8 @@ impl ScalarType {
 			},
 			Self::TimerTick => true,
 			Self::TimerHandle | Self::EventHandle => bits != 0,
-			Self::ListHandle => bits >> 32 != 0,
-			Self::OptionalListHandle => bits == 0 || bits >> 32 != 0,
+			Self::ListHandle | Self::StringHandle => bits >> 32 != 0,
+			Self::OptionalListHandle | Self::OptionalStringHandle => bits == 0 || bits >> 32 != 0,
 			Self::TimerCallback => (1..=u64::from(u16::MAX)).contains(&bits),
 		}
 	}
@@ -148,6 +178,8 @@ impl ScalarType {
 					(self, target),
 					(Self::ListHandle, Self::OptionalListHandle)
 						| (Self::OptionalListHandle, Self::ListHandle)
+						| (Self::StringHandle, Self::OptionalStringHandle)
+						| (Self::OptionalStringHandle, Self::StringHandle)
 				))
 	}
 
@@ -166,6 +198,8 @@ impl ScalarType {
 			(self, target),
 			(Self::ListHandle, Self::OptionalListHandle)
 				| (Self::OptionalListHandle, Self::ListHandle)
+				| (Self::StringHandle, Self::OptionalStringHandle)
+				| (Self::OptionalStringHandle, Self::StringHandle)
 		) {
 			return target.valid_bits(bits).then_some(bits).ok_or(error);
 		}

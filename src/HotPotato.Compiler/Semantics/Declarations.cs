@@ -28,14 +28,15 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 			if (Visibility(node) == "protected")
 			{
 				Report(node, "HP2002", "Protected visibility is only valid on class members.");
+
 				continue;
 			}
 
 			if (node.Kind == AstKind.Struct)
 				foreach (var member in node.Children.Where(child =>
-				    Visibility(child) == "protected" ||
-				    child.Children.Any(accessor =>
-				        accessor.Kind == AstKind.Accessor && Visibility(accessor) == "protected")))
+					         Visibility(child) == "protected" ||
+					         child.Children.Any(accessor =>
+						         accessor.Kind == AstKind.Accessor && Visibility(accessor) == "protected")))
 					Report(member, "HP2002", "Protected visibility is only valid on class members.");
 
 			if (node.Kind == AstKind.Struct)
@@ -133,6 +134,7 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 		}
 
 		ValueTypeSymbol returnType;
+
 		if (configurationConstructor is { } constructor)
 		{
 			var layout = new StructSymbol($"$configuration:{constructor.Name}");
@@ -140,7 +142,11 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 			returnType = layout.Layout.Count == 0 ? PrimitiveType.Void : new ValueTypeSymbol(null, layout);
 		}
 		else if (!TryValueType(node.Children.FirstOrDefault(n => n.Kind == AstKind.Type),
-			         node, out returnType, scope, allowDescription: true, substitutions: contract?.ValueArguments))
+			         node,
+			         out returnType,
+			         scope,
+			         allowDescription: true,
+			         substitutions: contract?.ValueArguments))
 			return;
 
 		var parameters = new List<ParameterSymbol>();
@@ -198,6 +204,13 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 					_ => ParameterAccess.Copy,
 				};
 
+				if (type.Scalar == PrimitiveType.StringHandle && access == ParameterAccess.BorrowMutable)
+				{
+					Report(parameter, "HP2002", "Strings are immutable and cannot be borrowed mutably.");
+
+					return;
+				}
+
 				if (type.IsOwned && access == ParameterAccess.Copy)
 				{
 					Report(parameter, "HP2002", "Owned parameters require move or borrow.");
@@ -236,11 +249,11 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 		var name = configurationConstructor is { } configured
 			? $"$constructor:{configured.Name}"
 			: (component, external, scope) switch
-		{
-			(null, true, { Source.Package: "$sdk", } sdkScope) => Qualified(node, sdkScope),
-			(null, _, _) => Key(node, scope),
-			_ => $"{component.Name}.{node.Value}",
-		};
+			{
+				(null, true, { Source.Package: "$sdk", } sdkScope) => Qualified(node, sdkScope),
+				(null, _, _) => Key(node, scope),
+				_ => $"{component.Name}.{node.Value}",
+			};
 
 		if (configurationConstructor is null && component is null && scope is not null && !CheckDuplicate(node, scope))
 			return;
@@ -390,6 +403,13 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 
 		if (!TryType(typeNode, node, out var type))
 			return;
+
+		if (type.IsOwnedHandleSlot())
+		{
+			Unsupported(node, "Owned global constants");
+
+			return;
+		}
 
 		if (type == PrimitiveType.Void)
 		{

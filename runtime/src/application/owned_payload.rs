@@ -2,14 +2,14 @@ use alloc::vec::Vec;
 
 use crate::{
 	ScalarType,
-	memory::{ObjectHandle, ObjectStore, ObjectStoreError, OwnedObject, PackedList},
+	memory::{ObjectHandle, ObjectStore, ObjectStoreError, OwnedObject, PackedList, PackedString},
 };
 
 /// Owns detached allocations and inline words while a payload is queued or running.
 #[derive(Debug)]
 pub struct OwnedPayload {
 	words: Vec<u64>,
-	objects: Vec<(usize, Option<OwnedObject>)>,
+	objects: Vec<(usize, ScalarType, Option<OwnedObject>)>,
 }
 
 impl OwnedPayload {
@@ -61,7 +61,11 @@ impl OwnedPayload {
 				return Err(ObjectStoreError::InvalidHandle);
 			}
 
-			PackedList::validate_detachable(store, ObjectHandle::from_bits(bits), owner)?;
+			if kind.is_string_handle() {
+				PackedString::read(store, ObjectHandle::from_bits(bits), owner)?;
+			} else {
+				PackedList::validate_detachable(store, ObjectHandle::from_bits(bits), owner)?;
+			}
 			count += 1;
 		}
 
@@ -88,9 +92,10 @@ impl OwnedPayload {
 		payload.words.extend_from_slice(words);
 
 		for (index, &bits) in words.iter().enumerate() {
-			if kind_at(index)?.is_owned_handle_slot() && bits != 0 {
-				let object = PackedList::detach_owned(store, ObjectHandle::from_bits(bits), owner)?;
-				payload.objects.push((index, Some(object)));
+			let kind = kind_at(index)?;
+			if kind.is_owned_handle_slot() && bits != 0 {
+				let object = Self::detach_value(store, ObjectHandle::from_bits(bits), owner, kind)?;
+				payload.objects.push((index, kind, Some(object)));
 				payload.words[index] = 0;
 			}
 		}
@@ -136,8 +141,13 @@ impl OwnedPayload {
 			words,
 		)?;
 		for (&raw, &bits) in layout.iter().zip(words) {
-			if ScalarType::try_from(raw).is_ok_and(ScalarType::is_owned_handle_slot) && bits != 0 {
-				PackedList::discard_owned(store, ObjectHandle::from_bits(bits), owner)?;
+			let kind = ScalarType::try_from(raw).map_err(|_| ObjectStoreError::WrongLayout)?;
+			if kind.is_owned_handle_slot() && bits != 0 {
+				if kind.is_string_handle() {
+					PackedString::release(store, ObjectHandle::from_bits(bits), owner)?;
+				} else {
+					PackedList::discard_owned(store, ObjectHandle::from_bits(bits), owner)?;
+				}
 			}
 		}
 
@@ -149,8 +159,9 @@ impl OwnedPayload {
 		store: &mut ObjectStore,
 		owner: u64,
 	) -> Result<(), ObjectStoreError> {
-		for (index, slot) in &mut self.objects {
+		for (index, kind, slot) in &mut self.objects {
 			let object = slot.take().ok_or(ObjectStoreError::InvalidHandle)?;
+			Self::validate_detached(*kind, &object)?;
 			match store.attach(object, owner) {
 				Ok(handle) => self.words[*index] = handle.bits(),
 				Err((error, object)) => {
@@ -168,11 +179,12 @@ impl OwnedPayload {
 		store: &mut ObjectStore,
 		owner: u64,
 	) -> Result<(), ObjectStoreError> {
-		for (index, slot) in &mut self.objects {
-			let object = PackedList::detach_owned(
+		for (index, kind, slot) in &mut self.objects {
+			let object = Self::detach_value(
 				store,
 				ObjectHandle::from_bits(self.words[*index]),
 				owner,
+				*kind,
 			)?;
 			*slot = Some(object);
 			self.words[*index] = 0;
@@ -184,26 +196,27 @@ impl OwnedPayload {
 	pub(crate) fn contains_handle(&self, handle: ObjectHandle) -> bool {
 		self.objects
 			.iter()
-			.any(|(index, _)| self.words[*index] == handle.bits())
+			.any(|(index, _, _)| self.words[*index] == handle.bits())
 	}
 
 	pub(super) fn take_object(&mut self, index: usize) -> Option<OwnedObject> {
 		self.objects
 			.iter_mut()
-			.find(|(slot, _)| *slot == index)
-			.and_then(|(_, value)| value.take())
+			.find(|(slot, _, _)| *slot == index)
+			.and_then(|(_, _, value)| value.take())
 	}
 
 	pub(super) fn set_object(
 		&mut self,
 		index: usize,
+		kind: ScalarType,
 		object: OwnedObject,
 	) -> Result<(), ObjectStoreError> {
-		if self.objects.iter().any(|(slot, _)| *slot == index) {
+		if self.objects.iter().any(|(slot, _, _)| *slot == index) {
 			return Err(ObjectStoreError::InvalidHandle);
 		}
 
-		self.objects.push((index, Some(object)));
+		self.objects.push((index, kind, Some(object)));
 		Ok(())
 	}
 
@@ -213,11 +226,11 @@ impl OwnedPayload {
 				let object = self
 					.objects
 					.iter()
-					.find(|(slot, _)| *slot == index)
-					.and_then(|(_, value)| value.as_ref());
+					.find(|(slot, _, _)| *slot == index)
+					.and_then(|(_, _, value)| value.as_ref());
 				if let Some(object) = object {
-					PackedList::validate_detached(object).map_err(ObjectStoreError::message)?;
-				} else if kind == ScalarType::ListHandle {
+					Self::validate_detached(kind, object).map_err(ObjectStoreError::message)?;
+				} else if !kind.is_optional_handle() {
 					return Err("missing owned job result");
 				}
 			} else if !kind.valid_bits(bits) {
@@ -226,6 +239,30 @@ impl OwnedPayload {
 		}
 
 		Ok(())
+	}
+
+	fn detach_value(
+		store: &mut ObjectStore,
+		handle: ObjectHandle,
+		owner: u64,
+		kind: ScalarType,
+	) -> Result<OwnedObject, ObjectStoreError> {
+		if kind.is_string_handle() {
+			PackedString::detach_owned(store, handle, owner)
+		} else {
+			PackedList::detach_owned(store, handle, owner)
+		}
+	}
+
+	pub(super) fn validate_detached(
+		kind: ScalarType,
+		object: &OwnedObject,
+	) -> Result<(), ObjectStoreError> {
+		if kind.is_string_handle() {
+			PackedString::detached(object).map(|_| ())
+		} else {
+			PackedList::validate_detached(object)
+		}
 	}
 
 	pub(crate) fn words(&self) -> &[u64] {

@@ -11,7 +11,8 @@ internal sealed partial class FunctionLowerer
 		{
 			Kind: AstKind.Call,
 			Children: [{ Kind: AstKind.MemberAccess, Value: "Schedule", Children: [var receiver] }, ..],
-		} && declarations.IsSdkType(QualifiedName(receiver), "Core.Jobs.Job", function.Scope);
+		} &&
+		declarations.IsSdkType(QualifiedName(receiver), "Core.Jobs.Job", function.Scope);
 
 	private static IReadOnlyList<AstNode> JobArguments(AstNode node) =>
 		node.Children.FirstOrDefault(child => child.Kind == AstKind.ArgumentList)?.Children ?? [];
@@ -25,9 +26,11 @@ internal sealed partial class FunctionLowerer
 		var callee = arguments[0].Children[0];
 		var target = ResolveFunction(callee);
 		if (target is not { ExternalEffects: { } effects, ExternalContext: false } ||
-		    (effects & 8) != 0 || target.Parameters.Count > 1 ||
+		    (effects & 8) != 0 ||
+		    target.Parameters.Count > 1 ||
 		    target.Parameters.Any(parameter => parameter.Named ||
-			    parameter.Access != (parameter.Type.IsOwned ? ParameterAccess.Move : ParameterAccess.Copy)))
+		                                       parameter.Access !=
+		                                       (parameter.Type.IsOwned ? ParameterAccess.Move : ParameterAccess.Copy)))
 			Fail(callee, "HP2002", "A job requires a blocking, context-free native function with one or no request.");
 
 		if (!Declarations.SupportsEventPayload(target.ReturnType) ||
@@ -52,6 +55,7 @@ internal sealed partial class FunctionLowerer
 		var payload = new BoundValue(request, []);
 		var arguments = JobArguments(node);
 		var index = 1;
+
 		if (!request.IsVoid)
 		{
 			if (arguments.Count <= index || arguments[index] is not { Value: null, Children.Count: 1 })
@@ -64,9 +68,11 @@ internal sealed partial class FunctionLowerer
 
 		List<(FunctionSymbol Handler, IrSlot? Rank)> completions = [];
 		IrSlot? rank = null;
+
 		foreach (var argument in arguments.Skip(index))
 		{
 			var expression = argument.Children.Single();
+
 			switch (argument.Value)
 			{
 				case "completion" when completions.Count == 0:
@@ -90,6 +96,7 @@ internal sealed partial class FunctionLowerer
 			Fail(node, "HP2005", "Schedule requires a completion handler.");
 
 		rank ??= EmitConstant(PrimitiveType.I32, 0, node);
+
 		if (declarations.JobResult(request, node) is not { } type)
 			throw new LoweringException();
 
@@ -97,7 +104,7 @@ internal sealed partial class FunctionLowerer
 		IReadOnlyList<IrSlot> returnedHandles =
 		[
 			.. payload.Slots.Where(slot => slot.Type.IsOwnedHandleSlot())
-				.Select(_ => NewSlot(PrimitiveType.OptionalListHandle))
+				.Select(slot => NewSlot(slot.Type.OptionalHandle()))
 		];
 		Emit(new IrInstruction.ScheduleJob(
 			status,
@@ -115,6 +122,7 @@ internal sealed partial class FunctionLowerer
 			JobOnly = target.JobOnly,
 			ReturnedHandles = returnedHandles,
 		});
+
 		return LowerAdmissionResult(node, type, payload, status, returnedHandles);
 	}
 
@@ -126,10 +134,12 @@ internal sealed partial class FunctionLowerer
 		if (expression.Kind == AstKind.Identifier)
 		{
 			completions.Add((JobCompletion(expression, result), null));
+
 			return;
 		}
 
 		var calls = new Stack<AstNode>();
+
 		while (expression is
 		       {
 			       Kind: AstKind.Call,
@@ -140,12 +150,14 @@ internal sealed partial class FunctionLowerer
 			expression = receiver;
 		}
 
-		if (calls.Count == 0 || expression is not
+		if (calls.Count == 0 ||
+		    expression is not
 		    {
 			    Kind: AstKind.Type,
 			    Value: { } eventType,
 			    Children: [{ Kind: AstKind.GenericArguments, Children.Count: 1 }],
-		    } || !declarations.IsSdkType(eventType, "Core.Events.Event", function.Scope))
+		    } ||
+		    !declarations.IsSdkType(eventType, "Core.Events.Event", function.Scope))
 			Fail(expression, "HP2002", "A job completion requires a handler or Event<T>.Connect(handler).");
 
 		if (TypeOf(expression.Children[0].Children[0]) != result)
@@ -153,6 +165,7 @@ internal sealed partial class FunctionLowerer
 
 		HashSet<string> handlers = new(StringComparer.Ordinal);
 		var consuming = false;
+
 		foreach (var call in calls)
 		{
 			var arguments = JobArguments(call);
@@ -173,6 +186,7 @@ internal sealed partial class FunctionLowerer
 			}
 
 			IrSlot? rank = null;
+
 			if (arguments.Count == 2)
 			{
 				if (arguments[1] is not { Value: "rank", Children.Count: 1 })
@@ -197,14 +211,18 @@ internal sealed partial class FunctionLowerer
 	private FunctionSymbol JobCompletion(AstNode expression, ValueTypeSymbol result)
 	{
 		var completion = FindComponentMethod(expression.Value);
-		if (completion is null || completion.Initializer || completion.ChildDescriptions ||
+		if (completion is null ||
+		    completion.Initializer ||
+		    completion.ChildDescriptions ||
 		    !completion.ReturnType.IsVoid ||
 		    (result.IsVoid
 			    ? completion.Parameters.Count != 0
 			    : completion.Parameters is not [{ Type: var parameter, Access: var access }] ||
-			      parameter != result || (access == ParameterAccess.Copy) == result.IsOwned) ||
+			      parameter != result ||
+			      (access == ParameterAccess.Copy) == result.IsOwned) ||
 		    !completion.Declaration.Children.Where(child => child.Kind == AstKind.Attributes)
-			    .SelectMany(child => child.Children).Any(attribute => attribute.Value == "NonBlocking"))
+			    .SelectMany(child => child.Children)
+			    .Any(attribute => attribute.Value == "NonBlocking"))
 			Fail(expression, "HP2002", "Completion must be a nonblocking instance method with the job result.");
 
 		return completion;

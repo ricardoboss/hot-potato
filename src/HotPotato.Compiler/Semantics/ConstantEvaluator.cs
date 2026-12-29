@@ -48,12 +48,14 @@ internal sealed class ConstantEvaluator(
 			return value;
 
 		EvaluateInitializer(initializerSources[name], span, depth);
+
 		return values[name];
 	}
 
 	private void EvaluateInitializer(string name, SourceSpan span, int depth)
 	{
 		var names = compositeOutputs?.GetValueOrDefault(name) ?? [name];
+
 		if (names.All(values.ContainsKey))
 			return;
 
@@ -148,6 +150,8 @@ internal sealed class ConstantEvaluator(
 						IntegerValue.Calculate(binary.Operator, left, right));
 
 					break;
+				case IrInstruction.StringOperation text:
+					throw new ConstantEvaluationException("Owned strings require runtime storage.", text.Span);
 				case IrInstruction.ListOperation list:
 					throw new ConstantEvaluationException("Owned lists require runtime storage.", list.Span);
 				case IrInstruction.BindCallback callback:
@@ -163,15 +167,18 @@ internal sealed class ConstantEvaluator(
 				case IrInstruction.ScheduleJob job:
 					throw new ConstantEvaluationException("Job scheduling requires a live component.", job.Span);
 				case IrInstruction.ConnectEvent connection:
-					throw new ConstantEvaluationException("Event connections require a live component.", connection.Span);
+					throw new ConstantEvaluationException("Event connections require a live component.",
+						connection.Span);
 				case IrInstruction.DescribeKeyed keyed:
 					throw new ConstantEvaluationException("Keyed descriptions require runtime storage.", keyed.Span);
 				case IrInstruction.DescribeConfigured configured:
 					throw new ConstantEvaluationException(
-						"Configured descriptions require runtime storage.", configured.Span);
+						"Configured descriptions require runtime storage.",
+						configured.Span);
 				case IrInstruction.LoadConfiguration configuration:
 					throw new ConstantEvaluationException(
-						"Configuration requires a live component.", configuration.Span);
+						"Configuration requires a live component.",
+						configuration.Span);
 				case IrInstruction.DescribeComponent description:
 					throw new ConstantEvaluationException(
 						"Component descriptions cannot be evaluated as scalar constants.",

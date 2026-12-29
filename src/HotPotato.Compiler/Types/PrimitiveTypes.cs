@@ -18,6 +18,7 @@ public static class PrimitiveTypes
 			"u16" => PrimitiveType.U16,
 			"u32" => PrimitiveType.U32,
 			"u64" => PrimitiveType.U64,
+			"string" => PrimitiveType.StringHandle,
 			_ => (PrimitiveType)(-1),
 		};
 
@@ -32,7 +33,15 @@ public static class PrimitiveTypes
 
 		public bool IsSigned() => type is >= PrimitiveType.I8 and <= PrimitiveType.I64;
 
-		public bool IsOwnedHandleSlot() => type is PrimitiveType.ListHandle or PrimitiveType.OptionalListHandle;
+		public bool IsOwnedHandleSlot() => type is PrimitiveType.ListHandle or PrimitiveType.OptionalListHandle
+			or PrimitiveType.StringHandle or PrimitiveType.OptionalStringHandle;
+
+		public PrimitiveType OptionalHandle() => type switch
+		{
+			PrimitiveType.ListHandle or PrimitiveType.OptionalListHandle => PrimitiveType.OptionalListHandle,
+			PrimitiveType.StringHandle or PrimitiveType.OptionalStringHandle => PrimitiveType.OptionalStringHandle,
+			_ => type,
+		};
 
 		public int StorageWidth() => type switch
 		{
@@ -40,7 +49,8 @@ public static class PrimitiveTypes
 			PrimitiveType.Bool => 1,
 			PrimitiveType.ComponentDescription => 8,
 			PrimitiveType.TimerTick or PrimitiveType.TimerHandle or PrimitiveType.EventHandle or
-				PrimitiveType.ListHandle or PrimitiveType.OptionalListHandle => 8,
+				PrimitiveType.ListHandle or PrimitiveType.OptionalListHandle or PrimitiveType.StringHandle
+				or PrimitiveType.OptionalStringHandle => 8,
 			PrimitiveType.TimerCallback => 2,
 			_ => type.BitWidth() / 8,
 		};
@@ -86,6 +96,8 @@ public static class PrimitiveTypes
 			PrimitiveType.TimerCallback => "void Function(TimerTick)",
 			PrimitiveType.ListHandle => "ListHandle",
 			PrimitiveType.OptionalListHandle => "OptionalListHandle",
+			PrimitiveType.StringHandle => "string",
+			PrimitiveType.OptionalStringHandle => "OptionalStringHandle",
 			_ => type.ToString().ToLowerInvariant(),
 		};
 	}

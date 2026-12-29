@@ -39,9 +39,9 @@ public sealed class CompilerTests
 	[Test]
 	public void ReportsUnsupportedTypeWithoutDevelopmentPhase()
 	{
-		var result = new CompilerService().Compile("string F() { return \"hello\"; }");
+		var result = new CompilerService().Compile("char F() { return 'x'; }");
 		Assert.That(result.Diagnostics.Single().Code, Is.EqualTo("HP2001"));
-		Assert.That(result.Diagnostics.Single().Message, Is.EqualTo("Type 'string' is not implemented yet."));
+		Assert.That(result.Diagnostics.Single().Message, Is.EqualTo("Type 'char' is not implemented yet."));
 	}
 
 	[TestCase("i32 F() { return unknown; }", "HP2004")]
@@ -85,7 +85,8 @@ public sealed class CompilerTests
 	[Test]
 	public void RejectsStateOnStatelessComponentsAndExternalInstanceCalls()
 	{
-		var stateless = new CompilerService().Compile("import Core.Components; class Bad : StatelessComponent { i32 count; " +
+		var stateless = new CompilerService().Compile(
+			"import Core.Components; class Bad : StatelessComponent { i32 count; " +
 			"protected override List<ComponentDescription> DescribeChildren() { return []; } }");
 		Assert.That(stateless.Diagnostics.Single().Code, Is.EqualTo("HP2002"));
 		var external =

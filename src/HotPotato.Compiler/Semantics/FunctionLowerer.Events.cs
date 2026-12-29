@@ -14,6 +14,7 @@ internal sealed partial class FunctionLowerer
 	{
 		var expression = initializer.Children.Single();
 		var calls = new Stack<(AstNode Call, IReadOnlyList<AstNode> Arguments)>();
+
 		while (expression is
 		       {
 			       Kind: AstKind.Call,
@@ -28,7 +29,8 @@ internal sealed partial class FunctionLowerer
 			expression = receiver;
 		}
 
-		if (calls.Count == 0 || expression is not
+		if (calls.Count == 0 ||
+		    expression is not
 		    {
 			    Kind: AstKind.Type,
 			    Value: { } eventType,
@@ -37,6 +39,7 @@ internal sealed partial class FunctionLowerer
 		    !declarations.IsSdkType(eventType, "Core.Events.Event", function.Scope))
 		{
 			Fail(initializer, "HP2002", "An event initializer requires Event<T>.Connect(handler).");
+
 			throw new LoweringException();
 		}
 
@@ -51,6 +54,7 @@ internal sealed partial class FunctionLowerer
 
 		HashSet<string> handlers = new(StringComparer.Ordinal);
 		var consuming = false;
+
 		foreach (var (call, arguments) in calls)
 		{
 			if (arguments.Count is < 1 or > 2 ||
@@ -64,9 +68,11 @@ internal sealed partial class FunctionLowerer
 			    (member.Payload.IsVoid
 				    ? handler.Parameters.Count != 0
 				    : handler.Parameters is not [{ Type: var parameter, Access: var access }] ||
-				      parameter != member.Payload || (access == ParameterAccess.Copy) == member.Payload.IsOwned) ||
+				      parameter != member.Payload ||
+				      (access == ParameterAccess.Copy) == member.Payload.IsOwned) ||
 			    !handler.Declaration.Children.Where(child => child.Kind == AstKind.Attributes)
-				    .SelectMany(child => child.Children).Any(attribute => attribute.Value == "NonBlocking"))
+				    .SelectMany(child => child.Children)
+				    .Any(attribute => attribute.Value == "NonBlocking"))
 				Fail(callback,
 					"HP2002",
 					"An event callback must be a nonblocking instance method with the event payload.");
@@ -83,6 +89,7 @@ internal sealed partial class FunctionLowerer
 				Fail(callback, "HP2003", $"Duplicate event subscription '{callback.Value}'.");
 
 			IrSlot rank;
+
 			if (arguments.Count == 2)
 			{
 				if (arguments[1] is not { Value: "rank", Children.Count: 1 })
@@ -107,10 +114,8 @@ internal sealed partial class FunctionLowerer
 		{
 			{ Kind: AstKind.Identifier } when component.StateTypeName == component.Name && Find(node.Value) is null =>
 				node.Value,
-			{
-				Kind: AstKind.MemberAccess,
-				Children: [{ Kind: AstKind.Identifier, Value: "Description" }],
-			} when component.StateTypeName != component.Name && Find("Description") is null => node.Value,
+			{ Kind: AstKind.MemberAccess, Children: [{ Kind: AstKind.Identifier, Value: "Description" }], } when
+				component.StateTypeName != component.Name && Find("Description") is null => node.Value,
 			_ => null,
 		};
 
@@ -146,12 +151,13 @@ internal sealed partial class FunctionLowerer
 		IReadOnlyList<IrSlot> returnedHandles =
 		[
 			.. payload.Slots.Where(slot => slot.Type.IsOwnedHandleSlot())
-				.Select(_ => NewSlot(PrimitiveType.OptionalListHandle))
+				.Select(slot => NewSlot(slot.Type.OptionalHandle()))
 		];
 		Emit(new IrInstruction.EmitEvent(status, member.Index, payload.Slots, node.Span)
 		{
 			ReturnedHandles = returnedHandles,
 		});
+
 		return LowerAdmissionResult(node, type, payload, status, returnedHandles);
 	}
 
@@ -180,21 +186,25 @@ internal sealed partial class FunctionLowerer
 		var error = FieldValue(rejected, fields["Error"]);
 		var tag = EmitBinary(BinaryOperator.Subtract, status, EmitConstant(PrimitiveType.U8, 1, node), node);
 		CopyValue(error, new(error.Type, [tag]), node);
+
 		if (!payload.Type.IsVoid)
 		{
 			if (returnedHandles.Count != 0)
 			{
 				var handleIndex = 0;
 				List<IrSlot> recovered = [];
+
 				foreach (var slot in payload.Slots)
 				{
 					if (!slot.Type.IsOwnedHandleSlot())
 					{
 						recovered.Add(slot);
+
 						continue;
 					}
 
 					var returned = returnedHandles[handleIndex++];
+
 					if (slot.Type != returned.Type)
 					{
 						var handle = NewSlot(slot.Type);
@@ -215,6 +225,7 @@ internal sealed partial class FunctionLowerer
 		Terminate(new IrTerminator.Jump(joined.Id, node.Span));
 
 		current = joined;
+
 		return result;
 	}
 }

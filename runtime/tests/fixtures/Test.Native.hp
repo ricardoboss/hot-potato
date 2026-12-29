@@ -13,3 +13,4 @@ public enum ReadResult {
     Failure(u8 code),
 }
 public external ReadResult Echo(move ReadResult request);
+public external string EchoText(move string request);

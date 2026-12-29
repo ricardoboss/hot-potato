@@ -4,7 +4,7 @@ description: The design of structs, classes, collections, characters and strings
 ---
 
 :::note
-Inline structs and tagged enums, including owned list fields and concrete generic specializations, execute with compact storage and typed handle slots. Copyable enum payloads remain packed. General classes, arrays, collections, optional values and text are not implemented yet.
+Inline structs and tagged enums, including owned list fields and concrete generic specializations, execute with compact storage and typed handle slots. Copyable enum payloads remain packed. General classes, arrays, additional collections and optional value semantics are not implemented yet. Owned immutable UTF-8 strings execute in the VM.
 :::
 
 ## Structs and classes

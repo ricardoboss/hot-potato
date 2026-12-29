@@ -3585,3 +3585,188 @@ namespace = "DeepLifecycle"
 		b"0"
 	);
 }
+
+#[test]
+fn immutable_strings_move_clone_and_use_distinct_enum_slots() {
+	let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+	let directory = FixtureDirectory::new();
+	let source = directory.0.join("Strings.hp");
+	let image = directory.0.join("Strings.hpbc");
+	fs::write(
+		&source,
+		r#"
+enum Choice { Text(string value), Bytes(List<u8> value), Both(List<u8> bytes, string text) }
+enum Failure { Unavailable }
+
+u32 Size(borrow string text) { return text.ByteLength; }
+string Make() { return "\u00e4\U0001F600"; }
+Result<string, Failure> TryText(bool ok) {
+    if (!ok) { return Error(Failure.Unavailable); }
+    return Ok(Make());
+}
+u32 Measure(bool ok) {
+    var result = TryText(ok);
+    return match move result { Ok(text) => text.ByteLength, Error(_) => 0 };
+}
+Choice Pair() {
+    var data = new List<u8>();
+    data.Add(7);
+    return Choice.Both(move data, Make());
+}
+public u32 Run() {
+    u32 count = 0;
+    for (u32 i = 0; i < 100; i++) {
+        var text = Make();
+        var copy = text.Clone();
+        var choice = Pair();
+        count = count + match move choice {
+            Text(value) => value.ByteLength,
+            Bytes(value) => value.Length,
+            Both(bytes, value) => bytes.Length + value.ByteLength,
+        };
+        if (text == copy) {
+            if (text != "different") {
+                count = count + Size(borrow copy) + Measure(true) + Measure(false);
+            }
+        }
+    }
+    return count;
+}
+"#,
+	)
+	.unwrap();
+	compile(repository, &source, &image);
+	expect(&image, &["Run"], "1900");
+}
+
+#[test]
+fn string_job_ownership_and_rejection_preserve_utf8() {
+	use hotpotato_vm::{
+		NativeBinding, NativeInvoke, Program, ScalarType,
+		application::{ApplicationLimits, NativeJobContext, VmApplication},
+		memory::PackedString,
+		scheduler::Admission,
+	};
+	fn echo(context: &mut NativeJobContext<'_>) -> Result<(), &'static str> {
+		let object = context.take_string(0)?.ok_or("missing string")?;
+		assert_eq!(PackedString::detached(&object).unwrap(), "\u{e9}");
+		context.set_result_string(0, object)
+	}
+	static BINDINGS: &[NativeBinding] = &[NativeBinding {
+		name: "Test.Native.EchoText",
+		parameters: &[ScalarType::StringHandle],
+		return_layout: &[ScalarType::StringHandle],
+		contextual: false,
+		effects: 0,
+		invoke: NativeInvoke::Job(echo),
+	}];
+	let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+	let directory = FixtureDirectory::new();
+	let source = directory.0.join("StringJob.hp");
+	let image = directory.0.join("StringJob.hpbc");
+	fs::write(&source, r#"
+import Core.Components;
+import Core.Events;
+import Core.Jobs;
+import Test.Native;
+class Root : StatefulComponent<State> {}
+class State : ComponentState<Root, void> {
+    u32 count = 0;
+    [NonBlocking] Result<void, Rejected<string, JobError>> Submit() {
+        var request = "\u00e9";
+        try Job.Schedule(EchoText, move request, completion: Event<string>.Connect(Consume).Connect(Observe, rank: 1));
+        return Ok();
+    }
+    [NonBlocking] public u32 Run() {
+        return match Submit() { Ok => 0, Error(rejected) => Recover(move rejected) };
+    }
+    [NonBlocking] u32 Recover(move Rejected<string, JobError> rejected) {
+        var text = move rejected.Payload;
+        return text.ByteLength;
+    }
+    [NonBlocking] void Observe(borrow string text) { count = count + text.ByteLength; }
+    [NonBlocking] void Consume(move string text) { count = count + text.ByteLength; }
+    [NonBlocking] public u32 Count() { return count; }
+}
+[EntryPoint, NonBlocking] public ComponentDescription Start() { return new Root(); }
+"#).unwrap();
+	compile(repository, &source, &image);
+	let bytes = fs::read(image).unwrap();
+	let program = Program::load_with_bindings(&bytes, BINDINGS).unwrap();
+	let mut app = VmApplication::new(ApplicationLimits {
+		native_jobs: 1,
+		event_handlers: 2,
+		objects: 3,
+		object_bytes: 32,
+		..ApplicationLimits::default()
+	})
+	.unwrap();
+	app.activate(&program).unwrap();
+	let find = |name| program.functions().position(|f| f.name() == name).unwrap();
+	for iteration in 1..=25 {
+		assert_eq!(
+			app.invoke_component(&program, find("Root.Run"), &[])
+				.unwrap(),
+			Some(0)
+		);
+		assert_eq!(
+			app.invoke_component(&program, find("Root.Run"), &[])
+				.unwrap(),
+			Some(2)
+		);
+		let (id, task) = app.take_native_job().unwrap();
+		let result = execute_owned_job(id, task);
+		assert_eq!(
+			app.complete_native_job(&program, id, result, 0).unwrap(),
+			Admission::Queued
+		);
+		assert!(app.service(&program, 0, |_| {}).unwrap());
+		assert!(app.service(&program, 0, |_| {}).unwrap());
+		assert_eq!(
+			app.invoke_component(&program, find("Root.Count"), &[])
+				.unwrap(),
+			Some(iteration * 4)
+		);
+	}
+}
+
+#[test]
+fn timer_strings_cross_ranked_event_connections_without_leaking() {
+	use hotpotato_vm::{
+		Program,
+		application::{ApplicationLimits, VmApplication},
+	};
+	let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+	let directory = FixtureDirectory::new();
+	let image = directory.0.join("Strings.hpbc");
+	compile(
+		repository,
+		&repository.join("examples/device/Strings.hp"),
+		&image,
+	);
+	let bytes = fs::read(image).unwrap();
+	let program = Program::load(&bytes).unwrap();
+	let mut app = VmApplication::new(ApplicationLimits {
+		objects: 5,
+		object_bytes: 256,
+		..ApplicationLimits::default()
+	})
+	.unwrap();
+	app.activate(&program).unwrap();
+	let find = |name| program.functions().position(|f| f.name() == name).unwrap();
+	for iteration in 1..=100 {
+		for _ in 0..3 {
+			assert!(app.service(&program, iteration * 50, |_| {}).unwrap());
+		}
+		assert_eq!(
+			app.invoke_component(&program, find("TextCounter.Count"), &[])
+				.unwrap(),
+			Some(iteration)
+		);
+		assert_eq!(
+			app.invoke_component(&program, find("TextCounter.ByteLength"), &[])
+				.unwrap(),
+			Some(6)
+		);
+	}
+}

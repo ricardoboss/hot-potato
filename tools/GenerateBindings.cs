@@ -89,7 +89,10 @@ foreach (var (entry, deviceTest) in bindings)
 	registry.AppendLine($"\t\tcontextual: {context.ToString().ToLowerInvariant()},");
 	registry.AppendLine($"\t\teffects: {flags},");
 	var owned = parameters.SelectMany(p => p.Layout).Concat(resultLayout)
-		.Any(word => word is "ListHandle" or "OptionalListHandle");
+		.Any(word => RustType(word) is "ListHandle" or "OptionalListHandle" or "StringHandle" or "OptionalStringHandle");
+	if (owned && (context || (flags & 8) != 0))
+		throw new InvalidOperationException($"Owned native binding '{fullName}' must be a non-contextual blocking job.");
+
 	registry.AppendLine($"\t\tinvoke: NativeInvoke::{(owned ? "Job" : "Direct")}({implementation}),");
 	registry.AppendLine("\t},");
 }
@@ -116,6 +119,8 @@ static string RustType(string type) => type switch
 	"void" => "Void",
 	"ListHandle" => "ListHandle",
 	"OptionalListHandle" => "OptionalListHandle",
+	"string" or "StringHandle" => "StringHandle",
+	"OptionalStringHandle" => "OptionalStringHandle",
 	"bool" => "Bool",
 	"Core.Timers.Timer" => "TimerHandle",
 	"Core.Events.Event<Core.Timers.TimerTick>" => "EventHandle",

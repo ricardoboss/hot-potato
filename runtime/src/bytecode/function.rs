@@ -246,7 +246,8 @@ impl<'a> Function<'a> {
 							| ScalarType::EventHandle
 							| ScalarType::TimerCallback
 							| ScalarType::ListHandle
-					) || (ty == ScalarType::OptionalListHandle && bits != 0)
+							| ScalarType::StringHandle
+					) || (ty.is_optional_handle() && bits != 0)
 						|| !ty.valid_bits(bits) =>
 				{
 					return Err("invalid constant");
@@ -271,7 +272,9 @@ impl<'a> Function<'a> {
 					| ScalarType::EventHandle
 					| ScalarType::TimerCallback
 					| ScalarType::ListHandle
-					| ScalarType::OptionalListHandle,
+					| ScalarType::OptionalListHandle
+					| ScalarType::StringHandle
+					| ScalarType::OptionalStringHandle,
 				) => {
 					return Err("invalid binary type");
 				},

@@ -39,4 +39,9 @@ public enum Opcode : byte
 	ConnectOwnedEvent = 35,
 	ScheduleJob = 36,
 	ScheduleOwnedJob = 37,
+	StringNew = 38,
+	StringRelease = 39,
+	StringClone = 40,
+	StringByteLength = 41,
+	StringEqual = 42,
 }

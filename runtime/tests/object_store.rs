@@ -187,3 +187,37 @@ fn concurrent_worker_and_vm_allocations_cannot_oversubscribe() {
 		assert_eq!((store.objects(), store.bytes()), (0, 0));
 	}
 }
+
+#[test]
+fn immutable_strings_charge_utf8_bytes_and_cannot_alias_lists() {
+	use hotpotato_vm::{
+		ScalarType,
+		memory::{PackedList, PackedString},
+	};
+	let mut store = ObjectStore::new(2, 8);
+	let text = PackedString::allocate(&mut store, 1, "é").unwrap();
+	let clone = PackedString::clone_value(&mut store, text, 1, 1).unwrap();
+	assert_ne!(text, clone);
+	assert_eq!(store.bytes(), 4);
+	assert_eq!(PackedString::read(&store, clone, 1).unwrap(), "é");
+	assert_eq!(
+		PackedList::len(&store, text, 1, &[ScalarType::U8]),
+		Err(ObjectStoreError::WrongLayout)
+	);
+	assert_eq!(
+		PackedString::allocate(&mut store, 1, "x"),
+		Err(ObjectStoreError::ObjectLimit)
+	);
+	PackedString::release(&mut store, clone, 1).unwrap();
+	assert_eq!(
+		PackedString::read(&store, clone, 1),
+		Err(ObjectStoreError::InvalidHandle)
+	);
+	assert_eq!(store.bytes(), 2);
+	let detached = store.detached_allocator();
+	let value = PackedString::allocate_detached(&detached, "é").unwrap();
+	assert_eq!(PackedString::detached(&value).unwrap(), "é");
+	assert_eq!(store.bytes(), 4);
+	drop(value);
+	assert_eq!(store.bytes(), 2);
+}

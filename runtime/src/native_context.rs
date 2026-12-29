@@ -72,7 +72,7 @@ impl<'a> NativeContext<'a> {
 		self
 	}
 
-	pub(crate) fn list_owner(
+	pub(crate) fn object_owner(
 		&self,
 		handle: ObjectHandle,
 		access: PayloadAccess,

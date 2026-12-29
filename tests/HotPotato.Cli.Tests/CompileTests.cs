@@ -30,7 +30,7 @@ public sealed class CompileTests
 
 		try
 		{
-			await File.WriteAllTextAsync(source, "string F() { return \"hello\"; }");
+			await File.WriteAllTextAsync(source, "char F() { return 'x'; }");
 			var result = await CliProcess.Run("compile", source, "--output", output);
 			Assert.That(result.ExitCode, Is.EqualTo(1));
 			Assert.That(result.Error, Does.Contain("HP2001"));

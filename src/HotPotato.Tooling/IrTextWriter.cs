@@ -68,6 +68,14 @@ public static class IrTextWriter
 
 	private static string Describe(IrInstruction instruction) => instruction switch
 	{
+		IrInstruction.NewString create =>
+			$"{Declaration(create.Target)} = new-string \"{System.Text.Json.JsonEncodedText.Encode(create.Text)}\"",
+		IrInstruction.ReleaseString release => $"string-release {Slot(release.Value)}",
+		IrInstruction.CloneString clone => $"{Declaration(clone.Target)} = string-clone {Slot(clone.Value)}",
+		IrInstruction.StringByteLength length =>
+			$"{Declaration(length.Target)} = string-byte-length {Slot(length.Value)}",
+		IrInstruction.StringEqual equal =>
+			$"{Declaration(equal.Target)} = string-compare {Slot(equal.Left)} {Slot(equal.Right)} ({equal.Invert})",
 		IrInstruction.NewList create => $"{Declaration(create.Target)} = new-list {Layout(create.ElementLayout)}",
 		IrInstruction.AppendList append =>
 			$"list-append {Slot(append.List)}, {string.Join(", ", append.Values.Select(Slot))}",

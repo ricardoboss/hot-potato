@@ -83,6 +83,8 @@ impl PackedLayout<'_> {
 						| ScalarType::TimerCallback
 						| ScalarType::ListHandle
 						| ScalarType::OptionalListHandle
+						| ScalarType::StringHandle
+						| ScalarType::OptionalStringHandle
 				) {
 				return Err("opaque values cannot be copied as raw bytes");
 			}

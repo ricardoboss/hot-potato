@@ -112,6 +112,12 @@ internal sealed partial class FunctionLowerer
 				result.Add(new("Add", CompletionKind.Function, $"void ({type.ListElement.Name} value)"));
 			}
 
+			if (type?.Scalar == PrimitiveType.StringHandle)
+			{
+				result.Add(new("ByteLength", CompletionKind.Property, "u32"));
+				result.Add(new("Clone", CompletionKind.Function, "string ()"));
+			}
+
 			if (type?.Scalar == PrimitiveType.TimerTick)
 			{
 				result.Add(new("Deadline", CompletionKind.Property, "u64"));

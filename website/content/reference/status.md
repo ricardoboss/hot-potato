@@ -17,13 +17,14 @@ Hot Potato is an experimental toolchain. The syntax baseline is broader than the
 | Browser-only playground | C# compiler and Rust VM run in WebAssembly |
 | Complete RAM image upload and named invocation over USB | Implemented and tested on hardware |
 | Shared host queue, correlated USB responses and live deployment notifications | Implemented and tested with autonomous timer events |
-| Float, character, string execution | Not implemented yet |
+| Float and character execution | Not implemented yet |
+| Immutable UTF-8 strings | Owned literals, byte length, clone, ordinal equality, scoped borrows/moves and typed job payloads execute; interpolation, slices and owned component fields remain planned |
 | SDK-derived descriptions and separate state classes | Compile and execute component trees with immutable copyable configuration, typed structural keys, and protected lifecycle methods |
 | Inline structs and type-generic struct specialization | Executable: field initialization, access, value copying, parameters and returns |
 | Basic tagged enums, Result and try | Executable: typed payloads, payload-free success, propagation and flat exhaustive matching |
 | Abstract and virtual method contracts, explicit overrides | Generic base binding, inherited default implementations and inherited effect checks; concrete base storage and ordinary class instances are not implemented yet |
 | Owned lists of copyable inline values | Executable: allocation, append, length, indexing, explicit moves, call-scoped borrows and scope cleanup |
-| Ordinary classes, arrays, nested owned values, optional value semantics | Inline structs and tagged enums can own lists with partial moves, disjoint borrows and active-variant cleanup; general classes, nested collections and optional value semantics remain in development |
+| Ordinary classes, arrays, nested owned values, optional value semantics | Inline structs and tagged enums can own strings and lists with partial moves, disjoint borrows and active-variant cleanup; general classes, nested collections and optional value semantics remain in development |
 | Generated native SDK declarations, symbolic scalar bindings | Implemented for portable scalar functions |
 | Generic functions, lambdas, device-specific native libraries and general borrowing | Implementation incomplete; list ownership and effect contracts verified |
 | Windows x64 alpha installer, unified CLI, local VM and ESP32 runtime bundle | Built and tested locally |
@@ -37,7 +38,7 @@ Hot Potato is an experimental toolchain. The syntax baseline is broader than the
 | Immutable copyable component configuration | Scalar, struct and enum init-only properties, defaults, constructors and `Description.Property` execute on the host |
 | Typed value keys | Host regression preserves state and timers across keyed sibling reordering; duplicate sibling keys are rejected |
 | Persistent component-owned event sources | First-class event declarations, inline typed emission, declarative connections, coalescing and atomic rewiring execute on the host. Chained connections support separately ranked subscribers. Owned lists and list-backed aggregates support readonly/mutable borrows, a single consumer and typed rejection; general class/native resource payloads remain in development |
-| Native worker jobs | One typed request or no request, ranked completion chains, atomic reservations and typed rejection execute in the host VM. Owned lists and list-backed aggregates move across the worker boundary without copying. A blocking worker and concurrent timer dispatch are verified on ESP32; application-specific device drivers remain open |
+| Native worker jobs | One typed request or no request, ranked completion chains, atomic reservations and typed rejection execute in the host VM. Owned strings, lists and their aggregates move across the worker boundary without copying. A blocking worker and concurrent timer dispatch are verified on ESP32; application-specific device drivers remain open |
 | Typed TimerTick dispatch, retained callback rebinding, incremental UART receive | Portable tests and ESP32 cross-build pass |
 | Component initialization hooks and typed parent failure callbacks | Verified on ESP32 |
 | Source-level timer creation, typed subscriptions, one-shot and periodic operation | Implemented and verified on ESP32, including hot reload and failure recovery |

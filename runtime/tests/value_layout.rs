@@ -171,3 +171,30 @@ fn optional_owned_handles_cannot_be_forged_or_unpacked_as_integer_bytes() {
 		"checked conversion failed"
 	);
 }
+
+#[test]
+fn string_bytecode_rejects_bad_utf8_forged_handles_and_cross_kind_casts() {
+	let build = |code: &[u8], slots: &[u8], returns: &[u8]| {
+		let mut bytes = b"HPBC\x01\x00\x01\x00".to_vec();
+		function(&mut bytes, b"Text", returns, slots, code);
+		bytes.extend_from_slice(&[0, 0]);
+		bytes
+	};
+	let valid = [38, 2, 0, 0xc3, 0xa9, 41, 9];
+	let program = Program::load_owned(build(&valid, &[], &[8])).unwrap();
+	assert_eq!(
+		execute(&program, 0, &[], ExecutionLimits::default()),
+		Ok(Some(2))
+	);
+	let invalid_utf8 = [38, 2, 0, 0xff, 0xa9, 41, 9];
+	assert_eq!(
+		Program::load_owned(build(&invalid_utf8, &[], &[8])).unwrap_err(),
+		"invalid UTF-8 string literal"
+	);
+	let forged = [1, 17, 0, 0, 0, 0, 1, 0, 0, 0, 39, 10];
+	assert!(Program::load_owned(build(&forged, &[], &[0])).is_err());
+	let cross_kind = [1, 16, 0, 0, 0, 0, 0, 0, 0, 0, 4, 16, 18, 3, 0, 0, 10];
+	assert!(Program::load_owned(build(&cross_kind, &[18], &[0])).is_err());
+	let raw = [19, 1, 0, 0, 0, 0, 0, 0, 0, 8, 0, 10];
+	assert!(Program::load_owned(build(&raw, &[18, 9], &[0])).is_err());
+}

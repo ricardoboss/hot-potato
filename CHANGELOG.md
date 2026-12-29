@@ -10,6 +10,8 @@
 
 ### Added
 
+- Owned immutable UTF-8 strings with literals, ordinal equality, explicit cloning, byte length, moves, read-only borrows, typed enum payloads, and native-job transfer.
+
 - Editor-independent language server (`hotpotato lsp`) with read-only project snapshots, unsaved document overlays, live diagnostics, recovery-aware compiler completion, and a Zed launcher.
 
 - Persistent per-source typed IR cache shared by project builds, uploads and watch; declaration changes invalidate visible dependent files conservatively, and watch reuses unchanged parsed source in memory.

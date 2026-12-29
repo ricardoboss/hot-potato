@@ -140,10 +140,17 @@ internal sealed partial class Declarations
 			}
 
 			symbol.HandleOffset = symbol.Layout.Count;
-			var handles = symbol.Cases.Values.Max(@case =>
-				@case.Payload.SelectMany(value => value.Layout).Count(word => word.IsOwnedHandleSlot()));
-			for (var handle = 0; handle < handles; handle++)
-				symbol.Layout.Add(PrimitiveType.OptionalListHandle);
+
+			foreach (var kind in new[]
+			         {
+				         PrimitiveType.OptionalListHandle, PrimitiveType.OptionalStringHandle,
+			         })
+			{
+				var handles = symbol.Cases.Values.Max(@case =>
+					@case.Payload.SelectMany(value => value.Layout).Count(word => word.OptionalHandle() == kind));
+				for (var handle = 0; handle < handles; handle++)
+					symbol.Layout.Add(kind);
+			}
 
 			enumSpecializations.Add(key, symbol);
 

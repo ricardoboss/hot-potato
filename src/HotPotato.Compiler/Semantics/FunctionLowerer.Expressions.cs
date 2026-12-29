@@ -25,6 +25,8 @@ internal sealed partial class FunctionLowerer
 				return LowerDirectDescription(node, concrete);
 			case AstKind.New:
 				return LowerStructConstruction(node);
+			case AstKind.Literal when IsStringLiteral(node):
+				return LowerStringLiteral(node);
 			case AstKind.Literal:
 				return BoundValue.Scalar(LowerLiteral(node, context?.Scalar));
 			case AstKind.Identifier when context?.Scalar == PrimitiveType.TimerCallback:
@@ -32,6 +34,9 @@ internal sealed partial class FunctionLowerer
 			case AstKind.Identifier:
 			case AstKind.MemberAccess:
 				return LowerIdentifier(node);
+			case AstKind.Binary when NaturalType(node.Children[0])?.Scalar == PrimitiveType.StringHandle ||
+			                         NaturalType(node.Children[1])?.Scalar == PrimitiveType.StringHandle:
+				return LowerStringEquality(node);
 			case AstKind.Binary:
 				return BoundValue.Scalar(LowerBinary(node, context?.Scalar));
 			case AstKind.Unary when node.Value == "move":
@@ -327,6 +332,11 @@ internal sealed partial class FunctionLowerer
 		}
 
 		if (node.Kind == AstKind.MemberAccess &&
+		    node.Value == "ByteLength" &&
+		    NaturalType(node.Children[0])?.Scalar == PrimitiveType.StringHandle)
+			return LowerStringLength(node);
+
+		if (node.Kind == AstKind.MemberAccess &&
 		    node.Value == "Length" &&
 		    NaturalType(node.Children[0])?.ListElement is not null)
 			return LowerListLength(node);
@@ -508,6 +518,11 @@ internal sealed partial class FunctionLowerer
 	{
 		var callee = node.Children[0];
 
+		if (callee.Kind == AstKind.MemberAccess &&
+		    callee.Value == "Clone" &&
+		    NaturalType(callee.Children[0])?.Scalar == PrimitiveType.StringHandle)
+			return LowerStringClone(node);
+
 		if (FindEventEmission(node) is { } member)
 			return LowerEventEmission(node, member);
 
@@ -657,6 +672,19 @@ internal sealed partial class FunctionLowerer
 
 	private ValueTypeSymbol? NaturalType(AstNode node)
 	{
+		if (IsStringLiteral(node))
+			return PrimitiveType.StringHandle;
+
+		if (node.Kind == AstKind.MemberAccess &&
+		    node.Value == "ByteLength" &&
+		    NaturalType(node.Children[0])?.Scalar == PrimitiveType.StringHandle)
+			return PrimitiveType.U32;
+
+		if (node.Kind == AstKind.Call &&
+		    node.Children[0] is { Kind: AstKind.MemberAccess, Value: "Clone", } clone &&
+		    NaturalType(clone.Children[0])?.Scalar == PrimitiveType.StringHandle)
+			return PrimitiveType.StringHandle;
+
 		if (FindConstructorProperty(node) is { } constructorProperty)
 			return constructorProperty.Type;
 

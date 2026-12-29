@@ -179,6 +179,31 @@ impl ObjectStore {
 		Ok(handle)
 	}
 
+	/// Duplicate a checked allocation without allocating an uncharged temporary buffer.
+	pub(crate) fn clone_allocation(
+		&mut self,
+		handle: ObjectHandle,
+		owner: u64,
+		layout: u32,
+		new_owner: u64,
+	) -> Result<ObjectHandle, ObjectStoreError> {
+		let size = self.entry(handle, owner, layout)?.bytes.len();
+		let copy = self.allocate(new_owner, layout, size)?;
+		let source = handle.index();
+		let target = copy.index();
+		let (source, target) = if source < target {
+			let (before, after) = self.slots.split_at_mut(target);
+			(&before[source], &mut after[0])
+		} else {
+			let (before, after) = self.slots.split_at_mut(source);
+			(&after[0], &mut before[target])
+		};
+		let source = source.as_ref().expect("checked allocation");
+		let target = target.as_mut().expect("new allocation");
+		target.bytes.copy_from_slice(&source.bytes);
+		Ok(copy)
+	}
+
 	pub fn read(
 		&self,
 		handle: ObjectHandle,

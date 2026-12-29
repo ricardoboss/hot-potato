@@ -3,7 +3,7 @@ use alloc::vec::Vec;
 use crate::{
 	NativeContext, Program, ScalarType,
 	instruction::Instruction,
-	memory::{ObjectHandle, ObjectStore, ObjectStoreError, PackedList, TEMP_OWNER},
+	memory::{ObjectHandle, ObjectStore, ObjectStoreError, PackedList, PackedString, TEMP_OWNER},
 	scheduler::PayloadAccess,
 };
 
@@ -280,7 +280,10 @@ fn execute_with_state<R>(
 		&& layout.words().any(|kind| {
 			matches!(
 				kind,
-				ScalarType::ListHandle | ScalarType::OptionalListHandle
+				ScalarType::ListHandle
+					| ScalarType::OptionalListHandle
+					| ScalarType::StringHandle
+					| ScalarType::OptionalStringHandle
 			)
 		}) {
 		return Err(start_error("owned list result requires list execution"));
@@ -432,10 +435,14 @@ impl Machine<'_, '_, '_, '_> {
 			.map_or(&mut self.temporary, NativeContext::objects)
 	}
 
-	fn list_owner(&self, handle: ObjectHandle, access: PayloadAccess) -> Result<u64, &'static str> {
-		self.context
-			.as_ref()
-			.map_or(Ok(TEMP_OWNER), |context| context.list_owner(handle, access))
+	fn object_owner(
+		&self,
+		handle: ObjectHandle,
+		access: PayloadAccess,
+	) -> Result<u64, &'static str> {
+		self.context.as_ref().map_or(Ok(TEMP_OWNER), |context| {
+			context.object_owner(handle, access)
+		})
 	}
 
 	fn run<R>(
@@ -907,6 +914,46 @@ impl Machine<'_, '_, '_, '_> {
 
 		match instruction {
 			Instruction::PushConstant(_, bits) => self.push(bits)?,
+			Instruction::StringNew { start, length } => {
+				let text = core::str::from_utf8(&function.code()[start..start + length])
+					.map_err(|_| "invalid UTF-8 string")?;
+				let handle = PackedString::allocate(self.objects(), TEMP_OWNER, text)
+					.map_err(ObjectStoreError::message)?;
+				self.push(handle.bits())?;
+			},
+			Instruction::StringRelease => {
+				let handle = ObjectHandle::from_bits(self.pop(frame.stack_base)?);
+				let owner = self.object_owner(handle, PayloadAccess::Move)?;
+				PackedString::release(self.objects(), handle, owner)
+					.map_err(ObjectStoreError::message)?;
+			},
+			Instruction::StringClone => {
+				let handle = ObjectHandle::from_bits(self.pop(frame.stack_base)?);
+				let owner = self.object_owner(handle, PayloadAccess::Read)?;
+				let copy = PackedString::clone_value(self.objects(), handle, owner, TEMP_OWNER)
+					.map_err(ObjectStoreError::message)?;
+				self.push(copy.bits())?;
+			},
+			Instruction::StringByteLength => {
+				let handle = ObjectHandle::from_bits(self.pop(frame.stack_base)?);
+				let owner = self.object_owner(handle, PayloadAccess::Read)?;
+				let length = PackedString::byte_length(self.objects(), handle, owner)
+					.map_err(ObjectStoreError::message)?;
+				self.push(u64::from(
+					u32::try_from(length).map_err(|_| "string length exceeded")?,
+				))?;
+			},
+			Instruction::StringEqual(invert) => {
+				let right = ObjectHandle::from_bits(self.pop(frame.stack_base)?);
+				let left = ObjectHandle::from_bits(self.pop(frame.stack_base)?);
+				let right_owner = self.object_owner(right, PayloadAccess::Read)?;
+				let left_owner = self.object_owner(left, PayloadAccess::Read)?;
+				let equal =
+					PackedString::equals(self.objects(), left, left_owner, right, right_owner)
+						.map_err(ObjectStoreError::message)?
+						^ invert;
+				self.push(u64::from(equal))?;
+			},
 			Instruction::ListNew(index) => {
 				let program = self.program;
 				let layout = program.list_layout(index).ok_or("invalid list layout")?;
@@ -926,7 +973,7 @@ impl Machine<'_, '_, '_, '_> {
 					.filter(|&base| base >= frame.stack_base)
 					.ok_or("operand stack underflow")?;
 				let handle = ObjectHandle::from_bits(self.stack[base]);
-				let owner = self.list_owner(handle, PayloadAccess::Mutable)?;
+				let owner = self.object_owner(handle, PayloadAccess::Mutable)?;
 				let words = &self.stack[base + 1..];
 				if layout.iter().zip(words).any(|(&kind, &value)| {
 					kind == ScalarType::ComponentDescription && !self.description_valid(value)
@@ -945,7 +992,7 @@ impl Machine<'_, '_, '_, '_> {
 				let program = self.program;
 				let layout = program.list_layout(index).ok_or("invalid list layout")?;
 				let handle = ObjectHandle::from_bits(self.pop(frame.stack_base)?);
-				let owner = self.list_owner(handle, PayloadAccess::Read)?;
+				let owner = self.object_owner(handle, PayloadAccess::Read)?;
 				let count = PackedList::len(self.objects(), handle, owner, layout)
 					.map_err(ObjectStoreError::message)?;
 				self.push(u64::from(
@@ -960,7 +1007,7 @@ impl Machine<'_, '_, '_, '_> {
 				let item = u32::try_from(self.pop(frame.stack_base)?)
 					.map_err(|_| "invalid list index")? as usize;
 				let handle = ObjectHandle::from_bits(self.pop(frame.stack_base)?);
-				let owner = self.list_owner(handle, PayloadAccess::Read)?;
+				let owner = self.object_owner(handle, PayloadAccess::Read)?;
 				let start = self.stack.len();
 				let end = start
 					.checked_add(layout.len())
@@ -988,7 +1035,7 @@ impl Machine<'_, '_, '_, '_> {
 				let program = self.program;
 				let layout = program.list_layout(index).ok_or("invalid list layout")?;
 				let handle = ObjectHandle::from_bits(self.pop(frame.stack_base)?);
-				self.list_owner(handle, PayloadAccess::Move)?;
+				self.object_owner(handle, PayloadAccess::Move)?;
 				if layout == [ScalarType::ComponentDescription] {
 					let count = PackedList::len(self.objects(), handle, TEMP_OWNER, layout)
 						.map_err(ObjectStoreError::message)?;

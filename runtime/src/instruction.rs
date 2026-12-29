@@ -31,6 +31,14 @@ pub(crate) enum Instruction {
 	ListLength(usize),
 	ListGet(usize),
 	ListRelease(usize),
+	StringNew {
+		start: usize,
+		length: usize,
+	},
+	StringRelease,
+	StringClone,
+	StringByteLength,
+	StringEqual(bool),
 	ChildDescriptions,
 	DescribeConfigured(usize),
 	LoadConfiguration(usize),
@@ -150,6 +158,21 @@ impl Instruction {
 					owned,
 				}
 			},
+			38 => {
+				let length = usize::from(reader.u16()?);
+				let start = reader.offset();
+				core::str::from_utf8(reader.take(length)?)
+					.map_err(|_| "invalid UTF-8 string literal")?;
+				Self::StringNew { start, length }
+			},
+			39 => Self::StringRelease,
+			40 => Self::StringClone,
+			41 => Self::StringByteLength,
+			42 => Self::StringEqual(match reader.u8()? {
+				0 => false,
+				1 => true,
+				_ => return Err("invalid string comparison"),
+			}),
 			_ => return Err("unknown opcode"),
 		};
 

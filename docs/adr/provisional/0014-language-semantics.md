@@ -8,6 +8,8 @@
 
 Preserve the accepted syntax, numeric conversion, ownership, equality, generic specialization, named argument and explicit error-propagation rules. Strings are immutable UTF-8. Data ownership is deterministic, not garbage-collected.
 
+Decision (2026-12-29): "Owned immutable strings first (recommended)". Materialize UTF-8 literals as owned bounded objects in the initial implementation. Static text remains in the verified image, but live string objects own their byte allocation and do not reference the image. Allocation-free literal borrows and borrowed slices remain deferred. Strings have distinct checked and optional handle kinds from byte lists; ordinary moves, read-only borrows, ordinal equality, explicit cloning and byte length use the same deterministic ownership model. Blocking native jobs transfer the typed allocation without copying it. Mutable string borrows are invalid.
+
 ## Decisions needed
 
 - Finalize character representation, remaining IEEE edge cases, and exact string, span, array and list APIs.

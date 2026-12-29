@@ -4,7 +4,7 @@ description: Understand who owns data, who may access it, and when resources are
 ---
 
 :::note
-Owned lists of copyable inline values support moves, call-scoped read-only and mutable borrows, checked access, and deterministic cleanup. General class ownership and stored or returned borrows remain implementation tasks.
+Owned lists of copyable inline values support moves, call-scoped read-only and mutable borrows, checked access, and deterministic cleanup. Immutable UTF-8 strings support moves, read-only borrows and explicit cloning; mutable string borrows are invalid. General class ownership and stored or returned borrows remain implementation tasks.
 :::
 
 ## Move responsibility explicitly

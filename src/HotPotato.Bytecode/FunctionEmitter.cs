@@ -88,6 +88,39 @@ internal sealed class FunctionEmitter(
 	{
 		switch (instruction)
 		{
+			case IrInstruction.NewString create:
+				Write(Opcode.StringNew);
+				var bytes = System.Text.Encoding.UTF8.GetBytes(create.Text);
+				writer.Write(checked((ushort)bytes.Length));
+				writer.Write(bytes);
+				Store(create.Target);
+
+				break;
+			case IrInstruction.ReleaseString release:
+				Load(release.Value);
+				Write(Opcode.StringRelease);
+
+				break;
+			case IrInstruction.CloneString clone:
+				Load(clone.Value);
+				Write(Opcode.StringClone);
+				Store(clone.Target);
+
+				break;
+			case IrInstruction.StringByteLength length:
+				Load(length.Value);
+				Write(Opcode.StringByteLength);
+				Store(length.Target);
+
+				break;
+			case IrInstruction.StringEqual equal:
+				Load(equal.Left);
+				Load(equal.Right);
+				Write(Opcode.StringEqual);
+				writer.Write(equal.Invert);
+				Store(equal.Target);
+
+				break;
 			case IrInstruction.NewList create:
 				WriteListOperation(Opcode.ListNew, create);
 				Store(create.Target);
@@ -134,6 +167,7 @@ internal sealed class FunctionEmitter(
 			case IrInstruction.ReleaseDescription release:
 				Load(release.Description);
 				Write(Opcode.ReleaseDescription);
+
 				break;
 			case IrInstruction.EmitEvent emission:
 				foreach (var word in emission.Payload)
@@ -157,6 +191,7 @@ internal sealed class FunctionEmitter(
 				Write(job.JobOnly ? Opcode.ScheduleOwnedJob : Opcode.ScheduleJob);
 				writer.Write(checked((ushort)functions[job.Function]));
 				writer.Write(checked((ushort)job.Completions.Count));
+
 				foreach (var completion in job.Completions)
 				{
 					writer.Write(checked((ushort)functions[completion.Function]));

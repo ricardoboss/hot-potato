@@ -49,6 +49,21 @@ pub(super) fn validate(
 					push(&mut stack, ScalarType::U64)?;
 				},
 				Instruction::ListNew(_) => push(&mut stack, ScalarType::ListHandle)?,
+				Instruction::StringNew { .. } => push(&mut stack, ScalarType::StringHandle)?,
+				Instruction::StringRelease => pop(&mut stack, ScalarType::StringHandle)?,
+				Instruction::StringClone => {
+					pop(&mut stack, ScalarType::StringHandle)?;
+					push(&mut stack, ScalarType::StringHandle)?;
+				},
+				Instruction::StringByteLength => {
+					pop(&mut stack, ScalarType::StringHandle)?;
+					push(&mut stack, ScalarType::U32)?;
+				},
+				Instruction::StringEqual(_) => {
+					pop(&mut stack, ScalarType::StringHandle)?;
+					pop(&mut stack, ScalarType::StringHandle)?;
+					push(&mut stack, ScalarType::Bool)?;
+				},
 				Instruction::ListAppend(index) => {
 					for &kind in program
 						.list_layout(index)
@@ -96,7 +111,7 @@ pub(super) fn validate(
 					if matches!(instruction, Instruction::EmitOwnedEvent(_)) {
 						for &ty in layout {
 							if ScalarType::try_from(ty)?.is_owned_handle_slot() {
-								push(&mut stack, ScalarType::OptionalListHandle)?;
+								push(&mut stack, ScalarType::try_from(ty)?.optional_handle())?;
 							}
 						}
 					}
@@ -225,8 +240,7 @@ pub(super) fn validate(
 							.iter()
 							.filter(|ty| ty.is_owned_handle_slot())
 						{
-							let _ = ty;
-							push(&mut stack, ScalarType::OptionalListHandle)?;
+							push(&mut stack, ty.optional_handle())?;
 						}
 					}
 					push(&mut stack, ScalarType::U8)?;

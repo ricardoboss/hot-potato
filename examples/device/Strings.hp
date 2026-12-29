@@ -1,0 +1,58 @@
+import Core.Components;
+import Core.Events;
+import Core.Timers;
+
+class TextSource : StatefulComponent<TextSourceState> {
+    public event string Changed;
+}
+
+class TextSourceState : ComponentState<TextSource, TimerError> {
+    public override Result<void, TimerError> Initialize() {
+        var timer = try Timer.Create();
+        try timer.Tick.Subscribe(Tick);
+        try timer.StartPeriodic(50);
+
+        return Ok();
+    }
+
+    [NonBlocking]
+    void Tick(TimerTick tick) {
+        var text = "\u00e4\U0001f600";
+        _ = Description.Changed.Emit(move text);
+    }
+}
+
+public class TextCounter : StatefulComponent<TextState> {}
+
+class TextState : ComponentState<TextCounter, void> {
+    u32 count = 0;
+    u32 bytes = 0;
+
+    protected override List<ComponentDescription> DescribeChildren() {
+        return [new TextSource {
+            Changed = Event<string>.Connect(Observe).Connect(Consume),
+        }];
+    }
+
+    [NonBlocking]
+    void Observe(borrow string text) {
+        bytes = text.ByteLength;
+    }
+
+    [NonBlocking]
+    void Consume(move string text) {
+        var copy = text.Clone();
+        if (text == copy) {
+            count++;
+        }
+    }
+
+    [NonBlocking]
+    public u32 ByteLength() { return bytes; }
+
+    [NonBlocking]
+    public u32 Count() { return count; }
+}
+
+[EntryPoint, NonBlocking]
+public ComponentDescription Start() { return new TextCounter(); }

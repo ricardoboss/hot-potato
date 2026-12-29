@@ -16,7 +16,7 @@ public sealed class IrTests
 		Assert.That(result.Output, Does.Contain("jump bb"));
 	}
 
-	[TestCase("string F() { return \"hello\"; }", "╰────╯")]
+	[TestCase("char F() { return 'x'; }", "╰──╯")]
 	[TestCase("class Widget {\n    public i32 X() {\n        return 2;\n    }\n}", "╰ 5 │")]
 	public async Task RendersBracketedDiagnosticSpans(string source, string range)
 	{
