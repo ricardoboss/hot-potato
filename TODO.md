@@ -12,9 +12,9 @@ Scope decision (2026-12-29): "Defer it and prioritize shipping", then "No wait, 
 - [ ] Link cached artifacts without adding runtime overhead.
 - [ ] Benchmark cold builds, unchanged builds, local changes, and dependency changes.
 
-## 2. Context-aware editor completion
+## 2. Shared language server
 
-- [ ] Add project-aware completion in Zed before expanding the native SDK, including locals, members, imported types and incomplete source.
+- [ ] Implement a standard editor-independent LSP server before expanding the native SDK, with live compiler diagnostics and context-aware suggestions for locals, members, imported types and incomplete source.
 - [ ] Settle the shared language-intelligence design in the [editor ADR](docs/adr/provisional/0018-editor-and-debugger-integration.md); verify on a real Hot Potato project.
 
 ## 3. Basic native SDK and public prerelease
@@ -47,7 +47,7 @@ Scope decision (2026-12-29): "Defer it and prioritize shipping", then "No wait, 
 
 ## 6. Developer tooling and deployment
 
-- [ ] Extend editor/IDE support with diagnostics, symbol navigation, and a manifest-based project/source/dependency model.
+- [ ] Extend editor/IDE support with symbol navigation and richer manifest-based project/source/dependency presentation.
 - [ ] IDE tooling integration: build/run, discover devices, upload, watch, protocol diagnostics, and debug the running application, runtime and device.
 - [ ] Source debugger: breakpoints, stepping, stack and local inspection while the resident runtime remains responsive.
 - [ ] Measure and expose stack high-water and heap headroom through safe target APIs; symbolize native panic addresses using the matching firmware debug artifacts.
