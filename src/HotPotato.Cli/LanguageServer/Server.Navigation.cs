@@ -1,150 +1,98 @@
-using System.Text.Json;
+using HotPotato.Cli.LanguageServer.Protocol;
 using HotPotato.Compiler;
 using HotPotato.Syntax;
+using HotPotato.Syntax.Ast;
 using HotPotato.Tooling;
 
 namespace HotPotato.Cli.LanguageServer;
 
 internal sealed partial class Server
 {
-	private void Definition(JsonElement id, JsonElement parameters)
+	private LspLocation? Definition(LspPositionParams parameters)
 	{
-		var document = workspace.Find(Uri(parameters.GetProperty("textDocument")));
-		EditorDefinition? definition = null;
-		if (document is not null)
+		if (workspace.Find(parameters.TextDocument.Uri) is not { } document)
+			return null;
+
+		var offset = Offset(document, parameters.Position);
+		var definition = workspace.Inspect(document, offset).SingleOrDefault()?.Definition ??
+		                 DocumentationDefinition(document, offset);
+		if (definition is null)
+			return null;
+
+		var location = definition.IsSdk
+			? stubs.Open(definition)
+			: (Path: definition.Source.Path!, Span: definition.Span);
+		var uri = new Uri(Path.GetFullPath(location.Path)).AbsoluteUri;
+		var source = definition.IsSdk ? new SourceText(File.ReadAllText(location.Path), location.Path) : definition.Source;
+
+		return new(uri, Range(source, location.Span));
+	}
+
+	private EditorDefinition? DocumentationDefinition(OpenDocument document, int offset)
+	{
+		foreach (var entry in workspace.Documentation(document))
 		{
-			var offset = Offset(document, parameters.GetProperty("position"));
-			definition = workspace.Inspect(document, offset).SingleOrDefault()?.Definition;
-			if (definition is null)
+			if (offset < entry.Comment.Start || offset > entry.Comment.Start + entry.Comment.Length)
+				continue;
+
+			foreach (var (name, span) in entry.References)
 			{
-				foreach (var entry in workspace.Documentation(document))
+				if (span is not { } location)
+					continue;
+
+				var reference = "[" + name + "]";
+				var position = document.Text.IndexOf(reference, entry.Comment.Start, entry.Comment.Length,
+					StringComparison.Ordinal);
+				while (position >= 0 && position + reference.Length <= entry.Comment.Start + entry.Comment.Length)
 				{
-					if (offset < entry.Comment.Start || offset > entry.Comment.Start + entry.Comment.Length)
-						continue;
+					if (offset >= position && offset <= position + reference.Length)
+						return workspace.ResolveDefinition(document, location).SingleOrDefault();
 
-					foreach (var (name, span) in entry.References)
-					{
-						if (span is not { } location)
-							continue;
-
-						var reference = "[" + name + "]";
-						var position = document.Text.IndexOf(reference, entry.Comment.Start, entry.Comment.Length,
-							StringComparison.Ordinal);
-						while (position >= 0 && position + reference.Length <= entry.Comment.Start + entry.Comment.Length)
-						{
-							if (offset >= position && offset <= position + reference.Length)
-							{
-								definition = workspace.ResolveDefinition(document, location).SingleOrDefault();
-
-								break;
-							}
-
-							position = document.Text.IndexOf(reference, position + reference.Length,
-								StringComparison.Ordinal);
-						}
-
-						if (definition is not null)
-							break;
-					}
+					position = document.Text.IndexOf(reference, position + reference.Length,
+						StringComparison.Ordinal);
 				}
 			}
 		}
 
-		Respond(id, json =>
-		{
-			if (definition is null)
-			{
-				json.WriteNullValue();
-
-				return;
-			}
-
-			var location = definition.IsSdk
-				? stubs.Open(definition)
-				: (Path: definition.Source.Path!, Span: definition.Span);
-			var uri = new Uri(Path.GetFullPath(location.Path)).AbsoluteUri;
-			var source = definition.IsSdk ? new SourceText(File.ReadAllText(location.Path), location.Path) : definition.Source;
-			json.WriteStartObject();
-			json.WriteString("uri", uri);
-			json.WriteStartObject("range");
-			Position(json, "start", location.Span);
-			Position(json, "end", source.Span(location.Span.Start + location.Span.Length, 0));
-			json.WriteEndObject();
-			json.WriteEndObject();
-		});
+		return null;
 	}
 
-	private void Hover(JsonElement id, JsonElement parameters)
+	private LspHover? Hover(LspPositionParams parameters)
 	{
-		var document = workspace.Find(Uri(parameters.GetProperty("textDocument")));
-		var definition = document is null ? null : workspace.Inspect(document, Offset(document,
-			parameters.GetProperty("position"))).SingleOrDefault()?.Definition;
-		Respond(id, json =>
-		{
-			if (document is null || definition is null)
-			{
-				json.WriteNullValue();
+		if (workspace.Find(parameters.TextDocument.Uri) is not { } document ||
+		    workspace.Inspect(document, Offset(document, parameters.Position)).SingleOrDefault()?.Definition
+			    is not { } definition)
+			return null;
 
-				return;
-			}
+		var markdown = RenderDocumentation(document, definition);
 
-			var markdown = RenderDocumentation(document, definition);
-			json.WriteStartObject();
-			WriteMarkdown(json, "contents", "```hotpotato\n" + definition.Signature + "\n```\n\n" + markdown);
-			json.WriteEndObject();
-		});
+		return new(new("```hotpotato\n" + definition.Signature + "\n```\n\n" + markdown));
 	}
 
-	private void SignatureHelp(JsonElement id, JsonElement parameters)
+	private LspSignatureHelp? SignatureHelp(LspPositionParams parameters)
 	{
-		var document = workspace.Find(Uri(parameters.GetProperty("textDocument")));
-		var signatures = document is null ? [] : workspace.Signatures(document, Offset(document,
-			parameters.GetProperty("position")));
-		Respond(id, json =>
+		if (workspace.Find(parameters.TextDocument.Uri) is not { } document ||
+		    workspace.Signatures(document, Offset(document, parameters.Position)) is not { Count: > 0, } signatures)
+			return null;
+
+		var items = signatures.Select(signature =>
 		{
-			if (document is null || signatures.Count == 0)
+			var documentation = signature.Definition is { Markdown.Length: > 0, } definition
+				? new LspMarkup(RenderDocumentation(document, definition))
+				: null;
+			var markdown = new DocumentationMarkdown(signature.Definition?.Markdown ?? "");
+			var parameterInfo = signature.Parameters.Select(parameter =>
 			{
-				json.WriteNullValue();
+				var description = markdown.ForParameter(parameter.Name, name => $"`{name}`");
 
-				return;
-			}
+				return new LspParameterInformation(parameter.Label,
+					description is { Length: > 0, } ? new(description) : null);
+			}).ToArray();
 
-			json.WriteStartObject();
-			json.WriteStartArray("signatures");
-			foreach (var signature in signatures)
-			{
-				json.WriteStartObject();
-				json.WriteString("label", signature.Label);
-				if (signature.Definition is { } definition && definition.Markdown.Length > 0)
-					WriteMarkdown(json, "documentation", RenderDocumentation(document, definition));
+			return new LspSignatureInformation(signature.Label, parameterInfo, documentation, signature.ActiveParameter);
+		}).ToArray();
 
-				var markdown = new DocumentationMarkdown(signature.Definition?.Markdown ?? "");
-				json.WriteStartArray("parameters");
-				foreach (var parameter in signature.Parameters)
-				{
-					json.WriteStartObject();
-					json.WriteString("label", parameter.Label);
-					var description = markdown.ForParameter(parameter.Name, name => $"`{name}`");
-					if (description.Length > 0)
-						WriteMarkdown(json, "documentation", description);
-
-					json.WriteEndObject();
-				}
-
-				json.WriteEndArray();
-				if (signature.ActiveParameter is { } active)
-					json.WriteNumber("activeParameter", active);
-
-				json.WriteEndObject();
-			}
-
-			json.WriteEndArray();
-			json.WriteNumber("activeSignature", LspProtocol.DefaultActiveSignature);
-			if (signatures[0].ActiveParameter is { } selected)
-				json.WriteNumber("activeParameter", selected);
-
-			json.WriteEndObject();
-		});
+		return new(items, LspProtocol.DefaultActiveSignature, signatures[0].ActiveParameter);
 	}
 
 	private string RenderDocumentation(OpenDocument document, EditorDefinition definition)
@@ -164,7 +112,7 @@ internal sealed partial class Server
 				return $"[`{name}`]({new Uri(path).AbsoluteUri}#L{location.Line})";
 
 			if (workspace.ResolveDefinition(document, location) is
-			    [{ IsSdk: true, Declaration.Kind: not (HotPotato.Syntax.Ast.AstKind.Parameter or HotPotato.Syntax.Ast.AstKind.GenericParameter), } sdk])
+			    [{ IsSdk: true, Declaration.Kind: not (AstKind.Parameter or AstKind.GenericParameter), } sdk])
 			{
 				var stub = stubs.Open(sdk);
 				return $"[`{name}`]({new Uri(stub.Path).AbsoluteUri}#L{stub.Span.Line})";
@@ -172,13 +120,5 @@ internal sealed partial class Server
 
 			return $"`{name}`";
 		});
-	}
-
-	private static void WriteMarkdown(Utf8JsonWriter json, string property, string markdown)
-	{
-		json.WriteStartObject(property);
-		json.WriteString("kind", "markdown");
-		json.WriteString("value", markdown);
-		json.WriteEndObject();
 	}
 }

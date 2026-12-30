@@ -3,6 +3,7 @@ namespace HotPotato.Cli.LanguageServer;
 internal static class LspProtocol
 {
 	// JSON-RPC and language-server wire values.
+	public const string JsonRpcVersion = "2.0";
 	public const int MethodNotFound = -32601;
 	public const int InvalidParams = -32602;
 	public const int ServerNotInitialized = -32002;

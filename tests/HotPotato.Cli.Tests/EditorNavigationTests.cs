@@ -121,6 +121,6 @@ public sealed class EditorNavigationTests
 		});
 	}
 
-	private static void Send<T>(MessageTransport transport, T message) => transport.Send(json =>
-		JsonSerializer.Serialize(json, message));
+	private static void Send<T>(MessageTransport transport, T message) =>
+		transport.Send(JsonSerializer.SerializeToUtf8Bytes(message));
 }

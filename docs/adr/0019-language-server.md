@@ -33,6 +33,8 @@ The [documentation-comment contract](0020-documentation-comments.md) defines sha
 
 Decision (2026-12-30): Add import namespace completion and editor-only unused-import hints, Go to Definition across actual project sources and generated SDK declaration projects, and Markdown hovers/signature help. Reuse semantic resolution and do not write or restore the user's source project during analysis.
 
+The LSP transport frames bytes. Source-generated System.Text.Json serializers encode and decode typed protocol messages without reflection or manual JSON field writing (2026-12-30).
+
 ## Verification
 
 2026-12-29: The pinned Tree-sitter CLI regenerates the ABI 15 parser and validates the lexical corpus, 49 SDK/example files and highlight/bracket queries. Local development manifest is generated against a committed grammar revision. Verified installation in Zed 1.33.0 on Windows: Zed compiled the WASM grammar, registered Hot Potato for .hp files, and highlighted Sensor.hp (keywords, types, attributes, literals, and function calls) without manual language selection. Verified type-reference highlighting after rebuilding the local extension: Main.hp and Heartbeat.hp show inherited types, generic arguments, return types and construction types; the regression checks every occurrence of the affected names and rejects false type captures for ordinary members.

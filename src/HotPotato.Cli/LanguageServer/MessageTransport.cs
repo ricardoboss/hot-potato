@@ -1,7 +1,7 @@
-using System.Buffers;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 
 namespace HotPotato.Cli.LanguageServer;
 
@@ -13,14 +13,17 @@ internal sealed class MessageTransport(Stream input, Stream output)
 	private const int MaxBodyBytes = 16 * 1024 * 1024;
 	private readonly BufferedStream reader = new(input);
 
-	public JsonDocument? Read()
+	public T? Read<T>(JsonTypeInfo<T> typeInfo) =>
+		ReadFrame() is { } frame ? JsonSerializer.Deserialize(frame, typeInfo) : default;
+
+	public JsonDocument? Read() => ReadFrame() is { } frame ? JsonDocument.Parse(frame) : null;
+
+	private byte[]? ReadFrame()
 	{
 		var header = new StringBuilder();
-
 		while (true)
 		{
 			var value = reader.ReadByte();
-
 			if (value == -1)
 			{
 				if (header.Length == 0)
@@ -30,7 +33,6 @@ internal sealed class MessageTransport(Stream input, Stream output)
 			}
 
 			header.Append((char)value);
-
 			if (header is [.., '\r', '\n', '\r', '\n'])
 				break;
 
@@ -38,33 +40,27 @@ internal sealed class MessageTransport(Stream input, Stream output)
 				throw new InvalidDataException("Language-server header is too large.");
 		}
 
-		var lengthHeader = header.ToString()
-			.Split("\r\n")
+		var lengthHeader = header.ToString().Split("\r\n")
 			.FirstOrDefault(line => line.StartsWith(ContentLengthHeader, StringComparison.OrdinalIgnoreCase));
-
-		if (lengthHeader is null ||
-		    !int.TryParse(lengthHeader[ContentLengthHeader.Length..],
+		if (lengthHeader is null || !int.TryParse(lengthHeader[ContentLengthHeader.Length..],
 			    NumberStyles.Integer,
 			    CultureInfo.InvariantCulture,
-			    out var length) ||
-		    length < 0 ||
-		    length > MaxBodyBytes)
+			    out var length) || length is < 0 or > MaxBodyBytes)
 			throw new InvalidDataException("Invalid language-server Content-Length.");
 
 		var body = new byte[length];
 		reader.ReadExactly(body);
 
-		return JsonDocument.Parse(body);
+		return body;
 	}
 
-	public void Send(Action<Utf8JsonWriter> write)
-	{
-		var buffer = new ArrayBufferWriter<byte>();
-		using (var json = new Utf8JsonWriter(buffer))
-			write(json);
+	public void Send<T>(T message, JsonTypeInfo<T> typeInfo) =>
+		Send(JsonSerializer.SerializeToUtf8Bytes(message, typeInfo));
 
-		output.Write(Encoding.ASCII.GetBytes($"{ContentLengthHeader} {buffer.WrittenCount}{HeaderTerminator}"));
-		output.Write(buffer.WrittenSpan);
+	public void Send(ReadOnlySpan<byte> bytes)
+	{
+		output.Write(Encoding.ASCII.GetBytes($"{ContentLengthHeader} {bytes.Length}{HeaderTerminator}"));
+		output.Write(bytes);
 		output.Flush();
 	}
 }

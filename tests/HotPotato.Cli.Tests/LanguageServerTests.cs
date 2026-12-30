@@ -276,6 +276,42 @@ public sealed class LanguageServerTests
 		}
 	}
 
+	[Test]
+	public void TypedRpcResponsesPreserveIdsNullResultsAndExclusiveErrorPayloads()
+	{
+		using var requests = new MemoryStream();
+		using var responses = new MemoryStream();
+		var transport = new MessageTransport(Stream.Null, requests);
+		Send(transport, new { jsonrpc = "2.0", id = "uninitialized", method = "not-a-method", });
+		Send(transport, new { jsonrpc = "2.0", id = "initialization", method = "initialize", });
+		Send(transport, new
+		{
+			jsonrpc = "2.0",
+			id = "missing-position",
+			method = "textDocument/completion",
+			@params = new { textDocument = new { uri = "file:///test.hp", }, },
+		});
+		Send(transport, new { jsonrpc = "2.0", id = "shutdown", method = "shutdown", });
+		Send(transport, new { jsonrpc = "2.0", method = "exit", });
+		requests.Position = 0;
+		Assert.That(new Server(requests, responses).Run(), Is.Zero);
+		responses.Position = 0;
+		var reader = new MessageTransport(responses, Stream.Null);
+		var messages = new Dictionary<string, JsonElement>();
+		while (reader.Read() is { } message)
+			using (message)
+				messages.Add(message.RootElement.GetProperty("id").GetString()!, message.RootElement.Clone());
+
+		Assert.That(messages["uninitialized"].GetProperty("error").GetProperty("code").GetInt32(),
+			Is.EqualTo(LspProtocol.ServerNotInitialized));
+		Assert.That(messages["uninitialized"].TryGetProperty("result", out _), Is.False);
+		Assert.That(messages["initialization"].TryGetProperty("error", out _), Is.False);
+		Assert.That(messages["missing-position"].GetProperty("error").GetProperty("code").GetInt32(),
+			Is.EqualTo(LspProtocol.InvalidParams));
+		Assert.That(messages["shutdown"].GetProperty("result").ValueKind, Is.EqualTo(JsonValueKind.Null));
+		Assert.That(messages["shutdown"].GetProperty("jsonrpc").GetString(), Is.EqualTo(LspProtocol.JsonRpcVersion));
+	}
+
 	private static void Send<T>(MessageTransport transport, T message) =>
-		transport.Send(json => JsonSerializer.Serialize(json, message));
+		transport.Send(JsonSerializer.SerializeToUtf8Bytes(message));
 }
