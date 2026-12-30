@@ -30,6 +30,8 @@ Verification: generated bindings and the compiler-to-VM test use the actual targ
 
 Hardware verification (2026-12-30): Alpha 41 (934,544-byte firmware) on the ESP32 exchanged a binary POST with repeated response headers, looked up a header by name, reported server refusal and response timeout, recovered after both, and restored the autonomous event-monitor application by patch. No unexpected reset occurred, and Wi-Fi credentials survived the matched firmware update. The reusable `tools/Test-DeviceHttp.ps1` regression covers these paths. The verified native value ABI contract is settled in [ADR 0003](../0003-native-libraries.md).
 
+The initial e-paper target is the DEPG0213BN monochrome panel (SSD1680): visible 122 x 250 pixels, native 128 x 250 RAM (4,000 bytes per 1-bit plane). The [LILYGO board pin mapping](https://github.com/Xinyuan-LilyGO/LilyGo-T5-Epaper-Series/blob/master/README.MD#pins-map) confirms MOSI 23, CLK 18, CS 5, DC 17, reset 16, BUSY 4, and display power enable 12; display MISO is unconnected. The proven "GxEPD2_213_BN" panel driver and target hardware identify the expected refresh behavior. Driver and SDK rendering contracts remain unsettled.
+
 ## Decisions needed
 
 - Extend the scalar ABI to aggregate values, typed results, opaque resource handles, and borrow/ownership lifetimes; implement restricted contextual runtime services.
