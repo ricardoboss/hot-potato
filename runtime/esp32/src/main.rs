@@ -13,8 +13,7 @@ use std::{io::Write, sync::LazyLock, time::Instant};
 mod generated_bindings {
 	include!("generated_bindings.rs");
 }
-#[cfg(feature = "display-probe")]
-mod display_probe;
+mod epaper;
 mod native_functions;
 mod native_worker;
 mod uart;
@@ -118,26 +117,20 @@ fn main() {
 		reason: reset_cause(),
 		main_stack_bytes: CONFIG_ESP_MAIN_TASK_STACK_SIZE,
 	};
-	#[cfg(feature = "display-probe")]
-	let bindings = {
-		display_probe::initialize(
-			peripherals.spi3,
-			(
-				peripherals.pins.gpio18,
-				peripherals.pins.gpio23,
-				peripherals.pins.gpio5,
-				peripherals.pins.gpio17,
-				peripherals.pins.gpio16,
-				peripherals.pins.gpio4,
-				peripherals.pins.gpio12,
-				peripherals.pins.gpio39,
-			),
-		);
-		display_probe::bindings()
-	};
-	#[cfg(not(feature = "display-probe"))]
-	let bindings = generated_bindings::BINDINGS;
-	let mut deployment = Deployment::with_target_bindings(bindings, Some(boot))
+	epaper::initialize(
+		peripherals.spi3,
+		(
+			peripherals.pins.gpio18,
+			peripherals.pins.gpio23,
+			peripherals.pins.gpio5,
+			peripherals.pins.gpio17,
+			peripherals.pins.gpio16,
+			peripherals.pins.gpio4,
+			peripherals.pins.gpio12,
+			peripherals.pins.gpio39,
+		),
+	);
+	let mut deployment = Deployment::with_target_bindings(generated_bindings::BINDINGS, Some(boot))
 		.expect("invalid target binding registry")
 		.with_target_commands(&[WIFI_CONFIGURE, WIFI_STATUS, WIFI_FORGET]);
 	let mut worker = ResidentWorker::default();

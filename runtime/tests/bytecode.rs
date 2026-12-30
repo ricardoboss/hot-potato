@@ -196,8 +196,38 @@ fn runtime_advertises_product_and_bytecode_versions() {
 	let extended = &remaining[19 + length..];
 	assert_eq!(extended[0], 6);
 	let length = u16::from_le_bytes(extended[1..3].try_into().unwrap()) as usize;
+	let value_bindings = &extended[3 + length..];
+	assert_eq!(value_bindings[0], 12);
+	let value_length = u16::from_le_bytes(value_bindings[1..3].try_into().unwrap()) as usize;
+	let mut records = &value_bindings[3..3 + value_length];
+	for (name, abi) in [
+		(
+			"Core.Bytes.Create",
+			&[255, 3, 0, 6, 6, 16, 2, 0, 8, 6, 8, 0, 0, 0][..],
+		),
+		(
+			"Core.Bytes.Fill",
+			&[0, 4, 0, 15, 8, 8, 6, 12, 0, 3, 0, 0, 0][..],
+		),
+		(
+			"Core.Bytes.SetMasked",
+			&[0, 4, 0, 15, 8, 6, 6, 12, 0, 3, 0, 0, 0][..],
+		),
+		(
+			"Core.Bytes.StringByteAt",
+			&[6, 2, 0, 17, 8, 14, 0, 2, 0][..],
+		),
+	] {
+		let record_length = u16::from_le_bytes(records[..2].try_into().unwrap()) as usize;
+		let record = &records[2..2 + record_length];
+		let name_length = u16::from_le_bytes(record[..2].try_into().unwrap()) as usize;
+		assert_eq!(&record[2..2 + name_length], name.as_bytes());
+		assert_eq!(&record[2 + name_length..], abi);
+		records = &records[2 + record_length..];
+	}
+	assert!(records.is_empty());
 	assert_eq!(
-		&extended[3 + length..],
+		&value_bindings[3 + value_length..],
 		&[
 			&[
 				9, 1, 0, 5, 10, 13, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13

@@ -154,6 +154,13 @@ impl<'a> NativeValueContext<'a> {
 			.transpose()
 	}
 
+	/// Mutate only the values of a verified byte list through its exclusive native borrow.
+	pub fn bytes_mut(&mut self, index: usize) -> Result<Option<&mut [u8]>, ObjectStoreError> {
+		self.object(index, false, true)?
+			.map(|(handle, owner)| PackedList::byte_values_mut(self.store, handle, owner))
+			.transpose()
+	}
+
 	pub fn list_len(&self, index: usize, layout: &[ScalarType]) -> Result<usize, ObjectStoreError> {
 		let (handle, owner) = self
 			.object(index, false, false)?
@@ -372,7 +379,17 @@ mod tests {
 			Err(ObjectStoreError::WrongLayout)
 		);
 		assert!(context.take_list(0).is_err());
+		assert!(matches!(
+			context.bytes_mut(0),
+			Err(ObjectStoreError::WrongLayout)
+		));
 		assert_eq!(context.bytes(0).unwrap().unwrap(), b"a");
+		Ok(())
+	}
+
+	fn mutate(context: &mut NativeValueContext<'_>) -> Result<(), &'static str> {
+		let bytes = context.bytes_mut(0).unwrap().unwrap();
+		bytes[0] = b'b';
 		Ok(())
 	}
 
@@ -424,7 +441,7 @@ mod tests {
 		return_layout: &[],
 		contextual: false,
 		effects: 8,
-		invoke: NativeInvoke::Value(noop, &[NativeValueAccess::Mutable]),
+		invoke: NativeInvoke::Value(mutate, &[NativeValueAccess::Mutable]),
 	};
 
 	#[test]
@@ -438,6 +455,11 @@ mod tests {
 		let mut arguments = [handle.bits()];
 		NativeValueContext::invoke(&mut store, None, &READ, &mut arguments, &mut []).unwrap();
 		assert_eq!(arguments[0], handle.bits());
+		NativeValueContext::invoke(&mut store, None, &MUTABLE, &mut arguments, &mut []).unwrap();
+		assert_eq!(
+			PackedList::byte_values(&store, handle, TEMP_OWNER).unwrap(),
+			b"b"
+		);
 		let mut alias = [handle.bits(), handle.bits()];
 		assert!(NativeValueContext::invoke(&mut store, None, &ALIAS, &mut alias, &mut []).is_err());
 		let mut result = [0];

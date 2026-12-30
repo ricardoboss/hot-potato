@@ -4,7 +4,7 @@
     {
       "id": "lilygo-t5-v2-4-q299-a",
       "registry": "runtime/esp32/src/generated_bindings.rs",
-      "sources": ["Device.Http"]
+      "sources": ["Device.Http", "Device.Display", "Device.Display.Canvas"]
     }
   ],
   "bindings": [
@@ -252,6 +252,165 @@
       "effects": [],
       "implementation": "http_send",
       "return": "Result<Device.Http.HttpResponseMessage, Device.Http.HttpError>"
+    },
+    {
+      "namespace": "Device.Display.Epaper",
+      "name": "Present",
+      "target": "lilygo-t5-v2-4-q299-a",
+      "return": "Device.Display.PresentResult",
+      "returnLayout": [
+        "u8",
+        "u32",
+        "u8",
+        "ListHandle"
+      ],
+      "parameters": [
+        {
+          "name": "request",
+          "type": "Device.Display.PresentRequest",
+          "access": "move",
+          "layout": [
+            "ListHandle",
+            "u8"
+          ]
+        }
+      ],
+      "effects": [],
+      "implementation": "display_present"
+    },
+    {
+      "namespace": "Device.Display.Button",
+      "name": "IsPressed",
+      "target": "lilygo-t5-v2-4-q299-a",
+      "return": "bool",
+      "returnLayout": [
+        "bool"
+      ],
+      "parameters": [],
+      "effects": [
+        "ReadOnly",
+        "NoAlloc",
+        "NonBlocking"
+      ],
+      "implementation": "display_button_pressed"
+    },
+    {
+      "namespace": "Core.Bytes",
+      "name": "Create",
+      "return": "Result<List<u8>, Core.ByteBufferError>",
+      "returnLayout": [
+        "u8",
+        "u8",
+        "OptionalListHandle"
+      ],
+      "parameters": [
+        {
+          "name": "length",
+          "type": "u32"
+        },
+        {
+          "name": "value",
+          "type": "u8"
+        }
+      ],
+      "effects": [
+        "NonBlocking"
+      ],
+      "implementation": "bytes_create"
+    },
+    {
+      "namespace": "Core.Bytes",
+      "name": "Fill",
+      "return": "void",
+      "returnLayout": [],
+      "parameters": [
+        {
+          "name": "buffer",
+          "type": "List<u8>",
+          "access": "borrow mutable",
+          "layout": [
+            "ListHandle"
+          ]
+        },
+        {
+          "name": "start",
+          "type": "u32"
+        },
+        {
+          "name": "length",
+          "type": "u32"
+        },
+        {
+          "name": "value",
+          "type": "u8"
+        }
+      ],
+      "effects": [
+        "NoAlloc",
+        "NonBlocking"
+      ],
+      "implementation": "bytes_fill"
+    },
+    {
+      "namespace": "Core.Bytes",
+      "name": "SetMasked",
+      "return": "void",
+      "returnLayout": [],
+      "parameters": [
+        {
+          "name": "buffer",
+          "type": "List<u8>",
+          "access": "borrow mutable",
+          "layout": [
+            "ListHandle"
+          ]
+        },
+        {
+          "name": "index",
+          "type": "u32"
+        },
+        {
+          "name": "mask",
+          "type": "u8"
+        },
+        {
+          "name": "value",
+          "type": "u8"
+        }
+      ],
+      "effects": [
+        "NoAlloc",
+        "NonBlocking"
+      ],
+      "implementation": "bytes_set_masked"
+    },
+    {
+      "namespace": "Core.Bytes",
+      "name": "StringByteAt",
+      "return": "u8",
+      "returnLayout": [
+        "u8"
+      ],
+      "parameters": [
+        {
+          "name": "text",
+          "type": "string",
+          "access": "borrow",
+          "layout": [
+            "StringHandle"
+          ]
+        },
+        {
+          "name": "index",
+          "type": "u32"
+        }
+      ],
+      "effects": [
+        "ReadOnly",
+        "NoAlloc",
+        "NonBlocking"
+      ],
+      "implementation": "string_byte_at"
     },
     {
       "namespace": "Core.Bits",

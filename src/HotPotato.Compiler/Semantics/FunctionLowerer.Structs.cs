@@ -34,7 +34,7 @@ internal sealed partial class FunctionLowerer
 			         ?.Children ?? [])
 		{
 			if (!structure.Fields.TryGetValue(initializer.Value!, out var field) ||
-			    !field.Public ||
+			    !field.Accessible(function.Scope?.Source.Package) ||
 			    !field.Initializable)
 				Fail(initializer, "HP2004", $"Unknown or inaccessible initializer '{initializer.Value}'.");
 
@@ -67,7 +67,7 @@ internal sealed partial class FunctionLowerer
 		StructField? field = null;
 		if (receiver.Type.Structure?.Fields.TryGetValue(node.Value!, out field) != true ||
 		    field is null ||
-		    !field.Public ||
+		    !field.Accessible(function.Scope?.Source.Package) ||
 		    (write && !field.Writable))
 			Fail(node, "HP2004", $"Unknown or inaccessible struct member '{node.Value}'.");
 

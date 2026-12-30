@@ -6,4 +6,8 @@ internal sealed record StructField(
 	int Offset,
 	bool Public,
 	bool Writable,
-	bool Initializable);
+	bool Initializable,
+	string? InternalPackage = null)
+{
+	public bool Accessible(string? package) => Public || InternalPackage is not null && InternalPackage == package;
+}

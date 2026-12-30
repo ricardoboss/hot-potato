@@ -1,0 +1,43 @@
+public struct Canvas {
+    internal List<u8> Data;
+}
+
+public enum PixelColor {
+    White,
+    Black,
+}
+
+public enum DisplayError {
+    Unavailable,
+    InvalidCanvas,
+    OutOfMemory,
+    Io,
+    BusyTimeout,
+    InvalidScale,
+}
+
+public enum RefreshMode {
+    Auto,
+    Full,
+}
+
+public enum RefreshKind {
+    Unchanged,
+    Full,
+    Partial,
+}
+
+public struct RefreshInfo {
+    public u32 Milliseconds;
+    public RefreshKind Kind;
+}
+
+public struct PresentRequest {
+    public Canvas Frame;
+    public RefreshMode Mode;
+}
+
+public struct PresentResult {
+    public Result<RefreshInfo, DisplayError> Outcome;
+    public Canvas Frame;
+}

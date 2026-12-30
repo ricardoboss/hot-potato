@@ -325,7 +325,8 @@ internal sealed partial class Declarations
 						    structure.Layout.Count,
 						    Visibility(member) == "public",
 						    writable,
-						    initializable)))
+						    initializable,
+							Visibility(member) == "internal" ? definition.Scope?.Source.Package : null)))
 				{
 					Report(member, "HP2003", $"Duplicate struct member '{member.Value}'.");
 

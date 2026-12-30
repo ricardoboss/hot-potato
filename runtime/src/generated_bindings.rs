@@ -3,6 +3,38 @@ use crate::{NativeBinding, NativeInvoke, ScalarType, native_functions::*};
 
 pub(crate) const BINDINGS: &[NativeBinding] = &[
 	NativeBinding {
+		name: "Core.Bytes.Create",
+		parameters: &[ScalarType::U32, ScalarType::U8],
+		return_layout: &[ScalarType::U8, ScalarType::U8, ScalarType::OptionalListHandle],
+		contextual: false,
+		effects: 8,
+		invoke: NativeInvoke::Value(bytes_create, &[crate::NativeValueAccess::Inline, crate::NativeValueAccess::Inline]),
+	},
+	NativeBinding {
+		name: "Core.Bytes.Fill",
+		parameters: &[ScalarType::ListHandle, ScalarType::U32, ScalarType::U32, ScalarType::U8],
+		return_layout: &[],
+		contextual: false,
+		effects: 12,
+		invoke: NativeInvoke::Value(bytes_fill, &[crate::NativeValueAccess::Mutable, crate::NativeValueAccess::Inline, crate::NativeValueAccess::Inline, crate::NativeValueAccess::Inline]),
+	},
+	NativeBinding {
+		name: "Core.Bytes.SetMasked",
+		parameters: &[ScalarType::ListHandle, ScalarType::U32, ScalarType::U8, ScalarType::U8],
+		return_layout: &[],
+		contextual: false,
+		effects: 12,
+		invoke: NativeInvoke::Value(bytes_set_masked, &[crate::NativeValueAccess::Mutable, crate::NativeValueAccess::Inline, crate::NativeValueAccess::Inline, crate::NativeValueAccess::Inline]),
+	},
+	NativeBinding {
+		name: "Core.Bytes.StringByteAt",
+		parameters: &[ScalarType::StringHandle, ScalarType::U32],
+		return_layout: &[ScalarType::U8],
+		contextual: false,
+		effects: 14,
+		invoke: NativeInvoke::Value(string_byte_at, &[crate::NativeValueAccess::Read, crate::NativeValueAccess::Inline]),
+	},
+	NativeBinding {
 		name: "Core.Bits.LeadingZeroCount",
 		parameters: &[ScalarType::U32],
 		return_layout: &[ScalarType::U32],

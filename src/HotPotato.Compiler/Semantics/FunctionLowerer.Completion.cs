@@ -103,7 +103,7 @@ internal sealed partial class FunctionLowerer
 
 			var type = NaturalType(receiver);
 			if (type?.Structure is { } structure)
-				foreach (var field in structure.Fields.Values.Where(field => field.Public))
+				foreach (var field in structure.Fields.Values.Where(field => field.Accessible(function.Scope?.Source.Package)))
 					result.Add(new(field.Name, CompletionKind.Field, field.Type.Name));
 
 			if (type?.ListElement is not null)

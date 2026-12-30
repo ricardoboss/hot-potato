@@ -1,8 +1,8 @@
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(super) enum Error {
+pub(crate) enum DisplayError {
 	Unavailable,
-	InvalidPattern,
+	InvalidCanvas,
 	OutOfMemory,
 	Io,
 	BusyTimeout,

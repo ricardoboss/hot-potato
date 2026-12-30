@@ -9,3 +9,7 @@ public struct Rejected<T, E> {
 }
 
 public class List<T> {}
+
+public enum ByteBufferError {
+    OutOfMemory,
+}

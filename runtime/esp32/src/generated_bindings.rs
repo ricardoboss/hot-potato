@@ -75,4 +75,20 @@ pub(crate) const BINDINGS: &[NativeBinding] = &[
 		effects: 0,
 		invoke: NativeInvoke::Job(http_send),
 	},
+	NativeBinding {
+		name: "Device.Display.Epaper.Present",
+		parameters: &[ScalarType::ListHandle, ScalarType::U8],
+		return_layout: &[ScalarType::U8, ScalarType::U32, ScalarType::U8, ScalarType::ListHandle],
+		contextual: false,
+		effects: 0,
+		invoke: NativeInvoke::Job(display_present),
+	},
+	NativeBinding {
+		name: "Device.Display.Button.IsPressed",
+		parameters: &[],
+		return_layout: &[ScalarType::Bool],
+		contextual: false,
+		effects: 14,
+		invoke: NativeInvoke::Direct(display_button_pressed),
+	},
 ];

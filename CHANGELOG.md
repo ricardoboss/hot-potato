@@ -15,6 +15,8 @@
 
 ### Added
 
+- E-paper Canvas drawing and scalable monochrome text in app-linked SDK source, with checked core byte-buffer helpers, a native asynchronous owned-frame present job, automatic differential refresh and an explicit full refresh override. The GPIO39 button can switch patterns in the display example.
+
 - General nonblocking native value bindings with verified per-slot move and borrow access, checked native argument/result operations, and pre-transfer compatibility checks.
 
 - Typed buffered HTTP/1.1 requests and responses with standard and custom verbs, compact repeated headers, optional binary bodies, separate response limits, and synchronous typed header collection helpers; the existing GET API remains compatible. Binary POST, repeated headers, refusal, timeout and recovery are verified on the ESP32.

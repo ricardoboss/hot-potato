@@ -6,7 +6,7 @@
 
 ## Settled constraints
 
-Versioned Windows bundles are installed per user and validated through an integrity manifest. Every project specifies a compatible SDK range; the active SDK is verified across the dependency graph. Automatic SDK selection and updates are deferred.
+Versioned Windows bundles are installed per user and validated through an integrity manifest. Every project specifies a compatible SDK range; the active SDK is verified across the dependency graph. Decision (2026-12-30): "I want to make sure we get to versioned SDK libraries sooner rather than later." Prioritize independently versioned, statically linked SDK source packages and SDK selection after the clock SDK path, before prerelease verification. Shared on-device bytecode libraries and automated update delivery remain separate decisions.
 
 A public prerelease requires a usable basic native SDK, not only the compiler and runtime foundation. Decision (2026-12-28): "I wouldn't consider releasing a prerelease without the native SDK offering basic features". The exact minimum SDK surface remains to be agreed.
 

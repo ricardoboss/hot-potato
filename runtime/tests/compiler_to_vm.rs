@@ -4120,6 +4120,16 @@ class State : ComponentState<Root, void> {
 	}
 }
 
+#[path = "../esp32/src/epaper/error.rs"]
+mod display_error;
+#[path = "../esp32/src/epaper/history.rs"]
+mod display_history;
+#[path = "../esp32/src/native_functions/display.rs"]
+mod display_native;
+#[path = "../esp32/src/epaper/raster.rs"]
+mod display_raster;
+#[path = "../esp32/src/epaper/refresh_kind.rs"]
+mod display_refresh_kind;
 #[path = "../esp32/src/native_functions/http_body.rs"]
 mod http_body;
 #[path = "../esp32/src/native_functions/http_error.rs"]
@@ -4140,7 +4150,65 @@ mod http_request;
 mod http_send;
 #[path = "../esp32/src/native_functions/http_transport.rs"]
 mod http_transport;
+mod epaper {
+	use super::display_history::History;
+	pub(crate) use super::{
+		display_error as error, display_raster as raster, display_refresh_kind as refresh_kind,
+	};
+	use std::sync::Mutex;
+	static HISTORY: Mutex<History> = Mutex::new(History::new());
+	static OWNER: Mutex<Option<usize>> = Mutex::new(None);
+	static FAILURE: Mutex<Option<error::DisplayError>> = Mutex::new(None);
+
+	pub(crate) fn reset() {
+		*HISTORY.lock().unwrap() = History::new();
+		*OWNER.lock().unwrap() = None;
+		*FAILURE.lock().unwrap() = None;
+	}
+
+	pub(crate) fn fail_next(error: error::DisplayError) {
+		*FAILURE.lock().unwrap() = Some(error);
+	}
+
+	pub(crate) fn present(
+		frame: &[u8],
+		force_full: bool,
+	) -> Result<refresh_kind::RefreshKind, error::DisplayError> {
+		assert_eq!(frame.len(), 4000);
+		let pixel_black =
+			|x: usize, y: usize| frame[(249 - x) * 16 + y / 8] & (0x80 >> (y % 8)) == 0;
+		assert!(pixel_black(4, 4));
+		assert!(pixel_black(11, 11));
+		assert!(!pixel_black(3, 4));
+		assert!(!pixel_black(12, 11));
+		assert!(pixel_black(200, 100));
+		assert!((12..132).any(|x| (20..60).any(|y| pixel_black(x, y))));
+		assert!(
+			frame
+				.as_chunks::<16>()
+				.0
+				.iter()
+				.all(|row| row[15] & 0x3f == 0x3f)
+		);
+		let mut owner = OWNER.lock().unwrap();
+		let address = frame.as_ptr() as usize;
+		assert_eq!(
+			*owner.get_or_insert(address),
+			address,
+			"completion must return the original allocation"
+		);
+		HISTORY.lock().unwrap().present(frame, force_full, |_, _| {
+			FAILURE.lock().unwrap().take().map_or(Ok(()), Err)
+		})
+	}
+
+	pub(crate) fn button_pressed() -> bool {
+		false
+	}
+}
+
 mod native_functions {
+	pub(crate) use super::display_native::*;
 	pub(crate) use super::http_get::http_get;
 	pub(crate) use super::http_headers::*;
 	pub(crate) use super::http_send::http_send;
@@ -4319,4 +4387,138 @@ class State : ComponentState<Root, void> {
 		);
 	}
 	server.join().unwrap();
+}
+
+#[test]
+fn display_sdk_reuses_canvas_across_present_jobs() {
+	use hotpotato_vm::deployment::{Deployment, INVOKE, UPLOAD};
+	let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+	let directory = FixtureDirectory::new();
+	let source = directory.0.join("Display.hp");
+	let image = directory.0.join("Display.hpbc");
+	fs::write(&source, r#"
+import Core.Components;
+import Core.Jobs;
+import Device.Display;
+import Device.Display.Canvas;
+import Device.Display.Epaper;
+
+public class Root : StatefulComponent<State> {}
+class State : ComponentState<Root, void> {
+    u32 count = 0;
+    u32 last = 0;
+
+    [NonBlocking] public u32 StartFrames() {
+        return match move Create() {
+            Ok(canvas) => Send(move canvas),
+            Error(_) => 100,
+        };
+    }
+
+    [NonBlocking] u32 Send(move Canvas canvas) {
+        Clear(borrow mutable canvas, PixelColor.White);
+        FillRectangle(borrow mutable canvas, <u16>4, <u16>4, <u16>8, <u16>8, PixelColor.Black);
+        SetPixel(borrow mutable canvas, <u16>200, <u16>100, PixelColor.Black);
+        var label = "12:34";
+        _ = DrawText(borrow mutable canvas, <u16>12, <u16>20, borrow label, <u8>4, PixelColor.Black);
+        if (count > 1) {
+            FillRectangle(borrow mutable canvas, <u16>80, <u16>90, <u16>8, <u16>8, PixelColor.Black);
+        }
+        var mode = RefreshMode.Auto;
+        if (count == 5) { mode = RefreshMode.Full; }
+        var request = new PresentRequest { Frame = move canvas, Mode = mode };
+        return match Job.Schedule(Present, move request, completion: Complete) {
+            Ok => 0,
+            Error(rejected) => Reject(move rejected),
+        };
+    }
+
+    [NonBlocking] u32 Reject(move Rejected<PresentRequest, JobError> rejected) {
+        _ = move rejected;
+        return 200;
+    }
+
+    [NonBlocking] void Complete(move PresentResult result) {
+        last = match result.Outcome {
+            Ok(info) => match info.Kind { Unchanged => 1, Full => 2, Partial => 3 },
+            Error(_) => 100,
+        };
+        count++;
+        if (count < 7) {
+            _ = Send(move result.Frame);
+        } else {
+            _ = move result.Frame;
+        }
+    }
+
+    [NonBlocking] public u32 Last() { return last; }
+    [NonBlocking] public u32 Count() { return count; }
+}
+[EntryPoint, NonBlocking] public ComponentDescription Start() { return new Root(); }
+"#).unwrap();
+	let output = compiler(repository)
+		.arg("compile")
+		.arg(&source)
+		.args(["--target", "lilygo-t5-v2-4-q299-a", "--output"])
+		.arg(&image)
+		.output()
+		.unwrap();
+	assert!(
+		output.status.success(),
+		"{}\n{}",
+		String::from_utf8_lossy(&output.stdout),
+		String::from_utf8_lossy(&output.stderr)
+	);
+	let mut device = Deployment::with_target_bindings(http_sdk_bindings::BINDINGS, None).unwrap();
+	device.handle(UPLOAD, fs::read(image).unwrap()).unwrap();
+	assert_eq!(
+		device.handle(INVOKE, b"Root.StartFrames".to_vec()).unwrap(),
+		b"0"
+	);
+	epaper::reset();
+	for (index, expected) in [b"2".as_slice(), b"1", b"100", b"2", b"1", b"100", b"2"]
+		.into_iter()
+		.enumerate()
+	{
+		match index {
+			2 => epaper::fail_next(display_error::DisplayError::Io),
+			5 => epaper::fail_next(display_error::DisplayError::Unavailable),
+			_ => {},
+		}
+		let (id, task) = device.take_native_job().unwrap();
+		device.complete_native_job(id, task.execute(), 0);
+		assert!(device.service(0, |_| {}).unwrap());
+		assert_eq!(
+			device.handle(INVOKE, b"Root.Last".to_vec()).unwrap(),
+			expected
+		);
+		assert_eq!(
+			device.handle(INVOKE, b"Root.Count".to_vec()).unwrap(),
+			(index + 1).to_string().as_bytes()
+		);
+	}
+	assert!(device.take_native_job().is_none());
+
+	let inaccessible = fs::read_to_string(&source).unwrap().replace(
+		"Clear(borrow mutable canvas, PixelColor.White);",
+		"_ = canvas.Data.Length;",
+	);
+	fs::write(&source, inaccessible).unwrap();
+	let result = compiler(repository)
+		.arg("compile")
+		.arg(&source)
+		.args(["--target", "lilygo-t5-v2-4-q299-a", "--output"])
+		.arg(directory.0.join("Private.hpbc"))
+		.output()
+		.unwrap();
+	assert!(!result.status.success());
+	let diagnostic = format!(
+		"{}\n{}",
+		String::from_utf8_lossy(&result.stdout),
+		String::from_utf8_lossy(&result.stderr)
+	);
+	assert!(
+		diagnostic.contains("inaccessible struct member 'Data'"),
+		"{diagnostic}"
+	);
 }

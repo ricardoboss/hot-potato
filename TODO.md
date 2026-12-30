@@ -11,15 +11,17 @@ Scope decision (2026-12-29): "Defer it and prioritize shipping", then "No wait, 
 - [ ] Implement and verify e-paper display control through native bindings; reuse the timer/event/job foundation and verified Wi-Fi and HTTP SDK.
 - [ ] Implement and verify time support after e-paper. Priority decision (2026-12-30): "Continue with e-paper display support. I'm more concerned with problems there than with time."
 - [ ] Verify autonomous timer-triggered server fetch, rendering, display refresh and graceful failure on the target device.
+- [ ] Versioned SDK source libraries: package version selection, compatibility with firmware bindings and reproducible dependency resolution; evaluate shared on-device bytecode storage separately. Priority decision (2026-12-30): "I want to make sure we get to versioned SDK libraries sooner rather than later."
 - [ ] Verify the installer, CLI, firmware, and website examples from a clean installation.
 - [ ] Verify lifecycle, timers, differential uploads, incremental compilation, and both Debug and Release builds end-to-end.
-- [ ] Prepare versioned artifacts, integrity manifest, and release notes from the [changelog](CHANGELOG.md).
+- [ ] Prepare versioned artifacts, integrity manifest, third-party license/provenance review (including panel calibration data), and release notes from the [changelog](CHANGELOG.md).
 
 ## Deferred work
 
 ## 2. Application lifecycle and event scheduling refinements
 
 - [ ] Extend immutable component configuration to owned values; extend initialization failure callbacks to payload-carrying error enums.
+- [ ] Support owned component state fields so reusable canvases and buffers can be retained between separate timer callbacks.
 - [ ] Extend event and job payloads to general classes and native resources as their ownership is implemented, beyond the basic SDK requirements.
 - [ ] Refine static resource-limit diagnostics across control flow, call depth, and event rates.
 - [ ] Extend interactive watch restart approval to other rude edits.
@@ -41,6 +43,5 @@ Scope decision (2026-12-29): "Defer it and prioritize shipping", then "No wait, 
 - [ ] Measure and expose stack high-water and heap headroom through safe target APIs; symbolize native panic addresses using the matching firmware debug artifacts.
 - [ ] Release-only bytecode optimization and compact final images; benchmark size, speed, and semantic equivalence with Debug.
 - [ ] Flash application storage and automatic startup.
-- [ ] SDK/toolchain version selection and updates.
 - [ ] HTTPS with certificate validation, raw TCP/UDP sockets, Wi-Fi deployment, additional supported hosts and targets.
 - [ ] Evaluate hardware SHA acceleration; add telemetry or heartbeats only when justified by concrete requirements.

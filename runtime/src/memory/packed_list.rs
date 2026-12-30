@@ -108,6 +108,15 @@ impl PackedList {
 		Self::values(store, handle, owner, &[ScalarType::U8]).map(|(bytes, _)| bytes)
 	}
 
+	pub(crate) fn byte_values_mut(
+		store: &mut ObjectStore,
+		handle: ObjectHandle,
+		owner: u64,
+	) -> Result<&mut [u8], ObjectStoreError> {
+		Self::byte_values(store, handle, owner)?;
+		Ok(&mut store.write(handle, owner, LIST_LAYOUT)?[3..])
+	}
+
 	/// Append all segments or leave the list unchanged if its budget cannot grow.
 	pub(crate) fn append_bytes(
 		store: &mut ObjectStore,

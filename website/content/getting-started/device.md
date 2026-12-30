@@ -46,6 +46,20 @@ To observe device diagnostics without compiling or uploading an application, run
 hotpotato watch --device-only --trace-protocol
 ~~~
 
+## E-paper SDK
+
+The LILYGO T5 V2.4 Q299-A target has a 250 × 122 monochrome landscape canvas. Import Device.Display, Device.Display.Canvas and Device.Display.Epaper. Create an owned canvas, synchronously draw using Clear, SetPixel, FillRectangle and DrawText, then schedule Present with an owned PresentRequest. Drawing and the built-in scalable 6 × 10 single-line font are ordinary Hot Potato SDK code linked into the application; the resident firmware contains the panel transport, generic checked byte operations and refresh history.
+
+Present returns a PresentResult containing the original owned frame and a typed refresh outcome, including on recoverable errors. Auto skips identical frames, uses the fast differential waveform when previous panel contents are known, and falls back to full after boot, errors, ten partial refreshes or more than 1,024 changed pixels. Full forces a full refresh. The panel powers down between refreshes; the native worker runs separately from event callbacks. Each frame uses 4,000 bytes, and the runtime retains one separate previous frame. Owned component state fields are not implemented yet; the example reuses the returned frame when another update is queued.
+
+Compile the display demo with:
+
+~~~powershell
+hotpotato compile examples/device/Display.hp --target lilygo-t5-v2-4-q299-a
+~~~
+
+The GPIO39 user button cycles through four patterns. The example's exported Select and ForceFull methods also request refreshes. The hardware-verified panel-specific waveform takes around 1.13 seconds for small changes and full refresh takes around 5.4 seconds. The driver does not use the unreliable generic OTP fast mode. The app-linked SDK passed compiler-to-VM checks and the hardware tests.
+
 ## Install the runtime
 
 The Windows bundle includes the prebuilt classic ESP32 image and its flashing backend. Use hotpotato device list to discover connected USB serial candidates. Use device setup when installing or updating the resident runtime:

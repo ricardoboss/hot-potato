@@ -123,13 +123,14 @@ See [measurements and the benchmark command](benchmarks/README.md) for compile a
 
 See [packaging](packaging/README.md) to build the versioned alpha ZIP containing the native CLI, portable VM, resident ESP32 firmware and installer.
 
-The e-paper comparison uses the `display-probe` (custom) and `display-probe-library` (epd-ssd1680) ESP32 feature builds, not the normal firmware. Compile the isolated `runtime/tests/fixtures/DisplayProbe.hp` against `Test.DisplayProbe.hp` using the existing `HotPotatoTestSdk` build property. Install the matching probe firmware through the device flashing workflow, then run:
+The board's display SDK uses the selected SSD1680 crate and its verified DEPG0213BN-specific partial waveform. Compile and upload the button-driven example using the matching installed toolchain:
 
-```powershell
-.\tools\Test-DeviceDisplay.ps1 -Port COM3 -ProbeCli path\to\hotpotato.dll -ProbeImage path\to\DisplayProbe.hpbc
-```
+~~~powershell
+hotpotato upload examples/device/Display.hp --target lilygo-t5-v2-4-q299-a
+.\tools\Test-DeviceDisplay.ps1 -Port COM3
+~~~
 
-The probe displays an asymmetric pattern and then a shifted square, reporting full and partial refresh timing and timer progress. GPIO39 advances patterns manually. Restore the matching normal firmware afterward.
+The regression checks full, differential, identical-frame skip and forced full refreshes, alongside timer progress. Pass -ConfirmVisual to pause at each visible pattern and require confirmation. BUSY completion or a successful job result alone cannot establish that pixels changed. The driver comparison fixture and measurements are retained in repository history and the native-target ADR.
 
 ## Architecture decisions
 

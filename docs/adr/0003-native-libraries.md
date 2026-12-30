@@ -25,6 +25,8 @@ Normal application reloads are separate from rare firmware updates when native c
 
 The compiler embeds generated bodyless SDK declarations, emits referenced bindings by symbolic name and typed parameter and return layouts, and rejects declarations outside trusted SDK metadata. The runtime resolves registered bindings during activation, retains them across invocations, and advertises scalar signatures in capability tag 5 and extended contextual or multi-word signatures in tag 6. The uploader checks these before transfer. `Core.Bits.LeadingZeroCount` runs through the portable VM. The timer SDK exercises component-scoped resource handles, typed results and restricted runtime context. Target-specific binding manifests and worker jobs remain implementation tasks.
 
+Decision (2026-12-30): "2. Hot Potato drawing linked into each app (recommended)". Keep hardware access and bounded generic memory primitives in resident native code; prefer ordinary SDK source for rendering, formatting and other application algorithms. SDK implementation code is statically linked into each image and can hot reload with the application. SDK source package versioning is prioritized separately from shared device bytecode library loading.
+
 ## Further decisions
 
 Further ABI, handle, error, target-manifest and device support decisions are tracked in [ADR 0012](provisional/0012-native-abi-and-targets.md). V1 blocking native jobs use the single-worker and completion contracts in [application lifecycle](0002-application-lifecycle.md). The runtime is Rust; C and C++ libraries can bind through a controlled C ABI (wrapping C++ implementation details). The host toolchain is C#.

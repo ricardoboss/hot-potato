@@ -48,7 +48,7 @@ Hot Potato is an experimental toolchain. The syntax baseline is broader than the
 | Differential binary uploads in RAM | Implemented |
 | Incremental compiler cache | Implemented and benchmarked with Debug watch on ESP32 |
 | Release builds and cold replacement | Cold replacement and full-depth component activation verified on ESP32; optimized bytecode and flash auto-start remain planned |
-| E-paper panel support | Full and differential refresh and GPIO39 button input are verified on the initial board using test-only probes. The public drawing and refresh API is not implemented yet. |
+| E-paper panel support | App-linked owned canvas and text, full and panel-specific differential refresh, unchanged-frame skipping, and GPIO39 input verified on the initial board. The visual regression confirms changes on the glass, not just BUSY completion. |
 | Wi-Fi connectivity and bounded HTTP client jobs | Device-owned NVS provisioning, Wi-Fi reconnect, bounded GET, refused connection, timeout and recovery verified on ESP32. Typed headers and binary POST, refusal, timeout, and recovery are verified on ESP32; standard and extension methods pass host regressions. Clock synchronization remains planned |
 | Release optimization, flash persistence, raw sockets and Wi-Fi deployment | Planned |
 

@@ -1,0 +1,176 @@
+import Core.Components;
+import Core.Jobs;
+import Core.Timers;
+import Device.Display;
+import Device.Display.Canvas;
+import Device.Display.Epaper;
+import Device.Display.Button;
+
+public class DisplayDemo : StatefulComponent<DisplayState> {}
+
+class DisplayState : ComponentState<DisplayDemo, TimerError> {
+    u8 pattern = 0;
+    bool queued = true;
+    bool pending = false;
+    bool forceFull = false;
+    bool rawPressed = false;
+    bool confirmedPressed = false;
+    u8 stable = 0;
+    u32 buttonCount = 0;
+    u32 completed = 0;
+    u32 lastRefreshMs = 0;
+    u32 lastMode = 0;
+    u32 errors = 0;
+    u32 ticks = 0;
+
+    public override Result<void, TimerError> Initialize() {
+        var timer = try Timer.Create();
+        try timer.Tick.Subscribe(Tick);
+        try timer.StartPeriodic(50);
+        return Ok();
+    }
+
+    [NonBlocking]
+    void Tick(TimerTick tick) {
+        ticks++;
+        var down = IsPressed();
+        if (down == rawPressed) {
+            if (stable < 2) { stable++; }
+        } else {
+            rawPressed = down;
+            stable = 0;
+        }
+
+        if (stable == 2) {
+            if (confirmedPressed != rawPressed) {
+                confirmedPressed = rawPressed;
+                if (confirmedPressed) {
+                    buttonCount++;
+                    Advance();
+                }
+            }
+        }
+
+        if (!queued) { return; }
+        if (pending) { return; }
+        pending = match move Create() {
+            Ok(canvas) => Submit(move canvas),
+            Error(_) => Failed(),
+        };
+    }
+
+    [NonBlocking]
+    void Draw(borrow mutable Canvas canvas) {
+        Clear(borrow mutable canvas, PixelColor.White);
+        if (pattern == 0) {
+            FillRectangle(borrow mutable canvas, 0, 0, 250, 1, PixelColor.Black);
+            FillRectangle(borrow mutable canvas, 0, 121, 250, 1, PixelColor.Black);
+            FillRectangle(borrow mutable canvas, 0, 0, 1, 122, PixelColor.Black);
+            FillRectangle(borrow mutable canvas, 249, 0, 1, 122, PixelColor.Black);
+            var title = "Hot Potato";
+            _ = DrawText(borrow mutable canvas, 12, 12, borrow title, 3, PixelColor.Black);
+            FillRectangle(borrow mutable canvas, 210, 88, 25, 20, PixelColor.Black);
+        } else if (pattern == 1) {
+            for (u16 y = 0; y < 122; y = y + 20) {
+                for (u16 x = 0; x < 250; x = x + 20) {
+                    if ((x / 20 + y / 20) % 2 == 0) {
+                        FillRectangle(borrow mutable canvas, x, y, 20, 20, PixelColor.Black);
+                    }
+                }
+            }
+        } else if (pattern == 2) {
+            FillRectangle(borrow mutable canvas, 116, 52, 18, 18, PixelColor.Black);
+        } else {
+            FillRectangle(borrow mutable canvas, 146, 52, 18, 18, PixelColor.Black);
+        }
+    }
+
+    [NonBlocking]
+    bool Submit(move Canvas canvas) {
+        Draw(borrow mutable canvas);
+        var mode = RefreshMode.Auto;
+        if (forceFull) { mode = RefreshMode.Full; }
+        var request = new PresentRequest { Frame = move canvas, Mode = mode };
+        var accepted = match Job.Schedule(Present, move request, completion: Complete) {
+            Ok => true,
+            Error(rejected) => Reject(move rejected),
+        };
+        if (accepted) {
+            queued = false;
+            forceFull = false;
+        }
+        return accepted;
+    }
+
+    [NonBlocking]
+    bool Reject(move Rejected<PresentRequest, JobError> rejected) {
+        _ = move rejected;
+        return Failed();
+    }
+
+    [NonBlocking]
+    bool Failed() {
+        errors++;
+        return false;
+    }
+
+    [NonBlocking]
+    void Complete(move PresentResult result) {
+        pending = false;
+        lastMode = match result.Outcome {
+            Ok(info) => Record(info),
+            Error(_) => ErrorOccurred(),
+        };
+        if (queued) {
+            pending = Submit(move result.Frame);
+        } else {
+            _ = move result.Frame;
+        }
+    }
+
+    [NonBlocking]
+    u32 Record(RefreshInfo info) {
+        completed++;
+        lastRefreshMs = info.Milliseconds;
+        return match info.Kind { Unchanged => 0, Full => 1, Partial => 2 };
+    }
+
+    [NonBlocking]
+    u32 ErrorOccurred() {
+        errors++;
+        return 0;
+    }
+
+    [NonBlocking]
+    public void Advance() {
+        pattern = (u8)((pattern + 1) % 4);
+        queued = true;
+    }
+
+    [NonBlocking]
+    public u32 Select(u8 requested) {
+        if (requested <= 3) {
+            pattern = requested;
+            queued = true;
+        }
+
+        return pattern;
+    }
+
+    [NonBlocking]
+    public void ForceFull() {
+        forceFull = true;
+        queued = true;
+    }
+
+    [NonBlocking] public u32 Pattern() { return pattern; }
+    [NonBlocking] public u32 Completed() { return completed; }
+    [NonBlocking] public u32 LastRefreshMs() { return lastRefreshMs; }
+    [NonBlocking] public u32 LastMode() { return lastMode; }
+    [NonBlocking] public u32 Errors() { return errors; }
+    [NonBlocking] public u32 ButtonCount() { return buttonCount; }
+    [NonBlocking] public u32 Ticks() { return ticks; }
+}
+
+[EntryPoint, NonBlocking]
+public ComponentDescription Start() { return new DisplayDemo(); }

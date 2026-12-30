@@ -1,3 +1,6 @@
+mod byte_buffer;
+pub(crate) use byte_buffer::*;
+
 pub(crate) fn leading_zero_count(
 	_: Option<&mut crate::NativeContext<'_>>,
 	arguments: &[u64],
