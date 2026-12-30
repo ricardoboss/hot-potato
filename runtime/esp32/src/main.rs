@@ -145,22 +145,33 @@ fn main() {
 			Err(error) => read_error(&mut serial, error),
 		}
 
-		// A complete pending host command takes precedence over the next callback.
-		let now = milliseconds();
-		wifi.poll(now);
-		worker.poll(&mut deployment, now);
-		if let Err(error) = deployment.service(now, |message| {
-			respond(&mut serial, RUNTIME_FAULT, 0, message.as_bytes())
-		}) {
-			respond(&mut serial, RUNTIME_FAULT, 0, error.message().as_bytes());
-		}
-		worker.start(&mut deployment, now);
-		while let Some(diagnostic) = deployment.take_application_diagnostic() {
-			respond(&mut serial, APPLICATION_OUTPUT, 0, diagnostic.as_bytes());
-		}
-		if let Some(fault) = deployment.take_application_fault() {
-			respond(&mut serial, APPLICATION_CRASHED, 0, fault.as_bytes());
-		}
+		service(&mut serial, &mut deployment, &mut worker, &mut wifi);
+	}
+}
+
+// Separate event and host command execution to avoid summing their temporary stacks.
+#[inline(never)]
+fn service(
+	serial: &mut Uart,
+	deployment: &mut Deployment,
+	worker: &mut ResidentWorker,
+	wifi: &mut Wifi,
+) {
+	// A complete pending host command takes precedence over the next callback.
+	let now = milliseconds();
+	wifi.poll(now);
+	worker.poll(deployment, now);
+	if let Err(error) = deployment.service(now, |message| {
+		respond(serial, RUNTIME_FAULT, 0, message.as_bytes())
+	}) {
+		respond(serial, RUNTIME_FAULT, 0, error.message().as_bytes());
+	}
+	worker.start(deployment, now);
+	while let Some(diagnostic) = deployment.take_application_diagnostic() {
+		respond(serial, APPLICATION_OUTPUT, 0, diagnostic.as_bytes());
+	}
+	if let Some(fault) = deployment.take_application_fault() {
+		respond(serial, APPLICATION_CRASHED, 0, fault.as_bytes());
 	}
 }
 
@@ -178,6 +189,8 @@ fn read_error(serial: &mut Uart, error: FrameReadError) {
 	);
 }
 
+// Keep command-specific temporaries off the persistent event-loop stack.
+#[inline(never)]
 fn handle(
 	serial: &mut Uart,
 	deployment: &mut Deployment,

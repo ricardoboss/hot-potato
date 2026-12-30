@@ -48,7 +48,7 @@ Hot Potato is an experimental toolchain. The syntax baseline is broader than the
 | Differential binary uploads in RAM | Implemented |
 | Incremental compiler cache | Implemented and benchmarked with Debug watch on ESP32 |
 | Release builds and cold replacement | Cold replacement and full-depth component activation verified on ESP32; optimized bytecode and flash auto-start remain planned |
-| Wi-Fi connectivity and bounded HTTP client jobs | Device-owned NVS provisioning, connection retry, nonblocking connectivity query and bounded GET compile and cross-build. Actual device networking and clock synchronization remain unverified |
+| Wi-Fi connectivity and bounded HTTP client jobs | Device-owned NVS provisioning, Wi-Fi reconnect, bounded GET, refused connection, timeout and recovery verified on ESP32. General buffered HTTP requests and clock synchronization remain planned |
 | Release optimization, flash persistence, raw sockets and Wi-Fi deployment | Planned |
 
 Use `hotpotato compile FILE` for individual files and `hotpotato build` for projects.

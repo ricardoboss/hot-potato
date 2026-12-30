@@ -28,6 +28,8 @@ pub(crate) struct Wifi {
 }
 
 impl Wifi {
+	// Keep Wi-Fi provisioning temporaries out of the resident event-loop stack frame.
+	#[inline(never)]
 	pub(crate) fn new(modem: Modem<'static>, now: u64) -> Self {
 		let storage = EspDefaultNvsPartition::take_with(false)
 			.and_then(|partition| EspDefaultNvs::new(partition, "hotpotato", true))

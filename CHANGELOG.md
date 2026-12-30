@@ -4,7 +4,7 @@
 
 ### Changed
 
-- Isolate the ESP32 native worker stack budget so network jobs do not overflow the default pthread stack.
+- Isolate ESP32 native worker, command dispatch, Wi-Fi initialization, and event service stack frames so networking and component activation work within their stack budgets.
 
 - Use the full 4 MiB ESP32 flash layout with a 1.5 MiB firmware partition and 2,496 KiB reserved for future application storage.
 
@@ -18,7 +18,7 @@
 - Device-only watch sessions for diagnostics without any application upload, and optional Wi-Fi configuration waiting.
 
 - Device-owned WPA2 Wi-Fi provisioning with masked password entry, persistent NVS, redacted protocol traces, and reconnect attempts independent of the application.
-- Target-specific bounded HTTP GET jobs with owned request strings, timeouts in seconds, budgeted response bytes, HTTP status, and typed errors. A live network fetch is not verified yet.
+- Target-specific bounded HTTP GET jobs with owned request strings, timeouts in seconds, budgeted response bytes, HTTP status, and typed errors. Real ESP32 tests verify successful LAN fetch, refused connection, timeout, recovery, and application replacement without restarting the board.
 - Bundled target manifests and target-scoped SDK declarations, selected through the project manifest or `--target`; upload validates actual device bindings.
 - Owned immutable UTF-8 strings with literals, ordinal equality, explicit cloning, byte length, moves, read-only borrows, typed enum payloads, and native-job transfer.
 - Editor-independent language server (`hotpotato lsp`) with read-only project snapshots, unsaved document overlays, live diagnostics, recovery-aware compiler completion, and a Zed launcher.

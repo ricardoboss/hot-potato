@@ -4,7 +4,10 @@ use std::{
 	time::{Duration, Instant},
 };
 
-use super::{http_body::read_bounded, http_error::HttpError, http_framing::Framing};
+use super::{
+	http_body::read_bounded, http_error::HttpError, http_framing::Framing, http_header_block,
+	http_request::HttpRequest,
+};
 
 const MAX_HEADER_BYTES: usize = 4096;
 const MAX_LINE: usize = 128;
@@ -122,9 +125,11 @@ pub(super) fn validate_url(url: &str) -> Result<(), HttpError> {
 
 fn headers(
 	reader: &mut BufReader<TcpStream>,
+	method: &str,
+	mut output: Option<&mut [u8]>,
 	start: Instant,
 	timeout: Duration,
-) -> Result<(u16, Framing), HttpError> {
+) -> Result<(u16, Framing, usize), HttpError> {
 	let mut bytes = Vec::new();
 	bytes
 		.try_reserve_exact(MAX_HEADER_BYTES)
@@ -146,7 +151,7 @@ fn headers(
 		{
 			return Err(HttpError::Transport);
 		}
-		let mut slots = [httparse::EMPTY_HEADER; 32];
+		let mut slots = [httparse::EMPTY_HEADER; http_header_block::MAX_HEADER_FIELDS];
 		let mut response = httparse::Response::new(&mut slots);
 		if !response
 			.parse(&bytes)
@@ -165,12 +170,18 @@ fn headers(
 		if status < 200 {
 			continue;
 		}
-		if matches!(status, 204 | 304) {
-			return Ok((status, Framing::Empty));
-		}
+		let mut recorded = 0;
 		let mut length = None;
 		let mut chunked = false;
 		for header in response.headers {
+			if let Some(output) = output.as_deref_mut() {
+				http_header_block::append(
+					output,
+					&mut recorded,
+					header.name.as_bytes(),
+					header.value,
+				)?;
+			}
 			if header.name.eq_ignore_ascii_case("content-length") {
 				let value = std::str::from_utf8(header.value)
 					.map_err(|_| HttpError::Transport)?
@@ -199,11 +210,14 @@ fn headers(
 		}
 		return Ok((
 			status,
-			if chunked {
+			if method.eq_ignore_ascii_case("HEAD") || matches!(status, 204 | 304) {
+				Framing::Empty
+			} else if chunked {
 				Framing::Chunked
 			} else {
 				length.map(Framing::Length).unwrap_or(Framing::Close)
 			},
+			recorded,
 		));
 	}
 	Err(HttpError::Transport)
@@ -257,8 +271,129 @@ pub(super) fn get(
 	timeout: Duration,
 	bytes: &mut [u8],
 ) -> Result<(u16, usize), HttpError> {
+	let (status, size, _) = send(
+		HttpRequest {
+			method: "GET",
+			url,
+			headers: &[],
+			body: None,
+			timeout,
+		},
+		bytes,
+		None,
+	)?;
+
+	Ok((status, size))
+}
+
+fn write_all(
+	stream: &mut TcpStream,
+	mut bytes: &[u8],
+	start: Instant,
+	timeout: Duration,
+) -> Result<(), HttpError> {
+	while !bytes.is_empty() {
+		stream
+			.set_write_timeout(Some(remaining(start, timeout)?))
+			.map_err(io_error)?;
+		let sent = stream.write(bytes).map_err(io_error)?;
+		if sent == 0 {
+			return Err(HttpError::Transport);
+		}
+
+		bytes = &bytes[sent..];
+	}
+
+	remaining(start, timeout)?;
+	Ok(())
+}
+
+fn request_head(
+	request: &HttpRequest<'_>,
+	authority: &str,
+	path: &str,
+) -> Result<Vec<u8>, HttpError> {
+	let method = request.method;
+	if !http_header_block::token(method.as_bytes()) || method.eq_ignore_ascii_case("CONNECT") {
+		return Err(HttpError::InvalidRequest);
+	}
+	if method.eq_ignore_ascii_case("TRACE") && request.body.is_some() {
+		return Err(HttpError::InvalidRequest);
+	}
+
+	// Framing and connection management belong to the transport. TRACE must not
+	// echo secrets, including application-specific fields we cannot classify.
+	http_header_block::visit(request.headers, |name, _| {
+		let reserved = [
+			b"host".as_slice(),
+			b"connection",
+			b"content-length",
+			b"transfer-encoding",
+			b"upgrade",
+			b"expect",
+			b"trailer",
+			b"proxy-connection",
+			b"keep-alive",
+			b"te",
+		]
+		.iter()
+		.any(|field| name.eq_ignore_ascii_case(field));
+		if reserved
+			|| (method.eq_ignore_ascii_case("TRACE") && !name.eq_ignore_ascii_case(b"max-forwards"))
+		{
+			return Err(HttpError::InvalidRequest);
+		}
+
+		Ok(())
+	})?;
+
+	// Each encoded header's four length bytes become ": " and CRLF on the wire.
+	// 128 covers all generated separators, fixed headers and decimal content length.
+	let maximum = method
+		.len()
+		.checked_add(authority.len())
+		.and_then(|length| length.checked_add(path.len()))
+		.and_then(|length| length.checked_add(request.headers.len()))
+		.and_then(|length| length.checked_add(128))
+		.filter(|&length| length <= MAX_HEADER_BYTES)
+		.ok_or(HttpError::InvalidRequest)?;
+	let mut header = Vec::new();
+	header
+		.try_reserve_exact(maximum)
+		.map_err(|_| HttpError::OutOfMemory)?;
+	write!(
+		header,
+		"{} {}{} HTTP/1.1\r\nHost: {}\r\nConnection: close\r\n",
+		method,
+		if path.starts_with('/') { "" } else { "/" },
+		path,
+		authority,
+	)
+	.map_err(io_error)?;
+	if let Some(body) = request.body {
+		write!(header, "Content-Length: {}\r\n", body.len()).map_err(io_error)?;
+	}
+	http_header_block::visit(request.headers, |name, value| {
+		header.extend_from_slice(name);
+		header.extend_from_slice(b": ");
+		header.extend_from_slice(value);
+		header.extend_from_slice(b"\r\n");
+		Ok(())
+	})?;
+	header.extend_from_slice(b"\r\n");
+
+	Ok(header)
+}
+
+pub(super) fn send(
+	request: HttpRequest<'_>,
+	bytes: &mut [u8],
+	response_headers: Option<&mut [u8]>,
+) -> Result<(u16, usize, usize), HttpError> {
 	let start = Instant::now();
-	let (host, port, authority, path) = parse_url(url)?;
+	let timeout = request.timeout;
+	let (host, port, authority, path) = parse_url(request.url)?;
+	let header = request_head(&request, authority, path)?;
 	let addresses = (host, port).to_socket_addrs().map_err(io_error)?;
 	let mut connection = None;
 	let mut last_error = HttpError::Transport;
@@ -271,21 +406,21 @@ pub(super) fn get(
 			Err(error) => last_error = io_error(error),
 		}
 	}
+
 	let mut socket = connection.ok_or(last_error)?;
-	socket
-		.set_write_timeout(Some(remaining(start, timeout)?))
-		.map_err(io_error)?;
-	write!(
-		socket,
-		"GET {}{} HTTP/1.1\r\nHost: {}\r\nConnection: close\r\nAccept: */*\r\n\r\n",
-		if path.starts_with('/') { "" } else { "/" },
-		path,
-		authority
-	)
-	.map_err(io_error)?;
-	remaining(start, timeout)?;
+	write_all(&mut socket, &header, start, timeout)?;
+	if let Some(body) = request.body {
+		write_all(&mut socket, body, start, timeout)?;
+	}
+	drop(header);
 	let mut reader = BufReader::with_capacity(512, socket);
-	let (status, framing) = headers(&mut reader, start, timeout)?;
+	let (status, framing, header_bytes) = headers(
+		&mut reader,
+		request.method,
+		response_headers,
+		start,
+		timeout,
+	)?;
 	let length = match framing {
 		Framing::Empty => 0,
 		Framing::Length(length) => read_bounded(bytes, Some(length), |b| {
@@ -294,7 +429,8 @@ pub(super) fn get(
 		Framing::Close => read_bounded(bytes, None, |b| read(&mut reader, b, start, timeout))?,
 		Framing::Chunked => chunks(&mut reader, bytes, start, timeout)?,
 	};
-	Ok((status, length))
+
+	Ok((status, length, header_bytes))
 }
 
 #[cfg(test)]
@@ -487,5 +623,234 @@ mod tests {
 		);
 		assert!(start.elapsed() < Duration::from_secs(1));
 		server.join().unwrap();
+	}
+
+	type ExchangeResult = (Result<(u16, usize, usize), HttpError>, Vec<u8>);
+
+	fn exchange(
+		method: &str,
+		headers: &[u8],
+		body: Option<&[u8]>,
+		response: &'static [u8],
+		output: &mut [u8],
+		response_headers: &mut [u8],
+	) -> ExchangeResult {
+		let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+		let addr = listener.local_addr().unwrap();
+		let length = body.map_or(0, |bytes| bytes.len());
+		let server = thread::spawn(move || {
+			let (mut stream, _) = listener.accept().unwrap();
+			stream
+				.set_read_timeout(Some(Duration::from_secs(2)))
+				.unwrap();
+			let mut captured = Vec::new();
+			while !captured.ends_with(b"\r\n\r\n") {
+				let mut byte = [0];
+				stream.read_exact(&mut byte).unwrap();
+				captured.push(byte[0]);
+			}
+			let start = captured.len();
+			captured.resize(start + length, 0);
+			stream.read_exact(&mut captured[start..]).unwrap();
+			stream.write_all(response).unwrap();
+
+			captured
+		});
+		let result = send(
+			HttpRequest {
+				method,
+				url: &format!("http://{addr}/resource"),
+				headers,
+				body,
+				timeout: Duration::from_secs(2),
+			},
+			output,
+			Some(response_headers),
+		);
+
+		(result, server.join().unwrap())
+	}
+
+	#[test]
+	fn buffered_methods_write_the_actual_request_and_return_headers() {
+		let mut encoded = [0; 128];
+		let mut used = 0;
+		http_header_block::append(
+			&mut encoded,
+			&mut used,
+			b"Content-Type",
+			b"application/octet-stream",
+		)
+		.unwrap();
+		http_header_block::append(&mut encoded, &mut used, b"X-Tag", b"first").unwrap();
+		http_header_block::append(&mut encoded, &mut used, b"X-Tag", b"second").unwrap();
+		for method in [
+			"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "PROPFIND",
+		] {
+			let mut body = [0; 16];
+			let mut headers = [0; 128];
+			let (result, wire) = exchange(
+				method,
+				&encoded[..used],
+				Some(b"\x00\x01\xff"),
+				b"HTTP/1.1 201 Created\r\nContent-Length: 2\r\nX-Reply: yes\r\n\r\nok",
+				&mut body,
+				&mut headers,
+			);
+			let (status, size, header_size) = result.unwrap();
+			assert_eq!(status, 201);
+			assert_eq!(&body[..size], b"ok");
+			assert!(wire.starts_with(format!("{method} /resource HTTP/1.1\r\n").as_bytes()));
+			assert!(
+				wire.windows(b"Content-Length: 3\r\n".len())
+					.any(|window| window == b"Content-Length: 3\r\n")
+			);
+			assert!(
+				wire.windows(b"X-Tag: first\r\nX-Tag: second\r\n".len())
+					.any(|window| window == b"X-Tag: first\r\nX-Tag: second\r\n")
+			);
+			assert!(wire.ends_with(b"\r\n\r\n\x00\x01\xff"));
+			let mut observed = Vec::new();
+			http_header_block::visit(&headers[..header_size], |name, value| {
+				observed.push((name.to_vec(), value.to_vec()));
+				Ok(())
+			})
+			.unwrap();
+			assert_eq!(
+				observed,
+				[
+					(b"Content-Length".to_vec(), b"2".to_vec()),
+					(b"X-Reply".to_vec(), b"yes".to_vec())
+				]
+			);
+		}
+	}
+
+	#[test]
+	fn head_has_no_response_body_even_with_content_length() {
+		let (result, wire) = exchange(
+			"HEAD",
+			&[],
+			None,
+			b"HTTP/1.1 200 OK\r\nContent-Length: 1024\r\n\r\n",
+			&mut [],
+			&mut [0; 64],
+		);
+		assert!(wire.starts_with(b"HEAD /resource HTTP/1.1\r\n"));
+		assert_eq!(result, Ok((200, 0, 4 + b"Content-Length".len() + 4)));
+	}
+
+	#[test]
+	fn trace_has_no_request_body_and_allows_only_safe_diagnostic_headers() {
+		let (result, wire) = exchange(
+			"TRACE",
+			&[],
+			None,
+			b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n",
+			&mut [],
+			&mut [0; 64],
+		);
+		assert!(wire.starts_with(b"TRACE /resource HTTP/1.1\r\n"));
+		assert!(result.is_ok());
+		let invalid = HttpRequest {
+			method: "TRACE",
+			url: "http://127.0.0.1/",
+			headers: &[],
+			body: Some(b"data"),
+			timeout: Duration::from_secs(1),
+		};
+		assert_eq!(
+			request_head(&invalid, "127.0.0.1", "/"),
+			Err(HttpError::InvalidRequest)
+		);
+		let mut headers = [0; 64];
+		let mut used = 0;
+		http_header_block::append(&mut headers, &mut used, b"Authorization", b"secret").unwrap();
+		let invalid = HttpRequest {
+			body: None,
+			headers: &headers[..used],
+			..invalid
+		};
+		assert_eq!(
+			request_head(&invalid, "127.0.0.1", "/"),
+			Err(HttpError::InvalidRequest)
+		);
+	}
+
+	#[test]
+	fn rejects_controlled_framing_headers_method_injection_and_tunnels() {
+		for name in [
+			b"Host".as_slice(),
+			b"Connection",
+			b"Content-Length",
+			b"Transfer-Encoding",
+			b"Upgrade",
+			b"Expect",
+		] {
+			let mut block = [0; 128];
+			let mut used = 0;
+			http_header_block::append(&mut block, &mut used, name, b"value").unwrap();
+			assert_eq!(
+				request_head(
+					&HttpRequest {
+						method: "POST",
+						url: "http://127.0.0.1/",
+						headers: &block[..used],
+						body: Some(b"a"),
+						timeout: Duration::from_secs(1)
+					},
+					"127.0.0.1",
+					"/"
+				),
+				Err(HttpError::InvalidRequest)
+			);
+		}
+		for method in ["CONNECT", "BAD\r\nGET", "BAD METHOD", ""] {
+			assert_eq!(
+				request_head(
+					&HttpRequest {
+						method,
+						url: "http://127.0.0.1/",
+						headers: &[],
+						body: None,
+						timeout: Duration::from_secs(1)
+					},
+					"127.0.0.1",
+					"/"
+				),
+				Err(HttpError::InvalidRequest)
+			);
+		}
+		let mut block = [0; 128];
+		let mut used = 0;
+		http_header_block::append(&mut block, &mut used, b"X-Test", b"valid\r\nInjected: true")
+			.unwrap();
+		assert_eq!(
+			request_head(
+				&HttpRequest {
+					method: "GET",
+					url: "http://127.0.0.1/",
+					headers: &block[..used],
+					body: None,
+					timeout: Duration::from_secs(1)
+				},
+				"127.0.0.1",
+				"/"
+			),
+			Err(HttpError::InvalidRequest)
+		);
+	}
+
+	#[test]
+	fn response_headers_cannot_exceed_the_reserved_collection() {
+		let (result, _) = exchange(
+			"GET",
+			&[],
+			None,
+			b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nX-Reply: value\r\n\r\n",
+			&mut [],
+			&mut [0; 8],
+		);
+		assert_eq!(result, Err(HttpError::ResponseTooLarge));
 	}
 }

@@ -6,3 +6,8 @@ mod http_error;
 mod http_framing;
 #[path = "../esp32/src/native_functions/http_transport.rs"]
 mod http_transport;
+
+#[path = "../esp32/src/native_functions/http_header_block.rs"]
+mod http_header_block;
+#[path = "../esp32/src/native_functions/http_request.rs"]
+mod http_request;

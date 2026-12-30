@@ -31,7 +31,7 @@ hotpotato device wifi status
 hotpotato device wifi forget
 ~~~
 
-Configure prompts for the SSID and masks the password. Use --wait to wait up to 30 seconds for a connection; the credentials remain saved if the wait times out. Device-owned NVS retains the configuration across application updates and power loss; the resident runtime starts connecting on boot and retries independently of the app. Forget removes the saved record and stops Wi-Fi. The current development flash is unencrypted; forgetting a credential is not forensic flash erasure. Applications can query Device.Wifi.IsConnected without reading the credentials. Actual ESP32 networking and clock synchronization remain unverified.
+Configure prompts for the SSID and masks the password. Use --wait to wait up to 30 seconds for a connection; the credentials remain saved if the wait times out. Device-owned NVS retains the configuration across application updates and power loss; the resident runtime starts connecting on boot and retries independently of the app. Forget removes the saved record and stops Wi-Fi. The current development flash is unencrypted; forgetting a credential is not forensic flash erasure. Applications can query Device.Wifi.IsConnected without reading the credentials. ESP32 LAN GET, connection refusal, timeout, recovery and application replacement are hardware-verified. Clock synchronization and the general request API remain to be implemented.
 
 To observe device diagnostics without compiling or uploading an application, run:
 
