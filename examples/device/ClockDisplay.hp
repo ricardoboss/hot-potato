@@ -77,11 +77,11 @@ class ClockState : ComponentState<ClockDisplay, TimerError> {
 
     [NonBlocking]
     bool DrawDate(borrow mutable Canvas canvas, DateTime date) {
-        var colon = ":";
         var dot = ".";
         var zone = "UTC+1";
         DrawPair(borrow mutable canvas, 50, 8, date.Hour, 5);
-        _ = DrawText(borrow mutable canvas, 110, 8, borrow colon, 5, PixelColor.Black);
+        FillRectangle(borrow mutable canvas, 121, 22, 8, 8, PixelColor.Black);
+        FillRectangle(borrow mutable canvas, 121, 38, 8, 8, PixelColor.Black);
         DrawPair(borrow mutable canvas, 140, 8, date.Minute, 5);
         DrawPair(borrow mutable canvas, 14, 72, date.Day, 2);
         _ = DrawText(borrow mutable canvas, 38, 72, borrow dot, 2, PixelColor.Black);
