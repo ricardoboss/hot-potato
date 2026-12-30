@@ -12,6 +12,8 @@ esp-idf-sys = { git = "https://github.com/esp-rs/esp-idf.git", rev = "896f0d29a4
 esp-idf-hal = { git = "https://github.com/esp-rs/esp-idf.git", rev = "896f0d29a413a84c403f7cb84f1e0a03249d3de4" }
 esp-idf-svc = { git = "https://github.com/esp-rs/esp-idf.git", rev = "896f0d29a413a84c403f7cb84f1e0a03249d3de4" }
 
+minreq = { version = "=3.0.0", default-features = false }
+
 [build-dependencies]
 embuild = "0.33.7"
 

@@ -31,10 +31,10 @@ class HttpMonitorState : ComponentState<HttpMonitor, TimerError> {
             return;
         }
 
-        var url = "https://example.com/";
+        var url = "http://example.com/";
         var request = new GetRequest {
             Url = move url,
-            TimeoutMilliseconds = 3000,
+            TimeoutSeconds = 3,
             MaximumResponseBytes = 2048,
         };
         pending = match Job.Schedule(Get, move request, completion: Complete) {

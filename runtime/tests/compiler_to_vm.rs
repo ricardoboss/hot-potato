@@ -3977,9 +3977,9 @@ fn http_sdk_job_transfers_owned_response_and_reports_typed_errors() {
 	fn mock_get(context: &mut NativeJobContext<'_>) -> Result<(), &'static str> {
 		let url = context.take_string(0)?.ok_or("missing URL")?;
 		let url = PackedString::detached(&url).unwrap();
-		assert_eq!(context.argument_word(1)?, 500);
+		assert_eq!(context.argument_word(1)?, 1);
 		let max = context.argument_word(2)? as usize;
-		if url != "https://example.invalid/" {
+		if url != "http://example.invalid/" {
 			context.set_result_word(0, 1)?;
 			return context.set_result_word(1, 0);
 		}
@@ -4003,7 +4003,7 @@ fn http_sdk_job_transfers_owned_response_and_reports_typed_errors() {
 
 	static TARGET: &[NativeBinding] = &[NativeBinding {
 		name: "Device.Http.HttpClient.Get",
-		parameters: &[ScalarType::StringHandle, ScalarType::U32, ScalarType::U32],
+		parameters: &[ScalarType::StringHandle, ScalarType::U8, ScalarType::U32],
 		return_layout: &[
 			ScalarType::U8,
 			ScalarType::U16,
@@ -4029,11 +4029,11 @@ public class Root : StatefulComponent<State> {}
 class State : ComponentState<Root, void> {
     u32 value = 0;
     [NonBlocking] public u32 Submit(bool valid, u32 maximum) {
-        var url = "https://example.invalid/";
+        var url = "http://example.invalid/";
         if (!valid) { url = "invalid"; }
         var request = new GetRequest {
             Url = move url,
-            TimeoutMilliseconds = 500,
+            TimeoutSeconds = 1,
             MaximumResponseBytes = maximum,
         };
         return match Job.Schedule(Get, move request, completion: Complete) {
@@ -4075,6 +4075,24 @@ class State : ComponentState<Root, void> {
 		String::from_utf8_lossy(&output.stderr)
 	);
 
+	static OLD_TARGET: &[NativeBinding] = &[NativeBinding {
+		name: "Device.Http.HttpClient.Get",
+		parameters: &[ScalarType::StringHandle, ScalarType::U32, ScalarType::U32],
+		return_layout: &[
+			ScalarType::U8,
+			ScalarType::U16,
+			ScalarType::OptionalListHandle,
+		],
+		contextual: false,
+		effects: 0,
+		invoke: NativeInvoke::Job(mock_get),
+	}];
+	let mut old_device = Deployment::with_target_bindings(OLD_TARGET, None).unwrap();
+	assert!(
+		old_device
+			.handle(UPLOAD, fs::read(&image).unwrap())
+			.is_err()
+	);
 	let mut device = Deployment::with_target_bindings(TARGET, None).unwrap();
 	device.handle(UPLOAD, fs::read(image).unwrap()).unwrap();
 	for (valid, limit, expected) in [

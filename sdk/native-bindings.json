@@ -28,7 +28,7 @@
           "name": "request",
           "type": "Device.Http.GetRequest",
           "access": "move",
-          "layout": ["StringHandle", "u32", "u32"]
+          "layout": ["StringHandle", "u8", "u32"]
         }
       ],
       "effects": [],

@@ -4,7 +4,7 @@
 
 ### Changed
 
-- Optimize ESP32 resident firmware for size, using trace-only Rust backtraces and client-only networking configuration.
+- Optimize ESP32 resident firmware for size, using trace-only Rust backtraces and client-only networking configuration and bounded plain HTTP with minreq and TLS disabled.
 
 - Component reconciliation and subtree rebuilds use a bounded iterative work stack instead of nested native call frames; fault cleanup no longer recursively drops the component tree. Release activation and the full supported component depth now work on the ESP32 without increasing the native stack budget.
 - Local variables and component fields use compact type-width storage, reducing runtime RAM usage and initial field data in bytecode.
@@ -12,7 +12,7 @@
 ### Added
 
 - Device-owned WPA2 Wi-Fi provisioning with masked password entry, persistent NVS, redacted protocol traces, and reconnect attempts independent of the application.
-- Target-specific bounded HTTP(S) GET jobs with owned request strings, budgeted response bytes, HTTP status, and typed errors. A live network fetch is not verified yet.
+- Target-specific bounded HTTP GET jobs with owned request strings, timeouts in seconds, budgeted response bytes, HTTP status, and typed errors. A live network fetch is not verified yet.
 - Bundled target manifests and target-scoped SDK declarations, selected through the project manifest or `--target`; upload validates actual device bindings.
 - Owned immutable UTF-8 strings with literals, ordinal equality, explicit cloning, byte length, moves, read-only borrows, typed enum payloads, and native-job transfer.
 - Editor-independent language server (`hotpotato lsp`) with read-only project snapshots, unsaved document overlays, live diagnostics, recovery-aware compiler completion, and a Zed launcher.

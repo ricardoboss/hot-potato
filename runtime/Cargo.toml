@@ -10,6 +10,9 @@ device-test = ["native-worker"]
 [dependencies]
 sha2 = { version = "0.11.3", default-features = false }
 
+[dev-dependencies]
+minreq = { version = "=3.0.0", default-features = false }
+
 [lib]
 path = "src/lib.rs"
 

@@ -13,7 +13,7 @@ pub(crate) const BINDINGS: &[NativeBinding] = &[
 	},
 	NativeBinding {
 		name: "Device.Http.HttpClient.Get",
-		parameters: &[ScalarType::StringHandle, ScalarType::U32, ScalarType::U32],
+		parameters: &[ScalarType::StringHandle, ScalarType::U8, ScalarType::U32],
 		return_layout: &[ScalarType::U8, ScalarType::U16, ScalarType::OptionalListHandle],
 		contextual: false,
 		effects: 0,

@@ -13,6 +13,8 @@ Core-only projects are target-independent. Projects using target-specific native
 
 Prefer safe Rust hardware APIs, including the ESP-IDF HAL at the pinned ESP-IDF revision, wherever they satisfy the runtime contract. Keep unavoidable unsafe FFI isolated in platform adapters; the portable VM forbids unsafe code. Decision (2026-12-28): "I just don't want to use unsafe if we don't have to. Like our runtime should be as safe as possible".
 
+Decision (2026-12-30): "apart from the main target of fast developer feedback, I'd like to raise the priority on minimal runtime size". Measure resident firmware bytes alongside feedback latency; prefer smaller implementations without sacrificing safety or actionable diagnostics.
+
 ## Consequences
 
 The initial implementation supports and tests one concrete board, not the entire ESP32 family. Board-specific pin mappings and drivers belong behind the HAL. Native capabilities discovered through the manifest may vary by target. Do not design untested adapters for unrelated MCU families in advance. ESP-IDF background tasks and native services consume RAM and flash; measure their resource cost. The ESP32 runtime explicitly reserves an 8192-byte main-task stack and enables the FreeRTOS stack-end watchpoint. Alpha 18's initialization backtrace exceeded the default 3584-byte stack and corrupted the allocator; the guard detects writes into its stack-end watchpoint. Alpha 19 with this configuration successfully initialized and ran both the periodic and rearming one-shot applications on hardware.

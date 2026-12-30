@@ -1,6 +1,6 @@
 public struct GetRequest {
     public string Url;
-    public u32 TimeoutMilliseconds;
+    public u8 TimeoutSeconds;
     public u32 MaximumResponseBytes;
 }
 

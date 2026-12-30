@@ -1,6 +1,7 @@
 mod http_body;
 mod http_error;
 mod http_get;
+mod http_transport;
 
 pub(crate) use http_get::http_get;
 

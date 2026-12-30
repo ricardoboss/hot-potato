@@ -6,7 +6,7 @@ A live-programmable embedded runtime, compiler, and development workflow for a m
 
 - Fast edit → compile → transfer → run feedback. A sub-ten-second development loop is an initial aspiration, not a measured result.
 - Custom language and tooling; compact bytecode rather than rebuilding the complete firmware for ordinary application edits.
-- Keep hardware operations native and minimize RAM use, execution overhead, and battery drain.
+- Keep hardware operations native and minimize resident firmware size, RAM use, execution overhead, and battery drain.
 - Update the active application without rebooting the resident runtime. Debug hot reload retains unchanged component instances; Release uses cold application replacement.
 
 ## Hardware

@@ -49,6 +49,7 @@ dependencies = [
 name = "hotpotato-vm"
 version = "0.1.0"
 dependencies = [
+ "minreq",
  "sha2",
 ]
 
@@ -66,6 +67,12 @@ name = "libc"
 version = "0.2.192"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8cccbe505377e09edd634cc071be482879f2a2c6e8503a71693da34dba924308"
+
+[[package]]
+name = "minreq"
+version = "3.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "659579df697b372ef9e36f02fcbb41f6d6f157dcec7db9c9618fa0f23cf0fc20"
 
 [[package]]
 name = "sha2"
