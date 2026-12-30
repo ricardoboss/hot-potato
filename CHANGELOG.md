@@ -15,6 +15,8 @@
 
 ### Added
 
+- App project scaffolding via `hotpotato new NAME [--target TARGET]`, with a runnable entry point, compatible SDK range and project-local ignore file.
+
 - Absolute native job scheduling via `Job.Schedule(..., at: ...)` using UTC Unix milliseconds, a UTC-only DateTime, or DateTimeOffset. Jobs reserve normal capacity before time is available and become eligible exactly once when due; invalid calendar deadlines return the original request.
 - Read-only live NTP server name and configuration revision bindings; the e-paper clock updates when device configuration changes. Period and colon glyphs now use square dots.
 

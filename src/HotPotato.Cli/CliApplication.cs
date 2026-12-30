@@ -8,6 +8,7 @@ internal static class CliApplication
 	public static RootCommand Create()
 	{
 		var root = new RootCommand("Hot Potato development tools");
+		root.Subcommands.Add(NewCommand.Create());
 		root.Subcommands.Add(CompileCommand.Create());
 		root.Subcommands.Add(BuildCommand.Create());
 		root.Subcommands.Add(RestoreCommand.Create());

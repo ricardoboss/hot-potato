@@ -65,7 +65,7 @@ public sealed partial class ProjectManifest
 
 		if (project is null ||
 		    string.IsNullOrWhiteSpace(project.Name) ||
-		    !PackageName().IsMatch(project.Name) ||
+		    !IsValidPackageName(project.Name) ||
 		    string.IsNullOrWhiteSpace(project.Version) ||
 		    !SemVersion.TryParse(project.Version, SemVersionStyles.Strict, out _) ||
 		    project.Type is not ("application" or "library") ||
@@ -149,7 +149,7 @@ public sealed partial class ProjectManifest
 
 	private static void ValidateDependency(string file, string name, DependencySpec spec)
 	{
-		if (!PackageName().IsMatch(name) ||
+		if (!IsValidPackageName(name) ||
 		    (spec.Path is null) == (spec.Git is null) ||
 		    spec.Path is not null &&
 		    (string.IsNullOrWhiteSpace(spec.Path) ||
@@ -240,6 +240,8 @@ public sealed partial class ProjectManifest
 
 		return full;
 	}
+
+	internal static bool IsValidPackageName(string name) => PackageName().IsMatch(name);
 
 	[GeneratedRegex("^[a-zA-Z0-9][a-zA-Z0-9_-]*$")]
 	private static partial Regex PackageName();

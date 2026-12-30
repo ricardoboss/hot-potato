@@ -14,6 +14,7 @@ The `hotpotato` executable is the main development tool. Run `hotpotato help` or
 | `dev highlight FILE` | Print syntax-highlighted source. |
 | `format FILE` | Preview normalized formatting. |
 | `lsp` | Run the standard language server over stdin/stdout for editor integrations. |
+| `new NAME [--target TARGET]` | Create a runnable application project in a new directory. |
 | `compile FILE` | Write executable HPBC bytecode from one file. |
 | `build [PROJECT]` | Restore and build an application or library project. |
 | `restore [PROJECT] [--update]` | Restore dependencies; optionally resolve Git references again. |

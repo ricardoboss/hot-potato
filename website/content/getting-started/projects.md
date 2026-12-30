@@ -3,6 +3,17 @@ title: Organize a project
 description: Create an application or library with a TOML manifest and multiple source files.
 ---
 
+## Create an application
+
+```sh
+hotpotato new demo-clock --target lilygo-t5-v2-4-q299-a
+cd demo-clock
+hotpotato build
+hotpotato run DemoClock.Answer
+```
+
+Omit `--target` for a core-only application. The scaffold creates the project manifest, a runnable `src/Main.hp` and `.gitignore`. It refuses to modify an existing directory.
+
 ## Application
 
 ```text

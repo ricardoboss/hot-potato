@@ -4,6 +4,8 @@ namespace HotPotato.Cli.Tests;
 
 public sealed class CompletionTests
 {
+	[TestCase("ne", "new")]
+	[TestCase("new demo --tar", "--target")]
 	[TestCase("de", "device")]
 	[TestCase("de", "dev")]
 	[TestCase("dev to", "tokens")]

@@ -8,12 +8,11 @@ public sealed class ProjectResolver(string? cacheDirectory = null, string? sdkVe
 {
 	private static readonly StringComparer PathComparer =
 		OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
-	private readonly SemVersion activeSdk = SemVersion.Parse(
-		sdkVersion ??
+	internal static string CurrentSdkVersion =>
 		typeof(ProjectResolver).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()
-			?.InformationalVersion ??
-		throw new InvalidOperationException("SDK version unavailable."),
-		SemVersionStyles.Strict);
+			?.InformationalVersion ?? throw new InvalidOperationException("SDK version unavailable.");
+
+	private readonly SemVersion activeSdk = SemVersion.Parse(sdkVersion ?? CurrentSdkVersion, SemVersionStyles.Strict);
 	private readonly GitDependencyCache cache = new(cacheDirectory ??
 	                                                Path.Combine(
 		                                                Environment.GetFolderPath(Environment.SpecialFolder
