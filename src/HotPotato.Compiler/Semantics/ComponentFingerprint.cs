@@ -260,7 +260,13 @@ internal static class ComponentFingerprint
 
 				break;
 			case IrInstruction.ScheduleJob job:
-				writer.Write((byte)(job.JobOnly ? 25 : 24));
+				writer.Write((byte)((job.JobOnly, job.UtcDeadline is not null) switch
+				{
+					(true, true) => 31,
+					(false, true) => 30,
+					(true, false) => 25,
+					_ => 24,
+				}));
 				writer.Write(job.Status.Index);
 				writer.Write(job.Function);
 				writer.Write(job.Completions.Count);
@@ -274,6 +280,9 @@ internal static class ComponentFingerprint
 				}
 
 				writer.Write(job.Rank.Index);
+				if (job.UtcDeadline is { } utcDeadline)
+					writer.Write(utcDeadline.Index);
+
 				writer.Write(job.Request.Count);
 				foreach (var word in job.Request)
 					writer.Write(word.Index);

@@ -15,6 +15,9 @@
 
 ### Added
 
+- Absolute native job scheduling via `Job.Schedule(..., at: ...)` using UTC Unix milliseconds, a UTC-only DateTime, or DateTimeOffset. Jobs reserve normal capacity before time is available and become eligible exactly once when due; invalid calendar deadlines return the original request.
+- Read-only live NTP server name and configuration revision bindings; the e-paper clock updates when device configuration changes. Period and colon glyphs now use square dots.
+
 - Hardware-backed UTC clock and automatic NTP synchronization when Wi-Fi connects, with a configurable device-owned server, typed unavailable-clock results, and app-linked Gregorian calendar conversion using explicit UTC offsets.
 
 - E-paper Canvas drawing and scalable monochrome text in app-linked SDK source, with checked core byte-buffer helpers, a native asynchronous owned-frame present job, automatic differential refresh and an explicit full refresh override. The GPIO39 button can switch patterns in the display example.

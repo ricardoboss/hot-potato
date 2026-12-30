@@ -125,6 +125,8 @@ public static class BytecodeEmitter
 			.ToList();
 		if (jobs.Count != 0)
 			output.Write(jobs.Any(job => job.JobOnly) ? "JOB2"u8 : "JOBS"u8);
+		if (jobs.Any(job => job.UtcDeadline is not null))
+			output.Write("JUTC"u8);
 
 		if (layouts.Count != 0)
 		{

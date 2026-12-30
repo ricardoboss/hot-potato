@@ -4183,6 +4183,12 @@ mod epaper {
 		assert!(!pixel_black(12, 11));
 		assert!(pixel_black(200, 100));
 		assert!((12..132).any(|x| (20..60).any(|y| pixel_black(x, y))));
+		// At scale four, punctuation dots must be solid 8x8 squares, not crosses.
+		for (x, y) in [(68, 28), (68, 44), (140, 48)] {
+			assert!((x..x + 8).all(|px| (y..y + 8).all(|py| pixel_black(px, py))));
+			assert!(!pixel_black(x - 1, y + 3));
+			assert!(!pixel_black(x + 8, y + 3));
+		}
 		assert!(
 			frame
 				.as_chunks::<16>()
@@ -4208,6 +4214,23 @@ mod epaper {
 }
 
 mod native_functions {
+	pub(crate) fn ntp_configuration_revision(
+		_: Option<&mut hotpotato_vm::NativeContext<'_>>,
+		_: &[u64],
+		results: &mut [u64],
+	) -> Result<(), &'static str> {
+		results[0] = 3;
+		Ok(())
+	}
+	pub(crate) fn ntp_server_name(
+		context: &mut hotpotato_vm::NativeValueContext<'_>,
+	) -> Result<(), &'static str> {
+		let value = context
+			.allocate_string("clock.example")
+			.map_err(|_| "allocation failed")?;
+		context.set_result_word(0, 0)?;
+		context.set_result_string(2, value)
+	}
 	pub(crate) static CLOCK_MILLISECONDS: std::sync::atomic::AtomicU64 =
 		std::sync::atomic::AtomicU64::new(1_798_660_800_000);
 	pub(crate) fn utc_now_milliseconds(
@@ -4431,7 +4454,7 @@ class State : ComponentState<Root, void> {
         Clear(borrow mutable canvas, PixelColor.White);
         FillRectangle(borrow mutable canvas, <u16>4, <u16>4, <u16>8, <u16>8, PixelColor.Black);
         SetPixel(borrow mutable canvas, <u16>200, <u16>100, PixelColor.Black);
-        var label = "12:34";
+        var label = "12:34.";
         _ = DrawText(borrow mutable canvas, <u16>12, <u16>20, borrow label, <u8>4, PixelColor.Black);
         if (count > 1) {
             FillRectangle(borrow mutable canvas, <u16>80, <u16>90, <u16>8, <u16>8, PixelColor.Black);
@@ -4559,13 +4582,44 @@ class Application : StatelessComponent {}
     };
 }
 [NonBlocking] public u64 Calendar(u64 milliseconds, i32 offset) {
-    return match FromUnixMilliseconds(milliseconds, offset) {
+    return match FromUnixMillisecondsWithOffset(milliseconds, offset) {
         Ok(date) => (u64)date.Year * 10000000000 + (u64)date.Month * 100000000
             + (u64)date.Day * 1000000 + (u64)date.Hour * 10000
             + (u64)date.Minute * 100 + (u64)date.Second,
         Error(_) => <u64>0,
     };
 }
+[NonBlocking] public u64 RoundTrip(u64 milliseconds, i32 offset) {
+    return match FromUnixMillisecondsWithOffset(milliseconds, offset) {
+        Ok(date) => RoundTripOffset(date),
+        Error(_) => <u64>0,
+    };
+}
+[NonBlocking] u64 RoundTripOffset(DateTimeOffset date) {
+    return match OffsetToUnixMilliseconds(date) {
+        Ok(value) => value,
+        Error(_) => <u64>0,
+    };
+}
+[NonBlocking] public u64 UtcRoundTrip(u64 milliseconds) {
+    return match FromUnixMilliseconds(milliseconds) {
+        Ok(date) => UtcConvert(date),
+        Error(_) => <u64>0,
+    };
+}
+[NonBlocking] u64 UtcConvert(DateTime date) {
+    return match ToUnixMilliseconds(date) {
+        Ok(value) => value,
+        Error(_) => <u64>0,
+    };
+}
+[NonBlocking] public u32 ServerNameLength() {
+    return match move NtpServerName() {
+        Ok(name) => name.ByteLength,
+        Error(_) => 0,
+    };
+}
+[NonBlocking] public u32 ServerRevision() { return NtpConfigurationRevision(); }
 [NonBlocking] public u16 Millisecond() {
     return match FromUnixMilliseconds(951868799999) {
         Ok(date) => date.Millisecond,
@@ -4605,6 +4659,11 @@ class Application : StatelessComponent {}
 		("Calendar\x00253402300799999\x0060", "0"),
 		("Calendar\x000\x001440", "0"),
 		("Millisecond", "999"),
+		("RoundTrip\x00951868799999\x0060", "951868799999"),
+		("RoundTrip\x004107542400000\x00-60", "4107542400000"),
+		("UtcRoundTrip\x00253402300799999", "253402300799999"),
+		("ServerNameLength", "13"),
+		("ServerRevision", "3"),
 	] {
 		assert_eq!(
 			device.handle(INVOKE, request.as_bytes().to_vec()).unwrap(),
@@ -4615,3 +4674,162 @@ class Application : StatelessComponent {}
 
 #[path = "../esp32/src/clock_server.rs"]
 mod clock_server;
+
+#[test]
+fn absolute_source_jobs_accept_utc_calendar_and_owned_deadlines() {
+	use hotpotato_vm::{
+		NativeBinding, NativeInvoke, Program, ScalarType,
+		application::{ApplicationLimits, NativeJob, NativeJobContext, VmApplication},
+	};
+	fn add(
+		_: Option<&mut hotpotato_vm::NativeContext<'_>>,
+		arguments: &[u64],
+		results: &mut [u64],
+	) -> Result<(), &'static str> {
+		results[0] = arguments[0] + arguments[1];
+		Ok(())
+	}
+	fn echo(context: &mut NativeJobContext<'_>) -> Result<(), &'static str> {
+		let text = context.take_string(0)?.ok_or("missing request")?;
+		context.set_result_string(0, text)
+	}
+	static BINDINGS: &[NativeBinding] = &[
+		NativeBinding {
+			name: "Test.Native.Add",
+			parameters: &[ScalarType::U32, ScalarType::U32],
+			return_layout: &[ScalarType::U32],
+			contextual: false,
+			effects: 0,
+			invoke: NativeInvoke::Direct(add),
+		},
+		NativeBinding {
+			name: "Test.Native.EchoText",
+			parameters: &[ScalarType::StringHandle],
+			return_layout: &[ScalarType::StringHandle],
+			contextual: false,
+			effects: 0,
+			invoke: NativeInvoke::Job(echo),
+		},
+	];
+
+	let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+	let directory = FixtureDirectory::new();
+	let source = directory.0.join("Scheduled.hp");
+	let image = directory.0.join("Scheduled.hpbc");
+	fs::write(&source, r#"
+import Core.Components;
+import Core.Jobs;
+import Core.Time;
+import Test.Native;
+
+class Root : StatefulComponent<State> {}
+class State : ComponentState<Root, void> {
+    u32 value = 0;
+    [NonBlocking] public u32 SubmitUtc(u64 deadline) {
+        var request = new Request { Value = 20, Increment = 2 };
+        return match Job.Schedule(Add, request, at: deadline, completion: Complete) {
+            Ok => 0,
+            Error(rejected) => RejectedRequest(rejected),
+        };
+    }
+    [NonBlocking] public u32 SubmitDate(u16 year, u8 month, u8 day) {
+        var date = new DateTime { Year = year, Month = month, Day = day, Hour = 0, Minute = 0, Second = 0, Millisecond = 0 };
+        var request = new Request { Value = 4, Increment = 2 };
+        return match Job.Schedule(Add, request, at: date, completion: Complete) {
+            Ok => 0,
+            Error(rejected) => RejectedRequest(rejected),
+        };
+    }
+    [NonBlocking] public u32 SubmitOffset() {
+        var date = new DateTimeOffset {
+            Year = 1970, Month = 1, Day = 1, Hour = 1, Minute = 0, Second = 0, Millisecond = 500, OffsetMinutes = 60,
+        };
+        var request = new Request { Value = 10, Increment = 2 };
+        return match Job.Schedule(Add, request, at: date, completion: Complete) {
+            Ok => 0,
+            Error(rejected) => RejectedRequest(rejected),
+        };
+    }
+    [NonBlocking] u32 RejectedRequest(Rejected<Request, JobError> rejected) {
+        return match rejected.Error {
+            InvalidDeadline => rejected.Payload.Value,
+            QueueFull => 999,
+            JobQueueFull => 999,
+            OutOfMemory => 999,
+        };
+    }
+    [NonBlocking] public u32 SubmitOwned(u64 deadline) {
+        var request = "abc";
+        return match move Job.Schedule(EchoText, move request, at: deadline, completion: TextComplete) {
+            Ok => 0,
+            Error(rejected) => RejectedText(move rejected),
+        };
+    }
+    [NonBlocking] u32 RejectedText(move Rejected<string, JobError> rejected) {
+        u32 reason = match rejected.Error { InvalidDeadline => 0, QueueFull => 999, JobQueueFull => 999, OutOfMemory => 999 };
+        var text = move rejected.Payload;
+        return text.ByteLength + reason;
+    }
+    [NonBlocking] void Complete(u32 result) { value = result; }
+    [NonBlocking] void TextComplete(move string text) { value = text.ByteLength; }
+    [NonBlocking] public u32 Read() { return value; }
+}
+[EntryPoint, NonBlocking] public ComponentDescription Start() { return new Root(); }
+"#).unwrap();
+	compile(repository, &source, &image);
+	let bytes = fs::read(image).unwrap();
+	let marker = bytes
+		.windows(4)
+		.position(|window| window == b"JUTC")
+		.expect("absolute job marker");
+	let mut invalid = bytes.clone();
+	invalid.drain(marker..marker + 4);
+	assert!(Program::load_with_bindings(&invalid, BINDINGS).is_err());
+	let program = Program::load_with_bindings(&bytes, BINDINGS).unwrap();
+	let mut app = VmApplication::new(ApplicationLimits::default()).unwrap();
+	app.activate(&program).unwrap();
+	let find = |name| program.functions().position(|f| f.name() == name).unwrap();
+	let submit = find("Root.SubmitUtc");
+	let date = find("Root.SubmitDate");
+	let offset = find("Root.SubmitOffset");
+	let owned = find("Root.SubmitOwned");
+	let read = find("Root.Read");
+	assert_eq!(
+		app.invoke_component(&program, submit, &[1000]).unwrap(),
+		Some(0)
+	);
+	assert_eq!(
+		app.invoke_component(&program, date, &[1970, 1, 1]).unwrap(),
+		Some(0)
+	);
+	assert_eq!(
+		app.invoke_component(&program, offset, &[]).unwrap(),
+		Some(0)
+	);
+	assert_eq!(
+		app.invoke_component(&program, date, &[2100, 2, 29])
+			.unwrap(),
+		Some(4)
+	);
+	assert_eq!(
+		app.invoke_component(&program, owned, &[u64::MAX]).unwrap(),
+		Some(3)
+	);
+	assert_eq!(
+		app.invoke_component(&program, owned, &[2000]).unwrap(),
+		Some(0)
+	);
+	assert!(app.take_native_job_at(None).is_none());
+	assert_eq!(app.next_job_delay(None), None);
+	for (utc, expected) in [(0, 6), (500, 12), (1000, 22), (2000, 3)] {
+		let (id, task) = app.take_native_job_at(Some(utc)).expect("eligible job");
+		app.complete_native_job(&program, id, NativeJob::execute(task), 0)
+			.unwrap();
+		assert!(app.service(&program, 0, |_| {}).unwrap());
+		assert_eq!(
+			app.invoke_component(&program, read, &[]).unwrap(),
+			Some(expected)
+		);
+	}
+	assert!(app.take_native_job_at(Some(3000)).is_none());
+}

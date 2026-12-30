@@ -92,7 +92,7 @@ public static class IrTextWriter
 		IrInstruction.ScheduleJob job =>
 			$"{Declaration(job.Status)} = schedule-job {job.Function}, " +
 			$"completions {string.Join(", ", job.Completions.Select(completion => completion.Function))}, " +
-			$"rank {job.Rank.Index}",
+			$"rank {job.Rank.Index}" + (job.UtcDeadline is { } deadline ? $", at {Slot(deadline)}" : ""),
 		IrInstruction.ConnectEvent { IsInitializationFailure: true } failure =>
 			$"{Slot(failure.Description)} = connect initialization failure to {failure.Handler}",
 		IrInstruction.ConnectEvent connection =>

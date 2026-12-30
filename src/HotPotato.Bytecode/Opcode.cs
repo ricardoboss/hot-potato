@@ -44,4 +44,6 @@ public enum Opcode : byte
 	StringClone = 40,
 	StringByteLength = 41,
 	StringEqual = 42,
+	ScheduleJobAt = 43,
+	ScheduleOwnedJobAt = 44,
 }

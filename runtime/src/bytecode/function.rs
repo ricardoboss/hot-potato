@@ -289,6 +289,7 @@ impl<'a> Function<'a> {
 					completions,
 					count,
 					owned,
+					scheduled,
 				} => {
 					let binding = program
 						.function(target)
@@ -296,6 +297,7 @@ impl<'a> Function<'a> {
 						.ok_or("invalid native job")?;
 					if !program.native_jobs
 						|| (owned && !program.owned_native_jobs)
+						|| (scheduled && !program.scheduled_native_jobs)
 						|| binding.job_only() != owned
 						|| self.component.is_none()
 						|| self.is_child_description()

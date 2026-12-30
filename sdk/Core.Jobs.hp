@@ -4,4 +4,5 @@ public enum JobError {
     QueueFull,
     JobQueueFull,
     OutOfMemory,
+    InvalidDeadline,
 }

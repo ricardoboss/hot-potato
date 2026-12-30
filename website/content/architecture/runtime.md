@@ -102,6 +102,10 @@ See `docs/adr/0002-application-lifecycle.md`, `docs/adr/0003-native-libraries.md
 
 `Device.Time.UtcNowMilliseconds()` returns `Result<u64, ClockError>` in Unix milliseconds. The device starts NTP synchronization when Wi-Fi has an IP connection. A previously valid hardware-backed RTC continues while offline and through warm resets; full power loss requires synchronization again. The clock reports `Unavailable` until valid. Timers use a separate monotonic clock, unaffected by NTP corrections.
 
-`Core.Time.FromUnixMilliseconds(value, 60)` converts UTC into a Gregorian `DateTime` without native calendar code or a timezone database. Offset minutes are explicit; automatic timezone and daylight-saving rules remain deferred.
+`Core.Time.FromUnixMilliseconds(value)` converts UTC into a Gregorian UTC `DateTime`; `Core.Time.FromUnixMillisecondsWithOffset(value, 60)` produces a `DateTimeOffset` with local calendar fields and an explicit offset. Both are app-linked SDK code. Offset minutes are explicit; automatic timezone and daylight-saving rules remain deferred.
 
-The device clock-display example updates the e-paper time once per minute. Run `tools/Show-DeviceClock.ps1 -Port COM3` from the repository to query and embed the device's configured NTP hostname at upload. The example uses explicit UTC+1; the resolved NTP peer is not exposed by the safe native clock API.
+The device clock-display example updates the e-paper time once per minute. Run `tools/Show-DeviceClock.ps1 -Port COM3` from the repository to display the current device-configured NTP hostname. The SDK exposes a read-only hostname and configuration revision, so the clock screen refreshes after a change. The example uses explicit UTC+1; the resolved NTP peer is not exposed by the safe native clock API.
+
+### Absolute native jobs
+
+Use `Job.Schedule(Read, request, at: deadline, completion: OnRead)` to run a native job no earlier than an absolute UTC deadline. The deadline can be Unix milliseconds, a UTC DateTime, or DateTimeOffset. The job and completion slots are reserved at submission, including before the clock is valid. Overdue jobs run once when time becomes available. Immediate jobs remain eligible independently of delayed jobs. Clock corrections never replay completed jobs. Invalid calendar values reject the job and return its original request. The scheduler uses wall time only for absolute job eligibility; existing timers and relative delays remain monotonic.

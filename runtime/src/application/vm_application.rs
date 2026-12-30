@@ -294,6 +294,14 @@ impl VmApplication {
 		scheduler.submit_job(owner, rank, task, handlers)
 	}
 
+	pub fn next_job_delay(&self, utc: Option<u64>) -> Option<u64> {
+		self.runtime.next_job_delay(utc)
+	}
+
+	pub fn take_native_job_at(&mut self, utc: Option<u64>) -> Option<(JobId, NativeJob)> {
+		self.runtime.take_next_job_at(utc)
+	}
+
 	pub fn take_native_job(&mut self) -> Option<(JobId, NativeJob)> {
 		self.runtime.take_next_job()
 	}

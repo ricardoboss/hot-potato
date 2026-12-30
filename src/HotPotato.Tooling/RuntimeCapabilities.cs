@@ -382,6 +382,17 @@ public sealed record RuntimeCapabilities(
 			marker = ReadExactly(reader, 4);
 		}
 
+		if (marker.AsSpan().SequenceEqual("JUTC"u8))
+		{
+			if (!BytecodeFeatures.Contains((byte)14))
+				throw new IOException($"Runtime {ProductVersion} does not support absolute UTC job scheduling.");
+
+			if (reader.BaseStream.Position == reader.BaseStream.Length)
+				return;
+
+			marker = ReadExactly(reader, 4);
+		}
+
 		if (marker.AsSpan().SequenceEqual("LIST"u8))
 		{
 			var layouts = reader.ReadUInt16();

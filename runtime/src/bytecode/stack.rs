@@ -222,15 +222,20 @@ pub(super) fn validate(
 					target,
 					count,
 					owned,
+					scheduled,
 					..
 				} => {
 					let native = program
 						.function(target)
 						.and_then(|function| function.native())
 						.ok_or("invalid native job")?;
-					for _ in 0..=count {
+					for _ in 0..count {
 						pop(&mut stack, ScalarType::I32)?;
 					}
+					if scheduled {
+						pop(&mut stack, ScalarType::U64)?;
+					}
+					pop(&mut stack, ScalarType::I32)?;
 					for &ty in native.parameters.iter().rev() {
 						pop(&mut stack, ty)?;
 					}

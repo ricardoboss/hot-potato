@@ -204,6 +204,19 @@ public sealed class RuntimeCapabilitiesTests
 	}
 
 	[Test]
+	public void RequiresAbsoluteJobCapabilityBeforeTransfer()
+	{
+		byte[] image = [.. "HPBC"u8, 1, 0, 0, 0, 0, 0, .. "JOBS"u8, .. "JUTC"u8];
+		var older = RuntimeCapabilities.Decode(Payload("older", [1], 1, 32768)) with
+		{
+			BytecodeFeatures = [8],
+		};
+		Assert.That(() => older.ValidateImage(image),
+			Throws.TypeOf<IOException>().With.Message.Contains("absolute UTC job scheduling"));
+		Assert.DoesNotThrow(() => (older with { BytecodeFeatures = [8, 14] }).ValidateImage(image));
+	}
+
+	[Test]
 	public void RequiresConfiguredComponentCapabilityBeforeTransfer()
 	{
 		using var stream = new MemoryStream();

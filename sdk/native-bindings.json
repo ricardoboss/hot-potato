@@ -10,6 +10,25 @@
   "bindings": [
     {
       "namespace": "Device.Time",
+      "name": "NtpServerName",
+      "target": "lilygo-t5-v2-4-q299-a",
+      "return": "Result<string, Core.Time.NtpServerError>",
+      "returnLayout": ["u8", "u8", "OptionalStringHandle"],
+      "parameters": [],
+      "effects": ["ReadOnly", "NonBlocking"],
+      "implementation": "ntp_server_name"
+    },
+    {
+      "namespace": "Device.Time",
+      "name": "NtpConfigurationRevision",
+      "target": "lilygo-t5-v2-4-q299-a",
+      "return": "u32",
+      "parameters": [],
+      "effects": ["ReadOnly", "NoAlloc", "NonBlocking"],
+      "implementation": "ntp_configuration_revision"
+    },
+    {
+      "namespace": "Device.Time",
       "name": "UtcNowMilliseconds",
       "target": "lilygo-t5-v2-4-q299-a",
       "return": "Result<u64, Core.Time.ClockError>",

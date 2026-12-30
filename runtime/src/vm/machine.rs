@@ -1090,6 +1090,7 @@ impl Machine<'_, '_, '_, '_> {
 				completions,
 				count,
 				owned,
+				scheduled,
 			} => {
 				let binding = self
 					.program
@@ -1099,7 +1100,7 @@ impl Machine<'_, '_, '_, '_> {
 				let base = self
 					.stack
 					.len()
-					.checked_sub(binding.parameters.len() + 1 + count)
+					.checked_sub(binding.parameters.len() + 1 + count + usize::from(scheduled))
 					.filter(|base| *base >= frame.stack_base)
 					.ok_or("operand stack underflow")?;
 				let context = self
@@ -1112,9 +1113,9 @@ impl Machine<'_, '_, '_, '_> {
 				let status = context.schedule_job(
 					binding,
 					&function.code()[completions..completions + count * width],
-					ranks[0] as i32,
+					(ranks[0] as i32, scheduled.then(|| ranks[1])),
 					&mut request[base..],
-					&ranks[1..],
+					&ranks[1 + usize::from(scheduled)..],
 					self.limits.stack_values,
 				)?;
 				let mut handles = 0;

@@ -68,6 +68,7 @@ internal sealed partial class FunctionLowerer
 
 		List<(FunctionSymbol Handler, IrSlot? Rank)> completions = [];
 		IrSlot? rank = null;
+		IrSlot? utcDeadline = null;
 
 		foreach (var argument in arguments.Skip(index))
 		{
@@ -79,6 +80,10 @@ internal sealed partial class FunctionLowerer
 					LowerJobCompletions(expression, target.ReturnType, completions);
 
 					break;
+				case "at" when utcDeadline is null:
+					utcDeadline = LowerUtcDeadline(expression);
+
+					break;
 				case "rank" when rank is null:
 					rank = Scalar(
 						ConvertValue(LowerExpression(expression, PrimitiveType.I32), PrimitiveType.I32, expression),
@@ -86,7 +91,7 @@ internal sealed partial class FunctionLowerer
 
 					break;
 				default:
-					Fail(argument, "HP2005", "Expected named completion or rank argument.");
+					Fail(argument, "HP2005", "Expected named completion, rank or at argument.");
 
 					break;
 			}
@@ -120,10 +125,30 @@ internal sealed partial class FunctionLowerer
 			node.Span)
 		{
 			JobOnly = target.JobOnly,
+			UtcDeadline = utcDeadline,
 			ReturnedHandles = returnedHandles,
 		});
 
 		return LowerAdmissionResult(node, type, payload, status, returnedHandles);
+	}
+
+	private IrSlot LowerUtcDeadline(AstNode expression)
+	{
+		var value = LowerExpression(expression, NaturalType(expression) ?? PrimitiveType.U64);
+		var conversion = value.Type.Structure?.Name switch
+		{
+			"Core.Time.DateTime" => "$internal:$sdk:Core.Time.JobDeadline",
+			"Core.Time.DateTimeOffset" => "$internal:$sdk:Core.Time.OffsetJobDeadline",
+			_ => null,
+		};
+
+		if (conversion is null)
+			return Scalar(ConvertValue(value, PrimitiveType.U64, expression), expression);
+
+		var result = NewSlot(PrimitiveType.U64);
+		Emit(new IrInstruction.Call([result], conversion, value.Slots, expression.Span));
+
+		return result;
 	}
 
 	private void LowerJobCompletions(
@@ -186,8 +211,7 @@ internal sealed partial class FunctionLowerer
 			}
 
 			IrSlot? rank = null;
-
-			if (arguments.Count == 2)
+				if (arguments.Count == 2)
 			{
 				if (arguments[1] is not { Value: "rank", Children.Count: 1 })
 					Fail(arguments[1], "HP2005", "Expected named rank argument.");

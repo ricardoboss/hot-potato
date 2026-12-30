@@ -153,6 +153,18 @@ impl<T, J> Scheduler<T, J> {
 		task: J,
 		handlers: Vec<Handler>,
 	) -> Result<JobId, Rejected<J>> {
+		self.submit_job_at(owner, rank, task, handlers, None)
+	}
+
+	/// Reserve delayed work using the same bounded admission as immediate jobs.
+	pub fn submit_job_at(
+		&mut self,
+		owner: u64,
+		rank: i32,
+		task: J,
+		handlers: Vec<Handler>,
+		utc_deadline: Option<u64>,
+	) -> Result<JobId, Rejected<J>> {
 		if let Err(reason) = Self::validate_handlers(&handlers) {
 			return Err(Rejected {
 				reason,
@@ -177,6 +189,7 @@ impl<T, J> Scheduler<T, J> {
 			id,
 			owner,
 			rank,
+			utc_deadline,
 			running: false,
 			canceled: false,
 			handlers,
@@ -188,12 +201,36 @@ impl<T, J> Scheduler<T, J> {
 
 	/// Transfer exactly one admitted job to the worker in rank/FIFO order.
 	pub fn take_next_job(&mut self) -> Option<(JobId, J)> {
-		if self.jobs.iter().any(|job| job.running) {
+		self.take_next_job_at(None)
+	}
+
+	pub fn take_next_job_at(&mut self, utc: Option<u64>) -> Option<(JobId, J)> {
+		if self.has_running_job() {
 			return None;
 		}
-		let job = self.jobs.iter_mut().min_by_key(|job| job.rank)?;
+		let job = self
+			.jobs
+			.iter_mut()
+			.filter(|job| {
+				job.utc_deadline
+					.is_none_or(|deadline| utc.is_some_and(|now| now >= deadline))
+			})
+			.min_by_key(|job| job.rank)?;
 		job.running = true;
 		Some((job.id, job.task.take().expect("admitted job payload")))
+	}
+
+	pub fn next_job_delay(&self, utc: Option<u64>) -> Option<u64> {
+		if self.has_running_job() {
+			return None;
+		}
+		self.jobs
+			.iter()
+			.filter_map(|job| match job.utc_deadline {
+				None => Some(0),
+				Some(deadline) => utc.map(|now| deadline.saturating_sub(now)),
+			})
+			.min()
 	}
 
 	pub fn complete_job(&mut self, id: JobId, payload: T) -> Result<Admission, Rejected<T>> {

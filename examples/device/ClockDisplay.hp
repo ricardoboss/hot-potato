@@ -13,6 +13,7 @@ class ClockState : ComponentState<ClockDisplay, TimerError> {
     bool pending = false;
     bool drawn = false;
     u64 displayedMinute = 0;
+    u32 displayedConfiguration = 0;
     u32 completed = 0;
     u32 errors = 0;
 
@@ -31,8 +32,11 @@ class ClockState : ComponentState<ClockDisplay, TimerError> {
             Error(_) => <u64>0,
         };
         var minute = now / 60000;
+        var configuration = NtpConfigurationRevision();
         if (drawn) {
-            if (minute == displayedMinute) { return; }
+            if (minute == displayedMinute) {
+                if (configuration == displayedConfiguration) { return; }
+            }
         }
         pending = match move Create() {
             Ok(canvas) => Submit(move canvas, now),
@@ -40,6 +44,7 @@ class ClockState : ComponentState<ClockDisplay, TimerError> {
         };
         if (pending) {
             displayedMinute = minute;
+            displayedConfiguration = configuration;
             drawn = true;
         }
     }
@@ -49,9 +54,14 @@ class ClockState : ComponentState<ClockDisplay, TimerError> {
         Clear(borrow mutable canvas, PixelColor.White);
         _ = DrawClock(borrow mutable canvas, now);
         var label = "NTP:";
-        var server = "pool.ntp.org";
+        var server = match move NtpServerName() {
+            Ok(name) => move name,
+            Error(_) => "unavailable",
+        };
         _ = DrawText(borrow mutable canvas, 8, 99, borrow label, 2, PixelColor.Black);
-        _ = DrawText(borrow mutable canvas, 68, 99, borrow server, 2, PixelColor.Black);
+        u8 scale = 2;
+        if (server.ByteLength > 15) { scale = 1; }
+        _ = DrawText(borrow mutable canvas, 68, 99, borrow server, scale, PixelColor.Black);
         var request = new PresentRequest { Frame = move canvas, Mode = RefreshMode.Auto };
         return match Job.Schedule(Present, move request, completion: Complete) {
             Ok => true,
@@ -62,7 +72,7 @@ class ClockState : ComponentState<ClockDisplay, TimerError> {
     [NonBlocking]
     bool DrawClock(borrow mutable Canvas canvas, u64 now) {
         if (now == 0) { return Waiting(borrow mutable canvas); }
-        return match FromUnixMilliseconds(now, 60) {
+        return match FromUnixMillisecondsWithOffset(now, 60) {
             Ok(date) => DrawDate(borrow mutable canvas, date),
             Error(_) => Waiting(borrow mutable canvas),
         };
@@ -76,7 +86,7 @@ class ClockState : ComponentState<ClockDisplay, TimerError> {
     }
 
     [NonBlocking]
-    bool DrawDate(borrow mutable Canvas canvas, DateTime date) {
+    bool DrawDate(borrow mutable Canvas canvas, DateTimeOffset date) {
         var dot = ".";
         var zone = "UTC+1";
         DrawPair(borrow mutable canvas, 50, 8, date.Hour, 5);

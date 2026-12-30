@@ -4,6 +4,22 @@ use crate::native_functions::*;
 
 pub(crate) const BINDINGS: &[NativeBinding] = &[
 	NativeBinding {
+		name: "Device.Time.NtpServerName",
+		parameters: &[],
+		return_layout: &[ScalarType::U8, ScalarType::U8, ScalarType::OptionalStringHandle],
+		contextual: false,
+		effects: 10,
+		invoke: NativeInvoke::Value(ntp_server_name, &[]),
+	},
+	NativeBinding {
+		name: "Device.Time.NtpConfigurationRevision",
+		parameters: &[],
+		return_layout: &[ScalarType::U32],
+		contextual: false,
+		effects: 14,
+		invoke: NativeInvoke::Direct(ntp_configuration_revision),
+	},
+	NativeBinding {
 		name: "Device.Time.UtcNowMilliseconds",
 		parameters: &[],
 		return_layout: &[ScalarType::U8, ScalarType::U64],

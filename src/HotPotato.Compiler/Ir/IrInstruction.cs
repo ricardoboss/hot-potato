@@ -115,6 +115,7 @@ public abstract record IrInstruction(SourceSpan Span)
 		SourceSpan Span) : IrInstruction(Span)
 	{
 		public bool JobOnly { get; init; }
+		public IrSlot? UtcDeadline { get; init; }
 
 		public IReadOnlyList<IrSlot> ReturnedHandles { get; init; } = [];
 	}

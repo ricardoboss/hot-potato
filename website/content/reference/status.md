@@ -50,7 +50,8 @@ Hot Potato is an experimental toolchain. The syntax baseline is broader than the
 | Release builds and cold replacement | Cold replacement and full-depth component activation verified on ESP32; optimized bytecode and flash auto-start remain planned |
 | E-paper panel support | App-linked owned canvas and text, full and panel-specific differential refresh, unchanged-frame skipping, and GPIO39 input verified on the initial board. The visual regression confirms changes on the glass, not just BUSY completion. |
 | Wi-Fi connectivity and bounded HTTP client jobs | Device-owned NVS provisioning, Wi-Fi reconnect, bounded GET, refused connection, timeout and recovery verified on ESP32. Typed headers and binary POST, refusal, timeout, and recovery are verified on ESP32; standard and extension methods pass host regressions. Clock synchronization uses automatic SNTP after Wi-Fi connects |
-| UTC clock and calendar conversion | Hardware-backed UTC clock with automatic NTP synchronization, typed unavailable results and app-linked calendar conversion with explicit UTC offsets. Automatic timezone/DST data is deferred. |
+| UTC clock and calendar conversion | Hardware-backed UTC clock and NTP holdover verified on ESP32. UTC-only DateTime and separate DateTimeOffset convert in app-linked SDK code, with explicit offsets. Automatic timezone/DST data is deferred. |
+| Absolute UTC native jobs | `Job.Schedule(..., at: ...)` accepts UTC Unix milliseconds, DateTime or DateTimeOffset. Portable scheduling and source-to-VM regressions pass; real-board verification is in progress. |
 | Release optimization, flash persistence, raw sockets and Wi-Fi deployment | Planned |
 
 Use `hotpotato compile FILE` for individual files and `hotpotato build` for projects.

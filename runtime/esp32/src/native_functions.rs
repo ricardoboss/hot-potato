@@ -43,3 +43,33 @@ pub(crate) fn utc_now_milliseconds(
 
 	Ok(())
 }
+
+pub(crate) fn ntp_configuration_revision(
+	_: Option<&mut hotpotato_vm::NativeContext<'_>>,
+	_: &[u64],
+	results: &mut [u64],
+) -> Result<(), &'static str> {
+	results[0] = u64::from(crate::clock::configuration_revision());
+
+	Ok(())
+}
+
+pub(crate) fn ntp_server_name(
+	context: &mut hotpotato_vm::NativeValueContext<'_>,
+) -> Result<(), &'static str> {
+	let name = crate::clock::with_server_name(|name| context.allocate_string(name));
+	match name {
+		Some(Ok(value)) => {
+			context.set_result_word(0, 0)?;
+			context.set_result_string(2, value)
+		},
+		Some(Err(_)) => {
+			context.set_result_word(0, 1)?;
+			context.set_result_word(1, 1)
+		},
+		None => {
+			context.set_result_word(0, 1)?;
+			context.set_result_word(1, 0)
+		},
+	}
+}

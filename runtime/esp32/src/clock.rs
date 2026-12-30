@@ -1,5 +1,8 @@
 use std::{
-	sync::atomic::{AtomicBool, Ordering},
+	sync::{
+		Mutex,
+		atomic::{AtomicBool, AtomicU32, Ordering},
+	},
 	time::{SystemTime, UNIX_EPOCH},
 };
 
@@ -17,6 +20,18 @@ const RETRY_MS: u64 = 5000;
 const MIN_VALID_MILLISECONDS: u64 = 946_684_800_000;
 static VALID: AtomicBool = AtomicBool::new(false);
 static SYNCHRONIZED: AtomicBool = AtomicBool::new(false);
+static CURRENT_SERVER: Mutex<String> = Mutex::new(String::new());
+static CONFIGURATION_REVISION: AtomicU32 = AtomicU32::new(0);
+
+pub(crate) fn configuration_revision() -> u32 {
+	CONFIGURATION_REVISION.load(Ordering::Acquire)
+}
+
+pub(crate) fn with_server_name<T>(read: impl FnOnce(&str) -> T) -> Option<T> {
+	let server = CURRENT_SERVER.try_lock().ok()?;
+
+	(!server.is_empty()).then(|| read(&server))
+}
 
 fn system_milliseconds() -> Option<u64> {
 	let value = u64::try_from(
@@ -40,7 +55,6 @@ pub(crate) fn utc_milliseconds() -> Option<u64> {
 
 pub(crate) struct Clock {
 	storage: Option<EspDefaultNvs>,
-	server: String,
 	configuration_error: bool,
 	sntp: Option<EspSntp<'static>>,
 	retry_at: u64,
@@ -71,9 +85,14 @@ impl Clock {
 			}
 		}
 
+		*CURRENT_SERVER.lock().expect("clock configuration") = if configuration_error {
+			String::new()
+		} else {
+			server
+		};
+
 		Self {
 			storage,
-			server,
 			configuration_error,
 			sntp: None,
 			retry_at: 0,
@@ -88,7 +107,8 @@ impl Clock {
 			.set_blob(SERVER_KEY, server.as_bytes())
 			.map_err(|_| "NTP server configuration save failed")?;
 		self.sntp = None;
-		self.server = server.to_owned();
+		*CURRENT_SERVER.lock().expect("clock configuration") = server.to_owned();
+		CONFIGURATION_REVISION.fetch_add(1, Ordering::Release);
 		self.configuration_error = false;
 		self.retry_at = 0;
 		SYNCHRONIZED.store(false, Ordering::Release);
@@ -118,7 +138,15 @@ impl Clock {
 			"waiting for synchronization"
 		};
 
-		format!("{time}; NTP {}: {state}", self.server)
+		let server = CURRENT_SERVER.lock().expect("clock configuration");
+		format!(
+			"{time}; NTP {}: {state}",
+			if server.is_empty() {
+				"unavailable"
+			} else {
+				server.as_str()
+			}
+		)
 	}
 
 	#[inline(never)]
@@ -135,7 +163,8 @@ impl Clock {
 		}
 		let mut configuration = SntpConf::default();
 		configuration.servers.fill("");
-		configuration.servers[0] = &self.server;
+		let server = CURRENT_SERVER.lock().expect("clock configuration");
+		configuration.servers[0] = &server;
 		match EspSntp::new_with_callback(&configuration, |time| {
 			let valid = time.as_millis() >= u128::from(MIN_VALID_MILLISECONDS);
 			VALID.store(valid, Ordering::Release);

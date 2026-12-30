@@ -114,11 +114,16 @@ impl<'a> NativeContext<'a> {
 		&mut self,
 		binding: &'static crate::NativeBinding,
 		completions: &[u8],
-		rank: i32,
+		schedule: (i32, Option<u64>),
 		request: &mut [u64],
 		ranks: &[u64],
 		max_words: usize,
 	) -> Result<u8, &'static str> {
+		let (rank, utc_deadline) = schedule;
+		const MAX_CALENDAR_MILLISECONDS: u64 = 253_402_300_799_999;
+		if utc_deadline.is_some_and(|deadline| deadline > MAX_CALENDAR_MILLISECONDS) {
+			return Ok(4);
+		}
 		let mut handlers = alloc::vec::Vec::new();
 		if handlers.try_reserve_exact(ranks.len()).is_err() {
 			return Ok(3);
@@ -170,7 +175,10 @@ impl<'a> NativeContext<'a> {
 			}
 		};
 
-		match self.scheduler.submit_job(self.owner, rank, task, handlers) {
+		match self
+			.scheduler
+			.submit_job_at(self.owner, rank, task, handlers, utc_deadline)
+		{
 			Ok(_) => {
 				for (ty, word) in binding.parameters.iter().zip(request) {
 					if ty.is_owned_handle_slot() {

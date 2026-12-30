@@ -538,3 +538,35 @@ fn canceling_queued_owned_work_drops_its_payload_without_starting_it() {
 	assert_eq!(dropped.get(), 1);
 	assert!(queue.take_next_job().is_none());
 }
+
+#[test]
+fn utc_jobs_wait_without_blocking_immediate_work_and_run_once() {
+	let mut queue = Scheduler::<u32, u32>::with_job_payloads(4, 3).unwrap();
+	let callback = || vec![handler(1, 0, 0, PayloadAccess::Read)];
+	let late = queue
+		.submit_job_at(1, -2, 1, callback(), Some(2_000))
+		.unwrap();
+	let early = queue
+		.submit_job_at(1, -1, 2, callback(), Some(1_000))
+		.unwrap();
+	let immediate = queue.submit_job(1, 5, 3, callback()).unwrap();
+	assert_eq!(queue.reserved(), 3);
+	assert_eq!(queue.next_job_delay(None), Some(0));
+	assert_eq!(queue.take_next_job_at(None), Some((immediate, 3)));
+	assert!(queue.take_next_job_at(Some(3_000)).is_none());
+	assert_eq!(queue.next_job_delay(Some(3_000)), None);
+	queue.complete_job(immediate, 3).unwrap();
+	assert!(queue.take_next_job_at(None).is_none());
+	assert_eq!(queue.next_job_delay(Some(800)), Some(200));
+	assert!(queue.take_next_job_at(Some(999)).is_none());
+	// Both jobs become overdue on first valid time; rank determines the dispatch order.
+	assert_eq!(queue.take_next_job_at(Some(3_000)), Some((late, 1)));
+	queue.complete_job(late, 1).unwrap();
+	// A correction backwards only delays work not yet started.
+	assert!(queue.take_next_job_at(Some(500)).is_none());
+	assert_eq!(queue.take_next_job_at(Some(1_000)), Some((early, 2)));
+	queue.complete_job(early, 2).unwrap();
+	assert!(queue.take_next_job_at(Some(3_000)).is_none());
+	assert_eq!(queue.reserved(), 0);
+	assert_eq!(queue.pending(), 3);
+}

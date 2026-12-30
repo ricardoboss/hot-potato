@@ -185,10 +185,19 @@ internal sealed class FunctionEmitter(
 					Load(word);
 
 				Load(job.Rank);
+				if (job.UtcDeadline is { } utcDeadline)
+					Load(utcDeadline);
+
 				foreach (var completion in job.Completions)
 					Load(completion.Rank);
 
-				Write(job.JobOnly ? Opcode.ScheduleOwnedJob : Opcode.ScheduleJob);
+				Write((job.JobOnly, job.UtcDeadline is not null) switch
+				{
+					(true, true) => Opcode.ScheduleOwnedJobAt,
+					(false, true) => Opcode.ScheduleJobAt,
+					(true, false) => Opcode.ScheduleOwnedJob,
+					_ => Opcode.ScheduleJob,
+				});
 				writer.Write(checked((ushort)functions[job.Function]));
 				writer.Write(checked((ushort)job.Completions.Count));
 

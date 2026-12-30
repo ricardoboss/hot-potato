@@ -2,9 +2,15 @@ public enum ClockError {
     Unavailable,
 }
 
+public enum NtpServerError {
+    Unavailable,
+    OutOfMemory,
+}
+
 public enum CalendarError {
     InvalidOffset,
     OutOfRange,
+    InvalidDateTime,
 }
 
 public struct DateTime {
@@ -17,8 +23,33 @@ public struct DateTime {
     public u16 Millisecond;
 }
 
+public struct DateTimeOffset {
+    public u16 Year;
+    public u8 Month;
+    public u8 Day;
+    public u8 Hour;
+    public u8 Minute;
+    public u8 Second;
+    public u16 Millisecond;
+    public i32 OffsetMinutes;
+}
+
 [Pure, NoAlloc, NonBlocking]
-public Result<DateTime, CalendarError> FromUnixMilliseconds(u64 milliseconds, i32 offsetMinutes = 0) {
+public Result<DateTime, CalendarError> FromUnixMilliseconds(u64 milliseconds) {
+    var date = try FromUnixMillisecondsWithOffset(milliseconds, 0);
+    return Ok(new DateTime {
+        Year = date.Year,
+        Month = date.Month,
+        Day = date.Day,
+        Hour = date.Hour,
+        Minute = date.Minute,
+        Second = date.Second,
+        Millisecond = date.Millisecond,
+    });
+}
+
+[Pure, NoAlloc, NonBlocking]
+public Result<DateTimeOffset, CalendarError> FromUnixMillisecondsWithOffset(u64 milliseconds, i32 offsetMinutes) {
     if (offsetMinutes < -1439) { return Error(CalendarError.InvalidOffset); }
     if (offsetMinutes > 1439) { return Error(CalendarError.InvalidOffset); }
     if (milliseconds > <u64>253402300799999) { return Error(CalendarError.OutOfRange); }
@@ -44,7 +75,7 @@ public Result<DateTime, CalendarError> FromUnixMilliseconds(u64 milliseconds, i3
         year = year + 1;
     }
     if (year > 9999) { return Error(CalendarError.OutOfRange); }
-    return Ok(new DateTime {
+    return Ok(new DateTimeOffset {
         Year = (u16)year,
         Month = (u8)month,
         Day = (u8)day,
@@ -52,5 +83,84 @@ public Result<DateTime, CalendarError> FromUnixMilliseconds(u64 milliseconds, i3
         Minute = (u8)(time / 60 % 60),
         Second = (u8)(time % 60),
         Millisecond = (u16)(milliseconds % 1000),
+        OffsetMinutes = offsetMinutes,
     });
+}
+
+[Pure, NoAlloc, NonBlocking]
+public Result<u64, CalendarError> ToUnixMilliseconds(DateTime date) {
+    return CalendarMilliseconds(date.Year, date.Month, date.Day, date.Hour,
+        date.Minute, date.Second, date.Millisecond, 0);
+}
+
+[Pure, NoAlloc, NonBlocking]
+public Result<u64, CalendarError> OffsetToUnixMilliseconds(DateTimeOffset date) {
+    return CalendarMilliseconds(date.Year, date.Month, date.Day, date.Hour,
+        date.Minute, date.Second, date.Millisecond, date.OffsetMinutes);
+}
+
+[Pure, NoAlloc, NonBlocking]
+Result<u64, CalendarError> CalendarMilliseconds(u16 year, u8 month, u8 day, u8 hour, u8 minute, u8 second, u16 millisecond, i32 offsetMinutes) {
+    if (offsetMinutes < -1439) { return Error(CalendarError.InvalidOffset); }
+    if (offsetMinutes > 1439) { return Error(CalendarError.InvalidOffset); }
+    if (year < 1969) { return Error(CalendarError.OutOfRange); }
+    if (year > 9999) { return Error(CalendarError.OutOfRange); }
+    if (month < 1) { return Error(CalendarError.InvalidDateTime); }
+    if (month > 12) { return Error(CalendarError.InvalidDateTime); }
+    if (day < 1) { return Error(CalendarError.InvalidDateTime); }
+    if (day > DaysInMonth(year, month)) { return Error(CalendarError.InvalidDateTime); }
+    if (hour > 23) { return Error(CalendarError.InvalidDateTime); }
+    if (minute > 59) { return Error(CalendarError.InvalidDateTime); }
+    if (second > 59) { return Error(CalendarError.InvalidDateTime); }
+    if (millisecond > 999) { return Error(CalendarError.InvalidDateTime); }
+
+    i64 y = (i64)year;
+    i64 m = (i64)month;
+    if (m <= 2) {
+        y = y - 1;
+        m = m + 9;
+    } else {
+        m = m - 3;
+    }
+    i64 era = y / 400;
+    i64 yearOfEra = y - era * 400;
+    i64 dayOfYear = (153 * m + 2) / 5 + (i64)day - 1;
+    i64 dayOfEra = yearOfEra * 365 + yearOfEra / 4 - yearOfEra / 100 + dayOfYear;
+    i64 days = era * 146097 + dayOfEra - 719468;
+    i64 seconds = days * 86400 + (i64)hour * 3600 + (i64)minute * 60 + (i64)second - (i64)offsetMinutes * 60;
+    if (seconds < 0) { return Error(CalendarError.OutOfRange); }
+    u64 value = (u64)seconds * 1000 + (u64)millisecond;
+    if (value > <u64>253402300799999) { return Error(CalendarError.OutOfRange); }
+    return Ok(value);
+}
+
+[Pure, NoAlloc, NonBlocking]
+u8 DaysInMonth(u16 year, u8 month) {
+    if (month == 2) {
+        if (year % 400 == 0) { return 29; }
+        if (year % 100 == 0) { return 28; }
+        if (year % 4 == 0) { return 29; }
+        return 28;
+    }
+    if (month == 4) { return 30; }
+    if (month == 6) { return 30; }
+    if (month == 9) { return 30; }
+    if (month == 11) { return 30; }
+    return 31;
+}
+
+[Pure, NoAlloc, NonBlocking]
+internal u64 JobDeadline(DateTime date) {
+    return match ToUnixMilliseconds(date) {
+        Ok(value) => value,
+        Error(_) => <u64>18446744073709551615,
+    };
+}
+
+[Pure, NoAlloc, NonBlocking]
+internal u64 OffsetJobDeadline(DateTimeOffset date) {
+    return match OffsetToUnixMilliseconds(date) {
+        Ok(value) => value,
+        Error(_) => <u64>18446744073709551615,
+    };
 }

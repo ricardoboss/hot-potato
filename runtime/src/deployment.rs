@@ -137,6 +137,17 @@ impl Deployment {
 		}
 	}
 
+	pub fn next_job_wake(&self, now: u64, utc: Option<u64>) -> Option<u64> {
+		self.application
+			.as_ref()?
+			.next_job_delay(utc)
+			.map(|delay| now.saturating_add(delay))
+	}
+
+	pub fn take_native_job_at(&mut self, utc: Option<u64>) -> Option<(JobId, NativeJob)> {
+		self.application.as_mut()?.take_native_job_at(utc)
+	}
+
 	pub fn take_native_job(&mut self) -> Option<(JobId, NativeJob)> {
 		self.application.as_mut()?.take_native_job()
 	}

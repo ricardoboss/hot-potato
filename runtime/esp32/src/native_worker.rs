@@ -23,6 +23,14 @@ impl ResidentWorker {
 			.then(|| now.saturating_add(COMPLETION_POLL_MS))
 	}
 
+	pub fn next_job_wake(&self, deployment: &Deployment, now: u64) -> Option<u64> {
+		if self.worker.as_ref().is_some_and(Worker::running) {
+			return None;
+		}
+
+		deployment.next_job_wake(now, crate::clock::utc_milliseconds())
+	}
+
 	pub fn poll(&mut self, deployment: &mut Deployment, now: u64) {
 		let completion = self.worker.as_mut().and_then(Worker::poll);
 		if let Some((id, result)) = completion {
@@ -37,7 +45,8 @@ impl ResidentWorker {
 		if self.worker.as_ref().is_some_and(Worker::running) {
 			return;
 		}
-		let Some((id, task)) = deployment.take_native_job() else {
+		let Some((id, task)) = deployment.take_native_job_at(crate::clock::utc_milliseconds())
+		else {
 			return;
 		};
 		if self.worker.is_none() {

@@ -161,6 +161,7 @@ fn main() {
 			now,
 			[
 				deployment.next_wake(now),
+				worker.next_job_wake(&deployment, now),
 				worker.deadline(now),
 				wifi.deadline(),
 			]

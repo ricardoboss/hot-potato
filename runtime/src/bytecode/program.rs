@@ -21,6 +21,7 @@ pub struct Program<'a> {
 	event_layouts: Vec<EventLayout>,
 	pub(super) native_jobs: bool,
 	pub(super) owned_native_jobs: bool,
+	pub(super) scheduled_native_jobs: bool,
 	initialization_callbacks: bool,
 	limits: ApplicationLimits,
 }
@@ -193,6 +194,14 @@ impl<'a> Program<'a> {
 				.get(reader.offset()..)
 				.is_some_and(|tail| tail.starts_with(b"JOBS"));
 		if native_jobs {
+			reader.take(4)?;
+		}
+
+		let scheduled_native_jobs = native_jobs
+			&& image
+				.get(reader.offset()..)
+				.is_some_and(|tail| tail.starts_with(b"JUTC"));
+		if scheduled_native_jobs {
 			reader.take(4)?;
 		}
 
@@ -389,6 +398,7 @@ impl<'a> Program<'a> {
 			event_layouts,
 			native_jobs,
 			owned_native_jobs,
+			scheduled_native_jobs,
 			initialization_callbacks,
 			limits,
 		};
