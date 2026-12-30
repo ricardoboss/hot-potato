@@ -16,8 +16,8 @@ if ($ServerAddress.AddressFamily -ne [System.Net.Sockets.AddressFamily]::InterNe
 }
 
 $root = Split-Path -Parent $PSScriptRoot
-$hp = (Get-Command $HotPotato -CommandType Application).Source
-$pythonPath = (Get-Command $Python -CommandType Application).Source
+$hp = (Get-Command $HotPotato -CommandType Application | Select-Object -First 1).Source
+$pythonPath = (Get-Command $Python -CommandType Application | Select-Object -First 1).Source
 $project = [IO.Directory]::CreateTempSubdirectory('hp-http-device-').FullName
 $source = Join-Path $project 'HttpPost.hp'
 $mode = Join-Path $project 'mode.txt'

@@ -28,10 +28,11 @@ Decision (2026-12-30): "General safe nonblocking owned/borrowed bindings (recomm
 
 Verification: generated bindings and the compiler-to-VM test use the actual target implementation for 40 alternating POST and custom-method requests with repeated and binary headers and bodies. The native value tests reject mutable aliasing and upgrading read-only event borrows, preserve allocations through zero-copy moves, and recover the object budget. Host and VM both reject changed ownership metadata. The previous firmware rejects the new bound image before transfer. The legacy GET contract remains unchanged.
 
+Hardware verification (2026-12-30): Alpha 41 (934,544-byte firmware) on the ESP32 exchanged a binary POST with repeated response headers, looked up a header by name, reported server refusal and response timeout, recovered after both, and restored the autonomous event-monitor application by patch. No unexpected reset occurred, and Wi-Fi credentials survived the matched firmware update. The reusable `tools/Test-DeviceHttp.ps1` regression covers these paths. The verified native value ABI contract is settled in [ADR 0003](../0003-native-libraries.md).
+
 ## Decisions needed
 
 - Extend the scalar ABI to aggregate values, typed results, opaque resource handles, and borrow/ownership lifetimes; implement restricted contextual runtime services.
-- Verify the general owned/borrowed nonblocking native ABI, including binding compatibility and budgeted cleanup.
 - Specify manifest schema evolution and capability/ABI compatibility for target-specific driver APIs.
 - Specify per-board capabilities, resource and pin mappings, explicitly supported peripherals, and admission criteria for new devices.
 - Define hardware rendering and partial-redraw API boundaries based on the e-paper application.

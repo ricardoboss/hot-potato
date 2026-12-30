@@ -17,7 +17,7 @@
 
 - General nonblocking native value bindings with verified per-slot move and borrow access, checked native argument/result operations, and pre-transfer compatibility checks.
 
-- Typed buffered HTTP/1.1 requests and responses with standard and custom verbs, compact repeated headers, optional binary bodies, separate response limits, and synchronous typed header collection helpers; the existing GET API remains compatible.
+- Typed buffered HTTP/1.1 requests and responses with standard and custom verbs, compact repeated headers, optional binary bodies, separate response limits, and synchronous typed header collection helpers; the existing GET API remains compatible. Binary POST, repeated headers, refusal, timeout and recovery are verified on the ESP32.
 
 - Device-only watch sessions for diagnostics without any application upload, and optional Wi-Fi configuration waiting.
 

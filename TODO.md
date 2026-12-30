@@ -8,7 +8,7 @@ Scope decision (2026-12-29): "Defer it and prioritize shipping", then "No wait, 
 
 - [ ] Settle release-scope [provisional architecture decisions](docs/adr/provisional) and confirm exact SDK APIs and known limitations.
 - [ ] Complete remaining text and byte-buffer helpers needed by the concrete initial native SDK (owned immutable UTF-8 strings and byte lists are implemented).
-- [ ] Implement and verify time, Wi-Fi and full buffered HTTP client jobs, and e-paper display control through native bindings; reuse the existing timer/event/job foundation.
+- [ ] Implement and verify time and e-paper display control through native bindings; reuse the existing timer/event/job foundation and verified Wi-Fi and HTTP SDK.
 - [ ] Verify autonomous timer-triggered server fetch, rendering, display refresh and graceful failure on the target device.
 - [ ] Verify the installer, CLI, firmware, and website examples from a clean installation.
 - [ ] Verify lifecycle, timers, differential uploads, incremental compilation, and both Debug and Release builds end-to-end.

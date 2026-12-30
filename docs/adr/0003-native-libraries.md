@@ -15,6 +15,8 @@
 - Generated SDK declarations use the `external` keyword and terminate with a semicolon instead of a function body. Ordinary functions require a body. Effect and ownership attributes remain separate. Decision (2026-12-28): "external".
 - A versioned machine-readable binding manifest is the single source of truth for native signatures, ownership and effect contracts. Generate typed SDK declarations and runtime registration from it. Decision (2026-12-28): "Generate both from a binding manifest".
 
+- Decision (2026-12-30): "General safe nonblocking owned/borrowed bindings (recommended)". Nonblocking native functions use a restricted value context with verified per-slot move, read-only borrow, and mutable borrow access. Match those access modes as part of the native signature before transfer and activation. Transfer owned allocations without copying, reject incompatible or aliased access, and charge new objects to the same application budget. Blocking owned operations remain native jobs with detached allocations.
+
 ## Consequences
 
 Normal application reloads are separate from rare firmware updates when native capabilities change. App-level code can use C++ libraries through a controlled binding boundary without depending on C++ object layout.
