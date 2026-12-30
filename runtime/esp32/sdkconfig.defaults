@@ -5,3 +5,8 @@ CONFIG_FREERTOS_WATCHPOINT_END_OF_STACK=y
 
 # Authenticate HTTPS servers with the ESP-IDF root certificate bundle.
 CONFIG_MBEDTLS_CERTIFICATE_BUNDLE=y
+
+# The device is a Wi-Fi station and TLS client, not an access point or server.
+CONFIG_ESP_WIFI_SOFTAP_SUPPORT=n
+CONFIG_ESP_WIFI_ENTERPRISE_SUPPORT=n
+CONFIG_MBEDTLS_TLS_CLIENT_ONLY=y

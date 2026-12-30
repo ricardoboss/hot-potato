@@ -9,6 +9,8 @@ rustflags = ["--cfg", "espidf_time64"]
 
 [unstable]
 build-std = ["std", "panic_abort"]
+# Keep backtrace addresses; symbolize on the host instead of linking a DWARF reader into firmware.
+build-std-features = ["backtrace", "panic-unwind", "backtrace-trace-only"]
 
 [env]
 MCU = "esp32"

@@ -16,4 +16,6 @@ esp-idf-svc = { git = "https://github.com/esp-rs/esp-idf.git", rev = "896f0d29a4
 embuild = "0.33.7"
 
 [profile.release]
-opt-level = "s"
+opt-level = "z"
+lto = "fat"
+codegen-units = 1

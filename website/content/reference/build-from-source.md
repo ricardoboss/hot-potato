@@ -94,6 +94,8 @@ cd runtime/esp32
 cargo build --locked --release
 ```
 
+The ESP32 release profile prioritizes firmware size, using link-time optimization and backtrace addresses rather than on-device symbolization. The initial network stack is station/client-only.
+
 In the target directory under `xtensa-esp32-espidf/release` are the ELF executable `hotpotato-esp32`, `bootloader.bin` and `partition-table.bin`. ESP-IDF also generates `flasher_args.json` in its build output, specifying the flash offsets and configuration.
 
 ## Flash it once

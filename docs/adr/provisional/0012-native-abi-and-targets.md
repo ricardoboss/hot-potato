@@ -20,6 +20,8 @@ The portable deployment runtime now accepts an immutable target binding table al
 
 Decision (2026-12-29): "Bundle supported target manifests with SDK (recommended)". The active SDK embeds the manifests for supported boards and their generated declarations for offline checking. A target selected in the project manifest or by the CLI determines which declarations are available; target-independent projects see only core declarations. The binding catalog generates each target manifest, its SDK declarations, and the platform registration. Projects can select a target in `[project].target` or with `--target`; the selected declarations participate in the IR cache key, project watch and language-server analysis. The initial board is bundled; a test-only target fixture verifies compile-time visibility and runtime activation.
 
+Decision (2026-12-30): "Yeah we only need HTTP client structures." The initial firmware uses station-mode Wi-Fi and client-only TLS, not SoftAP, enterprise Wi-Fi, or TLS server functionality. Keep on-device panic/backtrace reporting while moving symbolization to host tooling. The size-optimized client-only HTTPS experiment produced a 1,069,344-byte application image, versus 1,346,752 bytes before optimization. A separate HTTP-only experiment with the CA bundle and HTTPS disabled produced 997,360 bytes; the shared ESP-IDF TCP transport still linked the TLS backend. The partition and HTTPS support choice remains open.
+
 ## Decisions needed
 
 - Extend the scalar ABI to aggregate values, typed results, opaque resource handles, and borrow/ownership lifetimes; implement restricted contextual runtime services.
