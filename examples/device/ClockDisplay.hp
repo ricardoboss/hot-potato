@@ -1,0 +1,155 @@
+import Core.Components;
+import Core.Jobs;
+import Core.Time;
+import Core.Timers;
+import Device.Time;
+import Device.Display;
+import Device.Display.Canvas;
+import Device.Display.Epaper;
+
+public class ClockDisplay : StatefulComponent<ClockState> {}
+
+class ClockState : ComponentState<ClockDisplay, TimerError> {
+    bool pending = false;
+    bool drawn = false;
+    u64 displayedMinute = 0;
+    u32 completed = 0;
+    u32 errors = 0;
+
+    public override Result<void, TimerError> Initialize() {
+        var timer = try Timer.Create(coalesce: true);
+        try timer.Tick.Subscribe(Tick);
+        try timer.StartPeriodic(1000);
+        return Ok();
+    }
+
+    [NonBlocking]
+    void Tick(TimerTick tick) {
+        if (pending) { return; }
+        var now = match UtcNowMilliseconds() {
+            Ok(value) => value,
+            Error(_) => <u64>0,
+        };
+        var minute = now / 60000;
+        if (drawn) {
+            if (minute == displayedMinute) { return; }
+        }
+        pending = match move Create() {
+            Ok(canvas) => Submit(move canvas, now),
+            Error(_) => Failed(),
+        };
+        if (pending) {
+            displayedMinute = minute;
+            drawn = true;
+        }
+    }
+
+    [NonBlocking]
+    bool Submit(move Canvas canvas, u64 now) {
+        Clear(borrow mutable canvas, PixelColor.White);
+        _ = DrawClock(borrow mutable canvas, now);
+        var label = "NTP:";
+        var server = "pool.ntp.org";
+        _ = DrawText(borrow mutable canvas, 8, 99, borrow label, 2, PixelColor.Black);
+        _ = DrawText(borrow mutable canvas, 68, 99, borrow server, 2, PixelColor.Black);
+        var request = new PresentRequest { Frame = move canvas, Mode = RefreshMode.Auto };
+        return match Job.Schedule(Present, move request, completion: Complete) {
+            Ok => true,
+            Error(rejected) => Reject(move rejected),
+        };
+    }
+
+    [NonBlocking]
+    bool DrawClock(borrow mutable Canvas canvas, u64 now) {
+        if (now == 0) { return Waiting(borrow mutable canvas); }
+        return match FromUnixMilliseconds(now, 60) {
+            Ok(date) => DrawDate(borrow mutable canvas, date),
+            Error(_) => Waiting(borrow mutable canvas),
+        };
+    }
+
+    [NonBlocking]
+    bool Waiting(borrow mutable Canvas canvas) {
+        var text = "Waiting for NTP";
+        _ = DrawText(borrow mutable canvas, 12, 24, borrow text, 2, PixelColor.Black);
+        return false;
+    }
+
+    [NonBlocking]
+    bool DrawDate(borrow mutable Canvas canvas, DateTime date) {
+        var colon = ":";
+        var dot = ".";
+        var zone = "UTC+1";
+        DrawPair(borrow mutable canvas, 50, 8, date.Hour, 5);
+        _ = DrawText(borrow mutable canvas, 110, 8, borrow colon, 5, PixelColor.Black);
+        DrawPair(borrow mutable canvas, 140, 8, date.Minute, 5);
+        DrawPair(borrow mutable canvas, 14, 72, date.Day, 2);
+        _ = DrawText(borrow mutable canvas, 38, 72, borrow dot, 2, PixelColor.Black);
+        DrawPair(borrow mutable canvas, 50, 72, date.Month, 2);
+        _ = DrawText(borrow mutable canvas, 74, 72, borrow dot, 2, PixelColor.Black);
+        DrawPair(borrow mutable canvas, 86, 72, date.Year / 100, 2);
+        DrawPair(borrow mutable canvas, 110, 72, date.Year % 100, 2);
+        _ = DrawText(borrow mutable canvas, 176, 72, borrow zone, 2, PixelColor.Black);
+        return true;
+    }
+
+    [NonBlocking]
+    void DrawPair(borrow mutable Canvas canvas, u16 x, u16 y, u16 value, u8 scale) {
+        var tens = Digit((u8)(value / 10));
+        var units = Digit((u8)(value % 10));
+        _ = DrawText(borrow mutable canvas, x, y, borrow tens, scale, PixelColor.Black);
+        _ = DrawText(borrow mutable canvas, (u16)(x + (u16)scale * 6), y, borrow units, scale, PixelColor.Black);
+    }
+
+    [NonBlocking]
+    string Digit(u8 value) {
+        if (value == 0) { return "0"; }
+        if (value == 1) { return "1"; }
+        if (value == 2) { return "2"; }
+        if (value == 3) { return "3"; }
+        if (value == 4) { return "4"; }
+        if (value == 5) { return "5"; }
+        if (value == 6) { return "6"; }
+        if (value == 7) { return "7"; }
+        if (value == 8) { return "8"; }
+        if (value == 9) { return "9"; }
+        return "?";
+    }
+
+    [NonBlocking]
+    bool Reject(move Rejected<PresentRequest, JobError> rejected) {
+        _ = move rejected;
+        return Failed();
+    }
+
+    [NonBlocking]
+    bool Failed() {
+        errors++;
+        drawn = false;
+        return false;
+    }
+
+    [NonBlocking]
+    void Complete(move PresentResult result) {
+        pending = false;
+        _ = move result.Frame;
+        _ = match result.Outcome {
+            Ok(_) => Presented(),
+            Error(_) => Failed(),
+        };
+    }
+
+    [NonBlocking]
+    bool Presented() {
+        completed++;
+        return true;
+    }
+
+    [NonBlocking] public u32 Completed() { return completed; }
+    [NonBlocking] public u32 Errors() { return errors; }
+}
+
+[EntryPoint, NonBlocking]
+public ComponentDescription Start() {
+    return new ClockDisplay();
+}

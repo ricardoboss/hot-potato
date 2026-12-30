@@ -16,6 +16,8 @@ Hardware verification (2026-12-30): alpha.43 has a 979,472-byte firmware image. 
 
 Decision (2026-12-30): "Schedulers should also be expanded to support running a job at a specific date/time (as soon as time is available)". Absolute wall-clock scheduling needs a separate contract from monotonic timers, including handling unavailable or corrected UTC and missed deadlines.
 
+Decision (2026-12-30): "Avoid new unsafe code; show configured hostname only for now". The pinned safe Rust SNTP wrapper does not expose the resolved NTP peer; do not introduce new FFI for that diagnostic. The clock display example reads the configured hostname from the device at upload and uses an explicit UTC+1 offset. It renders autonomously when the minute changes.
+
 ## Decisions needed
 
 - Specify persistent image commit/recovery rules; persist only valid images and define boot/autostart behavior.
