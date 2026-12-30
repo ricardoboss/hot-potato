@@ -8,7 +8,6 @@ Scope decision (2026-12-29): "Defer it and prioritize shipping", then "No wait, 
 
 - [ ] Settle release-scope [provisional architecture decisions](docs/adr/provisional) and confirm exact SDK APIs and known limitations.
 - [ ] Complete remaining text and byte-buffer helpers needed by the concrete initial native SDK (owned immutable UTF-8 strings and byte lists are implemented).
-- [ ] Implement and verify e-paper display control through native bindings; reuse the timer/event/job foundation and verified Wi-Fi and HTTP SDK.
 - [ ] Implement and verify time support after e-paper. Priority decision (2026-12-30): "Continue with e-paper display support. I'm more concerned with problems there than with time."
 - [ ] Verify autonomous timer-triggered server fetch, rendering, display refresh and graceful failure on the target device.
 - [ ] Versioned SDK source libraries: package version selection, compatibility with firmware bindings and reproducible dependency resolution; evaluate shared on-device bytecode storage separately. Priority decision (2026-12-30): "I want to make sure we get to versioned SDK libraries sooner rather than later."
