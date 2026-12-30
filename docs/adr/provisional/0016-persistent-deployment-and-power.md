@@ -22,6 +22,8 @@ Hardware verification (2026-12-30): alpha.44 (981,280-byte resident image) compl
 
 Decision (2026-12-30): "Use a separate device time offset +01:00 command". Store a signed, explicit local UTC offset in device NVS, defaulting to UTC. The device clock, DateTime, UTC job scheduler and NTP synchronization remain UTC and independent of the offset; applications read the configured offset and convert using DateTimeOffset. No time-zone database in firmware.
 
+Hardware verification (2026-12-30): alpha.45 (982736-byte firmware) started with UTC as the default local offset. The e-paper clock presented +01:00, -05:30, and +01:00 again without reconfiguring NTP or altering UTC. A hardware reset retained +01:00 and the configured NTP hostname; the clock was restored with no presentation errors.
+
 ## Decisions needed
 
 - Specify persistent image commit/recovery rules; persist only valid images and define boot/autostart behavior.
