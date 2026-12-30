@@ -48,27 +48,90 @@ internal static class WatchCommand
 		{
 			Description = "Print decoded protocol requests and responses",
 		};
+		var deviceOnly = new Option<bool>("--device-only")
+		{
+			Description = "Watch device diagnostics without compiling or uploading an application",
+		};
 		var target = TargetOption.Create();
 		var command = new Command("watch", "Compile and safely replace a device application on save");
 		command.Arguments.Add(file);
 		command.Options.Add(port);
 		command.Options.Add(trace);
+		command.Options.Add(deviceOnly);
 		command.Options.Add(full);
 		command.Options.Add(restart);
 		command.Options.Add(target);
 		command.Options.Add(function);
 		command.Options.Add(arguments);
-		command.SetAction((result, cancellationToken) => Watch(result.GetValue(file)!,
-			result.GetValue(port),
-			result.GetValue(function),
-			result.GetValue(arguments) ?? [],
-			result.GetValue(trace),
-			result.GetValue(full),
-			result.GetValue(restart),
-			result.GetValue(target),
-			cancellationToken));
+		command.SetAction((result, cancellationToken) =>
+		{
+			if (result.GetValue(deviceOnly))
+			{
+				if (result.GetValue(file) != "." ||
+				    result.GetValue(full) ||
+				    result.GetValue(restart) ||
+				    result.GetValue(target) is not null ||
+				    result.GetValue(function) is not null ||
+				    result.GetValue(arguments) is { Length: > 0 })
+				{
+					CliFeedback.Error("--device-only cannot be combined with a source or upload options.");
+
+					return Task.FromResult(1);
+				}
+
+				return WatchDevice(result.GetValue(port), result.GetValue(trace), cancellationToken);
+			}
+
+			return Watch(result.GetValue(file)!,
+				result.GetValue(port),
+				result.GetValue(function),
+				result.GetValue(arguments) ?? [],
+				result.GetValue(trace),
+				result.GetValue(full),
+				result.GetValue(restart),
+				result.GetValue(target),
+				cancellationToken);
+		});
 
 		return command;
+	}
+
+	private static async Task<int> WatchDevice(string? requestedPort, bool trace, CancellationToken cancellationToken)
+	{
+		using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+		var disconnected = false;
+
+		try
+		{
+			var port = DeviceDiscovery.SelectPort(requestedPort);
+			using var session = new DeviceSession(port,
+				trace,
+				watch: true,
+				onDisconnect: () =>
+				{
+					disconnected = true;
+					stop.Cancel();
+				});
+			CliFeedback.Watching("device", port);
+			var details = session.Inspect();
+
+			if (!trace)
+				CliFeedback.Success(details);
+
+			await Task.Delay(Timeout.InfiniteTimeSpan, stop.Token);
+		}
+		catch (OperationCanceledException) when (stop.IsCancellationRequested)
+		{
+		}
+		catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
+		                                  or TimeoutException or InvalidOperationException)
+		{
+			CliFeedback.Error(exception.Message);
+
+			return 1;
+		}
+
+		return disconnected ? 1 : 0;
 	}
 
 	private static bool SameSources(IReadOnlyList<ProjectSource> previous, IReadOnlyList<ProjectSource> current) =>

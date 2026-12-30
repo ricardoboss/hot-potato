@@ -78,7 +78,7 @@ internal static class ProtocolTrace
 		}
 	}
 
-	private static string Capabilities(byte[] payload)
+	internal static string Capabilities(byte[] payload)
 	{
 		try
 		{

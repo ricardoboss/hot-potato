@@ -134,6 +134,14 @@ internal sealed class SerialDeployment : IDisposable
 	public string Request(byte command, byte[] payload, Action<string, string, string, long?>? trace = null) =>
 		Encoding.UTF8.GetString(RequestBytes(command, payload, trace));
 
+	public string Inspect(Action<string, string, string, long?>? trace)
+	{
+		var payload = RequestBytes(3, [], trace);
+		capabilities = RuntimeCapabilities.Decode(payload);
+
+		return ProtocolTrace.Capabilities(payload);
+	}
+
 	public string OptionalRequest(byte command, byte[] payload, Action<string, string, string, long?>? trace = null)
 	{
 		capabilities ??= RuntimeCapabilities.Decode(RequestBytes(3, [], trace));

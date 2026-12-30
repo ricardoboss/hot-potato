@@ -26,12 +26,18 @@ The request carries the URL, timeout in seconds (1–60), and maximum response b
 Provision Wi-Fi through the device CLI (WPA2-Personal):
 
 ~~~powershell
-hotpotato device wifi configure
+hotpotato device wifi configure --wait
 hotpotato device wifi status
 hotpotato device wifi forget
 ~~~
 
-Configure prompts for the SSID and masks the password. Device-owned NVS retains the configuration across application updates and power loss; the resident runtime starts connecting on boot and retries independently of the app. Forget removes the saved record and stops Wi-Fi. The current development flash is unencrypted; forgetting a credential is not forensic flash erasure. Applications can query Device.Wifi.IsConnected without reading the credentials. Actual ESP32 networking and clock synchronization remain unverified.
+Configure prompts for the SSID and masks the password. Use --wait to wait up to 30 seconds for a connection; the credentials remain saved if the wait times out. Device-owned NVS retains the configuration across application updates and power loss; the resident runtime starts connecting on boot and retries independently of the app. Forget removes the saved record and stops Wi-Fi. The current development flash is unencrypted; forgetting a credential is not forensic flash erasure. Applications can query Device.Wifi.IsConnected without reading the credentials. Actual ESP32 networking and clock synchronization remain unverified.
+
+To observe device diagnostics without compiling or uploading an application, run:
+
+~~~powershell
+hotpotato watch --device-only --trace-protocol
+~~~
 
 ## Install the runtime
 

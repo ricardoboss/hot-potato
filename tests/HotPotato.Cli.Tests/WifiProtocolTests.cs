@@ -7,6 +7,23 @@ namespace HotPotato.Cli.Tests;
 public sealed class WifiProtocolTests
 {
 	[Test]
+	public void WaitReturnsWhenConnected()
+	{
+		Queue<string> statuses = new(["Wi-Fi connecting", "Wi-Fi connected"]);
+		Assert.That(WifiProtocol.WaitForConnection(statuses.Dequeue, TimeSpan.FromSeconds(30), _ => { }),
+			Is.EqualTo("Wi-Fi connected"));
+	}
+
+	[Test]
+	public void WaitReportsTimeoutAndStartupErrors()
+	{
+		Assert.That(() => WifiProtocol.WaitForConnection(() => "Wi-Fi connecting", TimeSpan.Zero, _ => { }),
+			Throws.TypeOf<TimeoutException>());
+		Assert.That(() => WifiProtocol.WaitForConnection(() => "Wi-Fi saved; startup failed", TimeSpan.FromSeconds(30), _ => { }),
+			Throws.InvalidOperationException);
+	}
+
+	[Test]
 	public void EncodesVersionedByteLengthsAndValidatesCredentials()
 	{
 		Assert.That(WifiProtocol.Encode("tést", "fake-password"),

@@ -14,19 +14,31 @@ pub struct NativeWorker<J, R> {
 }
 
 impl<J: Send + 'static, R: Send + 'static> NativeWorker<J, R> {
-	pub fn spawn(mut execute: impl FnMut(J) -> R + Send + 'static) -> io::Result<Self> {
+	pub fn spawn(execute: impl FnMut(J) -> R + Send + 'static) -> io::Result<Self> {
+		Self::spawn_with_builder(thread::Builder::new(), execute)
+	}
+
+	pub fn spawn_with_stack_size(
+		stack_size: usize,
+		execute: impl FnMut(J) -> R + Send + 'static,
+	) -> io::Result<Self> {
+		Self::spawn_with_builder(thread::Builder::new().stack_size(stack_size), execute)
+	}
+
+	fn spawn_with_builder(
+		builder: thread::Builder,
+		mut execute: impl FnMut(J) -> R + Send + 'static,
+	) -> io::Result<Self> {
 		let (requests, incoming) = sync_channel::<(JobId, J)>(1);
 		let (outgoing, completions) = sync_channel(1);
-		thread::Builder::new()
-			.name("hotpotato-native".into())
-			.spawn(move || {
-				while let Ok((id, task)) = incoming.recv() {
-					let result = execute(task);
-					if outgoing.send((id, result)).is_err() {
-						break;
-					}
+		builder.name("hotpotato-native".into()).spawn(move || {
+			while let Ok((id, task)) = incoming.recv() {
+				let result = execute(task);
+				if outgoing.send((id, result)).is_err() {
+					break;
 				}
-			})?;
+			}
+		})?;
 		Ok(Self {
 			requests,
 			completions,

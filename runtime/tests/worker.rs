@@ -11,7 +11,7 @@ use std::{
 fn actual_worker_can_block_without_blocking_the_dispatcher() {
 	let (release, wait) = mpsc::channel();
 	let (started, notice) = mpsc::channel();
-	let mut worker = NativeWorker::spawn(move |mut input: Vec<u8>| {
+	let mut worker = NativeWorker::spawn_with_stack_size(64 * 1024, move |mut input: Vec<u8>| {
 		started.send(()).unwrap();
 		wait.recv().unwrap();
 		input.push(42);

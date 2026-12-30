@@ -10,21 +10,28 @@ internal static class DeviceWifiCommand
 	public static Command Create()
 	{
 		var command = new Command("wifi", "Manage the device-owned Wi-Fi configuration");
-		command.Subcommands.Add(Action("configure", "Provision Wi-Fi credentials", Configure));
+		var wait = new Option<bool>("--wait")
+		{
+			Description = "Wait up to 30 seconds for Wi-Fi to connect",
+		};
+		var configure = Action("configure", "Provision Wi-Fi credentials",
+			(session, result) => Configure(session, result.GetValue(wait)));
+		configure.Options.Add(wait);
+		command.Subcommands.Add(configure);
 		command.Subcommands.Add(Action("status",
 			"Report Wi-Fi connection status",
-			session =>
+			(session, _) =>
 			{
 				CliFeedback.Success(session.WifiStatus());
 
 				return 0;
 			}));
-		command.Subcommands.Add(Action("forget", "Remove saved Wi-Fi credentials", Forget));
+		command.Subcommands.Add(Action("forget", "Remove saved Wi-Fi credentials", (session, _) => Forget(session)));
 
 		return command;
 	}
 
-	private static Command Action(string name, string description, Func<DeviceSession, int> execute)
+	private static Command Action(string name, string description, Func<DeviceSession, ParseResult, int> execute)
 	{
 		var command = new Command(name, description);
 		var port = DeviceDiscovery.PortOption();
@@ -39,13 +46,13 @@ internal static class DeviceWifiCommand
 			using var session = new DeviceSession(DeviceDiscovery.SelectPort(result.GetValue(port)),
 				result.GetValue(trace));
 
-			return execute(session);
+			return execute(session, result);
 		}));
 
 		return command;
 	}
 
-	private static int Configure(DeviceSession session)
+	private static int Configure(DeviceSession session, bool wait)
 	{
 		if (Console.IsInputRedirected || Console.IsOutputRedirected)
 			throw new InvalidOperationException("Use an interactive terminal to provision Wi-Fi credentials.");
@@ -58,13 +65,16 @@ internal static class DeviceWifiCommand
 		try
 		{
 			CliFeedback.Success(session.ConfigureWifi(payload));
-
-			return 0;
 		}
 		finally
 		{
 			CryptographicOperations.ZeroMemory(payload);
 		}
+
+		if (wait)
+			CliFeedback.Success(WifiProtocol.WaitForConnection(session.WifiStatus, TimeSpan.FromSeconds(30), Thread.Sleep));
+
+		return 0;
 	}
 
 	private static int Forget(DeviceSession session)

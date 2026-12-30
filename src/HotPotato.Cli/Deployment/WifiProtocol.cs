@@ -1,4 +1,5 @@
 using System.Text;
+using System.Diagnostics;
 
 namespace HotPotato.Cli.Deployment;
 
@@ -7,6 +8,29 @@ internal static class WifiProtocol
 	public const byte Configure = 6;
 	public const byte Status = 7;
 	public const byte Forget = 8;
+
+	public static string WaitForConnection(Func<string> getStatus, TimeSpan timeout, Action<TimeSpan> delay)
+	{
+		var elapsed = Stopwatch.StartNew();
+
+		while (true)
+		{
+			var status = getStatus();
+
+			if (status == "Wi-Fi connected")
+				return status;
+
+			if (status != "Wi-Fi connecting")
+				throw new InvalidOperationException(status);
+
+			var remaining = timeout - elapsed.Elapsed;
+
+			if (remaining <= TimeSpan.Zero)
+				throw new TimeoutException("Wi-Fi connection timed out. Credentials remain saved.");
+
+			delay(remaining < TimeSpan.FromMilliseconds(250) ? remaining : TimeSpan.FromMilliseconds(250));
+		}
+	}
 
 	public static byte[] Encode(string ssid, string password)
 	{

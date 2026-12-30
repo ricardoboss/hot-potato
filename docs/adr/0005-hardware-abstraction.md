@@ -19,6 +19,8 @@ Decision (2026-12-30): "apart from the main target of fast developer feedback, I
 
 The initial implementation supports and tests one concrete board, not the entire ESP32 family. Board-specific pin mappings and drivers belong behind the HAL. Native capabilities discovered through the manifest may vary by target. Do not design untested adapters for unrelated MCU families in advance. ESP-IDF background tasks and native services consume RAM and flash; measure their resource cost. The ESP32 runtime explicitly reserves an 8192-byte main-task stack and enables the FreeRTOS stack-end watchpoint. Alpha 18's initialization backtrace exceeded the default 3584-byte stack and corrupted the allocator; the guard detects writes into its stack-end watchpoint. Alpha 19 with this configuration successfully initialized and ran both the periodic and rearming one-shot applications on hardware.
 
+The first real HTTP request on alpha 37 triggered the pthread stack-end watchpoint. The symbolized backtrace reached the minreq connection path from the resident native worker, so the ESP32 worker alone uses an explicit 8192-byte stack. Retain the stack guard and leave other task stacks unchanged.
+
 ## Further decisions
 
 Further target-specific manifest and supported board/peripheral contracts are tracked in [ADR 0012](provisional/0012-native-abi-and-targets.md).

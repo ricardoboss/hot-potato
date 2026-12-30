@@ -65,6 +65,8 @@ internal sealed class DeviceSession : IDisposable
 
 	public string Invoke(byte[] arguments) => Execute(2, arguments);
 
+	public string Inspect() => Execute(9, []);
+
 	public string ConfigureWifi(byte[] credentials) => Execute(WifiProtocol.Configure, credentials);
 
 	public string WifiStatus() => Execute(WifiProtocol.Status, []);
@@ -228,6 +230,7 @@ internal sealed class DeviceSession : IDisposable
 							request.Origin),
 						request.Operation == 4),
 					2 => serial.Request(2, request.Payload, request.Trace),
+					9 => serial.Inspect(request.Trace),
 					WifiProtocol.Configure or WifiProtocol.Status or WifiProtocol.Forget =>
 						serial.OptionalRequest(request.Operation, request.Payload, request.Trace),
 					_ => throw new IOException("Unknown session operation."),

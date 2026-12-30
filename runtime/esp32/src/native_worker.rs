@@ -5,6 +5,7 @@ use hotpotato_vm::{
 };
 
 const COMPLETION_POLL_MS: u64 = 10;
+const WORKER_STACK_BYTES: usize = 8192;
 
 type Worker = NativeWorker<NativeJob, Result<NativeJobResult, &'static str>>;
 
@@ -40,7 +41,7 @@ impl ResidentWorker {
 			return;
 		};
 		if self.worker.is_none() {
-			match Worker::spawn(NativeJob::execute) {
+			match Worker::spawn_with_stack_size(WORKER_STACK_BYTES, NativeJob::execute) {
 				Ok(worker) => self.worker = Some(worker),
 				Err(_) => {
 					deployment.complete_native_job(id, Err("could not start native worker"), now);

@@ -16,6 +16,8 @@ public sealed class CompletionTests
 	[TestCase("watch --fu", "--full")]
 	[TestCase("watch --res", "--restart")]
 	[TestCase("watch --tr", "--trace-protocol")]
+	[TestCase("watch --dev", "--device-only")]
+	[TestCase("device wifi configure --w", "--wait")]
 	[TestCase("invoke --tr", "--trace-protocol")]
 	[TestCase("run --", "--help")]
 	public async Task CompletesCommandsAndOptions(string input, string expected)

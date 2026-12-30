@@ -4,6 +4,8 @@
 
 ### Changed
 
+- Isolate the ESP32 native worker stack budget so network jobs do not overflow the default pthread stack.
+
 - Use the full 4 MiB ESP32 flash layout with a 1.5 MiB firmware partition and 2,496 KiB reserved for future application storage.
 
 - Optimize ESP32 resident firmware for size, using trace-only Rust backtraces and client-only networking configuration and bounded plain HTTP with minreq and TLS disabled.
@@ -12,6 +14,8 @@
 - Local variables and component fields use compact type-width storage, reducing runtime RAM usage and initial field data in bytecode.
 
 ### Added
+
+- Device-only watch sessions for diagnostics without any application upload, and optional Wi-Fi configuration waiting.
 
 - Device-owned WPA2 Wi-Fi provisioning with masked password entry, persistent NVS, redacted protocol traces, and reconnect attempts independent of the application.
 - Target-specific bounded HTTP GET jobs with owned request strings, timeouts in seconds, budgeted response bytes, HTTP status, and typed errors. A live network fetch is not verified yet.
