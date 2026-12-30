@@ -24,6 +24,12 @@ try {
     $sample = Join-Path $root 'examples/projects/event-monitor/src/Sensor.hp'
     Invoke-TreeSitter @('highlight', '--grammar-path', '.', '--check', '--quiet', $sample) | Out-Null
     Invoke-TreeSitter @('query', '--grammar-path', '.', '../languages/hot-potato/brackets.scm', $sample, '--quiet')
+    $indents = Invoke-TreeSitter @('query', '--grammar-path', '.', '../languages/hot-potato/indents.scm', $sample)
+    foreach ($capture in 'indent', 'start', 'end') {
+        if (-not ($indents -match (' - ' + $capture + ','))) {
+            throw "Missing indentation capture: $capture"
+        }
+    }
     $main = Join-Path $root 'examples/projects/event-monitor/src/Main.hp'
     $captures = Invoke-TreeSitter @('query', '--grammar-path', '.', '../languages/hot-potato/highlights.scm', $main)
     $typeCaptures = $captures | Where-Object { $_ -match ' - type, ' } | Sort-Object -Unique
