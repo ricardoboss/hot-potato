@@ -8,7 +8,7 @@
 
 - Use the full 4 MiB ESP32 flash layout with a 1.5 MiB firmware partition and 2,496 KiB reserved for future application storage.
 
-- Optimize ESP32 resident firmware for size, using trace-only Rust backtraces and client-only networking configuration and bounded plain HTTP with minreq and TLS disabled.
+- Optimize ESP32 resident firmware for size, using trace-only Rust backtraces and client-only networking configuration and bounded plain HTTP over safe TCP sockets and httparse, with TLS disabled.
 
 - Component reconciliation and subtree rebuilds use a bounded iterative work stack instead of nested native call frames; fault cleanup no longer recursively drops the component tree. Release activation and the full supported component depth now work on the ESP32 without increasing the native stack budget.
 - Local variables and component fields use compact type-width storage, reducing runtime RAM usage and initial field data in bytecode.

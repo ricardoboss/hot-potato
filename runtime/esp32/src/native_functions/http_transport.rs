@@ -1,12 +1,13 @@
 use std::{
-	io::{self, Read},
+	io::{self, BufReader, Read, Write},
+	net::{TcpStream, ToSocketAddrs},
 	time::{Duration, Instant},
 };
 
-use super::{http_body::read_bounded, http_error::HttpError};
+use super::{http_body::read_bounded, http_error::HttpError, http_framing::Framing};
 
 const MAX_HEADER_BYTES: usize = 4096;
-const MAX_STATUS_LINE_BYTES: usize = 128;
+const MAX_LINE: usize = 128;
 
 fn io_error(error: io::Error) -> HttpError {
 	match error.kind() {
@@ -16,95 +17,63 @@ fn io_error(error: io::Error) -> HttpError {
 	}
 }
 
-fn request_error(error: minreq::Error) -> HttpError {
-	match error {
-		minreq::Error::IoError(error) => io_error(error),
-		minreq::Error::InvalidProtocol | minreq::Error::HttpsFeatureNotEnabled => {
-			HttpError::InvalidRequest
-		},
-		_ => HttpError::Transport,
-	}
+fn remaining(start: Instant, timeout: Duration) -> Result<Duration, HttpError> {
+	timeout
+		.checked_sub(start.elapsed())
+		.filter(|duration| !duration.is_zero())
+		.ok_or(HttpError::Timeout)
 }
 
-fn check_timeout(start: Instant, timeout: Duration) -> Result<(), HttpError> {
-	if start.elapsed() >= timeout {
-		Err(HttpError::Timeout)
-	} else {
-		Ok(())
+fn read(
+	reader: &mut BufReader<TcpStream>,
+	bytes: &mut [u8],
+	start: Instant,
+	timeout: Duration,
+) -> Result<usize, HttpError> {
+	let left = remaining(start, timeout)?;
+	if reader.buffer().is_empty() {
+		reader
+			.get_ref()
+			.set_read_timeout(Some(left))
+			.map_err(io_error)?;
 	}
+	let count = reader.read(bytes).map_err(io_error)?;
+	remaining(start, timeout)?;
+	Ok(count)
 }
 
-fn expected_length(status: u16, headers: &[(String, String)]) -> Result<Option<usize>, HttpError> {
-	if !(200..=599).contains(&status) {
-		return Err(HttpError::Transport);
-	}
-
-	let mut length = None;
-	let mut chunked = false;
-	for (name, value) in headers {
-		if name.trim() != name {
+fn exact(
+	reader: &mut BufReader<TcpStream>,
+	mut bytes: &mut [u8],
+	start: Instant,
+	timeout: Duration,
+) -> Result<(), HttpError> {
+	while !bytes.is_empty() {
+		let count = read(reader, bytes, start, timeout)?;
+		if count == 0 {
 			return Err(HttpError::Transport);
 		}
-
-		let value = value.trim();
-		if name.eq_ignore_ascii_case("content-length") {
-			if value.is_empty() || !value.bytes().all(|byte| byte.is_ascii_digit()) {
-				return Err(HttpError::Transport);
-			}
-
-			let next = value.parse::<usize>().map_err(|_| HttpError::Transport)?;
-			if length.is_some_and(|previous| previous != next) {
-				return Err(HttpError::Transport);
-			}
-
-			length = Some(next);
-		} else if name.eq_ignore_ascii_case("transfer-encoding") {
-			if chunked || !value.eq_ignore_ascii_case("chunked") {
-				return Err(HttpError::Transport);
-			}
-
-			chunked = true;
-		}
+		bytes = &mut bytes[count..];
 	}
-
-	if chunked && length.is_some() {
-		return Err(HttpError::Transport);
-	}
-
-	if matches!(status, 204 | 304) {
-		return Ok(Some(0));
-	}
-
-	Ok(length)
+	Ok(())
 }
 
-pub(super) fn get(
-	url: &str,
+fn line(
+	reader: &mut BufReader<TcpStream>,
+	buffer: &mut [u8],
+	start: Instant,
 	timeout: Duration,
-	bytes: &mut [u8],
-) -> Result<(u16, usize), HttpError> {
-	validate_url(url)?;
-	let start = Instant::now();
-	let mut response = minreq::get(url)
-		.with_header("Connection", "close")
-		.with_follow_redirects(false)
-		.with_max_headers_size(MAX_HEADER_BYTES)
-		.with_max_status_line_length(MAX_STATUS_LINE_BYTES)
-		.with_timeout(timeout.as_secs())
-		.send_lazy()
-		.map_err(request_error)?;
-	check_timeout(start, timeout)?;
-	let status = response.status_code;
-	let expected = expected_length(status, &response.headers)?;
-	let length = read_bounded(bytes, expected, |buffer| {
-		check_timeout(start, timeout)?;
-		let count = response.read(buffer).map_err(io_error)?;
-		check_timeout(start, timeout)?;
-
-		Ok(count)
-	})?;
-
-	Ok((status, length))
+) -> Result<usize, HttpError> {
+	for i in 0..buffer.len() {
+		exact(reader, &mut buffer[i..i + 1], start, timeout)?;
+		if buffer[i] == b'\n' {
+			if i == 0 || buffer[i - 1] != b'\r' {
+				return Err(HttpError::Transport);
+			}
+			return Ok(i + 1);
+		}
+	}
+	Err(HttpError::Transport)
 }
 
 fn endpoint(authority: &str) -> Result<(&str, u16), HttpError> {
@@ -149,6 +118,183 @@ fn parse_url(url: &str) -> Result<(&str, u16, &str, &str), HttpError> {
 
 pub(super) fn validate_url(url: &str) -> Result<(), HttpError> {
 	parse_url(url).map(|_| ())
+}
+
+fn headers(
+	reader: &mut BufReader<TcpStream>,
+	start: Instant,
+	timeout: Duration,
+) -> Result<(u16, Framing), HttpError> {
+	let mut bytes = Vec::new();
+	bytes
+		.try_reserve_exact(MAX_HEADER_BYTES)
+		.map_err(|_| HttpError::OutOfMemory)?;
+	for _ in 0..8 {
+		bytes.clear();
+		while !bytes.ends_with(b"\r\n\r\n") {
+			if bytes.len() == MAX_HEADER_BYTES {
+				return Err(HttpError::Transport);
+			}
+			let mut byte = [0];
+			exact(reader, &mut byte, start, timeout)?;
+			bytes.push(byte[0]);
+		}
+		if bytes
+			.windows(2)
+			.position(|pair| pair == b"\r\n")
+			.is_none_or(|end| end + 2 > 128)
+		{
+			return Err(HttpError::Transport);
+		}
+		let mut slots = [httparse::EMPTY_HEADER; 32];
+		let mut response = httparse::Response::new(&mut slots);
+		if !response
+			.parse(&bytes)
+			.map_err(|_| HttpError::Transport)?
+			.is_complete()
+		{
+			return Err(HttpError::Transport);
+		}
+		let status = response
+			.code
+			.filter(|code| (100..=599).contains(code))
+			.ok_or(HttpError::Transport)?;
+		if status == 101 {
+			return Err(HttpError::Transport);
+		}
+		if status < 200 {
+			continue;
+		}
+		if matches!(status, 204 | 304) {
+			return Ok((status, Framing::Empty));
+		}
+		let mut length = None;
+		let mut chunked = false;
+		for header in response.headers {
+			if header.name.eq_ignore_ascii_case("content-length") {
+				let value = std::str::from_utf8(header.value)
+					.map_err(|_| HttpError::Transport)?
+					.trim();
+				if value.is_empty() || !value.bytes().all(|byte| byte.is_ascii_digit()) {
+					return Err(HttpError::Transport);
+				}
+
+				let value = value.parse::<usize>().map_err(|_| HttpError::Transport)?;
+				if length.is_some_and(|l| l != value) {
+					return Err(HttpError::Transport);
+				}
+				length = Some(value);
+			} else if header.name.eq_ignore_ascii_case("transfer-encoding") {
+				let value = std::str::from_utf8(header.value)
+					.map_err(|_| HttpError::Transport)?
+					.trim();
+				if !value.eq_ignore_ascii_case("chunked") || chunked {
+					return Err(HttpError::Transport);
+				}
+				chunked = true;
+			}
+		}
+		if chunked && length.is_some() {
+			return Err(HttpError::Transport);
+		}
+		return Ok((
+			status,
+			if chunked {
+				Framing::Chunked
+			} else {
+				length.map(Framing::Length).unwrap_or(Framing::Close)
+			},
+		));
+	}
+	Err(HttpError::Transport)
+}
+
+fn chunks(
+	reader: &mut BufReader<TcpStream>,
+	bytes: &mut [u8],
+	start: Instant,
+	timeout: Duration,
+) -> Result<usize, HttpError> {
+	let mut written = 0;
+	let mut scratch = [0; MAX_LINE];
+	loop {
+		let length = line(reader, &mut scratch, start, timeout)?;
+		let httparse::Status::Complete((_, chunk)) =
+			httparse::parse_chunk_size(&scratch[..length]).map_err(|_| HttpError::Transport)?
+		else {
+			return Err(HttpError::Transport);
+		};
+		let chunk = usize::try_from(chunk).map_err(|_| HttpError::ResponseTooLarge)?;
+		if chunk == 0 {
+			let mut total = 0;
+			loop {
+				let length = line(reader, &mut scratch, start, timeout)?;
+				total += length;
+				if total > MAX_HEADER_BYTES {
+					return Err(HttpError::Transport);
+				}
+				if length == 2 {
+					return Ok(written);
+				}
+			}
+		}
+		let end = written
+			.checked_add(chunk)
+			.filter(|end| *end <= bytes.len())
+			.ok_or(HttpError::ResponseTooLarge)?;
+		exact(reader, &mut bytes[written..end], start, timeout)?;
+		let mut end_of_chunk = [0; 2];
+		exact(reader, &mut end_of_chunk, start, timeout)?;
+		if end_of_chunk != *b"\r\n" {
+			return Err(HttpError::Transport);
+		}
+		written = end;
+	}
+}
+
+pub(super) fn get(
+	url: &str,
+	timeout: Duration,
+	bytes: &mut [u8],
+) -> Result<(u16, usize), HttpError> {
+	let start = Instant::now();
+	let (host, port, authority, path) = parse_url(url)?;
+	let addresses = (host, port).to_socket_addrs().map_err(io_error)?;
+	let mut connection = None;
+	let mut last_error = HttpError::Transport;
+	for address in addresses {
+		match TcpStream::connect_timeout(&address, remaining(start, timeout)?) {
+			Ok(socket) => {
+				connection = Some(socket);
+				break;
+			},
+			Err(error) => last_error = io_error(error),
+		}
+	}
+	let mut socket = connection.ok_or(last_error)?;
+	socket
+		.set_write_timeout(Some(remaining(start, timeout)?))
+		.map_err(io_error)?;
+	write!(
+		socket,
+		"GET {}{} HTTP/1.1\r\nHost: {}\r\nConnection: close\r\nAccept: */*\r\n\r\n",
+		if path.starts_with('/') { "" } else { "/" },
+		path,
+		authority
+	)
+	.map_err(io_error)?;
+	remaining(start, timeout)?;
+	let mut reader = BufReader::with_capacity(512, socket);
+	let (status, framing) = headers(&mut reader, start, timeout)?;
+	let length = match framing {
+		Framing::Empty => 0,
+		Framing::Length(length) => read_bounded(bytes, Some(length), |b| {
+			read(&mut reader, b, start, timeout)
+		})?,
+		Framing::Close => read_bounded(bytes, None, |b| read(&mut reader, b, start, timeout))?,
+		Framing::Chunked => chunks(&mut reader, bytes, start, timeout)?,
+	};
+	Ok((status, length))
 }
 
 #[cfg(test)]
@@ -251,7 +397,7 @@ mod tests {
 				b"HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 204 No Content\r\n\r\n",
 				0
 			),
-			Err(HttpError::Transport)
+			Ok((204, vec![]))
 		);
 	}
 
@@ -269,13 +415,13 @@ mod tests {
 	}
 
 	#[test]
-	fn invalid_utf8_header_returns_transport_error() {
+	fn unrelated_binary_header_is_accepted() {
 		assert_eq!(
 			request(
 				b"HTTP/1.1 200 OK\r\nX-Other: \xff\r\nContent-Length: 1\r\n\r\na",
 				1
 			),
-			Err(HttpError::Transport)
+			Ok((200, vec![b'a']))
 		);
 	}
 	#[test]
@@ -300,5 +446,46 @@ mod tests {
 			io_error(io::Error::from(io::ErrorKind::OutOfMemory)),
 			HttpError::OutOfMemory
 		);
+	}
+	#[test]
+	fn unavailable_connection_is_bounded() {
+		assert_eq!(
+			io_error(io::Error::from(io::ErrorKind::ConnectionRefused)),
+			HttpError::Transport
+		);
+		let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+		let addr = listener.local_addr().unwrap();
+		drop(listener);
+		let start = Instant::now();
+		// The OS can either report refusal or expire a connection attempt.
+		assert!(matches!(
+			get(
+				&format!("http://{addr}/"),
+				Duration::from_secs(1),
+				&mut [0; 8]
+			),
+			Err(HttpError::Transport | HttpError::Timeout)
+		));
+		assert!(start.elapsed() < Duration::from_secs(2));
+	}
+	#[test]
+	fn response_deadline_does_not_require_a_helper_thread() {
+		let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+		let addr = listener.local_addr().unwrap();
+		let server = thread::spawn(move || {
+			let (_stream, _) = listener.accept().unwrap();
+			thread::sleep(Duration::from_millis(300));
+		});
+		let start = Instant::now();
+		assert_eq!(
+			get(
+				&format!("http://{addr}/"),
+				Duration::from_millis(100),
+				&mut [0; 8]
+			),
+			Err(HttpError::Timeout)
+		);
+		assert!(start.elapsed() < Duration::from_secs(1));
+		server.join().unwrap();
 	}
 }

@@ -1,5 +1,6 @@
 mod http_body;
 mod http_error;
+mod http_framing;
 mod http_get;
 mod http_transport;
 
