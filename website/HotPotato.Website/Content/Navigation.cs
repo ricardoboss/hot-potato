@@ -11,7 +11,19 @@ internal static class Navigation
 			"getting-started/device",
 			"getting-started/projects"
 		]),
-		new("Tutorials", ["tutorials/fibonacci", "tutorials/scalars", "tutorials/device-loop", "tutorials/embedded"]),
+		new("Tutorials",
+		[
+			"tutorials/fibonacci",
+			"tutorials/scalars",
+			"tutorials/device-loop",
+			"tutorials/timers",
+			"tutorials/events",
+			"tutorials/jobs",
+			"tutorials/http",
+			"tutorials/display",
+			"tutorials/clock",
+			"tutorials/embedded",
+		]),
 		new("Language",
 		[
 			"language/tour",
@@ -20,10 +32,11 @@ internal static class Navigation
 			"language/ownership",
 			"language/generics-errors",
 			"language/effects",
-			"language/style"
+			"language/style",
+			"language/documentation",
 		]),
 		new("Tools", ["tools/cli", "playground"]),
 		new("Architecture", ["architecture/compiler", "architecture/runtime", "architecture/deployment"]),
-		new("Reference", ["reference/errors", "reference/status", "reference/build-from-source"]),
+		new("Reference", ["reference/sdk", "reference/errors", "reference/status", "reference/build-from-source"]),
 	];
 }

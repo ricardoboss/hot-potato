@@ -15,6 +15,14 @@
 
 ### Added
 
+- Generate the SDK API reference from documented source declarations, with compile-checked tutorials for timers, events, jobs, HTTP, e-paper and time.
+
+- Add and remove Git or local-path library packages through `hotpotato package add` and `hotpotato package remove`, restoring dependencies automatically.
+
+- Import quick fixes, auto-import type completion, namespace browsing, unused-import hints, go-to-definition, Markdown hovers, and active-argument signature help use the compiler's project model. SDK definitions open generated declaration-only stubs.
+
+- Format and check a project by default, or select source files explicitly. Project-capable command help identifies project inputs.
+
 - Device-owned local UTC offset via `device time offset +01:00`, persisted independently of NTP, and accessible to apps without a firmware time-zone database.
 
 - App project scaffolding via `hotpotato new NAME [--target TARGET]`, with a runnable entry point, compatible SDK range and project-local ignore file.

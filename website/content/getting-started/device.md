@@ -13,6 +13,8 @@ Connect the board using a USB data cable. The SDK provides target definitions an
 Installing the resident runtime replaces the existing device firmware. Back up anything you need first and verify the device and serial port before proceeding.
 :::
 
+For exact signatures and ownership contracts, see the [SDK API reference](/reference/sdk/).
+
 ## Network SDK status
 
 The board SDK supports bounded buffered HTTP/1.1 requests using the existing native worker. Both timer-driven examples compile with:
@@ -38,7 +40,7 @@ hotpotato device wifi status
 hotpotato device wifi forget
 ~~~
 
-Configure prompts for the SSID and masks the password. Use --wait to wait up to 30 seconds for a connection; the credentials remain saved if the wait times out. Device-owned NVS retains the configuration across application updates and power loss; the resident runtime starts connecting on boot and retries independently of the app. Forget removes the saved record and stops Wi-Fi. The current development flash is unencrypted; forgetting a credential is not forensic flash erasure. Applications can query Device.Wifi.IsConnected without reading the credentials. ESP32 LAN GET and binary POST with typed headers, connection refusal, timeout, recovery and application replacement are hardware-verified. Clock synchronization remains to be implemented.
+Configure prompts for the SSID and masks the password. Use --wait to wait up to 30 seconds for a connection; the credentials remain saved if the wait times out. Device-owned NVS retains the configuration across application updates and power loss; the resident runtime starts connecting on boot and retries independently of the app. Forget removes the saved record and stops Wi-Fi. The current development flash is unencrypted; forgetting a credential is not forensic flash erasure. Applications can query Device.Wifi.IsConnected without reading the credentials. ESP32 LAN GET and binary POST with typed headers, connection refusal, timeout, recovery and application replacement are hardware-verified. RTC holdover, NTP synchronization, local UTC offset persistence and absolute UTC job scheduling are hardware-verified. See the [clock tutorial](/tutorials/clock/).
 
 To observe device diagnostics without compiling or uploading an application, run:
 

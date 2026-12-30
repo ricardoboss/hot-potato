@@ -105,7 +105,15 @@ exclude = ["Generated/**"]
 
 ## Source libraries and dependencies
 
-A library has the same manifest structure with `type = "library"`. Declare dependencies by their project names:
+A library has the same manifest structure with `type = "library"`. Add or remove dependencies by their project names:
+
+```sh
+hotpotato package add monitor_math --path ../monitor-math
+hotpotato package add sensors --git https://github.com/example/sensors.git --tag v0.2.0
+hotpotato package remove sensors
+```
+
+These commands update the project's manifest and restore its dependencies. Use `--project DIR` to select another project. Relative library paths are relative to that project. You can also declare dependencies directly:
 
 ```toml
 [dependencies]

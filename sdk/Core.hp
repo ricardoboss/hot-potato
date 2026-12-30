@@ -1,15 +1,22 @@
+/// A recoverable result: [Ok] contains the successful value and [Error] contains the application-defined error. `try`
+/// propagates a compatible error. A void error parameter makes errors unrepresentable.
 public enum Result<T, E> {
     Ok(T value),
     Error(E error),
 }
 
+/// A rejected admission returns both its typed error and the original payload, preserving ownership. Use `move` to
+/// recover an owned payload.
 public struct Rejected<T, E> {
     public E Error { get; init; }
     public T Payload { get; init; }
 }
 
+/// An owned, dynamically sized list of copyable elements. Initialize it with `new List<T>()` or a typed list literal
+/// such as `[1, 2]`. `Length` and indexing are compiler-provided.
 public class List<T> {}
 
+/// Recoverable allocation failure when creating a byte buffer.
 public enum ByteBufferError {
     OutOfMemory,
 }

@@ -9,4 +9,5 @@ public enum CompletionKind
 	Property,
 	Constant,
 	EnumMember,
+	Namespace,
 }

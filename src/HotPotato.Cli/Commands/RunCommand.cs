@@ -8,9 +8,9 @@ internal static class RunCommand
 {
 	public static Command Create()
 	{
-		var file = new Argument<string>("file")
+		var file = new Argument<string>("project-or-file")
 		{
-			HelpName = "file",
+			HelpName = "project-or-file",
 			Description = "Source, bytecode file or project",
 		};
 		file.CompletionSources.Add(CompletionSources.ProgramPaths);

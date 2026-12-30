@@ -18,9 +18,9 @@ internal static class WatchCommand
 {
 	public static Command Create()
 	{
-		var file = new Argument<string>("file")
+		var file = new Argument<string>("project-or-file")
 		{
-			HelpName = "file",
+			HelpName = "project-or-file",
 			Description = "Source file or project to watch",
 			Arity = ArgumentArity.ZeroOrOne,
 			DefaultValueFactory = _ => ".",

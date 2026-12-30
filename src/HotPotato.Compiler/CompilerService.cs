@@ -17,15 +17,17 @@ public sealed partial class CompilerService(string? target = null)
 	private SdkDeclarationSet SdkDeclarations =>
 		sdkDeclarations.GetOrAdd(selectedTarget?.Id ?? "", _ => new(() => LoadSdk(selectedTarget))).Value;
 
-	public CompilationResult Compile(string text, string? path = null) =>
-		Compile(new HotPotatoParserService().Parse(text, path));
+	public CompilationResult Compile(string text, string? path = null, bool reportUnusedImports = false) =>
+		Compile(new HotPotatoParserService().Parse(text, path), reportUnusedImports);
 
-	public CompilationResult Compile(ParseResult parsed) => CompileCore([(ParsedSource.From(parsed), null)]);
+	public CompilationResult Compile(ParseResult parsed, bool reportUnusedImports = false) =>
+		CompileCore([(ParsedSource.From(parsed), null)], reportUnusedImports: reportUnusedImports);
 
 	public CompilationResult Compile(
 		IReadOnlyList<ProjectSource> sources,
 		IReadOnlyDictionary<ApplicationResourceLimit, uint>? limits = null,
-		CompilationCache? cache = null)
+		CompilationCache? cache = null,
+		bool reportUnusedImports = false)
 	{
 		cache?.Prepare(sources);
 		var parser = new HotPotatoParserService();
@@ -35,7 +37,8 @@ public sealed partial class CompilerService(string? target = null)
 					ParsedSource.From(parser.Parse(source.Source.Text, source.Source.Path)),
 					(ProjectSource?)source)),
 			],
-			cache);
+			cache,
+			reportUnusedImports);
 
 		if (result.Program is not { } program || limits is null || limits.Count == 0)
 			return result;
@@ -55,9 +58,11 @@ public sealed partial class CompilerService(string? target = null)
 
 	private Declarations CollectDeclarations(
 		IReadOnlyList<(AstNode Ast, ProjectSource? Project)> units,
-		List<SyntaxDiagnostic> diagnostics)
+		List<SyntaxDiagnostic> diagnostics,
+		bool editorAnalysis = false,
+		bool reportUnusedImports = false)
 	{
-		var declarations = new Declarations(diagnostics);
+		var declarations = new Declarations(diagnostics, editorAnalysis, reportUnusedImports);
 		var (sdkUnits, sdkDiagnostics) = SdkDeclarations;
 		diagnostics.AddRange(sdkDiagnostics);
 		foreach (var (ast, project) in sdkUnits)
@@ -75,7 +80,8 @@ public sealed partial class CompilerService(string? target = null)
 
 	private CompilationResult CompileCore(
 		IReadOnlyList<(ParsedSource Parsed, ProjectSource? Project)> units,
-		CompilationCache? cache = null)
+		CompilationCache? cache = null,
+		bool reportUnusedImports = false)
 	{
 		var source = units.Count == 0 ? new SourceText("") : units[0].Parsed.Source;
 		var diagnostics = units.SelectMany(unit => unit.Parsed.Diagnostics).ToList();
@@ -83,7 +89,12 @@ public sealed partial class CompilerService(string? target = null)
 			.Where(unit => unit.Ast is not null)
 			.Select(unit => (Ast: unit.Ast!, unit.Project))
 			.ToList();
-		var declarations = CollectDeclarations(asts, diagnostics);
+		reportUnusedImports &= asts.Any(unit => unit.Ast.Children.Any(node => node.Kind == AstKind.Import));
+		// Cached IR does not record the semantic lookups that chose imported symbols.
+		if (reportUnusedImports)
+			cache = null;
+
+		var declarations = CollectDeclarations(asts, diagnostics, reportUnusedImports: reportUnusedImports);
 		var (sdkUnits, _) = SdkDeclarations;
 
 		if (diagnostics.Count != 0)
@@ -257,6 +268,9 @@ public sealed partial class CompilerService(string? target = null)
 			.OfType<string>()
 			.ToHashSet(StringComparer.Ordinal);
 		functions.RemoveAll(function => function.ExternalEffects is not null && !referenced.Contains(function.Name));
+
+		if (reportUnusedImports)
+			declarations.ReportUnusedImports(asts, units[0].Parsed.Source);
 
 		return new(source,
 			new(functions, globals)

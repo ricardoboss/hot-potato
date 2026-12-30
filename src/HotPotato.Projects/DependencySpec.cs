@@ -1,6 +1,6 @@
 namespace HotPotato.Projects;
 
-internal sealed class DependencySpec
+public sealed class DependencySpec
 {
 	public string? Path { get; set; }
 

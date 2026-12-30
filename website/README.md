@@ -42,6 +42,8 @@ public u32 Double(u32 value) {
 ```
 ````
 
+The SDK API reference is generated from `sdk/` declarations and their `///` documentation comments, including native declarations generated from the binding manifest. A public declaration without documentation fails the site build. Device tutorials can include a checked-in example using `{{device-example:Timer.hp}}` on its own line; the site compiler checks target bytecode emission when it builds.
+
 Use `hotpotato` fences for non-executable Hot Potato language design snippets. Mark unsupported features clearly. Static snippets use Blism and desktop playgrounds use Monaco with a lightweight touch fallback. The lexer and token classification are shared with the CLI; editor colors and typography follow the same CSS palette. Monaco supplies line numbers, matching brackets, keyword completions from the grammar, and compiler diagnostic markers. The playground is a Razor component, and the website's small native browser scripts handle mounting, Monaco integration, navigation, search, theme and clipboard interactions. The VM adapter is under `runtime/web`.
 
 The canonical icon and its exact geometric specification are recorded in [BRAND.md](BRAND.md).

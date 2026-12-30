@@ -11,6 +11,7 @@
     {
       "namespace": "Device.Time",
       "name": "LocalOffsetMinutes",
+      "documentation": "Return the persisted device local UTC offset in signed minutes. Does not change UTC or scheduling.",
       "target": "lilygo-t5-v2-4-q299-a",
       "return": "i32",
       "parameters": [],
@@ -20,6 +21,7 @@
     {
       "namespace": "Device.Time",
       "name": "NtpServerName",
+      "documentation": "Return an owned copy of the configured NTP hostname, or a typed error. This is the configured name, not a resolved IP.",
       "target": "lilygo-t5-v2-4-q299-a",
       "return": "Result<string, Core.Time.NtpServerError>",
       "returnLayout": ["u8", "u8", "OptionalStringHandle"],
@@ -30,6 +32,7 @@
     {
       "namespace": "Device.Time",
       "name": "NtpConfigurationRevision",
+      "documentation": "Return the configuration revision so applications can detect an NTP server change.",
       "target": "lilygo-t5-v2-4-q299-a",
       "return": "u32",
       "parameters": [],
@@ -39,6 +42,7 @@
     {
       "namespace": "Device.Time",
       "name": "UtcNowMilliseconds",
+      "documentation": "Read valid UTC Unix milliseconds from the device clock.\n\nReturns [Core.Time.ClockError.Unavailable] until time is valid (RTC or NTP).",
       "target": "lilygo-t5-v2-4-q299-a",
       "return": "Result<u64, Core.Time.ClockError>",
       "returnLayout": ["u8", "u64"],
@@ -49,6 +53,7 @@
     {
       "namespace": "Device.Wifi",
       "name": "IsConnected",
+      "documentation": "Report whether the device has a Wi-Fi connection. Configure credentials separately using `hotpotato device wifi configure --wait`.",
       "target": "lilygo-t5-v2-4-q299-a",
       "return": "bool",
       "parameters": [],
@@ -58,6 +63,7 @@
     {
       "namespace": "Device.Http.HttpClient",
       "name": "Get",
+      "documentation": "Perform a bounded plain HTTP GET on the blocking native worker.\n\nMove the [request] into `Job.Schedule`; completion receives an owned [Device.Http.HttpResponse] or [Device.Http.HttpError].",
       "target": "lilygo-t5-v2-4-q299-a",
       "return": "Result<Device.Http.HttpResponse, Device.Http.HttpError>",
       "returnLayout": ["u8", "u16", "OptionalListHandle"],
@@ -75,6 +81,7 @@
     {
       "namespace": "Device.Http.HttpHeaders",
       "name": "Create",
+      "documentation": "Allocate an empty owned HTTP header collection. Returns an allocation error on insufficient memory.",
       "target": "lilygo-t5-v2-4-q299-a",
       "returnLayout": [
         "u8",
@@ -91,6 +98,7 @@
     {
       "namespace": "Device.Http.HttpHeaders",
       "name": "Add",
+      "documentation": "Append an owned text [name] and [value] to the mutably borrowed [headers], validating both. Returns a typed header or capacity error.",
       "target": "lilygo-t5-v2-4-q299-a",
       "returnLayout": [
         "u8",
@@ -131,6 +139,7 @@
     {
       "namespace": "Device.Http.HttpHeaders",
       "name": "AddBytes",
+      "documentation": "Append an owned [name] and raw byte [value] to the mutably borrowed [headers], validating HTTP field syntax and bounds.",
       "target": "lilygo-t5-v2-4-q299-a",
       "returnLayout": [
         "u8",
@@ -171,6 +180,7 @@
     {
       "namespace": "Device.Http.HttpHeaders",
       "name": "Count",
+      "documentation": "Return the number of fields in the borrowed [headers].",
       "target": "lilygo-t5-v2-4-q299-a",
       "returnLayout": [
         "u32"
@@ -196,6 +206,7 @@
     {
       "namespace": "Device.Http.HttpHeaders",
       "name": "At",
+      "documentation": "Return an owned copy of the field at the zero-based [index] in [headers], or a typed missing field or allocation error.",
       "target": "lilygo-t5-v2-4-q299-a",
       "returnLayout": [
         "u8",
@@ -227,6 +238,7 @@
     {
       "namespace": "Device.Http.HttpHeaders",
       "name": "Find",
+      "documentation": "Return an owned copy of the first matching field in [headers] by case-insensitive [name], or a typed error.",
       "target": "lilygo-t5-v2-4-q299-a",
       "returnLayout": [
         "u8",
@@ -262,6 +274,7 @@
     {
       "namespace": "Device.Http.HttpClient",
       "name": "Send",
+      "documentation": "Perform a bounded buffered plain HTTP/1.1 request on the blocking native worker.\n\nMove the [request] into a job. Completion contains [Device.Http.HttpResponseMessage] or [Device.Http.HttpError]. Redirects, HTTPS, tunnels and upgrades are not followed or supported.",
       "target": "lilygo-t5-v2-4-q299-a",
       "returnLayout": [
         "u8",
@@ -294,6 +307,7 @@
     {
       "namespace": "Device.Display.Epaper",
       "name": "Present",
+      "documentation": "Submit this blocking e-paper refresh through a native job.\n\nIt consumes the [request] and returns the original canvas with a typed [Device.Display.PresentResult]. [Device.Display.RefreshMode.Auto] chooses an unchanged, partial or full refresh.",
       "target": "lilygo-t5-v2-4-q299-a",
       "return": "Device.Display.PresentResult",
       "returnLayout": [
@@ -319,6 +333,7 @@
     {
       "namespace": "Device.Display.Button",
       "name": "IsPressed",
+      "documentation": "Read the current active button state. Poll through a timer for nonblocking input; debounce in the application.",
       "target": "lilygo-t5-v2-4-q299-a",
       "return": "bool",
       "returnLayout": [
@@ -335,6 +350,7 @@
     {
       "namespace": "Core.Bytes",
       "name": "Create",
+      "documentation": "Allocate an owned byte list of [length] bytes, initialized to the supplied [value]. Returns a typed allocation error.",
       "return": "Result<List<u8>, Core.ByteBufferError>",
       "returnLayout": [
         "u8",
@@ -359,6 +375,7 @@
     {
       "namespace": "Core.Bytes",
       "name": "Fill",
+      "documentation": "Fill [length] bytes starting at the zero-based offset [start] with the given [value]. The [buffer] is mutably borrowed; bounds are checked by the runtime.",
       "return": "void",
       "returnLayout": [],
       "parameters": [
@@ -392,6 +409,7 @@
     {
       "namespace": "Core.Bytes",
       "name": "SetMasked",
+      "documentation": "Update only bits selected by the [mask] with bits from [value] at the byte [index]; preserved bits remain unchanged. The [buffer] is mutably borrowed and the index is checked.",
       "return": "void",
       "returnLayout": [],
       "parameters": [
@@ -425,6 +443,7 @@
     {
       "namespace": "Core.Bytes",
       "name": "StringByteAt",
+      "documentation": "Read one UTF-8 byte at a zero-based [index] of the immutable borrowed [text]. Use `ByteLength` for bounds; this is byte indexing, not scalar indexing.",
       "return": "u8",
       "returnLayout": [
         "u8"
@@ -453,6 +472,7 @@
     {
       "namespace": "Core.Bits",
       "name": "LeadingZeroCount",
+      "documentation": "Count leading zero bits in the 32-bit unsigned [value]; zero returns 32.",
       "return": "u32",
       "parameters": [
         {
@@ -470,6 +490,7 @@
     {
       "namespace": "Core.Timers.Timer",
       "name": "Create",
+      "documentation": "Allocate a timer owned by the current component.\n\nSet [coalesce] to `true` to retain the latest pending tick instead of admitting every overdue tick.",
       "return": "Result<Core.Timers.Timer, Core.Timers.TimerError>",
       "returnLayout": [
         "u8",
@@ -492,6 +513,7 @@
     {
       "namespace": "Core.Timers.Timer",
       "name": "Tick",
+      "documentation": "Return the [timer]'s event source; use `timer.Tick.Subscribe(handler, rank: 0)` before arming.",
       "return": "Core.Events.Event<Core.Timers.TimerTick>",
       "parameters": [
         {
@@ -510,6 +532,7 @@
     {
       "namespace": "Core.Timers.Timer",
       "name": "StartOnce",
+      "documentation": "Arm one tick on the [timer].\n\nThe [delay] is nonzero and measured in milliseconds. Admission reserves its delivery capacity.",
       "return": "Result<void, Core.Timers.TimerError>",
       "returnLayout": [
         "u8",
@@ -534,6 +557,7 @@
     {
       "namespace": "Core.Timers.Timer",
       "name": "StartPeriodic",
+      "documentation": "Arm fixed-cadence ticks on the [timer].\n\nThe [period] is nonzero and measured in milliseconds. The runtime bounds overdue deliveries rather than sleeping in the component.",
       "return": "Result<void, Core.Timers.TimerError>",
       "returnLayout": [
         "u8",
@@ -558,6 +582,7 @@
     {
       "namespace": "Core.Timers.Timer",
       "name": "Cancel",
+      "documentation": "Disarm the [timer] and cancel pending ticks. Modify subscriptions only after it is disarmed.",
       "return": "Result<void, Core.Timers.TimerError>",
       "returnLayout": [
         "u8",
@@ -578,6 +603,7 @@
     {
       "namespace": "Core.Events.Event",
       "name": "Subscribe",
+      "documentation": "Subscribe a nonblocking timer [handler] to [source] while its timer is disarmed.\n\nLower numeric [rank] values dispatch first; equal ranks retain registration order.",
       "return": "Result<void, Core.Timers.TimerError>",
       "returnLayout": [
         "u8",
@@ -608,6 +634,7 @@
     {
       "namespace": "Core.Events.Event",
       "name": "Unsubscribe",
+      "documentation": "Remove a previously registered timer [handler] from [source] while the timer is disarmed.",
       "return": "Result<void, Core.Timers.TimerError>",
       "returnLayout": [
         "u8",
@@ -632,6 +659,7 @@
     {
       "namespace": "Core.Timers.TimerTick",
       "name": "Timer",
+      "documentation": "Obtain the originating timer from [tick]. Use `tick.Timer` to rearm a completed one-shot.",
       "return": "Core.Timers.Timer",
       "parameters": [
         {

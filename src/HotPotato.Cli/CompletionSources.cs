@@ -11,21 +11,21 @@ internal static class CompletionSources
 			.Where(port => port.StartsWith(context.WordToComplete ?? "", StringComparison.OrdinalIgnoreCase))
 			.Order();
 
-	public static IEnumerable<string> SourcePaths(CompletionContext context) => Paths(context, ".hp");
+	public static IEnumerable<string> SourcePaths(CompletionContext context) => Paths(context, "file", ".hp");
 
-	public static IEnumerable<string> BytecodePaths(CompletionContext context) => Paths(context, ".hpbc");
+	public static IEnumerable<string> BytecodePaths(CompletionContext context) => Paths(context, "file", ".hpbc");
 
 	public static IEnumerable<string> ProgramPaths(CompletionContext context) =>
-		Paths(context, ".hp", ".hpbc", ".toml");
+		Paths(context, "project-or-file", ".hp", ".hpbc", ".toml");
 
-	public static IEnumerable<string> ProjectPaths(CompletionContext context) => Paths(context, ".toml");
+	public static IEnumerable<string> ProjectPaths(CompletionContext context) => Paths(context, "project", ".toml");
 
-	public static IEnumerable<string> WatchPaths(CompletionContext context) => Paths(context, ".hp", ".toml");
+	public static IEnumerable<string> WatchPaths(CompletionContext context) => Paths(context, "project-or-file", ".hp", ".toml");
 
-	private static IEnumerable<string> Paths(CompletionContext context, params string[] extensions)
+	private static IEnumerable<string> Paths(CompletionContext context, string placeholder, params string[] extensions)
 	{
 		if (context is not TextCompletionContext)
-			return ["file"];
+			return [placeholder];
 
 		var word = context.WordToComplete ?? "";
 		var prefix = word.Trim('"', '\'');

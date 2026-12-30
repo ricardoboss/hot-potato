@@ -2,11 +2,14 @@ using HotPotato.Compiler;
 using HotPotato.Compiler.Caching;
 using HotPotato.Projects;
 using HotPotato.Syntax;
+using HotPotato.Syntax.Ast;
+using HotPotato.Tooling;
 
 namespace HotPotato.Cli.LanguageServer;
 
-internal sealed class EditorWorkspace
+internal sealed class EditorWorkspace(SdkStub? stubCache = null)
 {
+	private readonly SdkStub stubs = stubCache ?? new();
 	private static readonly StringComparer paths =
 		OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 	private readonly Dictionary<string, OpenDocument> documents = new(paths);
@@ -39,7 +42,10 @@ internal sealed class EditorWorkspace
 
 	public IEnumerable<(OpenDocument Document, IReadOnlyList<SyntaxDiagnostic> Diagnostics)> Diagnostics()
 	{
-		var groups = documents.Values.GroupBy(ProjectDirectory, paths);
+		foreach (var stub in documents.Values.Where(document => stubs.IsStub(document.Path)))
+			yield return (stub, []);
+
+		var groups = documents.Values.Where(document => !stubs.IsStub(document.Path)).GroupBy(ProjectDirectory, paths);
 		var projectDiagnostics = new Dictionary<string, IReadOnlyList<SyntaxDiagnostic>>(paths);
 
 		foreach (var group in groups)
@@ -47,24 +53,27 @@ internal sealed class EditorWorkspace
 			if (group.Key is null)
 			{
 				foreach (var document in group)
-					yield return (document, compiler.Compile(document.Text, document.Path).Diagnostics);
+					yield return (document,
+						[.. compiler.Compile(document.Text, document.Path, reportUnusedImports: true).Diagnostics,
+							.. DocumentationDiagnostics(document)]);
 
 				continue;
 			}
 
-			var errors = AnalyzeProject(group.Key, group);
+			var errors = AnalyzeProject(group.Key, [.. group]);
 			projectDiagnostics[group.Key] = errors;
 
 			foreach (var document in group)
 				yield return (document,
-					errors.Where(diagnostic => paths.Equals(diagnostic.Span.Path, document.Path)).ToArray());
+					[.. errors.Where(diagnostic => paths.Equals(diagnostic.Span.Path, document.Path)),
+						.. DocumentationDiagnostics(document)]);
 		}
 
 		foreach (var key in caches.Keys.Where(key => !projectDiagnostics.ContainsKey(key)).ToArray())
 			_ = caches.Remove(key);
 	}
 
-	private IReadOnlyList<SyntaxDiagnostic> AnalyzeProject(string directory, IEnumerable<OpenDocument> open)
+	private IReadOnlyList<SyntaxDiagnostic> AnalyzeProject(string directory, IReadOnlyList<OpenDocument> open)
 	{
 		try
 		{
@@ -74,7 +83,7 @@ internal sealed class EditorWorkspace
 				caches.Add(directory, cache = new());
 
 			var diagnostics = new CompilerService(graph.ResolveTarget())
-				.Compile(sources, graph.Root.ResourceLimits, cache)
+				.Compile(sources, graph.Root.ResourceLimits, cache, reportUnusedImports: true)
 				.Diagnostics.ToList();
 			foreach (var document in open)
 				if (!sources.Any(source => paths.Equals(source.Source.Path, document.Path)))
@@ -90,12 +99,34 @@ internal sealed class EditorWorkspace
 			[
 				.. open.Select(document => new SyntaxDiagnostic("HPProject",
 					exception.Message,
-					document.Source.Span(0, 0)))
+					document.Source.Span(0, 0))),
 			];
 		}
 	}
 
-	public IReadOnlyList<CompletionSymbol> Complete(OpenDocument document, int offset)
+	public IReadOnlyList<CompletionSymbol> Complete(OpenDocument document, int offset) =>
+		Analyze(document, (service, sources, path) => service.Complete(sources, path, offset));
+
+	public IReadOnlyList<CompletionSymbol> SuggestImports(OpenDocument document, SourceSpan span) =>
+		Analyze(document, (service, sources, path) => service.SuggestTypeImports(sources, path, span));
+
+	public IReadOnlyList<CompletionSymbol> Inspect(OpenDocument document, int offset) =>
+		Analyze(document, (service, sources, path) => service.InspectSymbol(sources, path, offset));
+
+	public IReadOnlyList<EditorSignature> Signatures(OpenDocument document, int offset) =>
+		Analyze(document, (service, sources, path) => service.SignatureHelp(sources, path, offset));
+
+	public IReadOnlyList<EditorDefinition> ResolveDefinition(OpenDocument document, SourceSpan span) =>
+		Analyze(document, (service, sources, _) => service.ResolveEditorDefinition(sources, span));
+
+	public IReadOnlyList<(AstNode Declaration, SourceSpan Comment, string Markdown,
+		IReadOnlyDictionary<string, SourceSpan?> References)> Documentation(OpenDocument document, string? sourcePath = null) =>
+		Analyze(document, (service, sources, path) => service.ResolveDocumentationReferences(
+			sources, sourcePath ?? path, markdown => new DocumentationMarkdown(markdown).References));
+
+	private IReadOnlyList<T> Analyze<T>(
+		OpenDocument document,
+		Func<CompilerService, IReadOnlyList<ProjectSource>, string, IReadOnlyList<T>> analyze)
 	{
 		try
 		{
@@ -109,18 +140,30 @@ internal sealed class EditorWorkspace
 					Path.GetFileName(document.Path),
 					new HashSet<string>());
 
-				return compiler.Complete([source], document.Path, offset);
+				return analyze(compiler, [source], document.Path);
 			}
 
 			var sources = Sources(graph);
 			var path = sources.FirstOrDefault(source => paths.Equals(source.Source.Path, document.Path))?.Source.Path;
 
-			return path is null ? [] : new CompilerService(graph.ResolveTarget()).Complete(sources, path, offset);
+			return path is null ? [] : analyze(new CompilerService(graph.ResolveTarget()), sources, path);
 		}
 		catch (Exception exception) when (exception is ProjectException or IOException or UnauthorizedAccessException)
 		{
 			return [];
 		}
+	}
+
+	private IEnumerable<SyntaxDiagnostic> DocumentationDiagnostics(OpenDocument document)
+	{
+		if (!document.Text.Contains("///", StringComparison.Ordinal))
+			yield break;
+
+		foreach (var entry in Documentation(document))
+		foreach (var (name, location) in entry.References)
+			if (location is null)
+				yield return new SyntaxDiagnostic("HPDocReference",
+					$"Unresolved documentation reference '[{name}]'.", entry.Comment) { IsWarning = true, };
 	}
 
 	private IReadOnlyList<ProjectSource> Sources(ProjectGraph graph) =>

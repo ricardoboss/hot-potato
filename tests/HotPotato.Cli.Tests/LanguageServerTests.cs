@@ -185,6 +185,97 @@ public sealed class LanguageServerTests
 		}
 	}
 
+	[Test]
+	public void ProvidesImportCodeActionAndCompletionEditsForUnopenedProjectFile()
+	{
+		var fixture = Directory.CreateTempSubdirectory("hp-lsp-import-");
+		try
+		{
+			var src = fixture.CreateSubdirectory("src");
+			File.WriteAllText(Path.Combine(fixture.FullName, "hotpotato.toml"),
+				"""
+				[project]
+				name = "editor"
+				version = "0.1.0"
+				sdk = ">=0.1.0-alpha.1 <0.2.0"
+				type = "library"
+				namespace = "Editor"
+				""");
+			File.WriteAllText(Path.Combine(src.FullName, "Main.hp"), "import Core.Components; public i32 F() { return 1; }");
+			var path = Path.Combine(src.FullName, "Application.hp");
+			var uri = new Uri(path).AbsoluteUri;
+			var text = "class Application : StatelessComponent {}";
+			var document = new { uri, };
+			var position = new { line = 0, character = text.IndexOf("StatelessComponent", StringComparison.Ordinal) + 5, };
+			using var requests = new MemoryStream();
+			using var responses = new MemoryStream();
+			var transport = new MessageTransport(Stream.Null, requests);
+			Send(transport, new { jsonrpc = "2.0", id = 1, method = "initialize", });
+			Send(transport, new
+			{
+				jsonrpc = "2.0",
+				method = "textDocument/didOpen",
+				@params = new { textDocument = new { uri, languageId = "hot-potato", version = 1, text, }, },
+			});
+			Send(transport, new
+			{
+				jsonrpc = "2.0",
+				id = 2,
+				method = "textDocument/codeAction",
+				@params = new
+				{
+					textDocument = document,
+					range = new { start = position, end = position, },
+					context = new { diagnostics = Array.Empty<object>(), },
+				},
+			});
+			Send(transport, new
+			{
+				jsonrpc = "2.0",
+				id = 3,
+				method = "textDocument/completion",
+				@params = new { textDocument = document, position, },
+			});
+			Send(transport, new
+			{
+				jsonrpc = "2.0",
+				method = "textDocument/didChange",
+				@params = new
+				{
+					textDocument = new { uri, version = 2, },
+					contentChanges = new[] { new { text = "import Core.Components;\n" + text, }, },
+				},
+			});
+			Send(transport, new { jsonrpc = "2.0", id = 4, method = "shutdown", });
+			Send(transport, new { jsonrpc = "2.0", method = "exit", });
+			requests.Position = 0;
+			Assert.That(new Server(requests, responses).Run(), Is.Zero);
+			responses.Position = 0;
+			var reader = new MessageTransport(responses, Stream.Null);
+			var messages = new List<JsonElement>();
+			while (reader.Read() is { } message)
+				using (message)
+					messages.Add(message.RootElement.Clone());
+
+			Assert.That(messages[0].GetProperty("result").GetProperty("capabilities")
+				.GetProperty("codeActionProvider").GetBoolean(), Is.True);
+			var action = messages[2].GetProperty("result").EnumerateArray().Single();
+			Assert.That(action.GetProperty("title").GetString(), Is.EqualTo("Import Core.Components"));
+			Assert.That(action.GetProperty("edit").GetProperty("changes").GetProperty(uri)[0]
+				.GetProperty("newText").GetString(), Is.EqualTo("import Core.Components;\n"));
+			var completion = messages[3].GetProperty("result").EnumerateArray()
+				.Single(symbol => symbol.GetProperty("label").GetString() == "StatelessComponent");
+			Assert.That(completion.GetProperty("additionalTextEdits")[0].GetProperty("newText").GetString(),
+				Is.EqualTo("import Core.Components;\n"));
+			Assert.That(messages[4].GetProperty("params").GetProperty("diagnostics").GetArrayLength(), Is.Zero);
+			Assert.That(File.Exists(path), Is.False);
+		}
+		finally
+		{
+			fixture.Delete(recursive: true);
+		}
+	}
+
 	private static void Send<T>(MessageTransport transport, T message) =>
 		transport.Send(json => JsonSerializer.Serialize(json, message));
 }

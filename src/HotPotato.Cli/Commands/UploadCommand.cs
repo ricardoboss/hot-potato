@@ -10,9 +10,9 @@ internal static class UploadCommand
 {
 	public static Command Create()
 	{
-		var file = new Argument<string>("file")
+		var file = new Argument<string>("project-or-file")
 		{
-			HelpName = "file",
+			HelpName = "project-or-file",
 			Description = "Source, bytecode file or project",
 			Arity = ArgumentArity.ZeroOrOne,
 			DefaultValueFactory = _ => ".",

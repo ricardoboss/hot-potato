@@ -54,6 +54,9 @@ internal static class SiteBuilder
 			articles.Add(article.Slug, article);
 		}
 
+		var reference = await ArticleReader.ReadText("reference/sdk", SdkReference.Markdown(repository), html);
+		articles.Add(reference.Slug, reference);
+
 		var slugs = Navigation.Sections.SelectMany(section => section.Slugs).ToHashSet(StringComparer.Ordinal);
 
 		if (!slugs.SetEquals(articles.Keys))
@@ -83,7 +86,7 @@ internal static class SiteBuilder
 		}
 
 		await File.WriteAllTextAsync(Path.Combine(output, "search.json"),
-			JsonSerializer.Serialize(articles.Values.Where(article => article.Slug == "reference/errors")
+			JsonSerializer.Serialize(articles.Values.Where(article => article.Slug is "reference/errors" or "reference/sdk")
 				.SelectMany(article => article.Headings.Select(heading => new
 				{
 					title = heading.Title,

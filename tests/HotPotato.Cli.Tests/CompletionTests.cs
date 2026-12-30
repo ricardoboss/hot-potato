@@ -6,6 +6,9 @@ public sealed class CompletionTests
 {
 	[TestCase("ne", "new")]
 	[TestCase("new demo --tar", "--target")]
+	[TestCase("package a", "add")]
+	[TestCase("package r", "remove")]
+	[TestCase("package add lib --g", "--git")]
 	[TestCase("de", "device")]
 	[TestCase("de", "dev")]
 	[TestCase("dev to", "tokens")]
@@ -51,6 +54,18 @@ public sealed class CompletionTests
 			var devHelp = await CliProcess.RunInDirectory(fixture.FullName, "help", "dev");
 			Assert.That(devHelp.Output,
 				Does.Contain("tokens <file>").And.Not.Contain("Install.ps1").And.Not.Contain("Source.hp"));
+
+			foreach (var command in new[] { "run", "upload", "watch", "format", })
+			{
+				var projectHelp = await CliProcess.RunInDirectory(fixture.FullName, command, "--help");
+				Assert.That(projectHelp.Output, Does.Contain("project-or-file").And.Not.Contain("<file>"));
+			}
+
+			foreach (var command in new[] { "build", "restore", })
+			{
+				var projectHelp = await CliProcess.RunInDirectory(fixture.FullName, command, "--help");
+				Assert.That(projectHelp.Output, Does.Contain("<project>").And.Not.Contain("<file>"));
+			}
 
 			var deviceHelp = await CliProcess.RunInDirectory(fixture.FullName, "help", "device", "setup");
 			Assert.That(deviceHelp.Output, Does.Contain("--port <port>"));

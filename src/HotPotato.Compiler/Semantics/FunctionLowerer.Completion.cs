@@ -7,36 +7,27 @@ internal sealed partial class FunctionLowerer
 {
 	internal IReadOnlyList<CompletionSymbol> CompleteAt(int offset, AstNode? receiver)
 	{
-		EnterScope();
-		current = NewBlock();
-		foreach (var parameter in function.Parameters)
-			scopes.Peek()
-				.TryAdd(parameter.Name,
-					new(parameter.Name,
-						NewValue(parameter.Type, parameter.Name),
-						parameter.Declaration,
-						false,
-						parameter: true,
-						access: parameter.Access));
-
-		CollectLocals(function.Body, offset);
-
+		PrepareEditorScope(offset);
 		if (receiver is not null)
 			return CompleteMembers(receiver);
 
 		var result = new List<CompletionSymbol>();
 		foreach (var scope in scopes)
 		foreach (var binding in scope.Values)
-			result.Add(new(binding.Name, CompletionKind.Variable, binding.Value.Type.Name));
+			result.Add(new(binding.Name, CompletionKind.Variable, binding.Value.Type.Name,
+				Definition: Declarations.EditorDefinition(binding.Declaration, function.Scope)));
 
 		if (function.Component is { } component)
 		{
 			foreach (var field in component.Fields.Values)
 				if (FindField(field.Field.Name) is not null)
-					result.Add(new(field.Field.Name, CompletionKind.Field, field.Field.Type.DisplayName()));
+					result.Add(new(field.Field.Name, CompletionKind.Field, field.Field.Type.DisplayName(),
+						Definition: Declarations.EditorDefinition(field.Declaration, component.StateScope)));
+
 			foreach (var method in component.Methods.Values)
 				if (FindComponentMethod(method.Declaration.Value) is not null)
 					result.Add(Declarations.FunctionCompletion(method));
+
 			if (component.StateTypeName != component.Name)
 				result.Add(new("Description", CompletionKind.Property, component.Name));
 		}
@@ -44,6 +35,22 @@ internal sealed partial class FunctionLowerer
 		result.AddRange(declarations.VisibleCompletions(function.Scope));
 
 		return result;
+	}
+
+	private void PrepareEditorScope(int offset)
+	{
+		EnterScope();
+		current = NewBlock();
+		foreach (var parameter in function.Parameters)
+			scopes.Peek().TryAdd(parameter.Name,
+				new(parameter.Name,
+					NewValue(parameter.Type, parameter.Name),
+					parameter.Declaration,
+					false,
+					parameter: true,
+					access: parameter.Access));
+
+		CollectLocals(function.Body, offset);
 	}
 
 	private void CollectLocals(AstNode node, int offset)
@@ -96,7 +103,8 @@ internal sealed partial class FunctionLowerer
 			{
 				foreach (var property in component.Configuration.Values)
 					if (ConfigurationAccessible(component, property, "get"))
-						result.Add(new(property.Name, CompletionKind.Property, property.Type.Name));
+						result.Add(new(property.Name, CompletionKind.Property, property.Type.Name,
+							Definition: Declarations.EditorDefinition(property.Declaration, component.Scope)));
 
 				return result;
 			}

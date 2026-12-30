@@ -5,6 +5,7 @@ namespace HotPotato.Compiler.Semantics;
 
 internal sealed partial class Declarations
 {
+	private readonly List<TypeDefinition> editorTypes = [];
 	private readonly Dictionary<string, TypeDefinition> valueTypes = new(StringComparer.Ordinal);
 	private readonly Dictionary<string, StructSymbol> specializations = new(StringComparer.Ordinal);
 	private readonly HashSet<string> bindingTypes = new(StringComparer.Ordinal);
@@ -14,6 +15,10 @@ internal sealed partial class Declarations
 		var scope = project is null
 			? null
 			: new SourceScope(project, [.. root.Children.Where(n => n.Kind == AstKind.Import).Select(n => n.Value!)]);
+
+		if (editorAnalysis)
+			foreach (var node in root.Children.Where(node => node.Kind is AstKind.Class or AstKind.Struct or AstKind.Enum))
+				editorTypes.Add(new(Key(node, scope), node, scope));
 
 		foreach (var node in root.Children.Where(node => node.Kind == AstKind.Class))
 			PredeclareClass(node, scope);

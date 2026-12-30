@@ -9,14 +9,7 @@ public sealed partial class CompilerService
 	public IReadOnlyList<CompletionSymbol> Complete(IReadOnlyList<ProjectSource> sources, string path, int offset)
 	{
 		var parser = new HotPotatoParserService();
-		var units = new List<(AstNode Ast, ProjectSource? Project)>();
-
-		foreach (var source in sources)
-		{
-			var parsed = parser.Parse(source.Source.Text, source.Source.Path);
-			var ast = AstBuilder.Build(parsed) ?? RecoverDeclarations(AstBuilder.BuildRecovered(parsed));
-			units.Add((ast, source));
-		}
+		var units = ReadEditorUnits(sources, parser);
 
 		var target = units.FirstOrDefault(unit => unit.Project?.Source.Path == path);
 
@@ -24,6 +17,9 @@ public sealed partial class CompilerService
 			return [];
 
 		offset = Math.Clamp(offset, 0, project.Source.Text.Length);
+		if (CompleteImportNamespaces(sources, project, offset, parser) is { } namespaces)
+			return namespaces;
+
 		var prefixStart = offset;
 		while (prefixStart > 0 && IsIdentifierCharacter(project.Source.Text[prefixStart - 1]))
 			prefixStart--;
@@ -40,7 +36,7 @@ public sealed partial class CompilerService
 			return [];
 
 		List<SyntaxDiagnostic> diagnostics = [];
-		var declarations = CollectDeclarations(units, diagnostics);
+		var declarations = CollectDeclarations(units, diagnostics, editorAnalysis: true);
 		var scope = new SourceScope(project,
 			[.. target.Ast.Children.Where(node => node.Kind == AstKind.Import).Select(node => node.Value!)]);
 		var function = declarations.Functions.Values
@@ -51,12 +47,61 @@ public sealed partial class CompilerService
 			? memberAccess ? [] : declarations.VisibleCompletions(scope)
 			: new FunctionLowerer(function, declarations, diagnostics).CompleteAt(offset, receiver);
 
-		return
-		[
-			.. candidates.Where(candidate => candidate.Name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-				.DistinctBy(candidate => candidate.Name)
-				.OrderBy(candidate => candidate.Name, StringComparer.Ordinal)
-		];
+		var visible = candidates.Where(candidate => candidate.Name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+			.DistinctBy(candidate => candidate.Name)
+			.ToArray();
+		IEnumerable<CompletionSymbol> imports = memberAccess
+			? []
+			: declarations.ImportableTypes(scope, prefix)
+				.Where(candidate => visible.All(symbol => symbol.Name != candidate.Name));
+
+		return [.. visible.Concat(imports).OrderBy(candidate => candidate.Name, StringComparer.Ordinal)
+			.ThenBy(candidate => candidate.ImportNamespace, StringComparer.Ordinal)];
+	}
+
+	public IReadOnlyList<CompletionSymbol> SuggestTypeImports(
+		IReadOnlyList<ProjectSource> sources,
+		string path,
+		SourceSpan span)
+	{
+		var units = ReadEditorUnits(sources, new HotPotatoParserService());
+		var target = units.FirstOrDefault(unit => unit.Project?.Source.Path == path);
+		if (target.Project is not { } project || FindTypeReference(target.Ast, span) is not { Value: { } name, } use)
+			return [];
+
+		var declarations = CollectDeclarations(units, [], editorAnalysis: true);
+		var scope = new SourceScope(project,
+			[.. target.Ast.Children.Where(node => node.Kind == AstKind.Import).Select(node => node.Value!)]);
+		return [.. declarations.ImportableTypes(scope, name, use.Kind == AstKind.BaseClass)
+			.Where(candidate => candidate.Name == name)];
+	}
+
+	private static AstNode? FindTypeReference(AstNode node, SourceSpan span)
+	{
+		if (node.Span.Start == span.Start && node.Span.Length == span.Length &&
+		    node.Kind is AstKind.Type or AstKind.BaseClass)
+			return node;
+
+		foreach (var child in node.Children)
+			if (FindTypeReference(child, span) is { } reference)
+				return reference;
+
+		return null;
+	}
+
+	private static List<(AstNode Ast, ProjectSource? Project)> ReadEditorUnits(
+		IReadOnlyList<ProjectSource> sources,
+		HotPotatoParserService parser)
+	{
+		var units = new List<(AstNode Ast, ProjectSource? Project)>();
+		foreach (var source in sources)
+		{
+			var parsed = parser.Parse(source.Source.Text, source.Source.Path);
+			var ast = AstBuilder.Build(parsed) ?? RecoverDeclarations(AstBuilder.BuildRecovered(parsed));
+			units.Add((ast, source));
+		}
+
+		return units;
 	}
 
 	private static bool IsIdentifierCharacter(char value) => char.IsLetterOrDigit(value) || value == '_';

@@ -54,7 +54,7 @@ internal sealed class CodeRenderer(bool showControlsByDefault, IReadOnlyDictiona
 			return;
 		}
 
-		if (obj is not FencedCodeBlock block || block.Info is not ("hotpotato" or "hotpotato-run" or "hotpotato-error"))
+		if (obj is not FencedCodeBlock block || block.Info is not ("hotpotato" or "hotpotato-run" or "hotpotato-error" or "hotpotato-device"))
 		{
 			base.Write(renderer, obj);
 
@@ -63,6 +63,18 @@ internal sealed class CodeRenderer(bool showControlsByDefault, IReadOnlyDictiona
 
 		var source = block.Lines.ToString();
 		var highlighted = snippets[source];
+
+		if (block.Info == "hotpotato-device")
+		{
+			var target = block.Arguments?.Trim();
+			var compilation = new CompilerService(target).Compile(source);
+			if (compilation.Program is not { } program)
+				throw new InvalidOperationException(
+					$"Device tutorial does not compile for {target}: " +
+					$"{string.Join("; ", compilation.Diagnostics.Select(item => item.Message))}");
+
+			_ = BytecodeEmitter.Emit(program);
+		}
 
 		if (block.Info == "hotpotato-error")
 		{

@@ -1,6 +1,7 @@
 import Core.Bytes;
 import Device.Display;
 
+/// Allocate a white canvas. Returns `OutOfMemory` if the application has insufficient allocation capacity.
 [NonBlocking]
 public Result<Canvas, DisplayError> Create() {
     return match move Core.Bytes.Create(4000, <u8>255) {
@@ -9,6 +10,7 @@ public Result<Canvas, DisplayError> Create() {
     };
 }
 
+/// Fill the entire drawable [canvas] with the given [color], preserving the panel's padding bits.
 [NoAlloc, NonBlocking]
 public void Clear(borrow mutable Canvas canvas, PixelColor color) {
     var value = ColorByte(color);
@@ -20,6 +22,8 @@ public void Clear(borrow mutable Canvas canvas, PixelColor color) {
     }
 }
 
+/// Set one pixel of [canvas] to [color] at zero-based [x] and [y] in landscape coordinates. Out-of-bounds positions are
+/// ignored.
 [NoAlloc, NonBlocking]
 public void SetPixel(borrow mutable Canvas canvas, u16 x, u16 y, PixelColor color) {
     if (x >= 250) { return; }
@@ -29,6 +33,8 @@ public void SetPixel(borrow mutable Canvas canvas, u16 x, u16 y, PixelColor colo
     SetMasked(borrow mutable canvas.Data, offset, mask, ColorByte(color));
 }
 
+/// Fill a rectangle of [width] × [height] in [canvas] with [color] from its top-left coordinate ([x], [y]). The
+/// drawable region is clipped to 250 × 122 pixels.
 [NoAlloc, NonBlocking]
 public void FillRectangle(borrow mutable Canvas canvas, u16 x, u16 y, u16 width, u16 height, PixelColor color) {
     if (x >= 250) { return; }
@@ -58,6 +64,10 @@ public void FillRectangle(borrow mutable Canvas canvas, u16 x, u16 y, u16 width,
     }
 }
 
+/// Draw [text] in [color] with a 6 × 10 bitmap font.
+///
+/// The integer [scale] is 1–8. Characters outside printable ASCII use a replacement glyph. The [canvas] is modified in
+/// place at [x], [y]; text is borrowed.
 [NonBlocking]
 public Result<void, DisplayError> DrawText(borrow mutable Canvas canvas, u16 x, u16 y, borrow string text, u8 scale, PixelColor color) {
     if (scale == 0) { return Error(DisplayError.InvalidScale); }

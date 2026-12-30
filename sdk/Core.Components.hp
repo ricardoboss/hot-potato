@@ -1,5 +1,7 @@
+/// Type-erased stable sibling identity. Supply a typed [ValueKey] to a description's [ComponentDescription.Key].
 public struct ComponentKey {}
 
+/// A typed value key compared structurally by the reconciler. Use stable keys when siblings may change order.
 public struct ValueKey<T> {
     public T Value { get; init; }
 
@@ -8,35 +10,50 @@ public struct ValueKey<T> {
     }
 }
 
+/// Immutable component configuration. The runtime owns the live tree; unchanged descriptions retain their state.
 public abstract class ComponentDescription {
+    /// Optional stable identity within a parent's child list.
     public ComponentKey? Key { get; init; }
 }
 
+/// A description that can provide its children directly without a separate state class. Override [DescribeChildren]
+/// only for composite components.
 public abstract class StatelessComponent : ComponentDescription {
+    /// Request reconciliation of this component’s subtree at the next event boundary.
     [NoAlloc, NonBlocking]
     protected void RequestRebuild() {
         Core.Components.Internal.RequestRebuild();
     }
 
+    /// Describe the desired child configurations. The default is an empty list; unchanged children retain their state.
     [Children, Pure, NonBlocking]
     protected virtual List<ComponentDescription> DescribeChildren() { return []; }
 }
 
+/// A description associated with a separate runtime-owned [ComponentState]. Its configuration is immutable after
+/// construction.
 public abstract class StatefulComponent<TState> : ComponentDescription {}
 
+/// Mutable live state for a description. [E] is the application's initialization error type, or `void` for infallible
+/// initialization. The runtime creates, retains and disposes state.
 public abstract class ComponentState<TDescription, E> {
+    /// Read-only typed configuration of type [TDescription] for the current component.
     public TDescription Description { get; }
 
+    /// Request reconciliation of this component’s subtree at the next event boundary.
     [NoAlloc, NonBlocking]
     protected void RequestRebuild() {
         Core.Components.Internal.RequestRebuild();
     }
 
+    /// Called when state is created; default is success. Override to initialize resources. A typed error rejects
+    /// initialization and cleans up the component.
     [Initialize, NonBlocking]
     public virtual Result<void, E> Initialize() {
         return Ok();
     }
 
+    /// Describe the desired child configurations. The default is an empty list; unchanged children retain their state.
     [Children, Pure, NonBlocking]
     protected virtual List<ComponentDescription> DescribeChildren() { return []; }
 }

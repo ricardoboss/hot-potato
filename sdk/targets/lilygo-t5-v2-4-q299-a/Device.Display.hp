@@ -1,12 +1,16 @@
+/// An owned 250 × 122 monochrome landscape framebuffer (4,000 bytes including row padding). Allocate through
+/// [Canvas.Create], draw through mutable borrows, then move it to a presentation job.
 public struct Canvas {
     internal List<u8> Data;
 }
 
+/// The display's two monochrome pixel colors: white and black.
 public enum PixelColor {
     White,
     Black,
 }
 
+/// Recoverable allocation, drawing and panel errors, including invalid scales, unavailable hardware and BUSY timeout.
 public enum DisplayError {
     Unavailable,
     InvalidCanvas,
@@ -16,27 +20,32 @@ public enum DisplayError {
     InvalidScale,
 }
 
+/// [Auto] chooses no change, partial or full refresh as appropriate. [Full] explicitly requests a full refresh.
 public enum RefreshMode {
     Auto,
     Full,
 }
 
+/// The actual refresh performed by the display driver.
 public enum RefreshKind {
     Unchanged,
     Full,
     Partial,
 }
 
+/// Actual refresh outcome and elapsed time in milliseconds.
 public struct RefreshInfo {
     public u32 Milliseconds;
     public RefreshKind Kind;
 }
 
+/// Move an owned canvas together with its requested refresh mode into [Epaper.Present].
 public struct PresentRequest {
     public Canvas Frame;
     public RefreshMode Mode;
 }
 
+/// The refresh outcome and the same owned canvas returned for reuse, even when presentation fails.
 public struct PresentResult {
     public Result<RefreshInfo, DisplayError> Outcome;
     public Canvas Frame;

@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <PackageReference Include="Markdig" />
     <ProjectReference Include="../HotPotato.Syntax/HotPotato.Syntax.csproj" />
     <ProjectReference Include="../HotPotato.Compiler/HotPotato.Compiler.csproj" />
   </ItemGroup>

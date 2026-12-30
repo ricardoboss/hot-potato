@@ -355,7 +355,7 @@ public sealed class ProjectTests
 		}
 	}
 
-	private static void DeleteFixture(DirectoryInfo fixture)
+	internal static void DeleteFixture(DirectoryInfo fixture)
 	{
 		foreach (var file in fixture.EnumerateFiles("*", SearchOption.AllDirectories))
 			if (file.IsReadOnly)

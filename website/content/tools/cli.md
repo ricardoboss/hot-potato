@@ -12,11 +12,13 @@ The `hotpotato` executable is the main development tool. Run `hotpotato help` or
 | `dev ast FILE` | Display abstract syntax without grammar scaffolding. |
 | `dev ir FILE` | Compile and display typed intermediate instructions. |
 | `dev highlight FILE` | Print syntax-highlighted source. |
-| `format FILE` | Preview normalized formatting. |
+| `format [PROJECT-OR-FILES...]` | Preview normalized formatting for a project or source files. |
 | `lsp` | Run the standard language server over stdin/stdout for editor integrations. |
 | `new NAME [--target TARGET]` | Create a runnable application project in a new directory. |
 | `compile FILE` | Write executable HPBC bytecode from one file. |
 | `build [PROJECT]` | Restore and build an application or library project. |
+| `package add NAME --git URL [--tag TAG]` | Add and restore a Git library (or use `--path DIR`). |
+| `package remove NAME` | Remove a dependency and restore the remaining graph. |
 | `restore [PROJECT] [--update]` | Restore dependencies; optionally resolve Git references again. |
 | `run [INPUT] FUNCTION [ARGS...]` | Run a function from source, bytecode, or an application project. |
 | `device list` | List USB serial board candidates without opening them. |
@@ -41,7 +43,7 @@ The two tree commands support `tree`, `mermaid`, and `mermaid-url`. Diagrams def
 
 ## Format
 
-Use `--check` to fail when a source file needs formatting, and `--write` to change it. These flags are mutually exclusive. Invalid source is never rewritten.
+Without arguments, format the current project's own source files. Provide a project directory, manifest, or source file paths to select inputs. Use `--check` to fail when a source file needs formatting, and `--write` to change it. These flags are mutually exclusive. Invalid source is never rewritten.
 
 ## Compile
 

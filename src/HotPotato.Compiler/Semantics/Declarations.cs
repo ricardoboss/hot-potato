@@ -4,12 +4,16 @@ using HotPotato.Syntax.Ast;
 
 namespace HotPotato.Compiler.Semantics;
 
-internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
+internal sealed partial class Declarations(
+	List<SyntaxDiagnostic> diagnostics,
+	bool editorAnalysis = false,
+	bool reportUnusedImports = false)
 {
 	private readonly List<(SourceScope Scope, AstNode Import)> imports = [];
 	private readonly List<ProjectSource> sources = [];
 	private readonly List<AstNode> standaloneImports = [];
 	private readonly HashSet<string> sdkTypes = new(StringComparer.Ordinal);
+	private readonly HashSet<(ProjectSource? Source, string Namespace)>? usedImports = reportUnusedImports ? [] : null;
 
 	public Dictionary<string, FunctionSymbol> Functions { get; } = new(StringComparer.Ordinal);
 
@@ -481,9 +485,7 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 			if (localSymbols.Length > 0)
 				return localSymbols;
 
-			return
-			[
-				.. symbols.Where(symbol =>
+			var imported = symbols.Where(symbol =>
 				{
 					var (declaration, owner) = describe(symbol);
 
@@ -492,8 +494,12 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 					       (Qualified(declaration, owner) == name ||
 					        declaration.Value == name &&
 					        standaloneImports.Any(import => import.Value == owner.Source.Namespace));
-				})
-			];
+				}).ToArray();
+			if (!name.Contains('.'))
+				foreach (var symbol in imported)
+					RecordImport(null, describe(symbol).Scope!.Source.Namespace);
+
+			return imported;
 		}
 
 		var available = symbols.Where(symbol =>
@@ -544,12 +550,94 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 		if (sameNamespace.Length > 0)
 			return sameNamespace;
 
-		return
-		[
-			.. available.Where(symbol =>
+		var importedSymbols = available.Where(symbol =>
 				describe(symbol).Declaration.Value == name &&
 				scope.Imports.Contains(describe(symbol).Scope!.Source.Namespace, StringComparer.Ordinal))
-		];
+			.ToArray();
+		foreach (var symbol in importedSymbols)
+			RecordImport(scope, describe(symbol).Scope!.Source.Namespace);
+
+		return importedSymbols;
+	}
+
+
+	private void RecordImport(SourceScope? scope, string @namespace)
+	{
+		if (usedImports is not null && scope?.Source.Package != "$sdk" &&
+		    scope?.Source.Namespace != @namespace)
+			usedImports.Add((scope?.Source, @namespace));
+	}
+
+	public void ReportUnusedImports(
+		IReadOnlyList<(AstNode Ast, ProjectSource? Project)> units,
+		SourceText standaloneSource)
+	{
+		if (usedImports is null)
+			return;
+
+		void PreserveName(string name, SourceScope? scope, bool includeValues)
+		{
+			_ = FindClasses(name, scope);
+			_ = FindValueTypes(name, scope);
+			foreach (var qualified in sdkTypes.Where(type => type.EndsWith("." + name, StringComparison.Ordinal)))
+				_ = IsSdkType(name, qualified, scope);
+
+			if (includeValues)
+			{
+				_ = FindFunctions(name, scope);
+				_ = FindGlobals(name, scope);
+			}
+		}
+
+		void PreserveDeferredReferences(AstNode node, SourceScope? scope, bool deferred = false)
+		{
+			// Generic declarations may never be instantiated; some class members are not lowered.
+			deferred |= node.Children.Any(child => child.Kind == AstKind.GenericParameters) ||
+			            node.Kind == AstKind.Function && !Functions.Values.Any(function =>
+				            function.Declaration == node && function.Scope?.Source == scope?.Source);
+			if (node.Value is { } name &&
+			    (node.Kind is AstKind.Type or AstKind.BaseClass or AstKind.TypeConstraint ||
+			     deferred && node.Kind is AstKind.Identifier or AstKind.InterpolationVariable))
+				PreserveName(name, scope, deferred);
+
+			foreach (var child in node.Children)
+				PreserveDeferredReferences(child, scope, deferred);
+		}
+
+		foreach (var (ast, project) in units)
+		{
+			var scope = project is null ? null : imports.FirstOrDefault(entry => entry.Scope.Source == project).Scope;
+			if (project is not null && scope is null)
+				continue;
+
+			if (project is null && standaloneImports.Count == 0)
+				continue;
+
+			PreserveDeferredReferences(ast, scope);
+
+			// A documentation link can also refer to an imported symbol.
+			foreach (var line in (project?.Source ?? standaloneSource).Text.Split('\n'))
+				if (line.TrimStart().StartsWith("///", StringComparison.Ordinal))
+					foreach (System.Text.RegularExpressions.Match match in
+					         System.Text.RegularExpressions.Regex.Matches(line, @"\[([a-zA-Z_][a-zA-Z0-9_]*)(?:\.[a-zA-Z_][a-zA-Z0-9_]*)*\]"))
+						PreserveName(match.Groups[1].Value, scope, includeValues: true);
+		}
+
+		void ReportUnused(AstNode import, SourceScope? scope)
+		{
+			if (!usedImports.Contains((scope?.Source, import.Value!)))
+				diagnostics.Add(new(EditorDiagnosticCodes.UnusedImport, $"Unused import '{import.Value}'.", import.Span)
+				{
+					IsWarning = true,
+				});
+		}
+
+		foreach (var import in standaloneImports)
+			ReportUnused(import, null);
+
+		foreach (var (scope, import) in imports)
+			if (scope.Source.Package != "$sdk")
+				ReportUnused(import, scope);
 	}
 
 	private bool CheckDuplicate(AstNode node, SourceScope scope)
@@ -603,11 +691,20 @@ internal sealed partial class Declarations(List<SyntaxDiagnostic> diagnostics)
 			return true;
 		var separator = qualified.LastIndexOf('.');
 
-		return name == qualified[(separator + 1)..] &&
-		       (scope is null
-			       ? standaloneImports.Any(import => import.Value == qualified[..separator])
-			       : (scope.Source.Namespace == qualified[..separator] ||
-			          scope.Imports.Contains(qualified[..separator], StringComparer.Ordinal)));
+		var @namespace = qualified[..separator];
+		if (name != qualified[(separator + 1)..])
+			return false;
+
+		if (scope?.Source.Namespace == @namespace)
+			return true;
+
+		var imported = scope is null
+			? standaloneImports.Any(import => import.Value == @namespace)
+			: scope.Imports.Contains(@namespace, StringComparer.Ordinal);
+		if (imported)
+			RecordImport(scope, @namespace);
+
+		return imported;
 	}
 
 	public ComponentSymbol[] FindComponents(string name, SourceScope? scope) =>

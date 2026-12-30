@@ -53,14 +53,16 @@ public sealed partial class ProjectManifest
 	                                                  Path.GetFileName(path)
 		                                                  .Equals(FileName, StringComparison.OrdinalIgnoreCase);
 
-	public static ProjectManifest Load(string path)
+	public static ProjectManifest Load(string path) => Load(path, null);
+
+	internal static ProjectManifest Load(string path, string? content)
 	{
 		var file = Path.GetFullPath(System.IO.Directory.Exists(path) ? Path.Combine(path, FileName) : path);
 
 		if (!System.IO.File.Exists(file))
 			throw new ProjectException($"Project manifest not found: {file}");
 
-		var data = Read(file);
+		var data = Read(file, content);
 		var project = data.Project;
 
 		if (project is null ||
@@ -133,11 +135,11 @@ public sealed partial class ProjectManifest
 		return overrides;
 	}
 
-	private static ManifestDocument Read(string file)
+	private static ManifestDocument Read(string file, string? content = null)
 	{
 		try
 		{
-			return TomlSerializer.Deserialize(System.IO.File.ReadAllText(file),
+			return TomlSerializer.Deserialize(content ?? System.IO.File.ReadAllText(file),
 				       ProjectTomlContext.Default.ManifestDocument) ??
 			       throw new ProjectException($"{file}: empty manifest.");
 		}
@@ -147,7 +149,7 @@ public sealed partial class ProjectManifest
 		}
 	}
 
-	private static void ValidateDependency(string file, string name, DependencySpec spec)
+	internal static void ValidateDependency(string file, string name, DependencySpec spec)
 	{
 		if (!IsValidPackageName(name) ||
 		    (spec.Path is null) == (spec.Git is null) ||

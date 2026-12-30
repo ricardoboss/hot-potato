@@ -1,18 +1,23 @@
+/// The device does not yet have valid UTC time.
 public enum ClockError {
     Unavailable,
 }
 
+/// The configured server name is unavailable or cannot be allocated.
 public enum NtpServerError {
     Unavailable,
     OutOfMemory,
 }
 
+/// Calendar conversion rejected an invalid offset, date or out-of-range timestamp.
 public enum CalendarError {
     InvalidOffset,
     OutOfRange,
     InvalidDateTime,
 }
 
+/// UTC calendar fields. Represents no local time or timezone rule; month is 1–12, hour is 0–23, and millisecond is
+/// 0–999.
 public struct DateTime {
     public u16 Year;
     public u8 Month;
@@ -23,6 +28,8 @@ public struct DateTime {
     public u16 Millisecond;
 }
 
+/// Local calendar fields with an explicit signed offset in minutes from UTC. No timezone database or daylight-saving
+/// adjustment.
 public struct DateTimeOffset {
     public u16 Year;
     public u8 Month;
@@ -34,6 +41,7 @@ public struct DateTimeOffset {
     public i32 OffsetMinutes;
 }
 
+/// Convert a nonnegative UTC Unix timestamp [milliseconds] to UTC Gregorian calendar fields ([DateTime]).
 [Pure, NoAlloc, NonBlocking]
 public Result<DateTime, CalendarError> FromUnixMilliseconds(u64 milliseconds) {
     var date = try FromUnixMillisecondsWithOffset(milliseconds, 0);
@@ -48,6 +56,7 @@ public Result<DateTime, CalendarError> FromUnixMilliseconds(u64 milliseconds) {
     });
 }
 
+/// Convert UTC Unix [milliseconds] to calendar fields at the supplied [offsetMinutes] (-1439 through +1439).
 [Pure, NoAlloc, NonBlocking]
 public Result<DateTimeOffset, CalendarError> FromUnixMillisecondsWithOffset(u64 milliseconds, i32 offsetMinutes) {
     if (offsetMinutes < -1439) { return Error(CalendarError.InvalidOffset); }
@@ -87,12 +96,14 @@ public Result<DateTimeOffset, CalendarError> FromUnixMillisecondsWithOffset(u64 
     });
 }
 
+/// Validate a UTC [date] and convert it to Unix milliseconds.
 [Pure, NoAlloc, NonBlocking]
 public Result<u64, CalendarError> ToUnixMilliseconds(DateTime date) {
     return CalendarMilliseconds(date.Year, date.Month, date.Day, date.Hour,
         date.Minute, date.Second, date.Millisecond, 0);
 }
 
+/// Validate an offset calendar [date] and recover its absolute UTC Unix timestamp.
 [Pure, NoAlloc, NonBlocking]
 public Result<u64, CalendarError> OffsetToUnixMilliseconds(DateTimeOffset date) {
     return CalendarMilliseconds(date.Year, date.Month, date.Day, date.Hour,

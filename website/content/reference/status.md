@@ -10,7 +10,7 @@ Hot Potato is an experimental toolchain. The syntax baseline is broader than the
 | Lexing, parsing, syntax AST, Mermaid inspection | Implemented |
 | Formatting and source-highlighted diagnostics | Implemented |
 | Zed syntax highlighting | Local development extension; installed and verified in Zed on Windows. Grammar and queries validated against SDK and examples |
-| Language server | Standard stdio LSP with read-only project snapshots, unsaved document overlays, compiler diagnostics and context-aware completion; native CLI and live Zed completion/diagnostics verified; full IDE navigation and debugging remain planned |
+| Language server | Standard stdio LSP with read-only project snapshots, unsaved document overlays, compiler diagnostics, unused-import hints, namespace completion, import quick fixes, auto-import, scoped Markdown hover, signature help and go-to-definition; native CLI protocol regressions verify navigation and generated SDK declarations; debugging remains planned |
 | Signed and unsigned integer operations, booleans, local slots, functions, scalar control flow | Executable subset |
 | Compile-time scalar constant evaluation | Implemented for supported expressions |
 | Host bytecode VM and classic ESP32 VM | Tested on PC and physical ESP32 |

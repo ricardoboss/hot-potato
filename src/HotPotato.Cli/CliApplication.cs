@@ -12,6 +12,7 @@ internal static class CliApplication
 		root.Subcommands.Add(CompileCommand.Create());
 		root.Subcommands.Add(BuildCommand.Create());
 		root.Subcommands.Add(RestoreCommand.Create());
+		root.Subcommands.Add(PackageCommand.Create());
 		root.Subcommands.Add(RunCommand.Create());
 		root.Subcommands.Add(DeviceCommand.Create());
 		root.Subcommands.Add(UploadCommand.Create());

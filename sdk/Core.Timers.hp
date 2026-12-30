@@ -1,10 +1,19 @@
+/// A timer event with its original monotonic deadline and a handle to the originating timer. A one-shot callback can
+/// rearm it.
 public struct TimerTick {
+    /// Scheduled monotonic deadline in milliseconds, not a calendar timestamp.
     public u64 Deadline { get; }
+
+    /// The originating timer; use it to rearm a one-shot after delivery.
     public Timer Timer { get; }
 }
 
+/// A component-owned timer handle. Create through [Timer.Create], subscribe while disarmed, then start with a delay or
+/// fixed period in milliseconds. Removed components automatically release their timers.
 public struct Timer {}
 
+/// Recoverable timer errors, including stale handles, invalid durations, armed subscription changes, capacity limits
+/// and duplicate or missing subscriptions.
 public enum TimerError {
     InvalidHandle,
     Armed,

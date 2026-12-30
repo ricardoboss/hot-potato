@@ -1,5 +1,12 @@
+/// A typed event source. Declare `public event T Changed;` on a component description; no initializer is required.
+/// `Event<T>.Connect(OnChanged, rank: 0).Connect(OnOther, rank: 10)` declares ranked child subscriptions. The owner
+/// emits via `Description.Changed.Emit(value)`; handle the admission result. Use `event void` for signals without a
+/// payload. Declare `[Coalescing]` on the event source to replace pending emissions. Owned payload borrowers run
+/// sequentially, then at most one consuming handler receives ownership.
 public struct Event<T> {}
 
+/// Admission errors for event emission. The queue is bounded; a rejected owned payload is returned in
+/// `Rejected<T, EventError>`.
 public enum EventError {
     QueueFull,
     OutOfMemory,

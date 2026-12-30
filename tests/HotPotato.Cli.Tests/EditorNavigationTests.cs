@@ -1,0 +1,126 @@
+using System.Text.Json;
+using HotPotato.Cli.LanguageServer;
+using NUnit.Framework;
+
+namespace HotPotato.Cli.Tests;
+
+public sealed class EditorNavigationTests
+{
+	[Test]
+	public void ProtocolSupportsProjectAndSdkNavigationMarkdownSignatureHelpAndUnusedImports()
+	{
+		var fixture = Directory.CreateTempSubdirectory("hp-lsp-navigation-");
+		try
+		{
+			var src = fixture.CreateSubdirectory("src");
+			File.WriteAllText(Path.Combine(fixture.FullName, "hotpotato.toml"),
+				"""
+				[project]
+				name = "editor"
+				version = "0.1.0"
+				sdk = ">=0.1.0-alpha.1 <0.2.0"
+				type = "application"
+				namespace = "Editor"
+				""");
+			const string application = "import Core.Components; internal class Application : StatelessComponent {}";
+			var appPath = Path.Combine(src.FullName, "Application.hp");
+			File.WriteAllText(appPath, application);
+			var appUri = new Uri(appPath).AbsoluteUri;
+			var path = Path.Combine(src.FullName, "Main.hp");
+			var uri = new Uri(path).AbsoluteUri;
+			const string text = """
+				import Core.Components;
+				import Core.Time;
+				/// Adds two values.
+				///
+				/// The [left] is the first value.
+				///
+				/// The [right] is optional.
+				public i32 Add(i32 left, {i32 right = 0}) { return left + right; }
+				[EntryPoint, NonBlocking]
+				public ComponentDescription Start() { return new Application(); }
+				public i32 Answer() { return Add(1, right: 2); }
+				""";
+			using var requests = new MemoryStream();
+			using var responses = new MemoryStream();
+			var transport = new MessageTransport(Stream.Null, requests);
+			Send(transport, new { jsonrpc = "2.0", id = 1, method = "initialize", });
+			Open(transport, uri, text);
+			Request(transport, 2, "textDocument/definition", uri, text, "new Application", 5);
+			Request(transport, 3, "textDocument/signatureHelp", uri, text, "right: 2", 7);
+			Request(transport, 4, "textDocument/hover", uri, text, "return Add(1", 8);
+			Open(transport, appUri, application);
+			Request(transport, 5, "textDocument/definition", appUri, application, "StatelessComponent", 5);
+			var importsPath = Path.Combine(src.FullName, "Imports.hp");
+			var importsUri = new Uri(importsPath).AbsoluteUri;
+			var importsText = "import Core.Ti";
+			Open(transport, importsUri, importsText);
+			Request(transport, 6, "textDocument/completion", importsUri, importsText, "Core.Ti", 7);
+			Request(transport, 8, "textDocument/definition", uri, text, "[right]", 2);
+			Open(transport, appUri, application);
+			Send(transport, new { jsonrpc = "2.0", id = 7, method = "shutdown", });
+			Send(transport, new { jsonrpc = "2.0", method = "exit", });
+			requests.Position = 0;
+			Assert.That(new Server(requests, responses, Path.Combine(fixture.FullName, "stubs")).Run(), Is.Zero);
+			responses.Position = 0;
+			var reader = new MessageTransport(responses, Stream.Null);
+			var messages = new List<JsonElement>();
+			while (reader.Read() is { } message)
+				using (message)
+					messages.Add(message.RootElement.Clone());
+
+			JsonElement Result(int id) => messages.Single(message =>
+				message.TryGetProperty("id", out var value) && value.GetInt32() == id).GetProperty("result");
+			var diagnostics = messages.Where(message => message.TryGetProperty("method", out var method) &&
+				method.GetString() == "textDocument/publishDiagnostics")
+				.SelectMany(message => message.GetProperty("params").GetProperty("diagnostics").EnumerateArray());
+			Assert.That(diagnostics.Any(diagnostic => diagnostic.GetProperty("code").GetString() == "HP2015" &&
+			                                          diagnostic.GetProperty("severity").GetInt32() == 4 &&
+			                                          diagnostic.GetProperty("tags")[0].GetInt32() == 1), Is.True);
+			Assert.That(Result(2).GetProperty("uri").GetString(), Is.EqualTo(appUri));
+			var signature = Result(3);
+			Assert.That(signature.GetProperty("activeParameter").GetInt32(), Is.EqualTo(1));
+			Assert.That(signature.GetProperty("signatures")[0].GetProperty("parameters")[1]
+				.GetProperty("documentation").GetProperty("value").GetString(), Does.Contain("optional"));
+			Assert.That(Result(4).GetProperty("contents").GetProperty("value").GetString(), Does.Contain("Adds two values"));
+			var stub = new Uri(Result(5).GetProperty("uri").GetString()!).LocalPath;
+			Assert.That(File.ReadAllText(stub), Does.Contain("StatelessComponent").And.Not.Contain("return []"));
+			var sdkDirectory = Directory.GetParent(stub)!.Parent!.Parent!;
+			Assert.That(File.ReadAllText(Path.Combine(sdkDirectory.FullName, "hotpotato.toml")), Does.Contain("namespace = \"Core\""));
+			Assert.That(Path.GetRelativePath(sdkDirectory.FullName, stub).Replace('\\', '/'),
+				Is.EqualTo("src/Components/StatelessComponent.hp"));
+			Assert.That(Result(8).GetProperty("uri").GetString(), Is.EqualTo(uri));
+			Assert.That(Result(6).EnumerateArray().Any(symbol =>
+				symbol.GetProperty("label").GetString() == "Timers" && symbol.GetProperty("kind").GetInt32() == 9), Is.True);
+			Assert.That(File.Exists(path), Is.False);
+		}
+		finally
+		{
+			fixture.Delete(recursive: true);
+		}
+	}
+
+	private static void Open(MessageTransport transport, string uri, string text) => Send(transport, new
+	{
+		jsonrpc = "2.0",
+		method = "textDocument/didOpen",
+		@params = new { textDocument = new { uri, text, version = 1, languageId = "hot-potato", }, },
+	});
+
+	private static void Request(MessageTransport transport, int id, string method, string uri, string text, string at, int plus)
+	{
+		var offset = text.IndexOf(at, StringComparison.Ordinal) + plus;
+		var line = text[..offset].Count(ch => ch == '\n');
+		var character = offset - text[..offset].LastIndexOf('\n') - 1;
+		Send(transport, new
+		{
+			jsonrpc = "2.0",
+			id,
+			method,
+			@params = new { textDocument = new { uri, }, position = new { line, character, }, },
+		});
+	}
+
+	private static void Send<T>(MessageTransport transport, T message) => transport.Send(json =>
+		JsonSerializer.Serialize(json, message));
+}

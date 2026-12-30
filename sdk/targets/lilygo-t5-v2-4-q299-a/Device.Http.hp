@@ -1,14 +1,18 @@
+/// A bounded HTTP GET request: plain `http://` URL, timeout from 1 to 60 seconds, and a maximum number of response-body
+/// bytes. Use `Job.Schedule(Get, move request, completion: Complete)`.
 public struct GetRequest {
     public string Url;
     public u8 TimeoutSeconds;
     public u32 MaximumResponseBytes;
 }
 
+/// HTTP status code and owned binary response body. A non-2xx HTTP status is still a valid response.
 public struct HttpResponse {
     public u16 Status;
     public List<u8> Body;
 }
 
+/// Typed request failures: invalid request, timeout, transport failure, oversized response, or allocation failure.
 public enum HttpError {
     InvalidRequest,
     Timeout,
@@ -17,6 +21,8 @@ public enum HttpError {
     OutOfMemory,
 }
 
+/// Standard buffered HTTP methods and a validated custom method token. CONNECT tunnels and protocol upgrades are
+/// unsupported.
 public enum HttpMethod {
     Get,
     Head,
@@ -29,11 +35,13 @@ public enum HttpMethod {
     Custom(string token),
 }
 
+/// Either no request body or an owned list of raw bytes. The transport emits the appropriate length framing.
 public enum HttpBody {
     None,
     Bytes(List<u8> data),
 }
 
+/// Header collection errors: invalid name/value, limit exceeded, allocation failure, or missing field.
 public enum HttpHeaderError {
     InvalidHeader,
     LimitExceeded,
@@ -41,15 +49,20 @@ public enum HttpHeaderError {
     NotFound,
 }
 
+/// Owned compact header collection. Allocate with [HttpHeaders.Create]; add validated names and values. The device
+/// supports at most 32 fields and 4,096 encoded header bytes.
 public struct HttpHeaders {
     List<u8> Data;
 }
 
+/// An owned header name and byte value. Header lookup is case-insensitive.
 public struct HttpHeader {
     public string Name;
     public List<u8> Value;
 }
 
+/// Buffered plain HTTP/1.1 request with method, URL, typed headers and optional body. Timeout is 1–60 seconds; maximum
+/// response headers and body are explicit byte budgets. Response header maximum cannot exceed 4,096 bytes.
 public struct HttpRequest {
     public HttpMethod Method;
     public string Url;
@@ -60,6 +73,7 @@ public struct HttpRequest {
     public u32 MaximumResponseBytes;
 }
 
+/// HTTP status, owned header collection, and owned buffered response bytes. No automatic redirect following or TLS.
 public struct HttpResponseMessage {
     public u16 Status;
     public HttpHeaders Headers;

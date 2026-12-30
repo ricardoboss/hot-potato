@@ -4,10 +4,12 @@ using HotPotato.Syntax;
 
 namespace HotPotato.Cli.LanguageServer;
 
-internal sealed class Server(Stream input, Stream output)
+internal sealed partial class Server(Stream input, Stream output, string? stubCache = null)
 {
 	private readonly MessageTransport transport = new(input, output);
-	private readonly EditorWorkspace workspace = new();
+	private readonly EditorWorkspace workspace = new(new(stubCache));
+	private readonly SdkStub stubs = new(stubCache);
+	private readonly Dictionary<string, IReadOnlyList<SyntaxDiagnostic>> publishedDiagnostics = new(StringComparer.Ordinal);
 	private bool initialized;
 	private bool shutdown;
 
@@ -77,8 +79,24 @@ internal sealed class Server(Stream input, Stream output)
 						Completion(id, parameters);
 
 						break;
+					case "textDocument/definition" when initialized && !shutdown:
+						Definition(id, parameters);
+
+						break;
+					case "textDocument/hover" when initialized && !shutdown:
+						Hover(id, parameters);
+
+						break;
+					case "textDocument/signatureHelp" when initialized && !shutdown:
+						SignatureHelp(id, parameters);
+
+						break;
+					case "textDocument/codeAction" when initialized && !shutdown:
+						CodeActions(id, parameters);
+
+						break;
 					default:
-						Error(id, initialized ? -32601 : -32002, "Method not supported.");
+						Error(id, initialized ? LspProtocol.MethodNotFound : LspProtocol.ServerNotInitialized, "Method not supported.");
 
 						break;
 				}
@@ -86,7 +104,7 @@ internal sealed class Server(Stream input, Stream output)
 			catch (Exception exception) when (exception is ArgumentException or InvalidOperationException
 				                                  or KeyNotFoundException or JsonException)
 			{
-				Error(id, -32602, exception.Message);
+				Error(id, LspProtocol.InvalidParams, exception.Message);
 			}
 		}
 	}
@@ -102,8 +120,18 @@ internal sealed class Server(Stream input, Stream output)
 				json.WriteString("positionEncoding", "utf-16");
 				json.WriteStartObject("textDocumentSync");
 				json.WriteBoolean("openClose", true);
-				json.WriteNumber("change", 1);
+				json.WriteNumber("change", LspProtocol.SyncFull);
 				json.WriteBoolean("save", true);
+				json.WriteEndObject();
+				json.WriteBoolean("codeActionProvider", true);
+				json.WriteBoolean("definitionProvider", true);
+				json.WriteBoolean("hoverProvider", true);
+				json.WriteStartObject("signatureHelpProvider");
+				json.WriteStartArray("triggerCharacters");
+				json.WriteStringValue("(");
+				json.WriteStringValue(",");
+				json.WriteStringValue(":");
+				json.WriteEndArray();
 				json.WriteEndObject();
 				json.WriteStartObject("completionProvider");
 				json.WriteStartArray("triggerCharacters");
@@ -122,11 +150,12 @@ internal sealed class Server(Stream input, Stream output)
 	{
 		var document = workspace.Find(Uri(parameters.GetProperty("textDocument")));
 		IReadOnlyList<CompletionSymbol> symbols = [];
+		var offset = 0;
 
 		if (document is not null)
 		{
 			var position = parameters.GetProperty("position");
-			var offset = document.Source.SpanAt(position.GetProperty("line").GetInt32() + 1,
+			offset = document.Source.SpanAt(position.GetProperty("line").GetInt32() + 1,
 					position.GetProperty("character").GetInt32() + 1,
 					0)
 				.Start;
@@ -145,23 +174,122 @@ internal sealed class Server(Stream input, Stream output)
 					json.WriteNumber("kind",
 						symbol.Kind switch
 						{
-							CompletionKind.Type => 7,
-							CompletionKind.Function => 3,
-							CompletionKind.Variable => 6,
-							CompletionKind.Field => 5,
-							CompletionKind.Property => 10,
-							CompletionKind.Constant => 21,
-							CompletionKind.EnumMember => 20,
-							_ => 1,
+							CompletionKind.Type => LspProtocol.CompletionClass,
+							CompletionKind.Function => LspProtocol.CompletionFunction,
+							CompletionKind.Variable => LspProtocol.CompletionVariable,
+							CompletionKind.Field => LspProtocol.CompletionField,
+							CompletionKind.Property => LspProtocol.CompletionProperty,
+							CompletionKind.Constant => LspProtocol.CompletionConstant,
+							CompletionKind.EnumMember => LspProtocol.CompletionEnumMember,
+							CompletionKind.Namespace => LspProtocol.CompletionModule,
+							_ => LspProtocol.CompletionText,
 						});
 					if (symbol.Detail is not null)
 						json.WriteString("detail", symbol.Detail);
+
+					if (symbol.Definition is { Markdown.Length: > 0, } definition)
+						WriteMarkdown(json, "documentation", new HotPotato.Tooling.DocumentationMarkdown(definition.Markdown)
+							.Render(name => $"`{name}`"));
+
+					if (symbol.ImportNamespace is { } import && document is not null)
+						WriteCompletionImport(json, document, offset, symbol.Name, import);
 
 					json.WriteEndObject();
 				}
 
 				json.WriteEndArray();
 			});
+	}
+
+	private void CodeActions(JsonElement id, JsonElement parameters)
+	{
+		var document = workspace.Find(Uri(parameters.GetProperty("textDocument")));
+		Respond(id, json =>
+		{
+			json.WriteStartArray();
+
+			if (document is not null && AllowsQuickFix(parameters))
+			{
+				var range = parameters.GetProperty("range");
+				var start = Offset(document, range.GetProperty("start"));
+				var end = Offset(document, range.GetProperty("end"));
+				var diagnostics = publishedDiagnostics.GetValueOrDefault(document.Uri) ?? [];
+				var imports = diagnostics
+					.Where(diagnostic => !diagnostic.IsWarning &&
+					                     diagnostic.Code is "HP2001" or "HP2004" &&
+					                     diagnostic.Span.Start <= end &&
+					                     diagnostic.Span.Start + diagnostic.Span.Length >= start)
+					.SelectMany(diagnostic => workspace.SuggestImports(document, diagnostic.Span))
+					.Select(symbol => symbol.ImportNamespace)
+					.OfType<string>()
+					.Distinct(StringComparer.Ordinal);
+
+				foreach (var import in imports)
+				{
+					json.WriteStartObject();
+					json.WriteString("title", $"Import {import}");
+					json.WriteString("kind", "quickfix");
+					json.WriteStartObject("edit");
+					json.WriteStartObject("changes");
+					json.WriteStartArray(document.Uri);
+					WriteEdit(json, document, 0, 0, ImportText(document, import));
+					json.WriteEndArray();
+					json.WriteEndObject();
+					json.WriteEndObject();
+					json.WriteEndObject();
+				}
+			}
+
+			json.WriteEndArray();
+		});
+	}
+
+	private static bool AllowsQuickFix(JsonElement parameters) =>
+		!parameters.TryGetProperty("context", out var context) ||
+		!context.TryGetProperty("only", out var kinds) ||
+		kinds.EnumerateArray().Any(kind => kind.GetString() == "quickfix");
+
+	private static int Offset(OpenDocument document, JsonElement position) =>
+		document.Source.SpanAt(position.GetProperty("line").GetInt32() + 1,
+			position.GetProperty("character").GetInt32() + 1, 0).Start;
+
+	private static string ImportText(OpenDocument document, string import) =>
+		$"import {import};" + (document.Text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n");
+
+	private static void WriteCompletionImport(
+		Utf8JsonWriter json,
+		OpenDocument document,
+		int offset,
+		string name,
+		string import)
+	{
+		var start = offset;
+		while (start > 0 && (char.IsLetterOrDigit(document.Text[start - 1]) || document.Text[start - 1] == '_'))
+			start--;
+
+		var end = offset;
+		while (end < document.Text.Length && (char.IsLetterOrDigit(document.Text[end]) || document.Text[end] == '_'))
+			end++;
+
+		json.WritePropertyName("textEdit");
+		WriteEdit(json, document, start, end, start == 0 ? ImportText(document, import) + name : name);
+		if (start == 0)
+			return;
+
+		json.WriteStartArray("additionalTextEdits");
+		WriteEdit(json, document, 0, 0, ImportText(document, import));
+		json.WriteEndArray();
+	}
+
+	private static void WriteEdit(Utf8JsonWriter json, OpenDocument document, int start, int end, string text)
+	{
+		json.WriteStartObject();
+		json.WriteStartObject("range");
+		Position(json, "start", document.Source.Span(start, 0));
+		Position(json, "end", document.Source.Span(end, 0));
+		json.WriteEndObject();
+		json.WriteString("newText", text);
+		json.WriteEndObject();
 	}
 
 	private void PublishAll()
@@ -172,6 +300,11 @@ internal sealed class Server(Stream input, Stream output)
 
 	private void Publish(string uri, OpenDocument? document, IReadOnlyList<SyntaxDiagnostic> diagnostics)
 	{
+		if (document is null)
+			_ = publishedDiagnostics.Remove(uri);
+		else
+			publishedDiagnostics[uri] = diagnostics;
+
 		transport.Send(json =>
 		{
 			json.WriteStartObject();
@@ -191,7 +324,18 @@ internal sealed class Server(Stream input, Stream output)
 				Position(json, "start", diagnostic.Span);
 				Position(json, "end", document!.Source.Span(diagnostic.Span.Start + diagnostic.Span.Length, 0));
 				json.WriteEndObject();
-				json.WriteNumber("severity", diagnostic.IsWarning ? 2 : 1);
+				var severity = diagnostic.Code == EditorDiagnosticCodes.UnusedImport
+					? LspProtocol.DiagnosticHint
+					: diagnostic.IsWarning ? LspProtocol.DiagnosticWarning : LspProtocol.DiagnosticError;
+				json.WriteNumber("severity", severity);
+				if (diagnostic.Code == EditorDiagnosticCodes.UnusedImport)
+				{
+					json.WriteStartArray("tags");
+					json.WriteNumberValue(LspProtocol.TagUnnecessary);
+					json.WriteEndArray();
+				}
+
+
 				json.WriteString("code", diagnostic.Code);
 				json.WriteString("message", diagnostic.Message);
 				json.WriteString("source", "Hot Potato");

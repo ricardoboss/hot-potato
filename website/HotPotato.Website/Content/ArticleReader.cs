@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using HotPotato.Website.Components;
 using Microsoft.AspNetCore.Components;
 using RazorRenderer = Microsoft.AspNetCore.Components.Web.HtmlRenderer;
@@ -13,14 +14,28 @@ internal static class ArticleReader
 {
 	private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder().UseAdvancedExtensions().Build();
 
-	public static async Task<Article> Read(string root, string file, RazorRenderer html)
+	public static Task<Article> Read(string root, string file, RazorRenderer html)
 	{
 		var slug = Path.GetRelativePath(root, file).Replace('\\', '/')[..^3];
 		var raw = File.ReadAllText(file).Replace("\r\n", "\n");
+		raw = Regex.Replace(raw, @"(?m)^\{\{device-example:([A-Za-z0-9]+\.hp)\}\}$", match =>
+		{
+			var path = Path.Combine(root, "..", "..", "examples", "device", match.Groups[1].Value);
+			var source = File.ReadAllText(path).TrimEnd();
+
+			return "```hotpotato-device lilygo-t5-v2-4-q299-a\n" + source + "\n```";
+		});
+
+		return ReadText(slug, raw, html);
+	}
+
+	public static async Task<Article> ReadText(string slug, string raw, RazorRenderer html)
+	{
+		raw = raw.Replace("\r\n", "\n");
 		var parts = raw.Split("---\n", 3);
 
 		if (parts.Length != 3 || parts[0].Length != 0)
-			throw new InvalidOperationException($"Missing front matter: {file}");
+			throw new InvalidOperationException($"Missing front matter: {slug}");
 
 		var fields = parts[1]
 			.Split('\n', StringSplitOptions.RemoveEmptyEntries)
@@ -34,7 +49,7 @@ internal static class ArticleReader
 		var snippets = new Dictionary<string, string>(StringComparer.Ordinal);
 
 		foreach (var block in document.Descendants<FencedCodeBlock>()
-			         .Where(block => block.Info is "hotpotato" or "hotpotato-run" or "hotpotato-error"))
+			         .Where(block => block.Info is "hotpotato" or "hotpotato-run" or "hotpotato-error" or "hotpotato-device"))
 		{
 			var source = block.Lines.ToString();
 

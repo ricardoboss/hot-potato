@@ -27,6 +27,12 @@ Decision (2026-12-29): "Recovery-aware semantic analysis (recommended)". Editor 
 
 The CLI exposes `hotpotato lsp` using standard Content-Length-framed JSON-RPC on stdin/stdout, with UTF-16 positions and full text document synchronization. Diagnostics compile current editor overlays using a process-local incremental cache; completion uses recovered declarations and existing expression fragments without rewriting source. Zed launches the same executable from PATH.
 
+Decision (2026-12-30): "Explicit imports with quick fixes and auto-import (recommended)". Keep imports scoped to each source file. The language server suggests import edits for unresolved type references using compiler visibility and namespace resolution; accepting an out-of-scope type completion adds the explicit import. It never writes source on its own.
+
+The [documentation-comment contract](0020-documentation-comments.md) defines shared Markdown rendering for the SDK reference and editor. SDK navigation uses on-demand declaration-only stubs generated from the embedded SDK; project navigation resolves to the actual project source.
+
+Decision (2026-12-30): Add import namespace completion and editor-only unused-import hints, Go to Definition across actual project sources and generated SDK declaration projects, and Markdown hovers/signature help. Reuse semantic resolution and do not write or restore the user's source project during analysis.
+
 ## Verification
 
 2026-12-29: The pinned Tree-sitter CLI regenerates the ABI 15 parser and validates the lexical corpus, 49 SDK/example files and highlight/bracket queries. Local development manifest is generated against a committed grammar revision. Verified installation in Zed 1.33.0 on Windows: Zed compiled the WASM grammar, registered Hot Potato for .hp files, and highlighted Sensor.hp (keywords, types, attributes, literals, and function calls) without manual language selection. Verified type-reference highlighting after rebuilding the local extension: Main.hp and Heartbeat.hp show inherited types, generic arguments, return types and construction types; the regression checks every occurrence of the affected names and rejects false type captures for ordinary members.
@@ -35,4 +41,4 @@ The CLI exposes `hotpotato lsp` using standard Content-Length-framed JSON-RPC on
 
 Alpha 35: the installed native CLI passed framed protocol tests against a multi-file project, and the Zed development extension rebuilt and launched that executable. An incomplete `timer.` expression offered Tick, Cancel, StartOnce and StartPeriodic; the live error indicator cleared after an unsaved correction. The original source file was not modified.
 
-Navigation, debugging, extension publication, and richer project presentation remain open in [ADR 0018](provisional/0018-editor-and-debugger-integration.md).
+Debugging, extension publication, and richer project presentation remain open in [ADR 0018](provisional/0018-editor-and-debugger-integration.md).

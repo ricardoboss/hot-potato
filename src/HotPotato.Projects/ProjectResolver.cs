@@ -21,13 +21,17 @@ public sealed class ProjectResolver(string? cacheDirectory = null, string? sdkVe
 		                                                "cache",
 		                                                "git"));
 
-	public ProjectGraph Restore(string path, bool update = false) => Resolve(path, update, snapshot: false);
+	public ProjectGraph Restore(string path, bool update = false) =>
+		Resolve(ProjectManifest.Load(path), update, snapshot: false);
 
-	public ProjectGraph ReadSnapshot(string path) => Resolve(path, update: false, snapshot: true);
+	public ProjectGraph ReadSnapshot(string path) =>
+		Resolve(ProjectManifest.Load(path), update: false, snapshot: true);
 
-	private ProjectGraph Resolve(string path, bool update, bool snapshot)
+	internal ProjectGraph Restore(ProjectManifest root, Action validated) =>
+		Resolve(root, update: false, snapshot: false, validated);
+
+	private ProjectGraph Resolve(ProjectManifest root, bool update, bool snapshot, Action? validated = null)
 	{
-		var root = ProjectManifest.Load(path);
 		var lockPath = Path.Combine(root.Directory, ProjectManifest.LockFileName);
 		var previous = ReadLock(lockPath);
 		var locked = previous.Git.ToDictionary(entry => (entry.Repository, entry.Reference));
@@ -53,6 +57,7 @@ public sealed class ProjectResolver(string? cacheDirectory = null, string? sdkVe
 			],
 		};
 
+		validated?.Invoke();
 		if (overrides.Count != 0)
 		{
 			var directory = Path.Combine(root.Directory, "build");

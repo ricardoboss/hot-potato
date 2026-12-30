@@ -1,5 +1,13 @@
+/// Compiler-provided native job scheduling. Call `Job.Schedule(NativeFunction, move request, completion: Complete)` for
+/// owned input (omit `move` for copyable input and omit the request for a parameterless function). A blocking native
+/// binding runs on the single worker. Optional `rank` orders pending work; optional `at` takes absolute UTC
+/// milliseconds, UTC `DateTime` or `DateTimeOffset`. Overdue jobs run once when UTC becomes valid. The completion is a
+/// nonblocking instance method receiving the native result; a ranked `Event<T>.Connect(...)` chain can fan out.
+/// Rejection returns the original request in `Rejected<T, JobError>` (or `Rejected<void, JobError>` for no request).
 public struct Job {}
 
+/// Synchronous admission errors: insufficient event or worker queue capacity, allocation failure, or invalid absolute
+/// deadline. Native operation errors are delivered through the completion's typed result.
 public enum JobError {
     QueueFull,
     JobQueueFull,

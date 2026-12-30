@@ -7,6 +7,10 @@ namespace HotPotato.Cli.LanguageServer;
 
 internal sealed class MessageTransport(Stream input, Stream output)
 {
+	private const string ContentLengthHeader = "Content-Length:";
+	private const string HeaderTerminator = "\r\n\r\n";
+	private const int MaxHeaderBytes = 8 * 1024;
+	private const int MaxBodyBytes = 16 * 1024 * 1024;
 	private readonly BufferedStream reader = new(input);
 
 	public JsonDocument? Read()
@@ -27,28 +31,24 @@ internal sealed class MessageTransport(Stream input, Stream output)
 
 			header.Append((char)value);
 
-			if (header.Length >= 4 &&
-			    header[^4] == '\r' &&
-			    header[^3] == '\n' &&
-			    header[^2] == '\r' &&
-			    header[^1] == '\n')
+			if (header is [.., '\r', '\n', '\r', '\n'])
 				break;
 
-			if (header.Length > 8192)
+			if (header.Length > MaxHeaderBytes)
 				throw new InvalidDataException("Language-server header is too large.");
 		}
 
 		var lengthHeader = header.ToString()
 			.Split("\r\n")
-			.FirstOrDefault(line => line.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase));
+			.FirstOrDefault(line => line.StartsWith(ContentLengthHeader, StringComparison.OrdinalIgnoreCase));
 
 		if (lengthHeader is null ||
-		    !int.TryParse(lengthHeader["Content-Length:".Length..],
+		    !int.TryParse(lengthHeader[ContentLengthHeader.Length..],
 			    NumberStyles.Integer,
 			    CultureInfo.InvariantCulture,
 			    out var length) ||
 		    length < 0 ||
-		    length > 16 * 1024 * 1024)
+		    length > MaxBodyBytes)
 			throw new InvalidDataException("Invalid language-server Content-Length.");
 
 		var body = new byte[length];
@@ -63,7 +63,7 @@ internal sealed class MessageTransport(Stream input, Stream output)
 		using (var json = new Utf8JsonWriter(buffer))
 			write(json);
 
-		output.Write(Encoding.ASCII.GetBytes($"Content-Length: {buffer.WrittenCount}\r\n\r\n"));
+		output.Write(Encoding.ASCII.GetBytes($"{ContentLengthHeader} {buffer.WrittenCount}{HeaderTerminator}"));
 		output.Write(buffer.WrittenSpan);
 		output.Flush();
 	}
