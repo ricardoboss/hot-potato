@@ -10,6 +10,8 @@ Debug RAM deployment and Release cold replacement are supported. Both configurat
 
 Decision (2026-12-30): "Yeah, sounds good". The initial 4 MiB ESP32 target uses a fixed 1.5 MiB resident firmware partition from 0x10000 to 0x190000. Keep NVS and PHY at their existing offsets and reserve 0x190000–0x400000 (2,496 KiB) for application storage. The packaged partition table is defined by runtime/esp32/partitions.csv; USB runtime upgrades preserve the application partition and do not resize partitions automatically. Persistent image writing, recovery, and autostart remain open.
 
+Decision (2026-12-30): "Let's use RTC if available, then synced with an NTP server as soon as available". Use the hardware-backed clock for continuity, synchronize over the network when available, and keep scheduler deadlines monotonic. The initial ESP32 RTC does not preserve absolute time through a full power loss; unavailable wall time must be distinguishable from a valid clock. NTP server selection and the SDK clock contract remain open.
+
 ## Decisions needed
 
 - Specify persistent image commit/recovery rules; persist only valid images and define boot/autostart behavior.
