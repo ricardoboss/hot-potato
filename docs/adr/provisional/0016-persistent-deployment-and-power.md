@@ -18,6 +18,8 @@ Decision (2026-12-30): "Schedulers should also be expanded to support running a 
 
 Decision (2026-12-30): "Avoid new unsafe code; show configured hostname only for now". The pinned safe Rust SNTP wrapper does not expose the resolved NTP peer; do not introduce new FFI for that diagnostic. The clock display example uses a safe read-only SDK hostname binding and configuration revision to refresh after device configuration changes, with an explicit UTC+1 offset. It renders autonomously when the minute changes; Ricardo visually confirmed the clock and minute rollover on the physical panel. The font colon was replaced by geometric square dots.
 
+Hardware verification (2026-12-30): alpha.44 (981,280-byte resident image) completed scheduled UTC-millisecond and DateTime jobs 14 ms and 10 ms after their deadlines; neither ran early. Portable regressions also verify unavailable time, overdue dispatch, ranking, backward corrections, DateTimeOffset and rejected owned request recovery. Feature negotiation rejected the scheduled image on alpha.43 before transfer and retained the live clock. The safe hostname and revision bindings triggered a physical presentation on each server change; the original de.pool.ntp.org configuration was restored and synchronized, with three completed presentations and no errors. Glyph regressions verify square-period and colon pixels at scale four.
+
 ## Decisions needed
 
 - Specify persistent image commit/recovery rules; persist only valid images and define boot/autostart behavior.
