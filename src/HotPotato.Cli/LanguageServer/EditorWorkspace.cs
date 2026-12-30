@@ -146,7 +146,7 @@ internal sealed class EditorWorkspace(SdkStub? stubCache = null)
 			var sources = Sources(graph);
 			var path = sources.FirstOrDefault(source => paths.Equals(source.Source.Path, document.Path))?.Source.Path;
 
-			return path is null ? [] : analyze(new CompilerService(graph.ResolveTarget()), sources, path);
+			return path is null ? [] : analyze(new(graph.ResolveTarget()), sources, path);
 		}
 		catch (Exception exception) when (exception is ProjectException or IOException or UnauthorizedAccessException)
 		{
@@ -162,7 +162,7 @@ internal sealed class EditorWorkspace(SdkStub? stubCache = null)
 		foreach (var entry in Documentation(document))
 		foreach (var (name, location) in entry.References)
 			if (location is null)
-				yield return new SyntaxDiagnostic("HPDocReference",
+				yield return new("HPDocReference",
 					$"Unresolved documentation reference '[{name}]'.", entry.Comment) { IsWarning = true, };
 	}
 

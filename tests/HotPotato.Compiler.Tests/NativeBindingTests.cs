@@ -30,7 +30,7 @@ public sealed class NativeBindingTests
 	{
 		var source =
 			new ProjectSource(
-				new SourceText("import Core.Bits; public u32 Count(u32 value) { return LeadingZeroCount(value); }",
+				new("import Core.Bits; public u32 Count(u32 value) { return LeadingZeroCount(value); }",
 					"src/main.hp"),
 				"app",
 				"App",

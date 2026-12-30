@@ -62,5 +62,5 @@ public sealed class NavigationTests
 	}
 
 	private static ProjectSource Source(string path, string text) =>
-		new(new SourceText(text, path), "test", "Test", path, new HashSet<string>());
+		new(new(text, path), "test", "Test", path, new HashSet<string>());
 }

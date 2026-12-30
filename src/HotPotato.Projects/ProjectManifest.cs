@@ -224,7 +224,7 @@ public sealed partial class ProjectManifest
 			var text = overlays?.TryGetValue(path, out var overlay) == true
 				? overlay
 				: System.IO.File.ReadAllText(path);
-			sources.Add(new(new SourceText(text, path), Name, ns, relative, dependencies));
+			sources.Add(new(new(text, path), Name, ns, relative, dependencies));
 		}
 
 		return sources;

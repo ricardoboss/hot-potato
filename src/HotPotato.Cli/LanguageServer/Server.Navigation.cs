@@ -23,7 +23,7 @@ internal sealed partial class Server
 			? stubs.Open(definition)
 			: (Path: definition.Source.Path!, Span: definition.Span);
 		var uri = new Uri(Path.GetFullPath(location.Path)).AbsoluteUri;
-		var source = definition.IsSdk ? new SourceText(File.ReadAllText(location.Path), location.Path) : definition.Source;
+		var source = definition.IsSdk ? new(File.ReadAllText(location.Path), location.Path) : definition.Source;
 
 		return new(uri, Range(source, location.Span));
 	}

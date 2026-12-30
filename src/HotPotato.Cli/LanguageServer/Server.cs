@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using HotPotato.Cli.LanguageServer.Protocol;
 using HotPotato.Compiler;
@@ -23,13 +24,16 @@ internal sealed partial class Server(Stream input, Stream output, string? stubCa
 			if (message is null)
 				return 0;
 
+			if (message.Method is null)
+				continue;
+
 			var id = message.Id;
 			try
 			{
+				Debug.Assert(message.Method is not null);
+
 				switch (message.Method)
 				{
-					case null:
-						break;
 					case "initialize":
 						Initialize(id);
 
@@ -104,7 +108,7 @@ internal sealed partial class Server(Stream input, Stream output, string? stubCa
 	}
 
 	private static T Params<T>(RpcRequest request) =>
-		JsonSerializer.Deserialize(request.Params, LspJsonContext.Type<T>()) ??
+		request.Params.Deserialize(LspJsonContext.Type<T>()) ??
 		throw new JsonException($"Missing parameters for {request.Method}.");
 
 	private void Initialize(JsonElement id)
@@ -244,12 +248,12 @@ internal sealed partial class Server(Stream input, Stream output, string? stubCa
 	private void Respond<T>(JsonElement id, T result)
 	{
 		if (id.ValueKind != JsonValueKind.Undefined)
-			transport.Send(new RpcResponse<T>(id, result), LspJsonContext.Type<RpcResponse<T>>());
+			transport.Send(new(id, result), LspJsonContext.Type<RpcResponse<T>>());
 	}
 
 	private void Error(JsonElement id, int code, string message)
 	{
 		if (id.ValueKind != JsonValueKind.Undefined)
-			transport.Send(new RpcErrorResponse(id, new(code, message)), LspJsonContext.Type<RpcErrorResponse>());
+			transport.Send(new(id, new(code, message)), LspJsonContext.Type<RpcErrorResponse>());
 	}
 }

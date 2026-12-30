@@ -65,7 +65,7 @@ internal static class InspectionCommand
 		return RunProject(graph.ReadSources(),
 			inspect,
 			graph.Root.ResourceLimits,
-			new CompilationCache(Path.Combine(graph.Root.Directory, "build", "cache", "ir")),
+			new(Path.Combine(graph.Root.Directory, "build", "cache", "ir")),
 			graph.ResolveTarget(target));
 	}
 
@@ -78,7 +78,7 @@ internal static class InspectionCommand
 	{
 		var result = new CompilerService(target).Compile(sources, limits, cache);
 
-		var console = AnsiConsole.Create(new AnsiConsoleSettings
+		var console = AnsiConsole.Create(new()
 		{
 			Out = new AnsiConsoleOutput(Console.Error),
 		});
@@ -112,7 +112,7 @@ internal static class InspectionCommand
 
 	private static int Report(SourceText source, IReadOnlyList<SyntaxDiagnostic> diagnostics)
 	{
-		var console = AnsiConsole.Create(new AnsiConsoleSettings
+		var console = AnsiConsole.Create(new()
 		{
 			Out = new AnsiConsoleOutput(Console.Error),
 		});

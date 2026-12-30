@@ -26,7 +26,7 @@ public sealed partial class AstBuilder
 		{
 			var op = Text(node.Children[index]);
 			var right = Lower(node.Children[index + 1]);
-			left = new AstNode(AstKind.Binary,
+			left = new(AstKind.Binary,
 				Cover(node.Children[0].Span, node.Children[index + 1].Span),
 				op,
 				[left, right]);

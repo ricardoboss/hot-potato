@@ -11,7 +11,7 @@ public sealed class HotPotatoParserService
 		var diagnostics = new List<SyntaxDiagnostic>();
 		var (_, tokens) = Lex(source, diagnostics);
 
-		return new TokenizationResult(source, tokens, [.. diagnostics]);
+		return new(source, tokens, [.. diagnostics]);
 	}
 
 	public ParseResult Parse(string text, string? path = null)
@@ -29,7 +29,7 @@ public sealed class HotPotatoParserService
 		if (diagnostics.Count == 0)
 			GenericConstraintValidator.Validate(tree, diagnostics);
 
-		return new ParseResult(source, tree, tokens, [.. diagnostics]);
+		return new(source, tree, tokens, [.. diagnostics]);
 	}
 
 	/// <summary>Parse an existing expression fragment for editor queries.</summary>

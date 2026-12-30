@@ -116,5 +116,5 @@ public sealed class DocumentationReferenceTests
 	}
 
 	private static ProjectSource Source(string path, string package, string ns, string text, string[] dependencies) =>
-		new(new SourceText(text, path), package, ns, path, dependencies.ToHashSet());
+		new(new(text, path), package, ns, path, dependencies.ToHashSet());
 }

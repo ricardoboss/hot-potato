@@ -53,7 +53,7 @@ internal sealed partial class Declarations
 			if (FindValueTypes(name, scope) is [var valueType])
 				return valueType.Declaration.Span;
 
-			if (name == "List" && IsListType(new AstNode(AstKind.Type, default, name, []), scope))
+			if (name == "List" && IsListType(new(AstKind.Type, default, name, []), scope))
 				return editorTypes.SingleOrDefault(type => type.Scope?.Source.Package == "$sdk" &&
 					type.Declaration.Value == "List")?.Declaration.Span;
 

@@ -29,7 +29,7 @@ internal static class LiteralValidator
 				{
 					if (!TryEscape(remaining, out var length, out var message))
 					{
-						diagnostics.Add(new SyntaxDiagnostic("HP1004",
+						diagnostics.Add(new("HP1004",
 							message!,
 							source.Span(token.Span.Start + 1 + offset, length)));
 						valid = false;
@@ -41,7 +41,7 @@ internal static class LiteralValidator
 				{
 					if (Rune.DecodeFromUtf16(remaining, out _, out var consumed) != OperationStatus.Done)
 					{
-						diagnostics.Add(new SyntaxDiagnostic("HP1004",
+						diagnostics.Add(new("HP1004",
 							"Literal contains an invalid Unicode scalar.",
 							source.Span(token.Span.Start + 1 + offset, 1)));
 						valid = false;
@@ -55,7 +55,7 @@ internal static class LiteralValidator
 			}
 
 			if (valid && token.Kind == SyntaxTokenKind.Character && count != 1)
-				diagnostics.Add(new SyntaxDiagnostic("HP1003",
+				diagnostics.Add(new("HP1003",
 					"Character literal must contain exactly one Unicode scalar value.",
 					token.Span));
 		}

@@ -225,7 +225,7 @@ internal static class WatchCommand
 						previousTarget = target;
 						previousLimits = graph.Root.ResourceLimits;
 
-						cache ??= new CompilationCache(Path.Combine(graph.Root.Directory, "build", "cache", "ir"));
+						cache ??= new(Path.Combine(graph.Root.Directory, "build", "cache", "ir"));
 
 						return InspectionCommand.RunProject(sources, action, graph.Root.ResourceLimits, cache, target);
 					});

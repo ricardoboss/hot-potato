@@ -50,7 +50,7 @@ public sealed class ResourceLimitTests
 
 	private static CompilationResult Compile(string text, IReadOnlyDictionary<ApplicationResourceLimit, uint> limits)
 	{
-		var source = new ProjectSource(new SourceText(text, "Main.hp"), "example", "Example", "Main.hp",
+		var source = new ProjectSource(new(text, "Main.hp"), "example", "Example", "Main.hp",
 			new HashSet<string>());
 		return new CompilerService().Compile([source], limits);
 	}

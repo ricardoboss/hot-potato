@@ -12,7 +12,7 @@ public sealed partial class CompilerService
 		string path,
 		Func<string, IReadOnlyList<string>> extractReferences)
 	{
-		var units = ReadEditorUnits(sources, new HotPotatoParserService());
+		var units = ReadEditorUnits(sources, new());
 		var target = units.FirstOrDefault(unit => unit.Project?.Source.Path == path);
 		if (target.Project is null)
 		{

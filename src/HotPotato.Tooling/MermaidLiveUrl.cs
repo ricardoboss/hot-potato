@@ -8,7 +8,7 @@ public static class MermaidLiveUrl
 	public static string Encode(string diagram)
 	{
 		var data = JsonSerializer.SerializeToUtf8Bytes(
-			new MermaidDocument(diagram, new MermaidConfig(), true),
+			new(diagram, new(), true),
 			MermaidJsonContext.Default.MermaidDocument);
 		using var buffer = new MemoryStream();
 		using (var compression = new ZLibStream(buffer, CompressionLevel.SmallestSize, leaveOpen: true))

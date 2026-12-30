@@ -8,7 +8,7 @@ internal static class CliHelp
 	public static int Show(ParseResult result)
 	{
 		using var output = new StringWriter();
-		var status = result.Invoke(new InvocationConfiguration
+		var status = result.Invoke(new()
 		{
 			Output = output,
 		});

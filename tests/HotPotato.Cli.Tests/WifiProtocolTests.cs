@@ -29,10 +29,10 @@ public sealed class WifiProtocolTests
 		Assert.That(WifiProtocol.Encode("tést", "fake-password"),
 			Is.EqualTo((byte[])[1, 5, 13, .. "téstfake-password"u8]));
 		Assert.That(() => WifiProtocol.Encode("", "fake-password"), Throws.ArgumentException);
-		Assert.That(() => WifiProtocol.Encode(new string('s', 33), "fake-password"), Throws.ArgumentException);
+		Assert.That(() => WifiProtocol.Encode(new('s', 33), "fake-password"), Throws.ArgumentException);
 		Assert.That(() => WifiProtocol.Encode("test", "short"), Throws.ArgumentException);
-		Assert.That(() => WifiProtocol.Encode("test", new string('g', 64)), Throws.ArgumentException);
-		Assert.That(WifiProtocol.Encode(new string('s', 32), new string('a', 64)).Length, Is.EqualTo(99));
+		Assert.That(() => WifiProtocol.Encode("test", new('g', 64)), Throws.ArgumentException);
+		Assert.That(WifiProtocol.Encode(new('s', 32), new('a', 64)).Length, Is.EqualTo(99));
 	}
 
 	[Test]

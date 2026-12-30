@@ -96,7 +96,7 @@ public sealed class PackageEditor(ProjectResolver? resolver = null)
 
 		if (document.KeyValues.Any(item => Segments(item.Key) is ["dependencies", ..]))
 		{
-			entry.Key = new KeySyntax("dependencies", name);
+			entry.Key = new("dependencies", name);
 			document.KeyValues.Add(entry);
 
 			return;

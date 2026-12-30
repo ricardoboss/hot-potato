@@ -26,11 +26,11 @@ internal static class GenericConstraintValidator
 		{
 			var parameter = clause.Children.Single(node => node.Token?.Kind == SyntaxTokenKind.Identifier).Token!;
 			if (!names.Contains(parameter.Text))
-				diagnostics.Add(new SyntaxDiagnostic("HP1006",
+				diagnostics.Add(new("HP1006",
 					$"Where clause refers to undeclared generic parameter '{parameter.Text}'.",
 					parameter.Span));
 			else if (!constrained.Add(parameter.Text))
-				diagnostics.Add(new SyntaxDiagnostic("HP1006",
+				diagnostics.Add(new("HP1006",
 					$"Generic parameter '{parameter.Text}' already has a where clause.",
 					parameter.Span));
 		}

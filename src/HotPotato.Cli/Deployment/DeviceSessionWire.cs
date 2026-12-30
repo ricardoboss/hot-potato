@@ -77,7 +77,7 @@ internal static class DeviceSessionWire
 			Ready,
 		});
 		await stream.FlushAsync();
-		var frames = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions
+		var frames = Channel.CreateUnbounded<byte[]>(new()
 		{
 			SingleReader = true,
 		});

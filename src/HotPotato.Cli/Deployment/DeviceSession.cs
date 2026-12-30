@@ -14,7 +14,7 @@ internal sealed class DeviceSession : IDisposable
 	private readonly bool trace;
 	private readonly Guid origin = Guid.NewGuid();
 	private readonly Channel<SessionRequest> queue =
-		Channel.CreateUnbounded<SessionRequest>(new UnboundedChannelOptions
+		Channel.CreateUnbounded<SessionRequest>(new()
 		{
 			SingleReader = true,
 		});

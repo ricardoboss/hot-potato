@@ -83,7 +83,7 @@ public sealed partial class CompilerService(string? target = null)
 		CompilationCache? cache = null,
 		bool reportUnusedImports = false)
 	{
-		var source = units.Count == 0 ? new SourceText("") : units[0].Parsed.Source;
+		var source = units.Count == 0 ? new("") : units[0].Parsed.Source;
 		var diagnostics = units.SelectMany(unit => unit.Parsed.Diagnostics).ToList();
 		var asts = units.Select(unit => (Ast: unit.Parsed.Ast, unit.Project))
 			.Where(unit => unit.Ast is not null)

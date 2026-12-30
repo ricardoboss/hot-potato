@@ -180,7 +180,7 @@ public sealed class IncrementalCompilationTests
 		string package = "app",
 		string ns = "App",
 		string[]? dependencies = null) =>
-		new(new SourceText(text, package + "/" + path), package, ns, path, new HashSet<string>(dependencies ?? []));
+		new(new(text, package + "/" + path), package, ns, path, new HashSet<string>(dependencies ?? []));
 
 	private static BytecodeImage Emit(ProjectSource[] sources, CompilationCache? cache = null, bool debug = true)
 	{

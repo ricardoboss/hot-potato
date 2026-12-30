@@ -172,7 +172,7 @@ public sealed class InheritanceTests
 	public void RejectsInternalRebuildPrimitiveFromApplicationProject()
 	{
 		var source = new ProjectSource(
-			new SourceText("void Global() { Core.Components.Internal.RequestRebuild(); }", "src/main.hp"),
+			new("void Global() { Core.Components.Internal.RequestRebuild(); }", "src/main.hp"),
 			"app",
 			"App",
 			"src/main.hp",

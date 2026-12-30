@@ -145,7 +145,7 @@ internal sealed class DeviceNotifications : IDisposable
 			finally
 			{
 				if (id != Guid.Empty)
-					_ = subscribers.TryRemove(new KeyValuePair<Guid, Channel<DeviceNotice>>(id, queue));
+					_ = subscribers.TryRemove(new(id, queue));
 			}
 		}
 	}

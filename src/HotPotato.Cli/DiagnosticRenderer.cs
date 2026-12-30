@@ -37,7 +37,7 @@ internal static class DiagnosticRenderer
 					!multiline ? firstChunk ? "▶" : " " :
 					number == span.Line && firstChunk ? "╭" :
 					number == last.Line && lastChunk ? "╰" : "│";
-				var label = firstChunk ? number.ToString().PadLeft(digits) : new string(' ', digits);
+				var label = firstChunk ? number.ToString().PadLeft(digits) : new(' ', digits);
 				var prefix = $" {gutter} {label} │ ";
 				var expanded = ExpandTabs(line[chunkStart..chunkEnd]);
 				var colored = SourceHighlighter.RenderRange(highlighter, offset + chunkStart, chunkLength);

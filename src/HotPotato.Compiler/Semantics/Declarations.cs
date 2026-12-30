@@ -441,7 +441,7 @@ internal sealed partial class Declarations(
 			return;
 		}
 
-		Globals.Add(name, new GlobalSymbol(name, type, node, node.Children[^1], scope));
+		Globals.Add(name, new(name, type, node, node.Children[^1], scope));
 	}
 
 	private static byte ExternalEffects(AstNode node)
@@ -740,7 +740,7 @@ internal sealed partial class Declarations(
 		if (node is not null)
 			Unsupported(node, $"Type '{node.Value ?? node.Kind.DisplayName()}'");
 		else
-			diagnostics.Add(new SyntaxDiagnostic("HP2001", "This type is not implemented yet.", fallback.Span));
+			diagnostics.Add(new("HP2001", "This type is not implemented yet.", fallback.Span));
 
 		return false;
 	}
@@ -749,5 +749,5 @@ internal sealed partial class Declarations(
 		Report(node, "HP2001", $"{feature} is not implemented yet.");
 
 	private void Report(AstNode node, string code, string message) =>
-		diagnostics.Add(new SyntaxDiagnostic(code, message, node.Span));
+		diagnostics.Add(new(code, message, node.Span));
 }

@@ -52,10 +52,10 @@ public sealed class NamespaceCompletionTests
 		const string path = "Main.hp";
 		var offset = marked.IndexOf('|');
 		var text = marked.Remove(offset, 1);
-		ProjectSource project = new(new SourceText(text, path), "app", "App", path, new HashSet<string> { "dep" });
-		ProjectSource library = new(new SourceText("public abstract class Sensor {}", "Sensor.hp"),
+		ProjectSource project = new(new(text, path), "app", "App", path, new HashSet<string> { "dep" });
+		ProjectSource library = new(new("public abstract class Sensor {}", "Sensor.hp"),
 			"dep", "Library.Sensors", "Sensor.hp", new HashSet<string>());
-		ProjectSource hidden = new(new SourceText("public abstract class Sensor {}", "Hidden.hp"),
+		ProjectSource hidden = new(new("public abstract class Sensor {}", "Hidden.hp"),
 			"transitive", "Hidden", "Hidden.hp", new HashSet<string>());
 
 		return new CompilerService(target).Complete([project, library, hidden], path, offset);

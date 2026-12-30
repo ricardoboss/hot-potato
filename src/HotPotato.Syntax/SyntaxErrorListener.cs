@@ -17,7 +17,7 @@ internal sealed class SyntaxErrorListener(SourceText source, List<SyntaxDiagnost
 			? source.Span(offendingSymbol.StartIndex,
 				Math.Max(0, offendingSymbol.StopIndex - offendingSymbol.StartIndex + 1))
 			: source.SpanAt(line, charPositionInLine + 1, 0);
-		diagnostics.Add(new SyntaxDiagnostic("HP1002", msg, span));
+		diagnostics.Add(new("HP1002", msg, span));
 	}
 
 	public void SyntaxError(TextWriter output,
@@ -28,6 +28,6 @@ internal sealed class SyntaxErrorListener(SourceText source, List<SyntaxDiagnost
 		string msg,
 		RecognitionException e)
 	{
-		diagnostics.Add(new SyntaxDiagnostic("HP1001", msg, source.SpanAt(line, charPositionInLine + 1)));
+		diagnostics.Add(new("HP1001", msg, source.SpanAt(line, charPositionInLine + 1)));
 	}
 }

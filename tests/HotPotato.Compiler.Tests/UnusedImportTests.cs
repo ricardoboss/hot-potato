@@ -108,5 +108,5 @@ public sealed class UnusedImportTests
 	}
 
 	private static ProjectSource Project(string path, string @namespace, string text) =>
-		new(new SourceText(text, path), "app", @namespace, path, new HashSet<string>());
+		new(new(text, path), "app", @namespace, path, new HashSet<string>());
 }

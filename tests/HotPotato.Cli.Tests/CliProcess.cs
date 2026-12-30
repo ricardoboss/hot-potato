@@ -29,7 +29,7 @@ internal static class CliProcess
 		var error = process.StandardError.ReadToEndAsync();
 		await process.WaitForExitAsync(TestContext.CurrentContext.CancellationToken);
 
-		return new CommandResult(process.ExitCode, await output, await error);
+		return new(process.ExitCode, await output, await error);
 	}
 
 	internal sealed record CommandResult(int ExitCode, string Output, string Error);

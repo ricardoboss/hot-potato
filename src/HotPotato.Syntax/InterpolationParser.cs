@@ -60,7 +60,7 @@ internal static class InterpolationParser
 
 				var name = remaining[..closing].Trim().ToString();
 				if (IsIdentifier(name))
-					parts.Add(new Part(AstKind.InterpolationVariable, name, Span(index, closing + 2)));
+					parts.Add(new(AstKind.InterpolationVariable, name, Span(index, closing + 2)));
 				else
 					Report("HP1005", "Interpolation requires a single variable name.", index, closing + 2);
 				index += closing + 2;
@@ -85,7 +85,7 @@ internal static class InterpolationParser
 		void AddText(int start, int end)
 		{
 			if (start < end)
-				parts.Add(new Part(AstKind.InterpolationText,
+				parts.Add(new(AstKind.InterpolationText,
 					token.Text.Substring(2 + start, end - start),
 					Span(start, end - start)));
 		}
@@ -94,7 +94,7 @@ internal static class InterpolationParser
 			new(token.Span.Start + 2 + start, length, token.Span.Line, token.Span.Column + 2 + start, token.Span.Path);
 
 		void Report(string code, string message, int start, int length) =>
-			diagnostics.Add(new SyntaxDiagnostic(code, message, Span(start, length)));
+			diagnostics.Add(new(code, message, Span(start, length)));
 	}
 
 	private static bool IsIdentifier(string name)

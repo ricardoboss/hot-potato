@@ -64,7 +64,7 @@ public sealed partial class CompilerService
 		string path,
 		SourceSpan span)
 	{
-		var units = ReadEditorUnits(sources, new HotPotatoParserService());
+		var units = ReadEditorUnits(sources, new());
 		var target = units.FirstOrDefault(unit => unit.Project?.Source.Path == path);
 		if (target.Project is not { } project || FindTypeReference(target.Ast, span) is not { Value: { } name, } use)
 			return [];

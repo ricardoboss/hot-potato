@@ -35,12 +35,12 @@ public sealed class CompletionTests
 	public void SuggestsProjectTypesWithRealVisibility()
 	{
 		const string path = "Main.hp";
-		var source = new ProjectSource(new SourceText("import Core.Components; void F() { Ap }", path),
+		var source = new ProjectSource(new("import Core.Components; void F() { Ap }", path),
 			"test",
 			"Test",
 			path,
 			new HashSet<string>());
-		var library = new ProjectSource(new SourceText(
+		var library = new ProjectSource(new(
 				"internal class ApplicationState {} class ApplicationPrivate {}",
 				"State.hp"),
 			"test",
@@ -64,7 +64,7 @@ public sealed class CompletionTests
 	{
 		const string path = "Application.hp";
 		const string text = "class Application : StatelessComponent {}";
-		ProjectSource source = new(new SourceText(text, path), "test", "Test", path, new HashSet<string>());
+		ProjectSource source = new(new(text, path), "test", "Test", path, new HashSet<string>());
 		var compiler = new CompilerService();
 		var missing = compiler.Compile([source]).Diagnostics.Single(diagnostic =>
 			diagnostic.Code == "HP2004" && diagnostic.Message.Contains("StatelessComponent"));
@@ -87,12 +87,12 @@ public sealed class CompletionTests
 	{
 		const string path = "Application.hp";
 		const string text = "class Application : Shared {}";
-		ProjectSource source = new(new SourceText(text, path), "app", "App", path, new HashSet<string> { "dep" });
-		ProjectSource first = new(new SourceText("public abstract class Shared {} class SharedPrivate {}", "One.hp"),
+		ProjectSource source = new(new(text, path), "app", "App", path, new HashSet<string> { "dep" });
+		ProjectSource first = new(new("public abstract class Shared {} class SharedPrivate {}", "One.hp"),
 			"dep", "One", "One.hp", new HashSet<string>());
-		ProjectSource second = new(new SourceText("internal abstract class Shared {} public abstract class SharedPublic {}", "Two.hp"),
+		ProjectSource second = new(new("internal abstract class Shared {} public abstract class SharedPublic {}", "Two.hp"),
 			"app", "Two", "Two.hp", new HashSet<string>());
-		ProjectSource hidden = new(new SourceText("public abstract class SharedHidden {}", "Three.hp"),
+		ProjectSource hidden = new(new("public abstract class SharedHidden {}", "Three.hp"),
 			"other", "Three", "Three.hp", new HashSet<string>());
 		var compiler = new CompilerService();
 		var completions = compiler.Complete([source, first, second, hidden], path,
@@ -108,7 +108,7 @@ public sealed class CompletionTests
 		const string path = "Main.hp";
 		var offset = marked.IndexOf('|');
 		var text = marked.Remove(offset, 1);
-		ProjectSource source = new(new SourceText(text, path), "test", "Test", path, new HashSet<string>());
+		ProjectSource source = new(new(text, path), "test", "Test", path, new HashSet<string>());
 
 		return [.. new CompilerService().Complete([source], path, offset).Select(symbol => symbol.Name)];
 	}
