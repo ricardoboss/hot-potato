@@ -9,6 +9,15 @@
   ],
   "bindings": [
     {
+      "namespace": "Device.Wifi",
+      "name": "IsConnected",
+      "target": "lilygo-t5-v2-4-q299-a",
+      "return": "bool",
+      "parameters": [],
+      "effects": ["ReadOnly", "NoAlloc", "NonBlocking"],
+      "implementation": "wifi_is_connected"
+    },
+    {
       "namespace": "Device.Http.HttpClient",
       "name": "Get",
       "target": "lilygo-t5-v2-4-q299-a",

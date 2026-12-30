@@ -3,3 +3,13 @@ mod http_error;
 mod http_get;
 
 pub(crate) use http_get::http_get;
+
+pub(crate) fn wifi_is_connected(
+	_: Option<&mut hotpotato_vm::NativeContext<'_>>,
+	_: &[u64],
+	results: &mut [u64],
+) -> Result<(), &'static str> {
+	results[0] = u64::from(crate::wifi::connected());
+
+	Ok(())
+}

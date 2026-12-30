@@ -5,39 +5,25 @@
 ### Changed
 
 - Component reconciliation and subtree rebuilds use a bounded iterative work stack instead of nested native call frames; fault cleanup no longer recursively drops the component tree. Release activation and the full supported component depth now work on the ESP32 without increasing the native stack budget.
-
 - Local variables and component fields use compact type-width storage, reducing runtime RAM usage and initial field data in bytecode.
 
 ### Added
 
-- Target-specific bounded HTTP(S) GET jobs with owned request strings, budgeted response bytes, HTTP status, and typed errors. Wi-Fi provisioning and network verification remain open.
-
+- Device-owned WPA2 Wi-Fi provisioning with masked password entry, persistent NVS, redacted protocol traces, and reconnect attempts independent of the application.
+- Target-specific bounded HTTP(S) GET jobs with owned request strings, budgeted response bytes, HTTP status, and typed errors. A live network fetch is not verified yet.
 - Bundled target manifests and target-scoped SDK declarations, selected through the project manifest or `--target`; upload validates actual device bindings.
-
 - Owned immutable UTF-8 strings with literals, ordinal equality, explicit cloning, byte length, moves, read-only borrows, typed enum payloads, and native-job transfer.
-
 - Editor-independent language server (`hotpotato lsp`) with read-only project snapshots, unsaved document overlays, live diagnostics, recovery-aware compiler completion, and a Zed launcher.
-
 - Persistent per-source typed IR cache shared by project builds, uploads and watch; declaration changes invalidate visible dependent files conservatively, and watch reuses unchanged parsed source in memory.
-
 - In-repository Zed development extension for Hot Potato syntax highlighting (including type references) and bracket matching.
-
 - Typed child initialization failure callbacks with inferred application error types and guaranteed nonblocking delivery after cleanup; runtime failures remain diagnostics.
-
 - Compiler resource-limit diagnostics for guaranteed local/operand-storage violations and potential timer, event and native-job admission failures.
-
 - Application manifest resource budgets validated against advertised device ceilings; changed effective limits require an explicit hot restart.
-
 - Typed native job scheduling with copyable or list-backed owned requests, no-input calls, ranked completion chains, and typed admission rejection. Owned blocking bindings can only be scheduled as jobs.
-
 - Owned lists and list-backed aggregates in component events, with read-only/mutable borrowers, a single consuming handler, and zero-copy typed rejection recovery.
-
 - Owned list fields in inline structs and tagged enums, with typed handle slots, partial moves, disjoint borrows, borrowed matches and deterministic variant cleanup.
-
 - Chain declarative event connections, with independent handler ranks and atomic queue admission.
-
 - Protected class members and inherited protected component composition and rebuild methods; overrides retain their base visibility.
-
 - Inline and type-generic structs with nested values, field initialization, copy semantics and function parameters/returns.
 - Basic tagged enums and the core Result type, including try propagation, void success, uninhabited void errors, and exhaustive flat case matching.
 - Component initialization hooks with typed failure diagnostics and resource cleanup before replacing an instance.
@@ -56,5 +42,4 @@
 ### Fixed
 
 - Report invalid standalone value expressions and unsupported whole component description access accurately.
-
 - Increased the ESP32 main task stack and enabled its stack-end guard after discovering an overrun during application initialization.

@@ -1,11 +1,12 @@
 #![forbid(unsafe_code)]
 
-use esp_idf_hal::reset::ResetReason;
+use esp_idf_hal::{peripherals::Peripherals, reset::ResetReason};
 use esp_idf_sys::{CONFIG_ESP_MAIN_TASK_STACK_SIZE, CONFIG_FREERTOS_HZ};
 use hotpotato_vm::deployment::{
 	APPLICATION_CHANGED, APPLICATION_CRASHED, APPLICATION_OUTPUT, BootDiagnostics, Deployment,
 	ERROR, FrameHeader, FrameReadError, FrameReceiver, MAX_PAYLOAD, PATCH, RESTART, RUNTIME_FAULT,
-	RUNTIME_STARTED, RequestFrame, ResetCause, SUCCESS, UPLOAD,
+	RUNTIME_STARTED, RequestFrame, ResetCause, SUCCESS, UPLOAD, WIFI_CONFIGURE, WIFI_FORGET,
+	WIFI_STATUS,
 };
 use std::{io::Write, sync::LazyLock, time::Instant};
 
@@ -15,8 +16,11 @@ mod generated_bindings {
 mod native_functions;
 mod native_worker;
 mod uart;
+mod wifi;
+mod wifi_credentials;
 use native_worker::ResidentWorker;
 use uart::Uart;
+use wifi::Wifi;
 
 const INTERBYTE_TIMEOUT_MS: u64 = 1000;
 
@@ -100,13 +104,21 @@ fn reset_cause() -> ResetCause {
 
 fn main() {
 	esp_idf_sys::link_patches();
-	let mut serial = Uart::open().expect("UART initialization failed");
+	let peripherals = Peripherals::take().expect("peripheral initialization failed");
+	let mut serial = Uart::open(
+		peripherals.uart0,
+		peripherals.pins.gpio1,
+		peripherals.pins.gpio3,
+	)
+	.expect("UART initialization failed");
+	let mut wifi = Wifi::new(peripherals.modem, milliseconds());
 	let boot = BootDiagnostics {
 		reason: reset_cause(),
 		main_stack_bytes: CONFIG_ESP_MAIN_TASK_STACK_SIZE,
 	};
 	let mut deployment = Deployment::with_target_bindings(generated_bindings::BINDINGS, Some(boot))
-		.expect("invalid target binding registry");
+		.expect("invalid target binding registry")
+		.with_target_commands(&[WIFI_CONFIGURE, WIFI_STATUS, WIFI_FORGET]);
 	let mut worker = ResidentWorker::default();
 	let mut receiver = FrameReceiver::default();
 	let mut last_byte = milliseconds();
@@ -116,21 +128,26 @@ fn main() {
 		let now = milliseconds();
 		let ticks = wait_ticks(
 			now,
-			[deployment.next_wake(now), worker.deadline(now)]
-				.into_iter()
-				.flatten()
-				.min(),
+			[
+				deployment.next_wake(now),
+				worker.deadline(now),
+				wifi.deadline(),
+			]
+			.into_iter()
+			.flatten()
+			.min(),
 			receiver.has_partial(),
 			last_byte,
 		);
 		match poll_request(&mut serial, &mut receiver, ticks, &mut last_byte) {
-			Ok(Some(frame)) => handle(&mut serial, &mut deployment, frame),
+			Ok(Some(frame)) => handle(&mut serial, &mut deployment, &mut wifi, frame),
 			Ok(None) => {},
 			Err(error) => read_error(&mut serial, error),
 		}
 
 		// A complete pending host command takes precedence over the next callback.
 		let now = milliseconds();
+		wifi.poll(now);
 		worker.poll(&mut deployment, now);
 		if let Err(error) = deployment.service(now, |message| {
 			respond(&mut serial, RUNTIME_FAULT, 0, message.as_bytes())
@@ -161,8 +178,29 @@ fn read_error(serial: &mut Uart, error: FrameReadError) {
 	);
 }
 
-fn handle(serial: &mut Uart, deployment: &mut Deployment, frame: RequestFrame) {
+fn handle(
+	serial: &mut Uart,
+	deployment: &mut Deployment,
+	wifi: &mut Wifi,
+	mut frame: RequestFrame,
+) {
 	let header = frame.header;
+	if matches!(header.command, WIFI_CONFIGURE | WIFI_STATUS | WIFI_FORGET) {
+		let result = match header.command {
+			WIFI_CONFIGURE => wifi.configure(&frame.payload, milliseconds()),
+			WIFI_STATUS if frame.payload.is_empty() => Ok(wifi.status()),
+			WIFI_FORGET if frame.payload.is_empty() => wifi.forget(),
+			_ => Err("invalid Wi-Fi command payload"),
+		};
+		if header.command == WIFI_CONFIGURE {
+			frame.payload.fill(0);
+		}
+		match result {
+			Ok(message) => respond(serial, SUCCESS, header.correlation_id, message.as_bytes()),
+			Err(error) => respond(serial, ERROR, header.correlation_id, error.as_bytes()),
+		}
+		return;
+	}
 	match deployment.handle_at(header.command, frame.payload, milliseconds()) {
 		Ok(message) => {
 			let command = if matches!(header.command, UPLOAD | PATCH | RESTART) {

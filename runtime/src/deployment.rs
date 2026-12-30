@@ -32,6 +32,9 @@ pub const INVOKE: u8 = 2;
 pub const PING: u8 = 3;
 pub const PATCH: u8 = 4;
 pub const RESTART: u8 = 5;
+pub const WIFI_CONFIGURE: u8 = 6;
+pub const WIFI_STATUS: u8 = 7;
+pub const WIFI_FORGET: u8 = 8;
 pub const SUCCESS: u8 = 128;
 pub const BASE_MISMATCH: u8 = 129;
 pub const APPLICATION_CHANGED: u8 = 130;
@@ -45,6 +48,7 @@ pub const ERROR: u8 = 255;
 #[derive(Default)]
 pub struct Deployment {
 	registry: NativeRegistry,
+	target_commands: &'static [u8],
 	program: Option<Program<'static>>,
 	image_hash: [u8; 32],
 	application: Option<VmApplication>,
@@ -64,6 +68,11 @@ impl Deployment {
 			..Self::default()
 		})
 	}
+	pub fn with_target_commands(mut self, commands: &'static [u8]) -> Self {
+		self.target_commands = commands;
+		self
+	}
+
 	pub fn with_boot_diagnostics(boot: BootDiagnostics) -> Self {
 		Self {
 			boot: Some(boot),
@@ -119,7 +128,8 @@ impl Deployment {
 				.map(String::into_bytes)
 				.map_err(Into::into),
 			PING if payload.is_empty() => {
-				capabilities::encode(self.boot, self.registry).map_err(Into::into)
+				capabilities::encode(self.boot, self.registry, self.target_commands)
+					.map_err(Into::into)
 			},
 			_ => Err("invalid command".into()),
 		}

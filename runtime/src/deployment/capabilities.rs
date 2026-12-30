@@ -6,6 +6,7 @@ use crate::{application::ApplicationLimits, native_registry::NativeRegistry};
 pub(crate) fn encode(
 	boot: Option<super::BootDiagnostics>,
 	registry: NativeRegistry,
+	target_commands: &[u8],
 ) -> Result<Vec<u8>, &'static str> {
 	let version = crate::product_version().as_bytes();
 	let mut payload = Vec::new();
@@ -73,7 +74,13 @@ pub(crate) fn encode(
 		payload.extend_from_slice(&boot.encode());
 	}
 
-	field(&mut payload, 9, &[super::RESTART])?;
+	let mut commands = Vec::new();
+	commands
+		.try_reserve_exact(1 + target_commands.len())
+		.map_err(|_| "out of memory")?;
+	commands.push(super::RESTART);
+	commands.extend_from_slice(target_commands);
+	field(&mut payload, 9, &commands)?;
 	field(&mut payload, 10, &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])?;
 
 	advertise_limits(&mut payload, ApplicationLimits::default())?;

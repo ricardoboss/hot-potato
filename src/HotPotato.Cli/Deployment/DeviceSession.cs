@@ -65,6 +65,12 @@ internal sealed class DeviceSession : IDisposable
 
 	public string Invoke(byte[] arguments) => Execute(2, arguments);
 
+	public string ConfigureWifi(byte[] credentials) => Execute(WifiProtocol.Configure, credentials);
+
+	public string WifiStatus() => Execute(WifiProtocol.Status, []);
+
+	public string ForgetWifi() => Execute(WifiProtocol.Forget, []);
+
 	private string Execute(byte operation, byte[] payload)
 	{
 		var timeout = Stopwatch.StartNew();
@@ -222,6 +228,8 @@ internal sealed class DeviceSession : IDisposable
 							request.Origin),
 						request.Operation == 4),
 					2 => serial.Request(2, request.Payload, request.Trace),
+					WifiProtocol.Configure or WifiProtocol.Status or WifiProtocol.Forget =>
+						serial.OptionalRequest(request.Operation, request.Payload, request.Trace),
 					_ => throw new IOException("Unknown session operation."),
 				};
 				_ = request.Completion.TrySetResult(result);

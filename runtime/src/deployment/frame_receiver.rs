@@ -125,6 +125,13 @@ impl FrameReceiver {
 	}
 
 	fn reset(&mut self) {
+		if self
+			.parsed
+			.as_ref()
+			.is_some_and(|header| header.command == super::WIFI_CONFIGURE)
+		{
+			self.payload.fill(0);
+		}
 		self.header_len = 0;
 		self.parsed = None;
 		self.payload = Vec::new();

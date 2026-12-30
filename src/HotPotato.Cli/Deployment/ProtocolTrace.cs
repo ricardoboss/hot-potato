@@ -10,7 +10,11 @@ internal static class ProtocolTrace
 	{
 		var name = command switch
 		{
-			1 => "Upload", 2 => "Invoke", 3 => "Ping", 4 => "Patch", 5 => "Restart", _ => $"Unknown ({command})",
+			1 => "Upload", 2 => "Invoke", 3 => "Ping", 4 => "Patch", 5 => "Restart",
+			WifiProtocol.Configure => "Wi-Fi configure",
+			WifiProtocol.Status => "Wi-Fi status",
+			WifiProtocol.Forget => "Wi-Fi forget",
+			_ => $"Unknown ({command})",
 		};
 		var details = command switch
 		{
@@ -42,6 +46,7 @@ internal static class ProtocolTrace
 		{
 			(1 or 4 or 5, 130) => Fingerprint(payload),
 			(3, 128) => Capabilities(payload),
+			(WifiProtocol.Configure, _) => "",
 			_ => Encoding.UTF8.GetString(payload),
 		};
 

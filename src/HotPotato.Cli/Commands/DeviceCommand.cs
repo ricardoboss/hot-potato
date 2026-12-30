@@ -24,18 +24,20 @@ internal static class DeviceCommand
 		setup.Options.Add(yes);
 		setup.SetAction(result => Execute(() => Setup(result.GetValue(port), result.GetValue(yes))));
 		command.Subcommands.Add(setup);
+		command.Subcommands.Add(DeviceWifiCommand.Create());
 
 		return command;
 	}
 
-	private static int Execute(Func<int> action)
+	internal static int Execute(Func<int> action)
 	{
 		try
 		{
 			return action();
 		}
 		catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
-			                                  or InvalidOperationException or JsonException)
+			                                  or InvalidOperationException or JsonException or ArgumentException
+			                                  or TimeoutException)
 		{
 			CliFeedback.Error(exception.Message);
 

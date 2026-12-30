@@ -1,7 +1,7 @@
 use esp_idf_hal::{
 	delay::BLOCK,
 	gpio::{Gpio1, Gpio3},
-	peripherals::Peripherals,
+	uart::UART0,
 	uart::{UartDriver, config::Config},
 };
 use esp_idf_sys::ESP_ERR_TIMEOUT;
@@ -10,21 +10,13 @@ use std::io::{self, Write};
 pub struct Uart(UartDriver<'static>);
 
 impl Uart {
-	pub fn open() -> io::Result<Self> {
-		let peripherals = Peripherals::take().map_err(io::Error::other)?;
+	pub fn open(uart: UART0<'static>, tx: Gpio1<'static>, rx: Gpio3<'static>) -> io::Result<Self> {
 		let config = Config::new()
 			.rx_fifo_size(4096)
 			.tx_fifo_size(0)
 			.queue_size(0);
-		let driver = UartDriver::new(
-			peripherals.uart0,
-			peripherals.pins.gpio1,
-			peripherals.pins.gpio3,
-			None::<Gpio3>,
-			None::<Gpio1>,
-			&config,
-		)
-		.map_err(io::Error::other)?;
+		let driver = UartDriver::new(uart, tx, rx, None::<Gpio3>, None::<Gpio1>, &config)
+			.map_err(io::Error::other)?;
 
 		Ok(Self(driver))
 	}

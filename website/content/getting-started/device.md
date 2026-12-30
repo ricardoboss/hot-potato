@@ -23,7 +23,15 @@ hotpotato compile examples/device/HttpGet.hp --target lilygo-t5-v2-4-q299-a
 
 The request carries the URL, timeout in milliseconds (1–60,000), and maximum response bytes. The response carries the HTTP status and an owned byte list. HTTP error statuses are responses; transport, timeout, invalid requests, exhausted object budgets, and oversized responses return typed errors. The worker reserves the maximum body size before making a request, rejects oversized responses rather than truncating, and does not follow redirects automatically. HTTPS uses the ESP-IDF certificate bundle and requires a valid device clock. Native socket operations use the requested timeout and the worker checks elapsed time between calls; active calls are not preempted.
 
-Wi-Fi provisioning and network/time setup are not implemented yet, so the example is not ready for a live server fetch on the board.
+Provision Wi-Fi through the device CLI (WPA2-Personal):
+
+~~~powershell
+hotpotato device wifi configure
+hotpotato device wifi status
+hotpotato device wifi forget
+~~~
+
+Configure prompts for the SSID and masks the password. Device-owned NVS retains the configuration across application updates and power loss; the resident runtime starts connecting on boot and retries independently of the app. Forget removes the saved record and stops Wi-Fi. The current development flash is unencrypted; forgetting a credential is not forensic flash erasure. Applications can query Device.Wifi.IsConnected without reading the credentials. Actual ESP32 networking and clock synchronization remain unverified.
 
 ## Install the runtime
 

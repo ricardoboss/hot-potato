@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Text;
+using System.Security.Cryptography;
 using System.Threading.Channels;
 
 namespace HotPotato.Cli.Deployment;
@@ -81,6 +82,7 @@ internal static class DeviceSessionWire
 			SingleReader = true,
 		});
 		var sending = SendFrames(stream, frames.Reader);
+		byte[]? sensitivePayload = null;
 
 		try
 		{
@@ -96,6 +98,9 @@ internal static class DeviceSessionWire
 
 			var origin = new Guid(header.AsSpan(6, 16));
 			var payload = new byte[size];
+			if (operation == WifiProtocol.Configure)
+				sensitivePayload = payload;
+
 			await stream.ReadExactlyAsync(payload, timeout.Token);
 
 			void Emit(string direction, string message, string color, long? elapsed) =>
@@ -127,6 +132,9 @@ internal static class DeviceSessionWire
 		}
 		finally
 		{
+			if (sensitivePayload is not null)
+				CryptographicOperations.ZeroMemory(sensitivePayload);
+
 			frames.Writer.TryComplete();
 			await sending;
 		}

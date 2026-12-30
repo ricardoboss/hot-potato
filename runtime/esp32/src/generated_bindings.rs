@@ -4,6 +4,14 @@ use crate::native_functions::*;
 
 pub(crate) const BINDINGS: &[NativeBinding] = &[
 	NativeBinding {
+		name: "Device.Wifi.IsConnected",
+		parameters: &[],
+		return_layout: &[ScalarType::Bool],
+		contextual: false,
+		effects: 14,
+		invoke: NativeInvoke::Direct(wifi_is_connected),
+	},
+	NativeBinding {
 		name: "Device.Http.HttpClient.Get",
 		parameters: &[ScalarType::StringHandle, ScalarType::U32, ScalarType::U32],
 		return_layout: &[ScalarType::U8, ScalarType::U16, ScalarType::OptionalListHandle],

@@ -3,6 +3,7 @@ import Core.Jobs;
 import Core.Timers;
 import Device.Http;
 import Device.Http.HttpClient;
+import Device.Wifi;
 
 public class HttpMonitor : StatefulComponent<HttpMonitorState> {}
 
@@ -23,6 +24,10 @@ class HttpMonitorState : ComponentState<HttpMonitor, TimerError> {
     [NonBlocking]
     void Tick(TimerTick tick) {
         if (pending) {
+            return;
+        }
+
+        if (IsConnected() == false) {
             return;
         }
 

@@ -134,6 +134,16 @@ internal sealed class SerialDeployment : IDisposable
 	public string Request(byte command, byte[] payload, Action<string, string, string, long?>? trace = null) =>
 		Encoding.UTF8.GetString(RequestBytes(command, payload, trace));
 
+	public string OptionalRequest(byte command, byte[] payload, Action<string, string, string, long?>? trace = null)
+	{
+		capabilities ??= RuntimeCapabilities.Decode(RequestBytes(3, [], trace));
+
+		if (!capabilities.OptionalCommands.Contains(command))
+			throw new IOException("The device runtime does not support this command. Update the device runtime first.");
+
+		return Request(command, payload, trace);
+	}
+
 	private byte[] RequestBytes(byte command, byte[] payload, Action<string, string, string, long?>? trace)
 	{
 		if (payload.Length > MaxPayload)
