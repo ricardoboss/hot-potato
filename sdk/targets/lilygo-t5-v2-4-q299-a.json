@@ -1,5 +1,5 @@
 {
   "schema": 1,
   "id": "lilygo-t5-v2-4-q299-a",
-  "declarations": ["Device.Display", "Device.Display.Button", "Device.Display.Canvas", "Device.Display.Epaper", "Device.Http", "Device.Http.HttpClient", "Device.Http.HttpHeaders", "Device.Wifi"]
+  "declarations": ["Device.Display", "Device.Display.Button", "Device.Display.Canvas", "Device.Display.Epaper", "Device.Http", "Device.Http.HttpClient", "Device.Http.HttpHeaders", "Device.Time", "Device.Wifi"]
 }

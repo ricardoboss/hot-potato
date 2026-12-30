@@ -14,6 +14,8 @@ internal static class ProtocolTrace
 			WifiProtocol.Configure => "Wi-Fi configure",
 			WifiProtocol.Status => "Wi-Fi status",
 			WifiProtocol.Forget => "Wi-Fi forget",
+			TimeProtocol.Configure => "NTP configure",
+			TimeProtocol.Status => "Time status",
 			_ => $"Unknown ({command})",
 		};
 		var details = command switch

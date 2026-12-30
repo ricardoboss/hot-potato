@@ -5,20 +5,24 @@ use esp_idf_sys::{CONFIG_ESP_MAIN_TASK_STACK_SIZE, CONFIG_FREERTOS_HZ};
 use hotpotato_vm::deployment::{
 	APPLICATION_CHANGED, APPLICATION_CRASHED, APPLICATION_OUTPUT, BootDiagnostics, Deployment,
 	ERROR, FrameHeader, FrameReadError, FrameReceiver, MAX_PAYLOAD, PATCH, RESTART, RUNTIME_FAULT,
-	RUNTIME_STARTED, RequestFrame, ResetCause, SUCCESS, UPLOAD, WIFI_CONFIGURE, WIFI_FORGET,
-	WIFI_STATUS,
+	RUNTIME_STARTED, RequestFrame, ResetCause, SUCCESS, TIME_CONFIGURE, TIME_STATUS, UPLOAD,
+	WIFI_CONFIGURE, WIFI_FORGET, WIFI_STATUS,
 };
 use std::{io::Write, sync::LazyLock, time::Instant};
 
 mod generated_bindings {
 	include!("generated_bindings.rs");
 }
+mod clock;
+mod clock_server;
 mod epaper;
 mod native_functions;
 mod native_worker;
 mod uart;
 mod wifi;
 mod wifi_credentials;
+use clock::Clock;
+use esp_idf_svc::nvs::{EspDefaultNvs, EspDefaultNvsPartition};
 use native_worker::ResidentWorker;
 use uart::Uart;
 use wifi::Wifi;
@@ -112,7 +116,14 @@ fn main() {
 		peripherals.pins.gpio3,
 	)
 	.expect("UART initialization failed");
-	let mut wifi = Wifi::new(peripherals.modem, milliseconds());
+	let partition = EspDefaultNvsPartition::take_with(false).ok();
+	let wifi_storage = partition
+		.as_ref()
+		.and_then(|partition| EspDefaultNvs::new(partition.clone(), "hotpotato", true).ok());
+	let time_storage =
+		partition.and_then(|partition| EspDefaultNvs::new(partition, "hotpotato", true).ok());
+	let mut wifi = Wifi::new(peripherals.modem, wifi_storage, milliseconds());
+	let mut clock = Clock::new(time_storage, reset_cause());
 	let boot = BootDiagnostics {
 		reason: reset_cause(),
 		main_stack_bytes: CONFIG_ESP_MAIN_TASK_STACK_SIZE,
@@ -132,7 +143,13 @@ fn main() {
 	);
 	let mut deployment = Deployment::with_target_bindings(generated_bindings::BINDINGS, Some(boot))
 		.expect("invalid target binding registry")
-		.with_target_commands(&[WIFI_CONFIGURE, WIFI_STATUS, WIFI_FORGET]);
+		.with_target_commands(&[
+			WIFI_CONFIGURE,
+			WIFI_STATUS,
+			WIFI_FORGET,
+			TIME_CONFIGURE,
+			TIME_STATUS,
+		]);
 	let mut worker = ResidentWorker::default();
 	let mut receiver = FrameReceiver::default();
 	let mut last_byte = milliseconds();
@@ -154,12 +171,18 @@ fn main() {
 			last_byte,
 		);
 		match poll_request(&mut serial, &mut receiver, ticks, &mut last_byte) {
-			Ok(Some(frame)) => handle(&mut serial, &mut deployment, &mut wifi, frame),
+			Ok(Some(frame)) => handle(&mut serial, &mut deployment, &mut wifi, &mut clock, frame),
 			Ok(None) => {},
 			Err(error) => read_error(&mut serial, error),
 		}
 
-		service(&mut serial, &mut deployment, &mut worker, &mut wifi);
+		service(
+			&mut serial,
+			&mut deployment,
+			&mut worker,
+			&mut wifi,
+			&mut clock,
+		);
 	}
 }
 
@@ -170,10 +193,12 @@ fn service(
 	deployment: &mut Deployment,
 	worker: &mut ResidentWorker,
 	wifi: &mut Wifi,
+	clock: &mut Clock,
 ) {
 	// A complete pending host command takes precedence over the next callback.
 	let now = milliseconds();
 	wifi.poll(now);
+	clock.poll(now);
 	worker.poll(deployment, now);
 	if let Err(error) = deployment.service(now, |message| {
 		respond(serial, RUNTIME_FAULT, 0, message.as_bytes())
@@ -209,9 +234,22 @@ fn handle(
 	serial: &mut Uart,
 	deployment: &mut Deployment,
 	wifi: &mut Wifi,
+	clock: &mut Clock,
 	mut frame: RequestFrame,
 ) {
 	let header = frame.header;
+	if matches!(header.command, TIME_CONFIGURE | TIME_STATUS) {
+		let result = match header.command {
+			TIME_CONFIGURE => clock.configure(&frame.payload).map(str::to_owned),
+			TIME_STATUS if frame.payload.is_empty() => Ok(clock.status()),
+			_ => Err("invalid time command payload"),
+		};
+		match result {
+			Ok(message) => respond(serial, SUCCESS, header.correlation_id, message.as_bytes()),
+			Err(error) => respond(serial, ERROR, header.correlation_id, error.as_bytes()),
+		}
+		return;
+	}
 	if matches!(header.command, WIFI_CONFIGURE | WIFI_STATUS | WIFI_FORGET) {
 		let result = match header.command {
 			WIFI_CONFIGURE => wifi.configure(&frame.payload, milliseconds()),

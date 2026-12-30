@@ -1,0 +1,42 @@
+import Core.Components;
+import Core.Time;
+import Device.Time;
+
+class Application : StatelessComponent {}
+
+[EntryPoint, NonBlocking]
+public ComponentDescription Start() {
+    return new Application();
+}
+
+[NonBlocking]
+public bool HasTime() {
+    return match UtcNowMilliseconds() {
+        Ok(_) => true,
+        Error(_) => false,
+    };
+}
+
+[NonBlocking]
+public u64 UtcMilliseconds() {
+    return match UtcNowMilliseconds() {
+        Ok(value) => value,
+        Error(_) => <u64>0,
+    };
+}
+
+[NonBlocking]
+public u32 LocalHour(i32 offsetMinutes) {
+    return match UtcNowMilliseconds() {
+        Ok(value) => Hour(value, offsetMinutes),
+        Error(_) => 100,
+    };
+}
+
+[Pure, NoAlloc, NonBlocking]
+u32 Hour(u64 value, i32 offsetMinutes) {
+    return match FromUnixMilliseconds(value, offsetMinutes) {
+        Ok(date) => (u32)date.Hour,
+        Error(_) => 100,
+    };
+}

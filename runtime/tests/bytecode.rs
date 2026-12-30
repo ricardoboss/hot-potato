@@ -339,13 +339,19 @@ fn component_methods_use_independent_persistent_state_and_validate_ownership() {
 }
 
 #[test]
-fn wifi_commands_are_only_advertised_on_supporting_targets() {
+fn device_service_commands_are_only_advertised_on_supporting_targets() {
 	use hotpotato_vm::deployment::{
-		Deployment, PING, RESTART, WIFI_CONFIGURE, WIFI_FORGET, WIFI_STATUS,
+		Deployment, PING, RESTART, TIME_CONFIGURE, TIME_STATUS, WIFI_CONFIGURE, WIFI_FORGET,
+		WIFI_STATUS,
 	};
 
-	let mut deployment =
-		Deployment::default().with_target_commands(&[WIFI_CONFIGURE, WIFI_STATUS, WIFI_FORGET]);
+	let mut deployment = Deployment::default().with_target_commands(&[
+		WIFI_CONFIGURE,
+		WIFI_STATUS,
+		WIFI_FORGET,
+		TIME_CONFIGURE,
+		TIME_STATUS,
+	]);
 	let response = deployment.handle(PING, vec![]).unwrap();
 	let mut fields = response.as_slice();
 	while !fields.is_empty() {
@@ -353,7 +359,14 @@ fn wifi_commands_are_only_advertised_on_supporting_targets() {
 		if fields[0] == 9 {
 			assert_eq!(
 				&fields[3..3 + length],
-				&[RESTART, WIFI_CONFIGURE, WIFI_STATUS, WIFI_FORGET]
+				&[
+					RESTART,
+					WIFI_CONFIGURE,
+					WIFI_STATUS,
+					WIFI_FORGET,
+					TIME_CONFIGURE,
+					TIME_STATUS
+				]
 			);
 			return;
 		}

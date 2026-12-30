@@ -4208,6 +4208,18 @@ mod epaper {
 }
 
 mod native_functions {
+	pub(crate) static CLOCK_MILLISECONDS: std::sync::atomic::AtomicU64 =
+		std::sync::atomic::AtomicU64::new(1_798_660_800_000);
+	pub(crate) fn utc_now_milliseconds(
+		_: Option<&mut hotpotato_vm::NativeContext<'_>>,
+		_: &[u64],
+		results: &mut [u64],
+	) -> Result<(), &'static str> {
+		let value = CLOCK_MILLISECONDS.load(std::sync::atomic::Ordering::Relaxed);
+		results[0] = u64::from(value == 0);
+		results[1] = value;
+		Ok(())
+	}
 	pub(crate) use super::display_native::*;
 	pub(crate) use super::http_get::http_get;
 	pub(crate) use super::http_headers::*;
@@ -4522,3 +4534,84 @@ class State : ComponentState<Root, void> {
 		"{diagnostic}"
 	);
 }
+
+#[test]
+fn device_time_sdk_returns_typed_unavailability_and_converts_calendar() {
+	use hotpotato_vm::deployment::{Deployment, INVOKE, UPLOAD};
+	let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+	let directory = FixtureDirectory::new();
+	let source = directory.0.join("Clock.hp");
+	let image = directory.0.join("Clock.hpbc");
+	fs::write(
+		&source,
+		r#"
+import Core.Components;
+import Core.Time;
+import Device.Time;
+
+class Application : StatelessComponent {}
+[EntryPoint, NonBlocking] public ComponentDescription Start() { return new Application(); }
+
+[NonBlocking] public u64 Now() {
+    return match UtcNowMilliseconds() {
+        Ok(value) => value,
+        Error(_) => <u64>0,
+    };
+}
+[NonBlocking] public u64 Calendar(u64 milliseconds, i32 offset) {
+    return match FromUnixMilliseconds(milliseconds, offset) {
+        Ok(date) => (u64)date.Year * 10000000000 + (u64)date.Month * 100000000
+            + (u64)date.Day * 1000000 + (u64)date.Hour * 10000
+            + (u64)date.Minute * 100 + (u64)date.Second,
+        Error(_) => <u64>0,
+    };
+}
+[NonBlocking] public u16 Millisecond() {
+    return match FromUnixMilliseconds(951868799999) {
+        Ok(date) => date.Millisecond,
+        Error(_) => <u16>0,
+    };
+}
+"#,
+	)
+	.unwrap();
+	let output = compiler(repository)
+		.arg("compile")
+		.arg(&source)
+		.args(["--target", "lilygo-t5-v2-4-q299-a", "--output"])
+		.arg(&image)
+		.output()
+		.unwrap();
+	assert!(
+		output.status.success(),
+		"{}\n{}",
+		String::from_utf8_lossy(&output.stdout),
+		String::from_utf8_lossy(&output.stderr)
+	);
+	let mut device = Deployment::with_target_bindings(http_sdk_bindings::BINDINGS, None).unwrap();
+	device.handle(UPLOAD, fs::read(image).unwrap()).unwrap();
+	assert_eq!(
+		device.handle(INVOKE, b"Now".to_vec()).unwrap(),
+		b"1798660800000"
+	);
+	native_functions::CLOCK_MILLISECONDS.store(0, Ordering::Relaxed);
+	assert_eq!(device.handle(INVOKE, b"Now".to_vec()).unwrap(), b"0");
+	native_functions::CLOCK_MILLISECONDS.store(1_798_660_800_000, Ordering::Relaxed);
+	for (request, expected) in [
+		("Calendar\x00951868799999\x000", "20000229235959"),
+		("Calendar\x00951868799999\x0060", "20000301005959"),
+		("Calendar\x004107542400000\x00-60", "21000228230000"),
+		("Calendar\x000\x00-60", "19691231230000"),
+		("Calendar\x00253402300799999\x0060", "0"),
+		("Calendar\x000\x001440", "0"),
+		("Millisecond", "999"),
+	] {
+		assert_eq!(
+			device.handle(INVOKE, request.as_bytes().to_vec()).unwrap(),
+			expected.as_bytes()
+		);
+	}
+}
+
+#[path = "../esp32/src/clock_server.rs"]
+mod clock_server;

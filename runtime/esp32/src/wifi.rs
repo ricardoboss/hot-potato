@@ -3,7 +3,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use esp_idf_hal::modem::Modem;
 use esp_idf_svc::{
 	eventloop::EspSystemEventLoop,
-	nvs::{EspDefaultNvs, EspDefaultNvsPartition},
+	nvs::EspDefaultNvs,
 	wifi::{AuthMethod, ClientConfiguration, Configuration, EspWifi},
 };
 
@@ -30,10 +30,7 @@ pub(crate) struct Wifi {
 impl Wifi {
 	// Keep Wi-Fi provisioning temporaries out of the resident event-loop stack frame.
 	#[inline(never)]
-	pub(crate) fn new(modem: Modem<'static>, now: u64) -> Self {
-		let storage = EspDefaultNvsPartition::take_with(false)
-			.and_then(|partition| EspDefaultNvs::new(partition, "hotpotato", true))
-			.ok();
+	pub(crate) fn new(modem: Modem<'static>, storage: Option<EspDefaultNvs>, now: u64) -> Self {
 		let mut wifi = Self {
 			modem: Some(modem),
 			driver: None,

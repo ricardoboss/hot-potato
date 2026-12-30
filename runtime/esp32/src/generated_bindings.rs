@@ -4,6 +4,14 @@ use crate::native_functions::*;
 
 pub(crate) const BINDINGS: &[NativeBinding] = &[
 	NativeBinding {
+		name: "Device.Time.UtcNowMilliseconds",
+		parameters: &[],
+		return_layout: &[ScalarType::U8, ScalarType::U64],
+		contextual: false,
+		effects: 14,
+		invoke: NativeInvoke::Direct(utc_now_milliseconds),
+	},
+	NativeBinding {
 		name: "Device.Wifi.IsConnected",
 		parameters: &[],
 		return_layout: &[ScalarType::Bool],

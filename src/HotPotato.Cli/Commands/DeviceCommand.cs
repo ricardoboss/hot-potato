@@ -25,6 +25,7 @@ internal static class DeviceCommand
 		setup.SetAction(result => Execute(() => Setup(result.GetValue(port), result.GetValue(yes))));
 		command.Subcommands.Add(setup);
 		command.Subcommands.Add(DeviceWifiCommand.Create());
+		command.Subcommands.Add(DeviceTimeCommand.Create());
 
 		return command;
 	}

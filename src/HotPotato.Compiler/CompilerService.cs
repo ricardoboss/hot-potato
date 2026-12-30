@@ -178,6 +178,7 @@ public sealed partial class CompilerService(string? target = null)
 		if (diagnostics.Count != 0)
 			return new(source, null, diagnostics);
 
+		PruneUnusedSdkFunctions(functions, declarations);
 		var referencedMethods = functions.SelectMany(function => function.Blocks)
 			.SelectMany(block => block.Instructions)
 			.Select(instruction => instruction switch

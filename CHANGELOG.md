@@ -15,6 +15,8 @@
 
 ### Added
 
+- Hardware-backed UTC clock and automatic NTP synchronization when Wi-Fi connects, with a configurable device-owned server, typed unavailable-clock results, and app-linked Gregorian calendar conversion using explicit UTC offsets.
+
 - E-paper Canvas drawing and scalable monochrome text in app-linked SDK source, with checked core byte-buffer helpers, a native asynchronous owned-frame present job, automatic differential refresh and an explicit full refresh override. The GPIO39 button can switch patterns in the display example.
 
 - General nonblocking native value bindings with verified per-slot move and borrow access, checked native argument/result operations, and pre-transfer compatibility checks.

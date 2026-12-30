@@ -9,6 +9,16 @@
   ],
   "bindings": [
     {
+      "namespace": "Device.Time",
+      "name": "UtcNowMilliseconds",
+      "target": "lilygo-t5-v2-4-q299-a",
+      "return": "Result<u64, Core.Time.ClockError>",
+      "returnLayout": ["u8", "u64"],
+      "parameters": [],
+      "effects": ["ReadOnly", "NoAlloc", "NonBlocking"],
+      "implementation": "utc_now_milliseconds"
+    },
+    {
       "namespace": "Device.Wifi",
       "name": "IsConnected",
       "target": "lilygo-t5-v2-4-q299-a",

@@ -24,3 +24,22 @@ pub(crate) fn wifi_is_connected(
 
 	Ok(())
 }
+
+pub(crate) fn utc_now_milliseconds(
+	_: Option<&mut hotpotato_vm::NativeContext<'_>>,
+	_: &[u64],
+	results: &mut [u64],
+) -> Result<(), &'static str> {
+	match crate::clock::utc_milliseconds() {
+		Some(value) => {
+			results[0] = 0;
+			results[1] = value;
+		},
+		None => {
+			results[0] = 1;
+			results[1] = 0;
+		},
+	}
+
+	Ok(())
+}

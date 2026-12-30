@@ -1,0 +1,56 @@
+public enum ClockError {
+    Unavailable,
+}
+
+public enum CalendarError {
+    InvalidOffset,
+    OutOfRange,
+}
+
+public struct DateTime {
+    public u16 Year;
+    public u8 Month;
+    public u8 Day;
+    public u8 Hour;
+    public u8 Minute;
+    public u8 Second;
+    public u16 Millisecond;
+}
+
+[Pure, NoAlloc, NonBlocking]
+public Result<DateTime, CalendarError> FromUnixMilliseconds(u64 milliseconds, i32 offsetMinutes = 0) {
+    if (offsetMinutes < -1439) { return Error(CalendarError.InvalidOffset); }
+    if (offsetMinutes > 1439) { return Error(CalendarError.InvalidOffset); }
+    if (milliseconds > <u64>253402300799999) { return Error(CalendarError.OutOfRange); }
+    i64 seconds = (i64)(milliseconds / 1000) + (i64)offsetMinutes * 60;
+    i64 days = seconds / 86400;
+    i64 time = seconds % 86400;
+    if (time < 0) {
+        days = days - 1;
+        time = time + 86400;
+    }
+    // Gregorian 400-year cycles, shifted to March.
+    i64 z = days + 719468;
+    i64 era = z / 146097;
+    i64 dayOfEra = z - era * 146097;
+    i64 yearOfEra = (dayOfEra - dayOfEra / 1460 + dayOfEra / 36524 - dayOfEra / 146096) / 365;
+    i64 year = yearOfEra + era * 400;
+    i64 dayOfYear = dayOfEra - (365 * yearOfEra + yearOfEra / 4 - yearOfEra / 100);
+    i64 marchMonth = (5 * dayOfYear + 2) / 153;
+    i64 day = dayOfYear - (153 * marchMonth + 2) / 5 + 1;
+    i64 month = marchMonth + 3;
+    if (marchMonth >= 10) {
+        month = marchMonth - 9;
+        year = year + 1;
+    }
+    if (year > 9999) { return Error(CalendarError.OutOfRange); }
+    return Ok(new DateTime {
+        Year = (u16)year,
+        Month = (u8)month,
+        Day = (u8)day,
+        Hour = (u8)(time / 3600),
+        Minute = (u8)(time / 60 % 60),
+        Second = (u8)(time % 60),
+        Millisecond = (u16)(milliseconds % 1000),
+    });
+}
