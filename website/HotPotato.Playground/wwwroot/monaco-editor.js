@@ -64,6 +64,7 @@ export async function create(host, dotnet, source, keywords, standalone) {
 			fontFamily: 'Cascadia Code, Consolas, monospace', fontSize: 14.08, lineHeight: 22,
 			lineNumbers: 'on', glyphMargin: false, folding: false, minimap: { enabled: false },
 			scrollBeyondLastLine: false, automaticLayout: true, padding: { top: 12, bottom: 12 },
+			scrollbar: { alwaysConsumeMouseWheel: false },
 			renderLineHighlight: 'none', bracketPairColorization: { enabled: false }, overviewRulerLanes: 0, wordBasedSuggestions: 'off',
 			quickSuggestions: { other: true, comments: false, strings: false }, tabSize: 4, insertSpaces: true,
 		});

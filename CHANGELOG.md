@@ -4,6 +4,8 @@
 
 ### Changed
 
+- Embedded code editors let wheel scrolling reach the page when they cannot scroll further.
+
 - Isolate ESP32 native worker, command dispatch, Wi-Fi initialization, and event service stack frames so networking and component activation work within their stack budgets.
 
 - Use the full 4 MiB ESP32 flash layout with a 1.5 MiB firmware partition and 2,496 KiB reserved for future application storage.
@@ -15,7 +17,7 @@
 
 ### Added
 
-- Generate the SDK API reference from documented source declarations, with compile-checked tutorials for timers, events, jobs, HTTP, e-paper and time.
+- Generate the SDK API reference from documented source declarations, with compile-checked tutorials for timers, events, jobs, HTTP, e-paper and time. Tutorials now use sequential lessons with runnable checkpoints and grouped navigation.
 
 - Add and remove Git or local-path library packages through `hotpotato package add` and `hotpotato package remove`, restoring dependencies automatically.
 

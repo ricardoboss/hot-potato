@@ -1,40 +1,12 @@
 ---
 title: Schedule blocking native work
-description: Use typed requests, job admission, completion callbacks and absolute UTC deadlines.
+description: Use a native worker without blocking component callbacks.
 ---
 
-Event handlers run on the application dispatcher and must be nonblocking. Queue a job to execute a blocking native function on the separate worker. The function accepts either one typed request or no arguments.
+Use jobs when a native operation might block the dispatcher. Read the [component counter](/tutorials/timers/counter/) if component state is new to you.
 
-## Submit a request
+## Lessons
 
-```hotpotato
-var request = new GetRequest {
-    Url = "http://127.0.0.1:1/",
-    TimeoutSeconds = 1,
-    MaximumResponseBytes = 32,
-};
-return match Job.Schedule(Get, move request, completion: Complete) {
-    Ok => true,
-    Error(rejected) => Reject(move rejected),
-};
-```
-
-The request moves to the worker only on successful admission. `Rejected<GetRequest, JobError>` returns the owned request on rejection. The nonblocking completion method receives the actual native result, for example `move Result<HttpResponse, HttpError>`. Job admission errors are different from errors returned by the native function. Runtime faults are diagnostics.
-
-## Run at an absolute time
-
-The following example makes requests to a deliberately unavailable address. It demonstrates that a transport failure still reaches the completion callback rather than stopping the app.
-
-{{device-example:ScheduledJob.hp}}
-
-```sh
-hotpotato upload examples/device/ScheduledJob.hp --target lilygo-t5-v2-4-q299-a
-hotpotato invoke ScheduledJob.SubmitUtc 0
-hotpotato invoke ScheduledJob.Completed
-```
-
-A deadline of zero is overdue when UTC is valid. The count advances once, even if the request itself fails. If UTC is not yet valid, the accepted job waits. You can also supply a UTC `DateTime` or `DateTimeOffset` as `at:`.
-
-Set `rank:` when one queued job should be serviced ahead of another. Rank never interrupts a running job; bound requests and timeouts to keep the worker responsive.
-
-Next: [make network requests](/tutorials/http/) or [present an e-paper frame](/tutorials/display/).
+1. [Submit a native job](/tutorials/jobs/submit/): Schedule one request and observe its completion.
+2. [Handle both kinds of failure](/tutorials/jobs/failure/): Distinguish admission from the native result.
+3. [Schedule for a UTC date](/tutorials/jobs/deadline/): Run accepted jobs at a specified time.
