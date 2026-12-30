@@ -39,6 +39,7 @@ Scope decision (2026-12-29): "Defer it and prioritize shipping", then "No wait, 
 - [ ] Extend editor/IDE support with symbol navigation and richer manifest-based project/source/dependency presentation.
 - [ ] IDE tooling integration: build/run, discover devices, upload, watch, protocol diagnostics, and debug the running application, runtime and device.
 - [ ] Source debugger: breakpoints, stepping, stack and local inspection while the resident runtime remains responsive.
+- [ ] Support typed multi-word values in named invocation results, including structured `Result<T, E>` and struct values, without exposing opaque handles or leaking owned payloads.
 - [ ] Measure and expose stack high-water and heap headroom through safe target APIs; symbolize native panic addresses using the matching firmware debug artifacts.
 - [ ] Release-only bytecode optimization and compact final images; benchmark size, speed, and semantic equivalence with Debug.
 - [ ] Flash application storage and automatic startup.
