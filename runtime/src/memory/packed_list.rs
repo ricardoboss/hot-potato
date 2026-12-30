@@ -100,6 +100,38 @@ impl PackedList {
 		Ok(())
 	}
 
+	pub(crate) fn byte_values(
+		store: &ObjectStore,
+		handle: ObjectHandle,
+		owner: u64,
+	) -> Result<&[u8], ObjectStoreError> {
+		Self::values(store, handle, owner, &[ScalarType::U8]).map(|(bytes, _)| bytes)
+	}
+
+	/// Append all segments or leave the list unchanged if its budget cannot grow.
+	pub(crate) fn append_bytes(
+		store: &mut ObjectStore,
+		handle: ObjectHandle,
+		owner: u64,
+		segments: &[&[u8]],
+	) -> Result<(), ObjectStoreError> {
+		let mut cursor = 3 + Self::byte_values(store, handle, owner)?.len();
+		let end = segments.iter().try_fold(cursor, |length, bytes| {
+			length
+				.checked_add(bytes.len())
+				.ok_or(ObjectStoreError::ByteLimit)
+		})?;
+		store.resize(handle, owner, LIST_LAYOUT, end)?;
+		let bytes = store.write(handle, owner, LIST_LAYOUT)?;
+		for segment in segments {
+			let next = cursor + segment.len();
+			bytes[cursor..next].copy_from_slice(segment);
+			cursor = next;
+		}
+
+		Ok(())
+	}
+
 	pub fn release(
 		store: &mut ObjectStore,
 		handle: ObjectHandle,

@@ -19,15 +19,20 @@ pub(crate) fn encode(
 	field(&mut payload, 4, &(MAX_PAYLOAD as u32).to_le_bytes())?;
 	let mut bindings = Vec::new();
 	let mut extended_bindings = Vec::new();
+	let mut value_bindings = Vec::new();
 	for binding in registry.iter() {
-		let extended = binding.contextual
+		let access = binding.value_access();
+		let extended = access.is_some()
+			|| binding.contextual
 			|| binding.return_layout.len() > 1
 			|| binding
 				.return_layout
 				.iter()
 				.chain(binding.parameters)
 				.any(|ty| (*ty as u8) > crate::ScalarType::U64 as u8);
-		let bindings = if extended {
+		let bindings = if access.is_some() {
+			&mut value_bindings
+		} else if extended {
 			&mut extended_bindings
 		} else {
 			&mut bindings
@@ -39,7 +44,11 @@ pub(crate) fn encode(
 			1
 		};
 		let length = u16::try_from(
-			name.len() + binding.parameters.len() + 5 + result_bytes + usize::from(extended),
+			name.len()
+				+ binding.parameters.len()
+				+ 5 + result_bytes
+				+ usize::from(extended)
+				+ access.map_or(0, |slots| slots.len()),
 		)
 		.map_err(|_| "invalid native binding length")?;
 		bindings
@@ -63,10 +72,16 @@ pub(crate) fn encode(
 		if extended {
 			bindings.push(u8::from(binding.contextual));
 		}
+		if let Some(access) = access {
+			bindings.extend(access.iter().map(|&kind| kind as u8));
+		}
 	}
 	field(&mut payload, 5, &bindings)?;
 	if !extended_bindings.is_empty() {
 		field(&mut payload, 6, &extended_bindings)?;
+	}
+	if !value_bindings.is_empty() {
+		field(&mut payload, 12, &value_bindings)?;
 	}
 
 	if let Some(boot) = boot {
@@ -81,7 +96,11 @@ pub(crate) fn encode(
 	commands.push(super::RESTART);
 	commands.extend_from_slice(target_commands);
 	field(&mut payload, 9, &commands)?;
-	field(&mut payload, 10, &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])?;
+	field(
+		&mut payload,
+		10,
+		&[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13],
+	)?;
 
 	advertise_limits(&mut payload, ApplicationLimits::default())?;
 

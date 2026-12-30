@@ -110,6 +110,7 @@ Run the isolated ESP32 test fixture against an attached development board with t
 
 ```powershell
 .\tools\Test-DeviceJobs.ps1 -Port COM3 -Esptool C:\path\to\esptool.exe -RestoreProject examples/projects/event-monitor
+.\tools\Test-DeviceHttp.ps1 -Port COM3 -ServerAddress 192.168.1.10 -RestoreProject examples/projects/event-monitor
 ```
 
 This test temporarily flashes a firmware with a test-only blocking binding, verifies that timers progress while the worker runs and that owned completion payloads reach their handlers, then restores the installed production firmware and specified application. The test-only binding is excluded from normal builds.

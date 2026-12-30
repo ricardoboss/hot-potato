@@ -111,6 +111,11 @@ internal static class ComponentFingerprint
 			{
 				writer.Write(effects);
 				writer.Write(function.ExternalContext);
+				if (function.ExternalValueAccess is { } access)
+				{
+					writer.Write(access.Length);
+					writer.Write(access);
+				}
 			}
 
 			writer.Write(function.Blocks.Count);

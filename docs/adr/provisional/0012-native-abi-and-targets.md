@@ -24,10 +24,14 @@ Decision (2026-12-30): "Yeah we only need HTTP client structures." The size-opti
 
 Verification (2026-12-30): Alpha 39 recovered from refused connections and response timeouts but crashed during subsequent component activation. Separating Wi-Fi boot, host request handling and event service keeps activation temporaries off the long-lived stack; the main frame shrank from 2,800 to 1,248 bytes, with the same 8 KiB main and native-worker stack budgets. The corrected firmware passed ESP32 LAN GET (HTTP 200, 19 bytes), server refusal, delayed response timeout, recovery after both failures, and live replacement with an autonomous component app, without unexpected resets. The shared buffered HTTP transport passes 18 host regressions including standard and extension methods, headers, request bodies, bodyless responses, and framing limits. The typed SDK API still requires the native ownership contract below.
 
+Decision (2026-12-30): "General safe nonblocking owned/borrowed bindings (recommended)". Use a restricted synchronous value context for nonblocking SDK functions rather than HTTP-specific instructions. A binding signature carries per-slot ownership access; native code cannot receive raw handles, manufacture result handles, mutate read-only borrows, or escape the application allocation budget through this context. Blocking owned operations still use detached jobs. Advertise the extended signatures separately so existing images and hosts retain compatibility.
+
+Verification: generated bindings and the compiler-to-VM test use the actual target implementation for 40 alternating POST and custom-method requests with repeated and binary headers and bodies. The native value tests reject mutable aliasing and upgrading read-only event borrows, preserve allocations through zero-copy moves, and recover the object budget. Host and VM both reject changed ownership metadata. The previous firmware rejects the new bound image before transfer. The legacy GET contract remains unchanged.
+
 ## Decisions needed
 
 - Extend the scalar ABI to aggregate values, typed results, opaque resource handles, and borrow/ownership lifetimes; implement restricted contextual runtime services.
-- Decide whether verified nonblocking native bindings can borrow or own values directly for typed header collections and other SDK operations, instead of introducing HTTP-specific bytecode instructions.
+- Verify the general owned/borrowed nonblocking native ABI, including binding compatibility and budgeted cleanup.
 - Specify manifest schema evolution and capability/ABI compatibility for target-specific driver APIs.
 - Specify per-board capabilities, resource and pin mappings, explicitly supported peripherals, and admission criteria for new devices.
 - Define hardware rendering and partial-redraw API boundaries based on the e-paper application.

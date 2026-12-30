@@ -76,9 +76,10 @@ impl<'a> Function<'a> {
 
 	pub(crate) fn bind_native(&mut self, bindings: NativeRegistry) -> Result<(), &'static str> {
 		if self.code.first() == Some(&0) {
-			let (effects, contextual) = match self.code {
-				[0, effects] => (*effects, false),
-				[0, effects, 1] => (*effects, true),
+			let (effects, contextual, access) = match self.code {
+				[0, effects] => (*effects, false, None),
+				[0, effects, 1] => (*effects, true, None),
+				[0, effects, 2, access @ ..] => (*effects, false, Some(access)),
 				_ => return Err("invalid external function context"),
 			};
 			if self.component.is_some() || self.slot_count() != self.parameter_count {
@@ -91,6 +92,7 @@ impl<'a> Function<'a> {
 					self.return_layout(),
 					effects,
 					contextual,
+					access,
 				)
 			});
 			let binding = candidates

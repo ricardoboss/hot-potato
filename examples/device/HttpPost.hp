@@ -1,0 +1,147 @@
+import Core.Components;
+import Core.Jobs;
+import Core.Timers;
+import Device.Http;
+import Device.Http.HttpClient;
+import Device.Http.HttpHeaders;
+import Device.Wifi;
+
+public class HttpPostMonitor : StatefulComponent<HttpPostState> {}
+
+class HttpPostState : ComponentState<HttpPostMonitor, TimerError> {
+    bool pending = false;
+    u32 status = 0;
+    u32 bytes = 0;
+    u32 headers = 0;
+    u32 failures = 0;
+    u32 completed = 0;
+    u32 headerValueBytes = 0;
+
+    public override Result<void, TimerError> Initialize() {
+        var timer = try Timer.Create();
+        try timer.Tick.Subscribe(Tick);
+        try timer.StartPeriodic(5000);
+
+        return Ok();
+    }
+
+    [NonBlocking]
+    Result<HttpRequest, HttpHeaderError> BuildRequest() {
+        var headers = try Create();
+        try Add(borrow mutable headers, "Content-Type", "application/octet-stream");
+        try Add(borrow mutable headers, "X-HotPotato", "clock");
+        var body = new List<u8>();
+        body.Add(<u8>42);
+        body.Add(<u8>0);
+        body.Add(<u8>255);
+
+        return Ok(new HttpRequest {
+            Method = HttpMethod.Post,
+            Url = "http://example.com/",
+            Headers = move headers,
+            Body = HttpBody.Bytes(move body),
+            TimeoutSeconds = 3,
+            MaximumResponseHeaderBytes = 1024,
+            MaximumResponseBytes = 2048,
+        });
+    }
+
+    [NonBlocking]
+    void Tick(TimerTick tick) {
+        if (pending) {
+            return;
+        }
+
+        if (IsConnected() == false) {
+            return;
+        }
+
+        pending = match move BuildRequest() {
+            Ok(request) => Submit(move request),
+            Error(error) => HeaderFailed(error),
+        };
+    }
+
+    [NonBlocking]
+    bool HeaderFailed(HttpHeaderError error) {
+        failures++;
+
+        return false;
+    }
+
+    [NonBlocking]
+    bool Submit(move HttpRequest request) {
+        return match Job.Schedule(Send, move request, completion: Complete) {
+            Ok => true,
+            Error(rejected) => Reject(move rejected),
+        };
+    }
+
+    [NonBlocking]
+    bool Reject(move Rejected<HttpRequest, JobError> rejected) {
+        failures++;
+        _ = move rejected;
+
+        return false;
+    }
+
+    [NonBlocking]
+    bool Failed(HttpError error) {
+        status = 0;
+        bytes = 0;
+        headers = 0;
+        headerValueBytes = 0;
+        failures++;
+
+        return false;
+    }
+
+    [NonBlocking]
+    void Complete(move Result<HttpResponseMessage, HttpError> response) {
+        pending = match move response {
+            Ok(value) => Observe(move value),
+            Error(error) => Failed(error),
+        };
+    }
+
+    [NonBlocking]
+    bool Observe(move HttpResponseMessage response) {
+        status = response.Status;
+        bytes = response.Body.Length;
+        headers = Count(borrow response.Headers);
+        var name = "Content-Length";
+        headerValueBytes = MeasureHeader(Find(borrow response.Headers, borrow name));
+        completed++;
+
+        return false;
+    }
+
+    [NonBlocking]
+    u32 MeasureHeader(move Result<HttpHeader, HttpHeaderError> header) {
+        return match move header {
+            Ok(field) => field.Value.Length,
+            Error(_) => 0,
+        };
+    }
+
+    [NonBlocking]
+    public u32 Completed() { return completed; }
+
+    [NonBlocking]
+    public u32 HeaderValueBytes() { return headerValueBytes; }
+
+    [NonBlocking]
+    public u32 Status() { return status; }
+
+    [NonBlocking]
+    public u32 Bytes() { return bytes; }
+
+    [NonBlocking]
+    public u32 Headers() { return headers; }
+
+    [NonBlocking]
+    public u32 Failures() { return failures; }
+}
+
+[EntryPoint, NonBlocking]
+public ComponentDescription Start() { return new HttpPostMonitor(); }

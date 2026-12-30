@@ -113,6 +113,7 @@ impl NativeJob {
 			NativeInvoke::Direct(invoke) => {
 				invoke(None, self.request.words(), self.result.words_mut())?
 			},
+			NativeInvoke::Value(_, _) => return Err("nonblocking binding cannot be scheduled"),
 			NativeInvoke::Job(invoke) => invoke(&mut NativeJobContext {
 				request: &mut self.request,
 				result: &mut self.result,

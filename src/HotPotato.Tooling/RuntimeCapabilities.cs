@@ -43,7 +43,7 @@ public sealed record RuntimeCapabilities(
 				var length = reader.ReadUInt16();
 				var value = reader.ReadBytes(length);
 
-				if (value.Length != length || (id is (>= 1 and <= 6) or 9 or 10 or 11 && !seen.Add(id)))
+				if (value.Length != length || (id is (>= 1 and <= 6) or 9 or 10 or 11 or 12 && !seen.Add(id)))
 					throw InvalidCapabilities();
 
 				switch (id)
@@ -89,6 +89,10 @@ public sealed record RuntimeCapabilities(
 						break;
 					case 11:
 						resourceLimits = DecodeResourceLimits(value);
+
+						break;
+					case 12:
+						bindings.AddRange(DecodeBindings(value, encoding, extended: true, valueBinding: true));
 
 						break;
 				}
@@ -145,7 +149,11 @@ public sealed record RuntimeCapabilities(
 		return result;
 	}
 
-	private static List<NativeBindingSignature> DecodeBindings(byte[] bytes, Encoding encoding, bool extended)
+	private static List<NativeBindingSignature> DecodeBindings(
+		byte[] bytes,
+		Encoding encoding,
+		bool extended,
+		bool valueBinding = false)
 	{
 		using var reader = new BinaryReader(new MemoryStream(bytes), encoding);
 		List<NativeBindingSignature> bindings = [];
@@ -163,11 +171,14 @@ public sealed record RuntimeCapabilities(
 			if (context > 1)
 				throw InvalidCapabilities();
 			var contextual = context == 1;
+			var access = valueBinding ? ReadExactly(signature, parameters.Length) : null;
+			if (valueBinding && (contextual || (effects & 8) == 0 || !ValidValueAccess(parameters, result, access!)))
+				throw InvalidCapabilities();
 
 			if (name.Length == 0 || signature.BaseStream.Position != signature.BaseStream.Length)
 				throw InvalidCapabilities();
 
-			var binding = new NativeBindingSignature(name, result, parameters, effects, contextual);
+			var binding = new NativeBindingSignature(name, result, parameters, effects, contextual, access);
 
 			if (bindings.Any(binding.Matches))
 				throw InvalidCapabilities();
@@ -177,6 +188,17 @@ public sealed record RuntimeCapabilities(
 
 		return bindings;
 	}
+
+	private static bool ValidValueAccess(byte[] parameters, byte[] result, byte[] access) =>
+		parameters.Concat(result).Any(word => ((PrimitiveType)word).IsOwnedHandleSlot()) &&
+		parameters.Concat(result).All(word =>
+			((PrimitiveType)word).IsInteger() || word == (byte)PrimitiveType.Bool || ((PrimitiveType)word).IsOwnedHandleSlot()) &&
+		parameters.Length == access.Length &&
+		parameters.Zip(access).All(pair =>
+			((PrimitiveType)pair.First).IsOwnedHandleSlot()
+				? pair.Second is >= 1 and <= 3 &&
+				  !(pair.Second == 3 && pair.First is (byte)PrimitiveType.StringHandle or (byte)PrimitiveType.OptionalStringHandle)
+				: pair.Second == 0);
 
 	private static byte[] ReadLayout(BinaryReader reader)
 	{
@@ -278,23 +300,38 @@ public sealed record RuntimeCapabilities(
 					mode = marker == 14 ? ImageDeploymentMode.Debug : ImageDeploymentMode.Release;
 				}
 
-				if (length is not (2 or 3) || marker != 0)
+				if (marker != 0)
 				{
 					reader.BaseStream.Position += length - 1;
-
 					continue;
 				}
 
-				var effects = reader.ReadByte();
-				var contextual = length == 3;
+				if (length < 2)
+					throw new IOException("Invalid external function signature.");
 
-				if (contextual && reader.ReadByte() != 1)
+				var effects = reader.ReadByte();
+				var context = length > 2 ? reader.ReadByte() : (byte)0;
+				var contextual = context == 1;
+				byte[]? access = null;
+				if (context == 2)
+				{
+					if (!BytecodeFeatures.Contains((byte)13))
+						throw new IOException($"Runtime {ProductVersion} does not support native value bindings.");
+
+					if (length != 3 + slots.Length || (effects & 8) == 0)
+						throw new IOException("Invalid external value signature.");
+
+					access = ReadExactly(reader, slots.Length);
+					if (!ValidValueAccess(slots, result, access))
+						throw new IOException("Invalid external value access.");
+				}
+				else if (context > 1 || length != (contextual ? 3 : 2))
 					throw new IOException("Invalid external function context.");
 
 				if (parameters != slots.Length)
 					throw new IOException("Invalid external function signature.");
 
-				var binding = new NativeBindingSignature(name, result, slots, effects, contextual);
+				var binding = new NativeBindingSignature(name, result, slots, effects, contextual, access);
 
 				if (!NativeBindings.Any(binding.Matches))
 					throw new IOException(

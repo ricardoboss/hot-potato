@@ -20,6 +20,8 @@ mod native_direct_invoke;
 mod native_functions;
 mod native_invoke;
 mod native_registry;
+mod native_value_access;
+mod native_value_context;
 mod generated_bindings {
 	include!("generated_bindings.rs");
 }
@@ -41,6 +43,8 @@ pub use native_binding::NativeBinding;
 pub use native_context::NativeContext;
 pub use native_direct_invoke::NativeDirectInvoke;
 pub use native_invoke::NativeInvoke;
+pub use native_value_access::NativeValueAccess;
+pub use native_value_context::NativeValueContext;
 pub use scalar::ScalarType;
 pub use vm::{
 	ExecutionError, ExecutionLimits, execute, execute_component, execute_component_words,

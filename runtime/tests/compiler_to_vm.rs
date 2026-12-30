@@ -4119,3 +4119,204 @@ class State : ComponentState<Root, void> {
 		);
 	}
 }
+
+#[path = "../esp32/src/native_functions/http_body.rs"]
+mod http_body;
+#[path = "../esp32/src/native_functions/http_error.rs"]
+mod http_error;
+#[path = "../esp32/src/native_functions/http_framing.rs"]
+mod http_framing;
+#[path = "../esp32/src/native_functions/http_get.rs"]
+mod http_get;
+#[path = "../esp32/src/native_functions/http_header_block.rs"]
+mod http_header_block;
+#[path = "../esp32/src/native_functions/http_header_error.rs"]
+mod http_header_error;
+#[path = "../esp32/src/native_functions/http_headers.rs"]
+mod http_headers;
+#[path = "../esp32/src/native_functions/http_request.rs"]
+mod http_request;
+#[path = "../esp32/src/native_functions/http_send.rs"]
+mod http_send;
+#[path = "../esp32/src/native_functions/http_transport.rs"]
+mod http_transport;
+mod native_functions {
+	pub(crate) use super::http_get::http_get;
+	pub(crate) use super::http_headers::*;
+	pub(crate) use super::http_send::http_send;
+
+	pub(crate) fn wifi_is_connected(
+		_: Option<&mut hotpotato_vm::NativeContext<'_>>,
+		_: &[u64],
+		results: &mut [u64],
+	) -> Result<(), &'static str> {
+		results[0] = 1;
+		Ok(())
+	}
+}
+mod http_sdk_bindings {
+	include!("../esp32/src/generated_bindings.rs");
+}
+
+#[test]
+fn buffered_http_sdk_moves_requests_and_reads_typed_headers() {
+	use hotpotato_vm::deployment::{Deployment, INVOKE, UPLOAD};
+	use std::{
+		io::{Read, Write},
+		net::TcpListener,
+		thread,
+		time::Duration,
+	};
+
+	let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+	let directory = FixtureDirectory::new();
+	let source = directory.0.join("HttpMessage.hp");
+	let image = directory.0.join("HttpMessage.hpbc");
+	let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+	let url = format!("http://{}/post", listener.local_addr().unwrap());
+	let program = r#"
+import Core.Components;
+import Core.Jobs;
+import Device.Http;
+import Device.Http.HttpClient;
+import Device.Http.HttpHeaders;
+
+public class Root : StatefulComponent<State> {}
+class State : ComponentState<Root, void> {
+    u32 value = 0;
+    [NonBlocking] Result<HttpRequest, HttpHeaderError> Build(bool extension) {
+        var headers = try Create();
+        try Add(borrow mutable headers, "X-Test", "first");
+        try Add(borrow mutable headers, "X-Test", "second");
+        var raw = new List<u8>();
+        raw.Add(<u8>128);
+        try AddBytes(borrow mutable headers, "X-Binary", move raw);
+        if (Count(borrow headers) != 3) { return Error(HttpHeaderError.InvalidHeader); }
+        var body = new List<u8>();
+        body.Add(<u8>42);
+        body.Add(<u8>0);
+        body.Add(<u8>255);
+        var method = HttpMethod.Post;
+        if (extension) { method = HttpMethod.Custom("PROPFIND"); }
+        return Ok(new HttpRequest {
+            Method = move method,
+            Url = "FIXTURE_URL",
+            Headers = move headers,
+            Body = HttpBody.Bytes(move body),
+            TimeoutSeconds = 2,
+            MaximumResponseHeaderBytes = 256,
+            MaximumResponseBytes = 256,
+        });
+    }
+    [NonBlocking] public u32 Submit(bool extension) {
+        return match move Build(extension) {
+            Ok(request) => Schedule(move request),
+            Error(_) => 1000,
+        };
+    }
+    [NonBlocking] u32 Schedule(move HttpRequest request) {
+        return match Job.Schedule(Send, move request, completion: Complete) {
+            Ok => 0,
+            Error(rejected) => Reject(move rejected),
+        };
+    }
+    [NonBlocking] u32 Reject(move Rejected<HttpRequest, JobError> rejected) {
+        _ = move rejected;
+        return 2000;
+    }
+    [NonBlocking] void Complete(move Result<HttpResponseMessage, HttpError> response) {
+        value = match move response {
+            Ok(message) => Observe(move message),
+            Error(_) => 3000,
+        };
+    }
+    [NonBlocking] u32 Observe(move HttpResponseMessage response) {
+        var name = "x-reply";
+        return response.Status + response.Body.Length + Count(borrow response.Headers)
+            + HeaderByte(Find(borrow response.Headers, borrow name))
+            + HeaderByte(At(borrow response.Headers, 2));
+    }
+    [NonBlocking] u32 HeaderByte(move Result<HttpHeader, HttpHeaderError> header) {
+        return match move header {
+            Ok(entry) => entry.Value[0],
+            Error(_) => 4000,
+        };
+    }
+    [NonBlocking] public u32 Current() { return value; }
+}
+[EntryPoint, NonBlocking] public ComponentDescription Start() { return new Root(); }
+"#;
+	fs::write(&source, program.replace("FIXTURE_URL", &url)).unwrap();
+	let output = compiler(repository)
+		.arg("compile")
+		.arg(&source)
+		.args(["--target", "lilygo-t5-v2-4-q299-a", "--output"])
+		.arg(&image)
+		.output()
+		.unwrap();
+	assert!(
+		output.status.success(),
+		"{}\n{}",
+		String::from_utf8_lossy(&output.stdout),
+		String::from_utf8_lossy(&output.stderr)
+	);
+	let bytes = fs::read(image).unwrap();
+	let mut malformed = bytes.clone();
+	let marker = [0, 8, 2, 3, 1, 1];
+	let start = malformed
+		.windows(marker.len())
+		.position(|window| window == marker)
+		.unwrap();
+	malformed[start + 3] = 2;
+	let mut device = Deployment::with_target_bindings(http_sdk_bindings::BINDINGS, None).unwrap();
+	assert!(device.handle(UPLOAD, malformed).is_err());
+	device.handle(UPLOAD, bytes).unwrap();
+
+	let server = thread::spawn(move || {
+		for index in 0..40 {
+			let (mut stream, _) = listener.accept().unwrap();
+			stream
+				.set_read_timeout(Some(Duration::from_secs(3)))
+				.unwrap();
+			let mut header = Vec::new();
+			while !header.ends_with(b"\r\n\r\n") {
+				let mut byte = [0];
+				stream.read_exact(&mut byte).unwrap();
+				header.push(byte[0]);
+			}
+			assert!(header.starts_with(if index % 2 == 0 {
+				b"POST /post HTTP/1.1\r\n".as_slice()
+			} else {
+				b"PROPFIND /post HTTP/1.1\r\n"
+			}));
+			for field in [
+				b"Content-Length: 3\r\n".as_slice(),
+				b"X-Test: first\r\n",
+				b"X-Test: second\r\n",
+				b"X-Binary: \x80\r\n",
+			] {
+				assert!(header.windows(field.len()).any(|window| window == field));
+			}
+			let mut body = [0; 3];
+			stream.read_exact(&mut body).unwrap();
+			assert_eq!(body, [42, 0, 255]);
+			stream.write_all(b"HTTP/1.1 201 Created\r\nContent-Length: 3\r\nX-Reply: yes\r\nX-Reply: later\r\n\r\nabc").unwrap();
+		}
+	});
+	for index in 0..40 {
+		assert_eq!(
+			device
+				.handle(INVOKE, format!("Root.Submit\0{}", index % 2).into_bytes())
+				.unwrap(),
+			b"0"
+		);
+		let (id, task) = device.take_native_job().unwrap();
+		device.complete_native_job(id, task.execute(), 0);
+		assert!(device.service(0, |_| {}).unwrap());
+		assert_eq!(
+			device.handle(INVOKE, b"Root.Current".to_vec()).unwrap(),
+			b"436"
+		);
+	}
+	server.join().unwrap();
+}

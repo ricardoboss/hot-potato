@@ -109,10 +109,31 @@ foreach (var (entry, deviceTest) in bindings)
 	registry.AppendLine($"\t\teffects: {flags},");
 	var owned = parameters.SelectMany(p => p.Layout).Concat(resultLayout)
 		.Any(word => RustType(word) is "ListHandle" or "OptionalListHandle" or "StringHandle" or "OptionalStringHandle");
-	if (owned && (context || (flags & 8) != 0))
-		throw new InvalidOperationException($"Owned native binding '{fullName}' must be a non-contextual blocking job.");
+	if (owned && context)
+		throw new InvalidOperationException($"Owned native binding '{fullName}' cannot request runtime context.");
 
-	registry.AppendLine($"\t\tinvoke: NativeInvoke::{(owned ? "Job" : "Direct")}({implementation}),");
+	var valueBinding = owned && (flags & 8) != 0;
+	if (valueBinding)
+	{
+		var prefix = target is null ? "crate" : "hotpotato_vm";
+		var access = parameters.SelectMany(p => p.Layout.Select(word =>
+		{
+			var kind = RustType(word) is "ListHandle" or "OptionalListHandle" or "StringHandle" or "OptionalStringHandle"
+				? p.Access switch
+				{
+					"move " => "Move",
+					"borrow " => "Read",
+					"borrow mutable " => "Mutable",
+					_ => throw new InvalidOperationException($"Owned argument '{p.Name}' needs an access mode."),
+				}
+				: "Inline";
+
+			return $"{prefix}::NativeValueAccess::{kind}";
+		}));
+		registry.AppendLine($"\t\tinvoke: NativeInvoke::Value({implementation}, &[{string.Join(", ", access)}]),");
+	}
+	else
+		registry.AppendLine($"\t\tinvoke: NativeInvoke::{(owned ? "Job" : "Direct")}({implementation}),");
 	registry.AppendLine("\t},");
 }
 coreRegistry.AppendLine("];");

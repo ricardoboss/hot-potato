@@ -401,6 +401,37 @@ public sealed class RuntimeCapabilitiesTests
 	}
 
 	[Test]
+	public void NegotiatesNativeValueBindingsAndRejectsChangedOwnershipBeforeTransfer()
+	{
+		var list = (byte)PrimitiveType.ListHandle;
+		byte[] image =
+		[
+			.. "HPBC"u8, 1, 0, 1, 0,
+			1, 0, (byte)'F', (byte)PrimitiveType.U32,
+			1, 0, 1, 0, list,
+			4, 0, 0, 0, 0, 8, 2, 2,
+			0, 0,
+		];
+		byte[] signature = [1, 0, (byte)'F', (byte)PrimitiveType.U32, 1, 0, list, 8, 0, 2];
+		var payload = Payload("test", [1], 1, 32768);
+		byte[] older = [.. payload, 10, 1, 0, 1];
+		byte[] newer =
+		[
+			.. payload,
+			10, 2, 0, 1, 13,
+			12, (byte)(signature.Length + 2), 0, (byte)signature.Length, 0, .. signature,
+		];
+		Assert.That(() => RuntimeCapabilities.Decode(older).ValidateImage(image),
+			Throws.TypeOf<IOException>().With.Message.Contains("native value bindings"));
+		Assert.DoesNotThrow(() => RuntimeCapabilities.Decode(newer).ValidateImage(image));
+		newer[^1] = 3;
+		Assert.That(() => RuntimeCapabilities.Decode(newer).ValidateImage(image),
+			Throws.TypeOf<IOException>().With.Message.Contains("incompatible"));
+		newer[^1] = 0;
+		Assert.That(() => RuntimeCapabilities.Decode(newer), Throws.TypeOf<IOException>());
+	}
+
+	[Test]
 	public void NegotiatesContextualMultiWordNativeSignature()
 	{
 		var name = Encoding.UTF8.GetBytes("Core.Timers.Timer.Create");

@@ -302,7 +302,10 @@ fn execute_with_state<R>(
 		.try_reserve_exact(arguments.len())
 		.map_err(|_| start_error("out of memory"))?;
 	machine.stack.extend_from_slice(arguments);
-	machine.enter(function_index, 0).map_err(start_error)?;
+	if let Err(error) = machine.enter(function_index, 0) {
+		machine.objects().release_owner(TEMP_OWNER);
+		return Err(start_error(error));
+	}
 
 	machine.run(function_index, finish)
 }
@@ -340,15 +343,6 @@ impl Machine<'_, '_, '_, '_> {
 			{
 				return Err("invalid native argument");
 			}
-			let context = if native.contextual {
-				Some(
-					self.context
-						.as_mut()
-						.ok_or("native function requires an active component")?,
-				)
-			} else {
-				None
-			};
 			let output_count = native.return_layout.len();
 			let output_base = self.stack.len();
 			let end = output_base
@@ -360,10 +354,36 @@ impl Machine<'_, '_, '_, '_> {
 				.map_err(|_| "out of memory")?;
 			self.stack.resize(end, 0);
 			let (args, results) = self.stack.split_at_mut(output_base);
-			let crate::NativeInvoke::Direct(invoke) = native.invoke else {
-				return Err("owned native bindings must be scheduled as jobs");
-			};
-			invoke(context, &args[stack_base..], results)?;
+			match native.invoke {
+				crate::NativeInvoke::Direct(invoke) => {
+					let context = if native.contextual {
+						Some(
+							self.context
+								.as_mut()
+								.ok_or("native function requires an active component")?,
+						)
+					} else {
+						None
+					};
+					invoke(context, &args[stack_base..], results)?;
+				},
+				crate::NativeInvoke::Value(_, _) => {
+					let (store, borrowed) = self
+						.context
+						.as_mut()
+						.map_or((&mut self.temporary, None), NativeContext::value_parts);
+					crate::NativeValueContext::invoke(
+						store,
+						borrowed,
+						native,
+						&mut args[stack_base..],
+						results,
+					)?;
+				},
+				crate::NativeInvoke::Job(_) => {
+					return Err("owned native bindings must be scheduled as jobs");
+				},
+			}
 			if results
 				.iter()
 				.zip(native.return_layout)

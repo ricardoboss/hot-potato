@@ -15,6 +15,8 @@ public sealed record IrFunction(
 
 	public bool ExternalContext { get; init; }
 
+	public byte[]? ExternalValueAccess { get; init; }
+
 	public bool EntryPoint { get; init; }
 
 	public bool DebugCallable { get; init; }

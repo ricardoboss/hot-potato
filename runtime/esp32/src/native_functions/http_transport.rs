@@ -9,7 +9,7 @@ use super::{
 	http_request::HttpRequest,
 };
 
-const MAX_HEADER_BYTES: usize = 4096;
+use http_header_block::MAX_HEADER_BYTES;
 const MAX_LINE: usize = 128;
 
 fn io_error(error: io::Error) -> HttpError {
@@ -205,12 +205,14 @@ fn headers(
 				chunked = true;
 			}
 		}
-		if chunked && length.is_some() {
+		if (chunked && length.is_some())
+			|| (status == 205 && length.is_some_and(|bytes| bytes != 0))
+		{
 			return Err(HttpError::Transport);
 		}
 		return Ok((
 			status,
-			if method.eq_ignore_ascii_case("HEAD") || matches!(status, 204 | 304) {
+			if method == "HEAD" || matches!(status, 204 | 205 | 304) {
 				Framing::Empty
 			} else if chunked {
 				Framing::Chunked
@@ -241,6 +243,7 @@ fn chunks(
 		let chunk = usize::try_from(chunk).map_err(|_| HttpError::ResponseTooLarge)?;
 		if chunk == 0 {
 			let mut total = 0;
+			let mut fields = 0;
 			loop {
 				let length = line(reader, &mut scratch, start, timeout)?;
 				total += length;
@@ -249,6 +252,28 @@ fn chunks(
 				}
 				if length == 2 {
 					return Ok(written);
+				}
+				fields += 1;
+				let field = &scratch[..length - 2];
+				let colon = field
+					.iter()
+					.position(|&byte| byte == b':')
+					.ok_or(HttpError::Transport)?;
+				let name = &field[..colon];
+				let value = &field[colon + 1..];
+				if fields > http_header_block::MAX_HEADER_FIELDS
+					|| !http_header_block::token(name)
+					|| !http_header_block::value(value)
+					|| [
+						b"content-length".as_slice(),
+						b"transfer-encoding",
+						b"host",
+						b"connection",
+					]
+					.iter()
+					.any(|field| name.eq_ignore_ascii_case(field))
+				{
+					return Err(HttpError::Transport);
 				}
 			}
 		}
@@ -468,6 +493,36 @@ mod tests {
 			(status, buffer)
 		})
 	}
+	#[test]
+	fn trailers_are_bounded_and_cannot_change_response_framing() {
+		for trailer in [
+			b"Content-Length: 42".as_slice(),
+			b"invalid trailer",
+			b"Bad Name: value",
+		] {
+			let mut response =
+				b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n".to_vec();
+			response.extend_from_slice(trailer);
+			response.extend_from_slice(b"\r\n\r\n");
+			assert_eq!(request(&response, 8), Err(HttpError::Transport));
+		}
+		assert_eq!(
+			request(
+				b"HTTP/1.1 205 Reset Content\r\nContent-Length: 0\r\n\r\n",
+				8
+			)
+			.unwrap(),
+			(205, Vec::new())
+		);
+		assert_eq!(
+			request(
+				b"HTTP/1.1 205 Reset Content\r\nContent-Length: 1\r\n\r\nx",
+				8
+			),
+			Err(HttpError::Transport)
+		);
+	}
+
 	#[test]
 	fn length_and_status() {
 		assert_eq!(

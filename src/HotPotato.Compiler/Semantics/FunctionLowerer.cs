@@ -42,6 +42,11 @@ internal sealed partial class FunctionLowerer(
 				{
 					ExternalEffects = effects,
 					ExternalContext = function.ExternalContext,
+					ExternalValueAccess = (effects & 8) != 0 &&
+					                      (function.ReturnType.IsOwned || function.Parameters.Any(p => p.Type.IsOwned))
+						? [.. function.Parameters.SelectMany(p => p.Type.Layout.Select(word =>
+							word.IsOwnedHandleSlot() ? (byte)p.Access : (byte)0))]
+						: null,
 				};
 
 			current = NewBlock();

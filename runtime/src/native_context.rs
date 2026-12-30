@@ -50,6 +50,12 @@ impl<'a> NativeContext<'a> {
 		self.objects
 	}
 
+	pub(crate) fn value_parts(
+		&mut self,
+	) -> (&mut ObjectStore, Option<(&OwnedPayload, PayloadAccess)>) {
+		(self.objects, self.borrowed_payload)
+	}
+
 	pub(crate) fn objects_ref(&self) -> &ObjectStore {
 		self.objects
 	}

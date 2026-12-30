@@ -35,6 +35,225 @@
       "implementation": "http_get"
     },
     {
+      "namespace": "Device.Http.HttpHeaders",
+      "name": "Create",
+      "target": "lilygo-t5-v2-4-q299-a",
+      "returnLayout": [
+        "u8",
+        "u8",
+        "OptionalListHandle"
+      ],
+      "parameters": [],
+      "effects": [
+        "NonBlocking"
+      ],
+      "implementation": "http_headers_create",
+      "return": "Result<Device.Http.HttpHeaders, Device.Http.HttpHeaderError>"
+    },
+    {
+      "namespace": "Device.Http.HttpHeaders",
+      "name": "Add",
+      "target": "lilygo-t5-v2-4-q299-a",
+      "returnLayout": [
+        "u8",
+        "u8"
+      ],
+      "parameters": [
+        {
+          "name": "headers",
+          "type": "Device.Http.HttpHeaders",
+          "access": "borrow mutable",
+          "layout": [
+            "ListHandle"
+          ]
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "access": "move",
+          "layout": [
+            "StringHandle"
+          ]
+        },
+        {
+          "name": "value",
+          "type": "string",
+          "access": "move",
+          "layout": [
+            "StringHandle"
+          ]
+        }
+      ],
+      "effects": [
+        "NonBlocking"
+      ],
+      "implementation": "http_headers_add",
+      "return": "Result<void, Device.Http.HttpHeaderError>"
+    },
+    {
+      "namespace": "Device.Http.HttpHeaders",
+      "name": "AddBytes",
+      "target": "lilygo-t5-v2-4-q299-a",
+      "returnLayout": [
+        "u8",
+        "u8"
+      ],
+      "parameters": [
+        {
+          "name": "headers",
+          "type": "Device.Http.HttpHeaders",
+          "access": "borrow mutable",
+          "layout": [
+            "ListHandle"
+          ]
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "access": "move",
+          "layout": [
+            "StringHandle"
+          ]
+        },
+        {
+          "name": "value",
+          "type": "List<u8>",
+          "access": "move",
+          "layout": [
+            "ListHandle"
+          ]
+        }
+      ],
+      "effects": [
+        "NonBlocking"
+      ],
+      "implementation": "http_headers_add_bytes",
+      "return": "Result<void, Device.Http.HttpHeaderError>"
+    },
+    {
+      "namespace": "Device.Http.HttpHeaders",
+      "name": "Count",
+      "target": "lilygo-t5-v2-4-q299-a",
+      "returnLayout": [
+        "u32"
+      ],
+      "parameters": [
+        {
+          "name": "headers",
+          "type": "Device.Http.HttpHeaders",
+          "access": "borrow",
+          "layout": [
+            "ListHandle"
+          ]
+        }
+      ],
+      "effects": [
+        "ReadOnly",
+        "NoAlloc",
+        "NonBlocking"
+      ],
+      "implementation": "http_headers_count",
+      "return": "u32"
+    },
+    {
+      "namespace": "Device.Http.HttpHeaders",
+      "name": "At",
+      "target": "lilygo-t5-v2-4-q299-a",
+      "returnLayout": [
+        "u8",
+        "u8",
+        "OptionalListHandle",
+        "OptionalStringHandle"
+      ],
+      "parameters": [
+        {
+          "name": "headers",
+          "type": "Device.Http.HttpHeaders",
+          "access": "borrow",
+          "layout": [
+            "ListHandle"
+          ]
+        },
+        {
+          "name": "index",
+          "type": "u32"
+        }
+      ],
+      "effects": [
+        "ReadOnly",
+        "NonBlocking"
+      ],
+      "implementation": "http_headers_at",
+      "return": "Result<Device.Http.HttpHeader, Device.Http.HttpHeaderError>"
+    },
+    {
+      "namespace": "Device.Http.HttpHeaders",
+      "name": "Find",
+      "target": "lilygo-t5-v2-4-q299-a",
+      "returnLayout": [
+        "u8",
+        "u8",
+        "OptionalListHandle",
+        "OptionalStringHandle"
+      ],
+      "parameters": [
+        {
+          "name": "headers",
+          "type": "Device.Http.HttpHeaders",
+          "access": "borrow",
+          "layout": [
+            "ListHandle"
+          ]
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "access": "borrow",
+          "layout": [
+            "StringHandle"
+          ]
+        }
+      ],
+      "effects": [
+        "ReadOnly",
+        "NonBlocking"
+      ],
+      "implementation": "http_headers_find",
+      "return": "Result<Device.Http.HttpHeader, Device.Http.HttpHeaderError>"
+    },
+    {
+      "namespace": "Device.Http.HttpClient",
+      "name": "Send",
+      "target": "lilygo-t5-v2-4-q299-a",
+      "returnLayout": [
+        "u8",
+        "u16",
+        "OptionalListHandle",
+        "OptionalListHandle"
+      ],
+      "parameters": [
+        {
+          "name": "request",
+          "type": "Device.Http.HttpRequest",
+          "access": "move",
+          "layout": [
+            "u8",
+            "OptionalStringHandle",
+            "StringHandle",
+            "ListHandle",
+            "u8",
+            "OptionalListHandle",
+            "u8",
+            "u32",
+            "u32"
+          ]
+        }
+      ],
+      "effects": [],
+      "implementation": "http_send",
+      "return": "Result<Device.Http.HttpResponseMessage, Device.Http.HttpError>"
+    },
+    {
       "namespace": "Core.Bits",
       "name": "LeadingZeroCount",
       "return": "u32",

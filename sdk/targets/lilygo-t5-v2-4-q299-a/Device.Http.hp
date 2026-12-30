@@ -16,3 +16,52 @@ public enum HttpError {
     ResponseTooLarge,
     OutOfMemory,
 }
+
+public enum HttpMethod {
+    Get,
+    Head,
+    Post,
+    Put,
+    Patch,
+    Delete,
+    Options,
+    Trace,
+    Custom(string token),
+}
+
+public enum HttpBody {
+    None,
+    Bytes(List<u8> data),
+}
+
+public enum HttpHeaderError {
+    InvalidHeader,
+    LimitExceeded,
+    OutOfMemory,
+    NotFound,
+}
+
+public struct HttpHeaders {
+    List<u8> Data;
+}
+
+public struct HttpHeader {
+    public string Name;
+    public List<u8> Value;
+}
+
+public struct HttpRequest {
+    public HttpMethod Method;
+    public string Url;
+    public HttpHeaders Headers;
+    public HttpBody Body;
+    public u8 TimeoutSeconds;
+    public u32 MaximumResponseHeaderBytes;
+    public u32 MaximumResponseBytes;
+}
+
+public struct HttpResponseMessage {
+    public u16 Status;
+    public HttpHeaders Headers;
+    public List<u8> Body;
+}

@@ -5,12 +5,15 @@ public sealed record NativeBindingSignature(
 	byte[] ReturnLayout,
 	byte[] Parameters,
 	byte Effects,
-	bool Contextual = false)
+	bool Contextual = false,
+	byte[]? ValueAccess = null)
 {
 	internal bool Matches(NativeBindingSignature other) =>
 		Name == other.Name &&
 		ReturnLayout.AsSpan().SequenceEqual(other.ReturnLayout) &&
 		Contextual == other.Contextual &&
 		Effects == other.Effects &&
+		(ValueAccess is null) == (other.ValueAccess is null) &&
+		ValueAccess.AsSpan().SequenceEqual(other.ValueAccess) &&
 		Parameters.AsSpan().SequenceEqual(other.Parameters);
 }
