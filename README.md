@@ -123,6 +123,14 @@ See [measurements and the benchmark command](benchmarks/README.md) for compile a
 
 See [packaging](packaging/README.md) to build the versioned alpha ZIP containing the native CLI, portable VM, resident ESP32 firmware and installer.
 
+The e-paper comparison uses the `display-probe` (custom) and `display-probe-library` (epd-ssd1680) ESP32 feature builds, not the normal firmware. Compile the isolated `runtime/tests/fixtures/DisplayProbe.hp` against `Test.DisplayProbe.hp` using the existing `HotPotatoTestSdk` build property. Install the matching probe firmware through the device flashing workflow, then run:
+
+```powershell
+.\tools\Test-DeviceDisplay.ps1 -Port COM3 -ProbeCli path\to\hotpotato.dll -ProbeImage path\to\DisplayProbe.hpbc
+```
+
+The probe displays an asymmetric pattern and then a shifted square, reporting full and partial refresh timing and timer progress. GPIO39 advances patterns manually. Restore the matching normal firmware afterward.
+
 ## Architecture decisions
 
 See [architecture decision records](docs/adr).

@@ -21,6 +21,8 @@ The initial implementation supports and tests one concrete board, not the entire
 
 The first real HTTP request on alpha 37 triggered the pthread stack-end watchpoint. The symbolized backtrace reached the minreq connection path from the resident native worker, so the ESP32 worker alone uses an explicit 8192-byte stack. Retain the stack guard and leave other task stacks unchanged.
 
+Decision (2026-12-30): "Use epd-ssd1680 crate (recommended)". The DEPG0213BN target uses pinned epd-ssd1680 0.1.0 with default features disabled over safe ESP-IDF SPI and GPIO. Hardware comparison demonstrated full and differential refresh, GPIO39 user-button input, and continued timer dispatch during the blocking display operation. Full refresh takes around 5.4 seconds; maintain bounded BUSY waits with sufficient margin. Refresh behavior, drawing buffer and public rendering contracts remain in [ADR 0012](provisional/0012-native-abi-and-targets.md).
+
 ## Further decisions
 
 Further target-specific manifest and supported board/peripheral contracts are tracked in [ADR 0012](provisional/0012-native-abi-and-targets.md).

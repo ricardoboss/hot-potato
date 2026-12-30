@@ -32,6 +32,17 @@ Hardware verification (2026-12-30): Alpha 41 (934,544-byte firmware) on the ESP3
 
 The initial e-paper target is the DEPG0213BN monochrome panel (SSD1680): visible 122 x 250 pixels, native 128 x 250 RAM (4,000 bytes per 1-bit plane). The [LILYGO board pin mapping](https://github.com/Xinyuan-LilyGO/LilyGo-T5-Epaper-Series/blob/master/README.MD#pins-map) confirms MOSI 23, CLK 18, CS 5, DC 17, reset 16, BUSY 4, and display power enable 12; display MISO is unconnected. The proven "GxEPD2_213_BN" panel driver and target hardware identify the expected refresh behavior. Driver and SDK rendering contracts remain unsettled.
 
+Decision (2026-12-30): "Let's try both and compare." Both experimental display drivers use ESP-IDF HAL, 4 MHz SPI, the same native 4,000-byte monochrome buffer, hardware power gating, and the same bounded single-worker probe. The user button is GPIO39, not GPIO0 (BOOT), and advances test patterns. Full refresh initially reported a BUSY timeout at 5 seconds even though the glass updated; a 12-second bound accommodates the measured operation while the VM continues dispatching timers. The test re-seeds the previous image plane after power-off for a visually verified partial shift.
+
+| Measurement | Custom driver | epd-ssd1680 0.1.0, default features disabled |
+| --- | ---: | ---: |
+| Factory application image including identical probes | 971,392 bytes | 973,024 bytes |
+| Full refresh (same small-square pattern) | 5,440 ms | 5,400 ms |
+| Differential refresh of shifted square | 338 ms | 400 ms |
+| Static .dram0.data + .dram0.bss | 36,872 bytes | 36,872 bytes |
+
+Both displayed the test patterns, including the shifted square, without errors with the corrected timeout. The library's GPIO39 input was hardware-tested, and timer callbacks continued during both full and partial updates. The common test uses one 4,000-byte temporary frame; static sections do not measure total live heap/stack use. The 1,632-byte flash difference is small. Decision (2026-12-30): "Use epd-ssd1680 crate (recommended)". Select the library's blocking API with the exact DEPG0213BN model settings and built-in full and fast waveforms. This does not yet settle the public canvas, refresh policy, or rendering API. The repeatable comparison fixture is test-only.
+
 ## Decisions needed
 
 - Extend the scalar ABI to aggregate values, typed results, opaque resource handles, and borrow/ownership lifetimes; implement restricted contextual runtime services.
