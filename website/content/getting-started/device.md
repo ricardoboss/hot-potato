@@ -21,7 +21,7 @@ The initial board SDK defines a bounded GET job using the existing native worker
 hotpotato compile examples/device/HttpGet.hp --target lilygo-t5-v2-4-q299-a
 ```
 
-The request carries the URL, timeout in milliseconds (1–60,000), and maximum response bytes. The response carries the HTTP status and an owned byte list. HTTP error statuses are responses; transport, timeout, invalid requests, exhausted object budgets, and oversized responses return typed errors. The worker reserves the maximum body size before making a request, rejects oversized responses rather than truncating, and does not follow redirects automatically. HTTPS uses the ESP-IDF certificate bundle and requires a valid device clock. Native socket operations use the requested timeout and the worker checks elapsed time between calls; active calls are not preempted.
+The request carries the URL, timeout in milliseconds (1–60,000), and maximum response bytes. The response carries the HTTP status and an owned byte list. HTTP error statuses are responses; transport, timeout, invalid requests, exhausted object budgets, and oversized responses return typed errors. The worker reserves the maximum body size before making a request, rejects oversized responses rather than truncating, and does not follow redirects automatically. The initial prerelease targets plain HTTP on a trusted local network; HTTPS is deferred. The current development implementation still supports HTTPS with the ESP-IDF certificate bundle and requires a valid device clock. Native socket operations use the requested timeout and the worker checks elapsed time between calls; active calls are not preempted.
 
 Provision Wi-Fi through the device CLI (WPA2-Personal):
 
