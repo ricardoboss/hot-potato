@@ -12,6 +12,10 @@ Decision (2026-12-30): "Yeah, sounds good". The initial 4 MiB ESP32 target uses 
 
 Decision (2026-12-30): "Let's use RTC if available, then synced with an NTP server as soon as available". Use the hardware-backed clock for continuity, synchronize over the network when available, and keep scheduler deadlines monotonic. The initial ESP32 RTC does not preserve absolute time through a full power loss; unavailable wall time must be distinguishable from a valid clock. Decision (2026-12-30): "Configurable server, public pool by default (recommended)". Persist device-owned NTP server configuration in NVS; use the ESP-IDF SNTP service after Wi-Fi connects. Decision (2026-12-30): "UTC + calendar conversion and explicit offsets first (recommended)". Keep calendar conversion in app-linked SDK code, with explicit offsets instead of a time-zone database.
 
+Hardware verification (2026-12-30): alpha.43 has a 979,472-byte firmware image. Default public NTP synchronization succeeded; the SDK reported UTC within 254 ms of host UTC. A deliberately unavailable NTP hostname preserved and advanced RTC time by 3,483 ms; restoring the configured server resynchronized. A separate cold-power/warm-reset retention regression remains open.
+
+Decision (2026-12-30): "Schedulers should also be expanded to support running a job at a specific date/time (as soon as time is available)". Absolute wall-clock scheduling needs a separate contract from monotonic timers, including handling unavailable or corrected UTC and missed deadlines.
+
 ## Decisions needed
 
 - Specify persistent image commit/recovery rules; persist only valid images and define boot/autostart behavior.
