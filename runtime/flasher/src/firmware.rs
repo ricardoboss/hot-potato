@@ -15,7 +15,7 @@ const BOOTLOADER_OFFSET: u32 = 0x1000;
 const PARTITION_OFFSET: u32 = 0x8000;
 const APP_OFFSET: u32 = 0x10000;
 const PARTITION_SECTOR: u32 = 0x1000;
-const FLASH_SIZE: u32 = FlashSize::_2Mb.size();
+const FLASH_SIZE: u32 = FlashSize::_4Mb.size();
 
 struct Firmware {
 	bootloader: Vec<u8>,
@@ -71,7 +71,10 @@ fn validate_image(name: &str, data: &[u8]) -> Result<()> {
 		data[12..14] == [0, 0],
 		"{name} is not a classic ESP32 image"
 	);
-	ensure!(data[3] >> 4 == 1, "{name} is not configured for 2 MB flash");
+	ensure!(
+		data[3] >> 4 == 2,
+		"{name} is not configured for 4 MiB flash"
+	);
 
 	Ok(())
 }
@@ -103,7 +106,7 @@ fn validate_partitions(data: &[u8]) -> Result<u32> {
 				&& offset.is_multiple_of(PARTITION_SECTOR)
 				&& size != 0 && size.is_multiple_of(PARTITION_SECTOR)
 				&& end <= FLASH_SIZE,
-			"Partition falls outside the 2 MB flash layout"
+			"Partition falls outside the 4 MiB flash layout"
 		);
 		ensure!(
 			ranges
@@ -122,9 +125,32 @@ fn validate_partitions(data: &[u8]) -> Result<u32> {
 		}
 	}
 
-	PartitionTable::try_from_bytes(data).context("Invalid ESP-IDF partition table")?;
+	let parsed = PartitionTable::try_from_bytes(data).context("Invalid ESP-IDF partition table")?;
+	ensure!(
+		parsed == target_partition_table()?,
+		"Partition table does not match the supported layout"
+	);
 
 	app_size.context("No factory application partition at 0x10000")
+}
+
+fn target_partition_table() -> Result<PartitionTable> {
+	PartitionTable::try_from_str(include_str!("../../esp32/partitions.csv"))
+		.context("Invalid bundled ESP32 partition layout")
+}
+
+pub(crate) fn write_partition_table(path: &Path) -> Result<()> {
+	let bytes = target_partition_table()?
+		.to_bin()
+		.context("Could not encode partition table")?;
+	validate_partitions(&bytes)?;
+	fs::write(path, bytes).context("Could not write partition table")
+}
+
+pub(crate) fn validate_bundle(directory: &Path) -> Result<()> {
+	Firmware::read(directory)?;
+
+	Ok(())
 }
 
 pub(crate) fn flash(port: &str, directory: &Path) -> Result<()> {
@@ -166,7 +192,7 @@ pub(crate) fn flash(port: &str, directory: &Path) -> Result<()> {
 		.context("Could not read target information")?;
 	ensure!(
 		device.flash_size.size() >= FLASH_SIZE,
-		"Target flash is smaller than the 2 MB firmware layout"
+		"Target flash is smaller than the 4 MiB firmware layout"
 	);
 	ensure!(
 		!WARNINGS.occurred(),
@@ -193,7 +219,7 @@ mod tests {
 	fn image() -> Vec<u8> {
 		let mut bytes = vec![0; 24];
 		bytes[0] = 0xe9;
-		bytes[3] = 0x10;
+		bytes[3] = 0x20;
 
 		bytes
 	}
@@ -212,7 +238,7 @@ mod tests {
 	fn firmware() -> Firmware {
 		Firmware {
 			bootloader: image(),
-			partitions: partition(APP_OFFSET, PARTITION_SECTOR),
+			partitions: target_partition_table().unwrap().to_bin().unwrap(),
 			app: image(),
 		}
 	}
@@ -223,12 +249,26 @@ mod tests {
 	}
 
 	#[test]
+	fn target_layout_preserves_system_and_reserves_application_space() {
+		let table = target_partition_table().unwrap();
+		let encoded = table.to_bin().unwrap();
+		assert_eq!(validate_partitions(&encoded).unwrap(), 0x180000);
+		let nvs = table.find("nvs").unwrap();
+		let phy = table.find("phy_init").unwrap();
+		let apps = table.find("hp_apps").unwrap();
+		assert_eq!((nvs.offset(), nvs.size()), (0x9000, 0x6000));
+		assert_eq!((phy.offset(), phy.size()), (0xf000, 0x1000));
+		assert_eq!((apps.offset(), apps.size()), (0x190000, 0x270000));
+		assert_eq!(apps.offset() + apps.size(), FLASH_SIZE);
+	}
+
+	#[test]
 	fn rejects_wrong_chip_and_flash_header() {
 		let mut fixture = firmware();
 		fixture.app[12] = 5;
 		assert!(fixture.validate().is_err());
 		fixture.app[12] = 0;
-		fixture.app[3] = 0x20;
+		fixture.app[3] = 0x10;
 		assert!(fixture.validate().is_err());
 	}
 
@@ -240,7 +280,7 @@ mod tests {
 			.resize((PARTITION_OFFSET - BOOTLOADER_OFFSET + 1) as usize, 0);
 		assert!(fixture.validate().is_err());
 		let mut fixture = firmware();
-		fixture.app.resize(PARTITION_SECTOR as usize + 1, 0);
+		fixture.app.resize(0x180000 + 1, 0);
 		assert!(fixture.validate().is_err());
 		assert!(validate_partitions(&partition(APP_OFFSET + 0x1000, PARTITION_SECTOR)).is_err());
 		assert!(validate_partitions(&partition(APP_OFFSET, u32::MAX)).is_err());

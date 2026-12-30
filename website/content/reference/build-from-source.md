@@ -96,19 +96,19 @@ cargo build --locked --release
 
 The ESP32 release profile prioritizes firmware size, using link-time optimization and backtrace addresses rather than on-device symbolization. The initial network stack is station/client-only.
 
-In the target directory under `xtensa-esp32-espidf/release` are the ELF executable `hotpotato-esp32`, `bootloader.bin` and `partition-table.bin`. ESP-IDF also generates `flasher_args.json` in its build output, specifying the flash offsets and configuration.
+In the target directory under `xtensa-esp32-espidf/release` are the ELF executable `hotpotato-esp32` and `bootloader.bin`. The shipped custom partition table is generated from `runtime/esp32/partitions.csv`. The native build uses ESP-IDF's built-in large factory setting; packaging generates and validates the exact Hot Potato layout independently.
 
 ## Flash it once
 
-Use the ESP-IDF Python environment (provided by the SDK) with esptool installed. From the build output directory, these commands illustrate the verified classic ESP32 layout; replace the port and paths with your device and build output.
+Generate the custom partition table from the repository root with `cargo run --manifest-path runtime/flasher/Cargo.toml -- partition-table <firmware-output-directory>/partition-table.bin`. Use the ESP-IDF Python environment with esptool installed. From the build output directory, these commands illustrate the classic ESP32 layout; replace the port and paths with your device and build output.
 
 ```sh
 python -m esptool --chip esp32 --port COM3 flash_id
-python -m esptool --chip esp32 elf2image --output hotpotato-esp32.bin hotpotato-esp32
-python -m esptool --chip esp32 --port COM3 --baud 460800 write_flash --flash_mode dio --flash_size 2MB --flash_freq 40m 0x1000 bootloader.bin 0x8000 partition-table.bin 0x10000 hotpotato-esp32.bin
+python -m esptool --chip esp32 elf2image --flash_size 4MB --output hotpotato-esp32.bin hotpotato-esp32
+python -m esptool --chip esp32 --port COM3 --baud 460800 write_flash --flash_mode dio --flash_size 4MB --flash_freq 40m 0x1000 bootloader.bin 0x8000 partition-table.bin 0x10000 hotpotato-esp32.bin
 ```
 
-Check the generated flash settings before using these offsets. The SDK's verified configuration uses a 2 MB layout even on a 4 MB board.
+Check the generated flash settings before using these offsets. The target requires at least 4 MiB of flash. The packaged partition table preserves NVS and PHY, reserves a 1.5 MiB factory partition, and assigns the remaining 2,496 KiB to future application storage.
 
 After boot, the UART console announces `Hot Potato serial deployment ready`. Close any serial monitor before uploading. The runtime uses 115200 baud and must not be reset by DTR/RTS.
 

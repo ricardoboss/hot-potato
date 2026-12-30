@@ -101,8 +101,9 @@ foreach ($package in ($packages.Values | Sort-Object name, version)) {
 	}
 }
 Copy-Item -LiteralPath (Join-Path $firmware 'bootloader.bin') -Destination $target
-Copy-Item -LiteralPath (Join-Path $firmware 'partition-table.bin') -Destination $target
-Invoke-Checked (Join-Path $converter 'esptool.exe') @('--chip', 'esp32', 'elf2image', '--flash-mode', 'dio', '--flash-size', '2MB', '--flash-freq', '40m', '--output', (Join-Path $target 'hotpotato-esp32.bin'), (Join-Path $firmware 'hotpotato-esp32'))
+Invoke-Checked (Join-Path $libexec 'hotpotato-flasher.exe') @('partition-table', (Join-Path $target 'partition-table.bin'))
+Invoke-Checked (Join-Path $converter 'esptool.exe') @('--chip', 'esp32', 'elf2image', '--flash-mode', 'dio', '--flash-size', '4MB', '--flash-freq', '40m', '--output', (Join-Path $target 'hotpotato-esp32.bin'), (Join-Path $firmware 'hotpotato-esp32'))
+Invoke-Checked (Join-Path $libexec 'hotpotato-flasher.exe') @('validate', $target)
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Install.ps1') -Destination $stage
 
 $files = @(Get-ChildItem -LiteralPath $payload -Recurse -File | Sort-Object FullName | ForEach-Object {

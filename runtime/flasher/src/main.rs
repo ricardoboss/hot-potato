@@ -32,6 +32,12 @@ fn run() -> Result<()> {
 			Ok(())
 		},
 		[command] if command == "list" => board::list(),
+		[command, output] if command == "partition-table" => {
+			firmware::write_partition_table(Path::new(output))
+		},
+		[command, directory] if command == "validate" => {
+			firmware::validate_bundle(Path::new(directory))
+		},
 		[command, port, directory] if command == "flash" => {
 			firmware::flash(port, Path::new(directory))
 		},
