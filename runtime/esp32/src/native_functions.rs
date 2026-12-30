@@ -73,3 +73,13 @@ pub(crate) fn ntp_server_name(
 		},
 	}
 }
+
+pub(crate) fn local_offset_minutes(
+	_: Option<&mut hotpotato_vm::NativeContext<'_>>,
+	_: &[u64],
+	results: &mut [u64],
+) -> Result<(), &'static str> {
+	results[0] = i64::from(crate::clock::offset_minutes()) as u64;
+
+	Ok(())
+}

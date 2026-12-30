@@ -13,7 +13,13 @@ internal static class DeviceTimeCommand
 			(session, result) => session.ConfigureTime(TimeProtocol.Encode(result.GetValue(server)!)));
 		configure.Arguments.Add(server);
 		command.Subcommands.Add(configure);
-		command.Subcommands.Add(Action("status", "Report clock and NTP synchronization status",
+
+		var offset = new Argument<string>("offset") { Description = "Local UTC offset (±HH:mm)" };
+		var setOffset = Action("offset", "Set the device local UTC offset",
+			(session, result) => session.ConfigureTimeOffset(TimeProtocol.EncodeOffset(result.GetValue(offset)!)));
+		setOffset.Arguments.Add(offset);
+		command.Subcommands.Add(setOffset);
+		command.Subcommands.Add(Action("status", "Report clock, NTP synchronization and local offset",
 			(session, _) => session.TimeStatus()));
 
 		return command;

@@ -37,6 +37,7 @@ pub const WIFI_STATUS: u8 = 7;
 pub const WIFI_FORGET: u8 = 8;
 pub const TIME_CONFIGURE: u8 = 10;
 pub const TIME_STATUS: u8 = 11;
+pub const TIME_OFFSET: u8 = 12;
 pub const SUCCESS: u8 = 128;
 pub const BASE_MISMATCH: u8 = 129;
 pub const APPLICATION_CHANGED: u8 = 130;

@@ -4,6 +4,14 @@ use crate::native_functions::*;
 
 pub(crate) const BINDINGS: &[NativeBinding] = &[
 	NativeBinding {
+		name: "Device.Time.LocalOffsetMinutes",
+		parameters: &[],
+		return_layout: &[ScalarType::I32],
+		contextual: false,
+		effects: 14,
+		invoke: NativeInvoke::Direct(local_offset_minutes),
+	},
+	NativeBinding {
 		name: "Device.Time.NtpServerName",
 		parameters: &[],
 		return_layout: &[ScalarType::U8, ScalarType::U8, ScalarType::OptionalStringHandle],

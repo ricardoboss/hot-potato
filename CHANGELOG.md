@@ -15,6 +15,8 @@
 
 ### Added
 
+- Device-owned local UTC offset via `device time offset +01:00`, persisted independently of NTP, and accessible to apps without a firmware time-zone database.
+
 - App project scaffolding via `hotpotato new NAME [--target TARGET]`, with a runnable entry point, compatible SDK range and project-local ignore file.
 
 - Absolute native job scheduling via `Job.Schedule(..., at: ...)` using UTC Unix milliseconds, a UTC-only DateTime, or DateTimeOffset. Jobs reserve normal capacity before time is available and become eligible exactly once when due; invalid calendar deadlines return the original request.

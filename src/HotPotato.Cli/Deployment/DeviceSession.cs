@@ -77,6 +77,8 @@ internal sealed class DeviceSession : IDisposable
 
 	public string TimeStatus() => Execute(TimeProtocol.Status, []);
 
+	public string ConfigureTimeOffset(byte[] offset) => Execute(TimeProtocol.Offset, offset);
+
 	private string Execute(byte operation, byte[] payload)
 	{
 		var timeout = Stopwatch.StartNew();
@@ -235,7 +237,8 @@ internal sealed class DeviceSession : IDisposable
 						request.Operation == 4),
 					2 => serial.Request(2, request.Payload, request.Trace),
 					9 => serial.Inspect(request.Trace),
-					WifiProtocol.Configure or WifiProtocol.Status or WifiProtocol.Forget or TimeProtocol.Configure or TimeProtocol.Status =>
+					WifiProtocol.Configure or WifiProtocol.Status or WifiProtocol.Forget or TimeProtocol.Configure or
+					TimeProtocol.Status or TimeProtocol.Offset =>
 						serial.OptionalRequest(request.Operation, request.Payload, request.Trace),
 					_ => throw new IOException("Unknown session operation."),
 				};

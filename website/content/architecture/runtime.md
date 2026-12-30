@@ -104,7 +104,7 @@ See `docs/adr/0002-application-lifecycle.md`, `docs/adr/0003-native-libraries.md
 
 `Core.Time.FromUnixMilliseconds(value)` converts UTC into a Gregorian UTC `DateTime`; `Core.Time.FromUnixMillisecondsWithOffset(value, 60)` produces a `DateTimeOffset` with local calendar fields and an explicit offset. Both are app-linked SDK code. Offset minutes are explicit; automatic timezone and daylight-saving rules remain deferred.
 
-The device clock-display example updates the e-paper time once per minute. Run `tools/Show-DeviceClock.ps1 -Port COM3` from the repository to display the current device-configured NTP hostname. The SDK exposes a read-only hostname and configuration revision, so the clock screen refreshes after a change. The example uses explicit UTC+1; the resolved NTP peer is not exposed by the safe native clock API.
+The device clock-display example updates the e-paper time once per minute. Run `tools/Show-DeviceClock.ps1 -Port COM3` from the repository to display the current device-configured NTP hostname. The SDK exposes a read-only hostname and configuration revision, so the clock screen refreshes after a change. The clock example reads the device local offset with `Device.Time.LocalOffsetMinutes()` and refreshes when it changes. Set the offset using `hotpotato device time offset +01:00`; the default is UTC and automatic daylight-saving rules remain app code; the resolved NTP peer is not exposed by the safe native clock API.
 
 ### Absolute native jobs
 

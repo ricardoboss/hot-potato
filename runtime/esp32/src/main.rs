@@ -5,8 +5,8 @@ use esp_idf_sys::{CONFIG_ESP_MAIN_TASK_STACK_SIZE, CONFIG_FREERTOS_HZ};
 use hotpotato_vm::deployment::{
 	APPLICATION_CHANGED, APPLICATION_CRASHED, APPLICATION_OUTPUT, BootDiagnostics, Deployment,
 	ERROR, FrameHeader, FrameReadError, FrameReceiver, MAX_PAYLOAD, PATCH, RESTART, RUNTIME_FAULT,
-	RUNTIME_STARTED, RequestFrame, ResetCause, SUCCESS, TIME_CONFIGURE, TIME_STATUS, UPLOAD,
-	WIFI_CONFIGURE, WIFI_FORGET, WIFI_STATUS,
+	RUNTIME_STARTED, RequestFrame, ResetCause, SUCCESS, TIME_CONFIGURE, TIME_OFFSET, TIME_STATUS,
+	UPLOAD, WIFI_CONFIGURE, WIFI_FORGET, WIFI_STATUS,
 };
 use std::{io::Write, sync::LazyLock, time::Instant};
 
@@ -14,6 +14,7 @@ mod generated_bindings {
 	include!("generated_bindings.rs");
 }
 mod clock;
+mod clock_offset;
 mod clock_server;
 mod epaper;
 mod native_functions;
@@ -149,6 +150,7 @@ fn main() {
 			WIFI_FORGET,
 			TIME_CONFIGURE,
 			TIME_STATUS,
+			TIME_OFFSET,
 		]);
 	let mut worker = ResidentWorker::default();
 	let mut receiver = FrameReceiver::default();
@@ -239,9 +241,10 @@ fn handle(
 	mut frame: RequestFrame,
 ) {
 	let header = frame.header;
-	if matches!(header.command, TIME_CONFIGURE | TIME_STATUS) {
+	if matches!(header.command, TIME_CONFIGURE | TIME_STATUS | TIME_OFFSET) {
 		let result = match header.command {
 			TIME_CONFIGURE => clock.configure(&frame.payload).map(str::to_owned),
+			TIME_OFFSET => clock.configure_offset(&frame.payload),
 			TIME_STATUS if frame.payload.is_empty() => Ok(clock.status()),
 			_ => Err("invalid time command payload"),
 		};

@@ -243,7 +243,7 @@ public sealed partial class ProjectManifest
 
 	internal static bool IsValidPackageName(string name) => PackageName().IsMatch(name);
 
-	[GeneratedRegex("^[a-zA-Z0-9][a-zA-Z0-9_-]*$")]
+	[GeneratedRegex(@"\A[a-zA-Z0-9][a-zA-Z0-9_-]*\z")]
 	private static partial Regex PackageName();
 
 	[GeneratedRegex("^[a-zA-Z_][a-zA-Z0-9_]*$")]

@@ -21,7 +21,8 @@ The `hotpotato` executable is the main development tool. Run `hotpotato help` or
 | `run [INPUT] FUNCTION [ARGS...]` | Run a function from source, bytecode, or an application project. |
 | `device list` | List USB serial board candidates without opening them. |
 | `device setup [--port PORT]` | Install the resident runtime on the selected board. |
-| `device time status [--port PORT]` | Show device UTC and NTP synchronization status. |
+| `device time status [--port PORT]` | Show device UTC, NTP status and local offset. |
+| `device time offset +01:00 [--port PORT]` | Persist an explicit local UTC offset independently of the NTP server. |
 | `device time configure SERVER [--port PORT]` | Save an NTP server hostname or IPv4 address. Defaults to pool.ntp.org. |
 | `upload [INPUT] [--port PORT] [--full]` | Compile and upload source or a project, or upload an existing HPBC image. |
 | `invoke NAME [ARGS...] [--port PORT]` | Invoke a named function in the active device application. |

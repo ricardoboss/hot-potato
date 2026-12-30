@@ -14,6 +14,7 @@ class ClockState : ComponentState<ClockDisplay, TimerError> {
     bool drawn = false;
     u64 displayedMinute = 0;
     u32 displayedConfiguration = 0;
+    i32 displayedOffset = 0;
     u32 completed = 0;
     u32 errors = 0;
 
@@ -33,26 +34,30 @@ class ClockState : ComponentState<ClockDisplay, TimerError> {
         };
         var minute = now / 60000;
         var configuration = NtpConfigurationRevision();
+        var offset = LocalOffsetMinutes();
         if (drawn) {
             if (minute == displayedMinute) {
-                if (configuration == displayedConfiguration) { return; }
+                if (configuration == displayedConfiguration) {
+                    if (offset == displayedOffset) { return; }
+                }
             }
         }
         pending = match move Create() {
-            Ok(canvas) => Submit(move canvas, now),
+            Ok(canvas) => Submit(move canvas, now, offset),
             Error(_) => Failed(),
         };
         if (pending) {
             displayedMinute = minute;
             displayedConfiguration = configuration;
+            displayedOffset = offset;
             drawn = true;
         }
     }
 
     [NonBlocking]
-    bool Submit(move Canvas canvas, u64 now) {
+    bool Submit(move Canvas canvas, u64 now, i32 offset) {
         Clear(borrow mutable canvas, PixelColor.White);
-        _ = DrawClock(borrow mutable canvas, now);
+        _ = DrawClock(borrow mutable canvas, now, offset);
         var label = "NTP:";
         var server = match move NtpServerName() {
             Ok(name) => move name,
@@ -70,9 +75,9 @@ class ClockState : ComponentState<ClockDisplay, TimerError> {
     }
 
     [NonBlocking]
-    bool DrawClock(borrow mutable Canvas canvas, u64 now) {
+    bool DrawClock(borrow mutable Canvas canvas, u64 now, i32 offset) {
         if (now == 0) { return Waiting(borrow mutable canvas); }
-        return match FromUnixMillisecondsWithOffset(now, 60) {
+        return match FromUnixMillisecondsWithOffset(now, offset) {
             Ok(date) => DrawDate(borrow mutable canvas, date),
             Error(_) => Waiting(borrow mutable canvas),
         };
@@ -88,7 +93,7 @@ class ClockState : ComponentState<ClockDisplay, TimerError> {
     [NonBlocking]
     bool DrawDate(borrow mutable Canvas canvas, DateTimeOffset date) {
         var dot = ".";
-        var zone = "UTC+1";
+        var zone = "UTC";
         DrawPair(borrow mutable canvas, 50, 8, date.Hour, 5);
         FillRectangle(borrow mutable canvas, 121, 22, 8, 8, PixelColor.Black);
         FillRectangle(borrow mutable canvas, 121, 38, 8, 8, PixelColor.Black);
@@ -99,8 +104,23 @@ class ClockState : ComponentState<ClockDisplay, TimerError> {
         _ = DrawText(borrow mutable canvas, 74, 72, borrow dot, 2, PixelColor.Black);
         DrawPair(borrow mutable canvas, 86, 72, date.Year / 100, 2);
         DrawPair(borrow mutable canvas, 110, 72, date.Year % 100, 2);
-        _ = DrawText(borrow mutable canvas, 176, 72, borrow zone, 2, PixelColor.Black);
+        _ = DrawText(borrow mutable canvas, 155, 74, borrow zone, 1, PixelColor.Black);
+        DrawOffset(borrow mutable canvas, date.OffsetMinutes);
         return true;
+    }
+
+    [NonBlocking]
+    void DrawOffset(borrow mutable Canvas canvas, i32 offset) {
+        var sign = "+";
+        if (offset < 0) {
+            sign = "-";
+            offset = 0 - offset;
+        }
+        var separator = ":";
+        _ = DrawText(borrow mutable canvas, 173, 74, borrow sign, 1, PixelColor.Black);
+        DrawPair(borrow mutable canvas, 179, 74, (u16)(offset / 60), 1);
+        _ = DrawText(borrow mutable canvas, 191, 74, borrow separator, 1, PixelColor.Black);
+        DrawPair(borrow mutable canvas, 197, 74, (u16)(offset % 60), 1);
     }
 
     [NonBlocking]
@@ -157,6 +177,7 @@ class ClockState : ComponentState<ClockDisplay, TimerError> {
 
     [NonBlocking] public u32 Completed() { return completed; }
     [NonBlocking] public u32 Errors() { return errors; }
+    [NonBlocking] public i32 DisplayedOffset() { return displayedOffset; }
 }
 
 [EntryPoint, NonBlocking]

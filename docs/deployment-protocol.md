@@ -24,7 +24,8 @@ Immediately after the header, send exactly the declared number of bytes. CRC-32 
 | 4 — Patch | Binary delta (see below) | ApplicationChanged (SHA-256 image fingerprint) |
 | 5 — Restart | Complete HPBC image | ApplicationChanged (SHA-256 image fingerprint) |
 | 10 — Time configure | UTF-8 NTP server hostname or IPv4 address (1–253 bytes) | UTF-8 configuration result |
-| 11 — Time status | Empty | UTF-8 UTC availability and NTP synchronization status |
+| 11 — Time status | Empty | UTF-8 UTC availability, NTP synchronization and local offset |
+| 12 — Time offset | Signed little-endian i16 minutes from UTC (-1439…1439) | UTF-8 configuration result |
 
 ### Device messages
 

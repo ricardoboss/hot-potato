@@ -1,7 +1,7 @@
 use std::{
 	sync::{
 		Mutex,
-		atomic::{AtomicBool, AtomicU32, Ordering},
+		atomic::{AtomicBool, AtomicI32, AtomicU32, Ordering},
 	},
 	time::{SystemTime, UNIX_EPOCH},
 };
@@ -12,9 +12,13 @@ use esp_idf_svc::{
 };
 use hotpotato_vm::deployment::ResetCause;
 
-use crate::clock_server::{DEFAULT_SERVER, MAX_SERVER_BYTES, validate_server};
+use crate::{
+	clock_offset::{decode_offset, format_offset, valid_offset},
+	clock_server::{DEFAULT_SERVER, MAX_SERVER_BYTES, validate_server},
+};
 
 const SERVER_KEY: &str = "ntp";
+const OFFSET_KEY: &str = "offset";
 const RETRY_MS: u64 = 5000;
 // Reject the uninitialized ESP32 clock and its elapsed time since power-on.
 const MIN_VALID_MILLISECONDS: u64 = 946_684_800_000;
@@ -22,6 +26,11 @@ static VALID: AtomicBool = AtomicBool::new(false);
 static SYNCHRONIZED: AtomicBool = AtomicBool::new(false);
 static CURRENT_SERVER: Mutex<String> = Mutex::new(String::new());
 static CONFIGURATION_REVISION: AtomicU32 = AtomicU32::new(0);
+static LOCAL_OFFSET: AtomicI32 = AtomicI32::new(0);
+
+pub(crate) fn offset_minutes() -> i32 {
+	LOCAL_OFFSET.load(Ordering::Acquire)
+}
 
 pub(crate) fn configuration_revision() -> u32 {
 	CONFIGURATION_REVISION.load(Ordering::Acquire)
@@ -56,6 +65,7 @@ pub(crate) fn utc_milliseconds() -> Option<u64> {
 pub(crate) struct Clock {
 	storage: Option<EspDefaultNvs>,
 	configuration_error: bool,
+	offset_error: bool,
 	sntp: Option<EspSntp<'static>>,
 	retry_at: u64,
 }
@@ -73,7 +83,14 @@ impl Clock {
 		VALID.store(retained, Ordering::Release);
 		let mut server = DEFAULT_SERVER.to_owned();
 		let mut configuration_error = false;
+		let mut offset_error = storage.is_none();
+		let mut offset = 0;
 		if let Some(storage) = &storage {
+			match storage.get_i16(OFFSET_KEY) {
+				Ok(Some(value)) if valid_offset(value) => offset = value,
+				Ok(None) => {},
+				_ => offset_error = true,
+			}
 			let mut bytes = [0; MAX_SERVER_BYTES];
 			match storage.get_blob(SERVER_KEY, &mut bytes) {
 				Ok(Some(value)) => match validate_server(value) {
@@ -85,6 +102,7 @@ impl Clock {
 			}
 		}
 
+		LOCAL_OFFSET.store(i32::from(offset), Ordering::Release);
 		*CURRENT_SERVER.lock().expect("clock configuration") = if configuration_error {
 			String::new()
 		} else {
@@ -94,6 +112,7 @@ impl Clock {
 		Self {
 			storage,
 			configuration_error,
+			offset_error,
 			sntp: None,
 			retry_at: 0,
 		}
@@ -114,6 +133,19 @@ impl Clock {
 		SYNCHRONIZED.store(false, Ordering::Release);
 
 		Ok("NTP server saved; waiting for synchronization")
+	}
+
+	pub(crate) fn configure_offset(&mut self, payload: &[u8]) -> Result<String, &'static str> {
+		let offset = decode_offset(payload)?;
+		self.storage
+			.as_ref()
+			.ok_or("time configuration storage unavailable")?
+			.set_i16(OFFSET_KEY, offset)
+			.map_err(|_| "local UTC offset save failed")?;
+		LOCAL_OFFSET.store(i32::from(offset), Ordering::Release);
+		self.offset_error = false;
+
+		Ok(format!("Local UTC offset saved: {}", format_offset(offset)))
 	}
 
 	pub(crate) fn status(&self) -> String {
@@ -140,12 +172,18 @@ impl Clock {
 
 		let server = CURRENT_SERVER.lock().expect("clock configuration");
 		format!(
-			"{time}; NTP {}: {state}",
+			"{time}; NTP {}: {state}; Local offset {}{}",
 			if server.is_empty() {
 				"unavailable"
 			} else {
 				server.as_str()
-			}
+			},
+			format_offset(offset_minutes() as i16),
+			if self.offset_error {
+				" (unavailable; using UTC)"
+			} else {
+				""
+			},
 		)
 	}
 

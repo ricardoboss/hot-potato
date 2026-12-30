@@ -341,8 +341,8 @@ fn component_methods_use_independent_persistent_state_and_validate_ownership() {
 #[test]
 fn device_service_commands_are_only_advertised_on_supporting_targets() {
 	use hotpotato_vm::deployment::{
-		Deployment, PING, RESTART, TIME_CONFIGURE, TIME_STATUS, WIFI_CONFIGURE, WIFI_FORGET,
-		WIFI_STATUS,
+		Deployment, PING, RESTART, TIME_CONFIGURE, TIME_OFFSET, TIME_STATUS, WIFI_CONFIGURE,
+		WIFI_FORGET, WIFI_STATUS,
 	};
 
 	let mut deployment = Deployment::default().with_target_commands(&[
@@ -351,6 +351,7 @@ fn device_service_commands_are_only_advertised_on_supporting_targets() {
 		WIFI_FORGET,
 		TIME_CONFIGURE,
 		TIME_STATUS,
+		TIME_OFFSET,
 	]);
 	let response = deployment.handle(PING, vec![]).unwrap();
 	let mut fields = response.as_slice();
@@ -365,7 +366,8 @@ fn device_service_commands_are_only_advertised_on_supporting_targets() {
 					WIFI_STATUS,
 					WIFI_FORGET,
 					TIME_CONFIGURE,
-					TIME_STATUS
+					TIME_STATUS,
+					TIME_OFFSET
 				]
 			);
 			return;

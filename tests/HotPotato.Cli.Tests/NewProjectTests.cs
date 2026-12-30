@@ -55,6 +55,8 @@ public sealed class NewProjectTests
 			Assert.That(existing.GetFiles().Length, Is.EqualTo(1));
 			var invalid = await CliProcess.RunInDirectory(fixture.FullName, "new", "../escape");
 			Assert.That(invalid.ExitCode, Is.Not.Zero);
+			var invalidLine = await CliProcess.RunInDirectory(fixture.FullName, "new", "invalid\n");
+			Assert.That(invalidLine.ExitCode, Is.Not.Zero);
 			var badTarget = await CliProcess.RunInDirectory(fixture.FullName, "new", "bad-target", "--target", "missing");
 			Assert.That(badTarget.ExitCode, Is.Not.Zero);
 			Assert.That(Directory.Exists(Path.Combine(fixture.FullName, "bad-target")), Is.False);

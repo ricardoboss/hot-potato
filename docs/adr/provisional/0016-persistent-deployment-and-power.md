@@ -20,6 +20,8 @@ Decision (2026-12-30): "Avoid new unsafe code; show configured hostname only for
 
 Hardware verification (2026-12-30): alpha.44 (981,280-byte resident image) completed scheduled UTC-millisecond and DateTime jobs 14 ms and 10 ms after their deadlines; neither ran early. Portable regressions also verify unavailable time, overdue dispatch, ranking, backward corrections, DateTimeOffset and rejected owned request recovery. Feature negotiation rejected the scheduled image on alpha.43 before transfer and retained the live clock. The safe hostname and revision bindings triggered a physical presentation on each server change; the original de.pool.ntp.org configuration was restored and synchronized, with three completed presentations and no errors. Glyph regressions verify square-period and colon pixels at scale four.
 
+Decision (2026-12-30): "Use a separate device time offset +01:00 command". Store a signed, explicit local UTC offset in device NVS, defaulting to UTC. The device clock, DateTime, UTC job scheduler and NTP synchronization remain UTC and independent of the offset; applications read the configured offset and convert using DateTimeOffset. No time-zone database in firmware.
+
 ## Decisions needed
 
 - Specify persistent image commit/recovery rules; persist only valid images and define boot/autostart behavior.

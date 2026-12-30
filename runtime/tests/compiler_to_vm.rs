@@ -4214,6 +4214,14 @@ mod epaper {
 }
 
 mod native_functions {
+	pub(crate) fn local_offset_minutes(
+		_: Option<&mut hotpotato_vm::NativeContext<'_>>,
+		_: &[u64],
+		results: &mut [u64],
+	) -> Result<(), &'static str> {
+		results[0] = (-330i64) as u64;
+		Ok(())
+	}
 	pub(crate) fn ntp_configuration_revision(
 		_: Option<&mut hotpotato_vm::NativeContext<'_>>,
 		_: &[u64],
@@ -4620,6 +4628,7 @@ class Application : StatelessComponent {}
     };
 }
 [NonBlocking] public u32 ServerRevision() { return NtpConfigurationRevision(); }
+[NonBlocking] public i32 LocalOffset() { return LocalOffsetMinutes(); }
 [NonBlocking] public u16 Millisecond() {
     return match FromUnixMilliseconds(951868799999) {
         Ok(date) => date.Millisecond,
@@ -4664,6 +4673,7 @@ class Application : StatelessComponent {}
 		("UtcRoundTrip\x00253402300799999", "253402300799999"),
 		("ServerNameLength", "13"),
 		("ServerRevision", "3"),
+		("LocalOffset", "-330"),
 	] {
 		assert_eq!(
 			device.handle(INVOKE, request.as_bytes().to_vec()).unwrap(),
@@ -4833,3 +4843,6 @@ class State : ComponentState<Root, void> {
 	}
 	assert!(app.take_native_job_at(Some(3000)).is_none());
 }
+
+#[path = "../esp32/src/clock_offset.rs"]
+mod clock_offset;
