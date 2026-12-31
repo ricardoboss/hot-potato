@@ -18,13 +18,31 @@ public sealed class ListOwnershipTests
 			void Push(borrow mutable List<u32> values) { values.Add(32); }
 			public u32 Answer() {
 			    var values = Create();
-			    Push(borrow mutable values);
-			    return Read(borrow values) + values[1];
+			    Push(values);
+			    return Read(values) + values[1];
 			}
 			""");
 		Assert.That(result.Diagnostics, Is.Empty, string.Join(Environment.NewLine, result.Diagnostics));
 		Assert.That(result.Program!.Functions.SelectMany(function => function.Blocks)
 			.SelectMany(block => block.Instructions).OfType<IrInstruction.ReleaseList>().Count(), Is.EqualTo(1));
+	}
+
+	[Test]
+	public void InfersNamedAndTemporaryBorrowsButKeepsExplicitMove()
+	{
+		var result = new CompilerService().Compile("""
+			void Push({borrow mutable List<u32> values}) { values.Add(1); }
+			u32 Read(borrow List<u32> values) { return values.Length; }
+			void Consume(move List<u32> values) { _ = values.Length; }
+			public u32 Answer() {
+			    var values = new List<u32>();
+			    Push(values: values);
+			    var length = Read(values) + Read([]);
+			    Consume(move values);
+			    return length;
+			}
+			""");
+		Assert.That(result.Diagnostics, Is.Empty, string.Join(Environment.NewLine, result.Diagnostics));
 	}
 
 	[Test]
@@ -43,9 +61,15 @@ public sealed class ListOwnershipTests
 	[TestCase("void F(borrow List<u32> a) { a.Add(1); }", "Cannot mutate a read-only list")]
 	[TestCase("void F(List<u32> a) { _ = a.Length; }", "require move or borrow")]
 	[TestCase("void Pair(borrow List<u32> a, borrow mutable List<u32> b) { b.Add(a.Length); } " +
-		"void F() { var a = new List<u32>(); Pair(borrow a, borrow mutable a); }", "Conflicting borrow")]
+		"void F() { var a = new List<u32>(); Pair(a, a); }", "Conflicting borrow")]
 	[TestCase("u32 F(bool condition) { var a = new List<u32>(); if (condition) { _ = move a; } return a.Length; }",
 		"different ownership states")]
+	[TestCase("void Consume(move List<u32> a) { _ = a.Length; } " +
+		"void F() { var a = new List<u32>(); Consume(a); }", "must be moved or borrowed")]
+	[TestCase("void Push(borrow mutable List<u32> a) {} " +
+		"void F() { var a = new List<u32>(); Push(borrow a); }", "A mutable borrow is required")]
+	[TestCase("void Push(borrow mutable List<u32> a) {} " +
+		"void F() { var a = new List<u32>(); Push(move a); }", "A mutable borrow is required")]
 	[TestCase("List<u64> F() { return new List<u32>(); }", "Cannot convert")]
 	public void RejectsInvalidOwnership(string source, string message)
 	{

@@ -110,7 +110,7 @@ public sealed class OwnedAggregateTests
 			public u32 Answer() {
 			    var choice = Choice.Bytes(new List<u8>());
 			    var first = match choice { Bytes(data) => data.Length };
-			    var second = match choice { Bytes(data) => Append(borrow mutable data) };
+			    var second = match choice { Bytes(data) => Append(data) };
 			    var third = match move choice { Bytes(data) => data.Length };
 			    return first + second + third;
 			}
@@ -121,7 +121,7 @@ public sealed class OwnedAggregateTests
 	[TestCase("u32 Consume(move List<u8> data) { return data.Length; } " +
 		"u32 F(move Choice value) { return match value { Bytes(data) => Consume(move data) }; }")]
 	[TestCase("u32 Append(borrow mutable List<u8> data) { data.Add(1); return data.Length; } " +
-		"u32 F(borrow Choice value) { return match value { Bytes(data) => Append(borrow mutable data) }; }")]
+		"u32 F(borrow Choice value) { return match value { Bytes(data) => Append(data) }; }")]
 	public void RejectsMovingFromBorrowedPatternsAndMutatingReadonlySubjects(string source)
 	{
 		var result = new CompilerService().Compile("enum Choice { Bytes(List<u8> data) } " + source);

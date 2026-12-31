@@ -100,6 +100,58 @@ public sealed class EditorNavigationTests
 		}
 	}
 
+	[Test]
+	public void ProtocolShowsOnlyInferredMutableBorrowHintsInRequestedRange()
+	{
+		var uri = new Uri(Path.Combine(Path.GetTempPath(), "hp-borrow-hints.hp")).AbsoluteUri;
+		const string text = """
+			void Push(borrow mutable List<u32> values) { values.Add(1); }
+			u32 Read(borrow List<u32> values) { return values[0]; }
+			void Run() {
+			    var values = new List<u32>();
+			    Push(values);
+			    Push(borrow mutable values);
+			    _ = Read(values);
+			    Push(values);
+			}
+			""";
+		using var requests = new MemoryStream();
+		using var responses = new MemoryStream();
+		var transport = new MessageTransport(Stream.Null, requests);
+		Send(transport, new { jsonrpc = "2.0", id = 1, method = "initialize", });
+		Open(transport, uri, text);
+		Send(transport, new
+		{
+			jsonrpc = "2.0",
+			id = 2,
+			method = "textDocument/inlayHint",
+			@params = new
+			{
+				textDocument = new { uri, },
+				range = new { start = new { line = 4, character = 0, }, end = new { line = 7, character = 0, }, },
+			},
+		});
+		Send(transport, new { jsonrpc = "2.0", id = 3, method = "shutdown", });
+		Send(transport, new { jsonrpc = "2.0", method = "exit", });
+		requests.Position = 0;
+		Assert.That(new Server(requests, responses).Run(), Is.Zero);
+		responses.Position = 0;
+		var reader = new MessageTransport(responses, Stream.Null);
+		var messages = new List<JsonElement>();
+		while (reader.Read() is { } message)
+			using (message)
+				messages.Add(message.RootElement.Clone());
+
+		JsonElement Result(int id) => messages.Single(message =>
+			message.TryGetProperty("id", out var value) && value.GetInt32() == id).GetProperty("result");
+		Assert.That(Result(1).GetProperty("capabilities").GetProperty("inlayHintProvider").GetBoolean(), Is.True);
+		var hints = Result(2).EnumerateArray().ToArray();
+		Assert.That(hints, Has.Length.EqualTo(1));
+		Assert.That(hints[0].GetProperty("label").GetString(), Is.EqualTo("borrow mutable"));
+		Assert.That(hints[0].GetProperty("position").GetProperty("line").GetInt32(), Is.EqualTo(4));
+		Assert.That(hints[0].GetProperty("position").GetProperty("character").GetInt32(), Is.EqualTo(9));
+	}
+
 	private static void Open(MessageTransport transport, string uri, string text) => Send(transport, new
 	{
 		jsonrpc = "2.0",

@@ -610,12 +610,17 @@ internal sealed partial class FunctionLowerer
 			if (parameter.Access is ParameterAccess.Borrow or ParameterAccess.BorrowMutable)
 			{
 				var mutable = parameter.Access == ParameterAccess.BorrowMutable;
-				if (expression.Kind != AstKind.Unary || expression.Value != (mutable ? "borrow mutable" : "borrow"))
+				var explicitBorrow = expression is { Kind: AstKind.Unary, Value: "borrow" or "borrow mutable" };
+				if (explicitBorrow && expression.Value != (mutable ? "borrow mutable" : "borrow") ||
+				    expression is { Kind: AstKind.Unary, Value: "move" })
 					Fail(expression,
 						"HP2002",
 						mutable ? "A mutable borrow is required." : "A read-only borrow is required.");
 
-				var borrow = BorrowValue(expression.Children.Single(), mutable);
+				var operand = explicitBorrow ? expression.Children.Single() : expression;
+				var borrow = BorrowValue(operand, mutable, expected);
+				if (mutable && !explicitBorrow)
+					inferredMutableBorrows?.Add(expression.Span);
 				borrows.Add(borrow);
 				values[index] = ConvertValue(borrow.Value, expected, argument);
 			}

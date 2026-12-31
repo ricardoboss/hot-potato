@@ -9,7 +9,8 @@ namespace HotPotato.Compiler.Semantics;
 internal sealed partial class FunctionLowerer(
 	FunctionSymbol function,
 	Declarations declarations,
-	List<SyntaxDiagnostic> diagnostics)
+	List<SyntaxDiagnostic> diagnostics,
+	List<SourceSpan>? inferredMutableBorrows = null)
 {
 	private readonly List<IrSlot> slots = [];
 	private readonly List<BlockBuilder> blocks = [];

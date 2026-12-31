@@ -9,7 +9,7 @@ The origin `(0, 0)` is the top-left in landscape orientation. X increases to the
 
 ## Borrow the canvas
 
-Drawing modifies the original buffer. `borrow mutable canvas` temporarily grants write access without transferring ownership. After the call, the function still owns the canvas. A text string is borrowed read-only; the integer scale enlarges its bitmap font.
+Drawing modifies the original buffer. The drawing functions declare a mutable borrow of the canvas, temporarily granting write access without transferring ownership. After the call, the function still owns the canvas. A text string is borrowed read-only; the integer scale enlarges its bitmap font.
 
 Save the following as `DrawingDemo.hp`:
 
@@ -35,10 +35,10 @@ public bool Draw() {
 
 [NonBlocking]
 bool Paint(move Canvas canvas) {
-    Clear(borrow mutable canvas, PixelColor.White);
-    FillRectangle(borrow mutable canvas, 10, 10, 40, 25, PixelColor.Black);
+    Clear(canvas, PixelColor.White);
+    FillRectangle(canvas, 10, 10, 40, 25, PixelColor.Black);
     var label = "Hello";
-    _ = DrawText(borrow mutable canvas, 60, 10, borrow label, 2, PixelColor.Black);
+    _ = DrawText(canvas, 60, 10, label, 2, PixelColor.Black);
     _ = move canvas;
     return true;
 }

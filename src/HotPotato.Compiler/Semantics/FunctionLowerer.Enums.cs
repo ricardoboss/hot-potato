@@ -320,7 +320,7 @@ internal sealed partial class FunctionLowerer
 		return result ?? throw new LoweringException();
 	}
 
-	private static bool RequiresMutablePatternBorrow(AstNode node, IReadOnlySet<string> names)
+	private bool RequiresMutablePatternBorrow(AstNode node, IReadOnlySet<string> names)
 	{
 		static string? Root(AstNode value) => value.Kind switch
 		{
@@ -342,6 +342,24 @@ internal sealed partial class FunctionLowerer
 		    Root(receiver) is { } called &&
 		    names.Contains(called))
 			return true;
+
+		if (node is { Kind: AstKind.Call, Children: [var callee, ..] } &&
+		    ResolveFunction(callee) is { } function)
+		{
+			var positional = callee.Kind == AstKind.MemberAccess &&
+			                 NativeMemberNamespace(NaturalType(callee.Children[0])?.Scalar) is not null ? 1 : 0;
+			var arguments = node.Children.FirstOrDefault(child => child.Kind == AstKind.ArgumentList)?.Children ?? [];
+			foreach (var argument in arguments)
+			{
+				var parameter = argument.Value is { } name
+					? function.Parameters.FirstOrDefault(parameter => parameter.Named && parameter.Name == name)
+					: function.Parameters.ElementAtOrDefault(positional++);
+
+				if (parameter?.Access == ParameterAccess.BorrowMutable &&
+				    Root(argument.Children.Single()) is { } root && names.Contains(root))
+					return true;
+			}
+		}
 
 		return node.Children.Any(child => RequiresMutablePatternBorrow(child, names));
 	}

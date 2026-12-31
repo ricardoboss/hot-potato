@@ -39,7 +39,7 @@ class DisplayState : ComponentState<DisplayDemo, void> {
 
     [NonBlocking]
     bool Submit(move Canvas canvas) {
-        FillRectangle(borrow mutable canvas, 10, 10, 40, 25, PixelColor.Black);
+        FillRectangle(canvas, 10, 10, 40, 25, PixelColor.Black);
         var request = new PresentRequest {
             Frame = move canvas,
             Mode = RefreshMode.Auto,

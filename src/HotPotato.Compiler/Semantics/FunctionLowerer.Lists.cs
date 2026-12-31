@@ -48,7 +48,7 @@ internal sealed partial class FunctionLowerer
 		return borrow;
 	}
 
-	private (BoundValue Value, LocalBinding? Binding) BorrowValue(AstNode node, bool mutable)
+	private (BoundValue Value, LocalBinding? Binding) BorrowValue(AstNode node, bool mutable, ValueTypeSymbol? context = null)
 	{
 		if (FindLocalValue(node, out var binding, mutable) is { } view && binding is not null)
 		{
@@ -71,7 +71,7 @@ internal sealed partial class FunctionLowerer
 			return (view, binding);
 		}
 
-		var value = LowerExpression(node);
+		var value = LowerExpression(node, context);
 		if (!value.Type.IsOwned)
 			Fail(node, "HP2002", "An owned value is required.");
 

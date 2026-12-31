@@ -19,6 +19,8 @@ namespace HotPotato.Cli.LanguageServer.Protocol;
 [JsonSerializable(typeof(RpcResponse<LspWorkspaceEdit>))]
 [JsonSerializable(typeof(RpcResponse<LspHover>))]
 [JsonSerializable(typeof(RpcResponse<LspSignatureHelp>))]
+[JsonSerializable(typeof(RpcResponse<LspInlayHint[]>))]
+[JsonSerializable(typeof(LspInlayHintParams))]
 [JsonSerializable(typeof(LspDidOpenParams))]
 [JsonSerializable(typeof(LspDidChangeParams))]
 [JsonSerializable(typeof(LspDidCloseParams))]
