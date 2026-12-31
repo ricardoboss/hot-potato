@@ -21,7 +21,9 @@ internal sealed partial class FunctionLowerer
 		{
 			foreach (var field in component.Fields.Values)
 				if (FindField(field.Field.Name) is not null)
-					result.Add(new(field.Field.Name, CompletionKind.Field, field.Field.Type.DisplayName(),
+					result.Add(new(field.Field.Name,
+						field.Declaration.Kind == AstKind.Property ? CompletionKind.Property : CompletionKind.Field,
+						field.Field.Type.DisplayName(),
 						Definition: Declarations.EditorDefinition(field.Declaration, component.StateScope)));
 
 			foreach (var method in component.Methods.Values)

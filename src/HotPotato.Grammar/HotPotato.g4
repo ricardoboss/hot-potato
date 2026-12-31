@@ -23,7 +23,7 @@ functionDeclaration
     ;
 constructorDeclaration : Identifier '(' parameterList? ')' block ;
 propertyDeclaration : typeRef Identifier '{' accessor+ '}' ('=' expression ';')? ;
-accessor : visibility? ('get' | 'set' | 'init') (';' | block) ;
+accessor : (visibility | 'private')? ('get' | 'set' | 'init') (';' | block) ;
 eventDeclaration : 'event' typeRef Identifier ';' ;
 fieldDeclaration : typeRef Identifier ('=' expression)? ';' ;
 enumCaseList : enumCase (',' enumCase)* ','? ;

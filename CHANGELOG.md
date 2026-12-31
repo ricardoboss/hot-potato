@@ -19,6 +19,8 @@
 
 ### Added
 
+- Component state auto-properties support asymmetric getter/setter visibility and direct public getter invocation in Debug builds.
+
 - Display named Debug invocation results for structs, enums, Result values, owned strings and lists without exposing handles.
 
 - Compiler-backed Find All References and Rename Symbol through the standard LSP, including unsaved project sources and collision detection.

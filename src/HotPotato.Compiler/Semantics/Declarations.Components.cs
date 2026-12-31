@@ -327,7 +327,7 @@ internal sealed partial class Declarations
 				continue;
 			}
 
-			if (member.Kind == AstKind.Field)
+			if (member.Kind is AstKind.Field or AstKind.Property)
 			{
 				if (sdkStateless)
 				{
@@ -362,10 +362,27 @@ internal sealed partial class Declarations
 					continue;
 				}
 
-				var initializer = member.Children[^1] == typeNode ? null : member.Children[^1];
+				var writable = true;
+				var debugReadable = false;
+				if (member.Kind == AstKind.Property)
+				{
+					if (!TryStateAccessors(member, out writable, out debugReadable))
+						continue;
+
+					debugReadable &= type.AllowsDebugInvocation();
+				}
+
+				var initializer = member.Kind == AstKind.Property
+					? member.Children.LastOrDefault(child => child.Kind is not
+						(AstKind.Type or AstKind.Visibility or AstKind.Accessor))
+					: member.Children[^1] == typeNode ? null : member.Children[^1];
 				if (!component.Fields.TryAdd(member.Value!,
-					    new(new(component.Fields.Count, member.Value!, type), member, initializer)))
-					Report(member, "HP2003", $"Duplicate field '{member.Value}'.");
+					    new(new(component.Fields.Count, member.Value!, type), member, initializer)
+					    {
+						    Writable = writable,
+						    DebugReadable = debugReadable,
+					    }))
+					Report(member, "HP2003", $"Duplicate {(member.Kind == AstKind.Field ? "field" : "property")} '{member.Value}'.");
 			}
 			else if (member.Kind != AstKind.Function)
 				Unsupported(member, $"Component member '{member.Kind.DisplayName()}'");
@@ -396,5 +413,39 @@ internal sealed partial class Declarations
 				component,
 				contract: contract);
 		}
+	}
+
+	private bool TryStateAccessors(AstNode property, out bool writable, out bool debugReadable)
+	{
+		writable = false;
+		debugReadable = false;
+		var accessors = property.Children.Where(child => child.Kind == AstKind.Accessor).ToList();
+		var getters = accessors.Where(accessor => accessor.Value == "get").ToList();
+		var setters = accessors.Where(accessor => accessor.Value == "set").ToList();
+		if (getters is not [var getter] || setters.Count > 1 || accessors.Count != getters.Count + setters.Count ||
+		    accessors.Any(accessor => accessor.Children.Any(child => child.Kind != AstKind.Visibility)))
+		{
+			Report(property, "HP2002", "Component state requires auto-properties with a get accessor and optional set accessor.");
+
+			return false;
+		}
+
+		var visibility = Visibility(property);
+		var explicitAccessors = accessors.Where(accessor =>
+			accessor.Children.Any(child => child.Kind == AstKind.Visibility)).ToList();
+		if (explicitAccessors.Count > 1 || explicitAccessors is [var restricted] &&
+		    (accessors.Count != 2 ||
+		     (visibility, Visibility(restricted)) is not (("public", "private" or "protected" or "internal") or
+			    ("protected" or "internal", "private"))))
+		{
+			Report(property, "HP2002", "Only one accessor may specify visibility more restrictive than the property.");
+
+			return false;
+		}
+
+		writable = setters.Count == 1;
+		debugReadable = visibility == "public" && getter.Children.All(child => child.Kind != AstKind.Visibility);
+
+		return true;
 	}
 }

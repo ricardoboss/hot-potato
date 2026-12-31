@@ -8,4 +8,6 @@ public sealed record IrComponent(
 {
 	public IReadOnlyList<IrField> Configuration { get; init; } = [];
 	public IReadOnlyList<IrEvent> Events { get; init; } = [];
+
+	public IReadOnlyList<IrFunction> DebugGetters { get; init; } = [];
 }

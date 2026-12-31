@@ -7,7 +7,7 @@ description: Keep a counter in component state.
 
 A component description tells the runtime what to create. `Counter` describes the component, and `CounterState` holds the mutable count. The runtime creates and retains the state when `Start` returns the description. `void` in the state base class means initialization has no application-defined error.
 
-The `NonBlocking` annotation tells the compiler that these methods must not perform blocking work. A public method can be called for testing with `hotpotato invoke`.
+The `Count` auto-property has a public getter and a private setter. Only the state class can change it. Debug builds expose its getter to `hotpotato invoke`. The `NonBlocking` annotation guarantees that `Increment` does not block the runtime.
 
 Save as `Counter.hp`:
 
@@ -17,15 +17,12 @@ import Core.Components;
 public class Counter : StatefulComponent<CounterState> {}
 
 class CounterState : ComponentState<Counter, void> {
-    u32 count = 0;
+    public u32 Count { get; private set; } = 0;
 
     [NonBlocking]
     public void Increment() {
-        count++;
+        Count++;
     }
-
-    [NonBlocking]
-    public u32 Count() { return count; }
 }
 
 [EntryPoint, NonBlocking]

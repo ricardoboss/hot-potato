@@ -97,6 +97,13 @@ public sealed partial class CompilerService(string? target = null)
 		var declarations = CollectDeclarations(asts, diagnostics, reportUnusedImports: reportUnusedImports);
 		var (sdkUnits, _) = SdkDeclarations;
 
+		foreach (var component in declarations.Components.Values)
+		foreach (var field in component.Fields.Values.Where(field => field.DebugReadable))
+			if (declarations.Functions.ContainsKey($"{component.Name}.{field.Field.Name}"))
+				diagnostics.Add(new("HP2003",
+					$"Debug getter '{component.Name}.{field.Field.Name}' conflicts with a function.",
+					field.Declaration.Span));
+
 		if (diagnostics.Count != 0)
 			return new(source, null, diagnostics);
 
@@ -241,6 +248,11 @@ public sealed partial class CompilerService(string? target = null)
 						.. component.Events.Values.Select(member =>
 							new IrEvent(member.Name, member.Payload.Layout, member.Coalescing))
 					],
+					DebugGetters =
+					[
+						.. component.Fields.Values.Where(field => field.DebugReadable)
+							.Select(field => DebugGetter(component, field))
+					],
 				};
 			})
 			.ToList();
@@ -323,4 +335,22 @@ public sealed partial class CompilerService(string? target = null)
 
 	private static string FieldInitializer(ComponentSymbol component, ComponentFieldSymbol field) =>
 		$"$field:{component.Name}:{field.Field.Name}";
+
+	private static IrFunction DebugGetter(ComponentSymbol component, ComponentFieldSymbol property)
+	{
+		var field = property.Field;
+		var span = property.Declaration.Span;
+		var value = new IrSlot(0, field.Type);
+
+		return new($"{component.Name}.{field.Name}",
+			[field.Type],
+			[],
+			[value],
+			[new(0, [new IrInstruction.LoadField(value, field, span)], new IrTerminator.Return([value], span))],
+			span)
+		{
+			DebugCallable = true,
+			NonBlocking = true,
+		};
+	}
 }

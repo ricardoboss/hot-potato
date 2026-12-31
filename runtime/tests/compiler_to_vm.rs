@@ -116,6 +116,111 @@ fn expect_fault(image: &Path, arguments: &[&str], expected: &str) {
 }
 
 #[test]
+fn state_auto_properties_use_existing_state_and_debug_only_getters() {
+	use hotpotato_vm::{
+		Program,
+		deployment::{Deployment, INVOKE, UPLOAD},
+	};
+	let runtime = Path::new(env!("CARGO_MANIFEST_DIR"));
+	let repository = runtime.parent().unwrap();
+	let directory = FixtureDirectory::new();
+	let source = runtime.join("tests/fixtures/StateProperties.hp");
+	let image = directory.0.join("StateProperties.hpbc");
+	compile(repository, &source, &image);
+	let bytes = fs::read(image).unwrap();
+	let mut deployment = Deployment::default();
+	deployment.handle(UPLOAD, bytes.clone()).unwrap();
+	assert_eq!(
+		deployment
+			.handle(INVOKE, b"Counter.Count".to_vec())
+			.unwrap(),
+		b"5"
+	);
+	assert_eq!(
+		deployment
+			.handle(INVOKE, b"Counter.Ready".to_vec())
+			.unwrap(),
+		b"true"
+	);
+	assert!(
+		deployment
+			.handle(INVOKE, b"Counter.Secret".to_vec())
+			.is_err()
+	);
+	assert!(
+		deployment
+			.handle(INVOKE, b"Counter.Hidden".to_vec())
+			.is_err()
+	);
+	assert!(
+		deployment
+			.handle(INVOKE, b"Counter.Count\x006".to_vec())
+			.is_err()
+	);
+	assert_eq!(
+		deployment
+			.handle(INVOKE, b"Counter.Increment".to_vec())
+			.unwrap(),
+		b""
+	);
+	assert_eq!(
+		deployment
+			.handle(INVOKE, b"Counter.Count".to_vec())
+			.unwrap(),
+		b"6"
+	);
+	assert_eq!(
+		deployment
+			.handle(INVOKE, b"Counter.InternalValue".to_vec())
+			.unwrap(),
+		b"6"
+	);
+	deployment.handle(UPLOAD, bytes).unwrap();
+	assert_eq!(
+		deployment
+			.handle(INVOKE, b"Counter.Count".to_vec())
+			.unwrap(),
+		b"6"
+	);
+
+	let project = directory.0.join("release-project");
+	fs::create_dir_all(project.join("src")).unwrap();
+	fs::write(
+		project.join("hotpotato.toml"),
+		r#"
+[project]
+name = "properties"
+version = "0.1.0"
+sdk = ">=0.1.0-alpha.14 <0.2.0"
+type = "application"
+namespace = "Properties"
+"#,
+	)
+	.unwrap();
+	fs::copy(source, project.join("src/main.hp")).unwrap();
+	let output = compiler(repository)
+		.arg("build")
+		.arg(&project)
+		.args(["--configuration", "Release"])
+		.output()
+		.unwrap();
+	assert!(
+		output.status.success(),
+		"{}",
+		String::from_utf8_lossy(&output.stderr)
+	);
+	let release = fs::read(project.join("build/release/properties.hpbc")).unwrap();
+	let program = Program::load(&release).unwrap();
+	assert!(program.is_release_application());
+	assert!(
+		!program
+			.functions()
+			.any(|function| function.name().ends_with(".Count")
+				|| function.name().ends_with(".Ready"))
+	);
+}
+
+#[test]
 fn structured_named_invocation_formats_live_owned_results() {
 	use hotpotato_vm::{
 		Program,

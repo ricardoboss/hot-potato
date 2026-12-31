@@ -1,0 +1,23 @@
+import Core.Components;
+
+public class Counter : StatefulComponent<CounterState> {}
+
+class CounterState : ComponentState<Counter, void> {
+    public u32 Count { get; private set; } = 5;
+    public bool Ready { get; } = true;
+    public u32 Secret { private get; set; } = 8;
+    u32 Hidden { get; set; } = 3;
+
+    [NonBlocking]
+    public void Increment() {
+        Count++;
+        Secret = Count;
+        Hidden = Secret;
+    }
+
+    [NonBlocking]
+    public u32 InternalValue() { return Hidden; }
+}
+
+[EntryPoint, NonBlocking]
+public ComponentDescription Start() { return new Counter(); }

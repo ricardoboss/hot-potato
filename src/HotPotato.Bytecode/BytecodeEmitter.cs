@@ -20,6 +20,19 @@ public static class BytecodeEmitter
 
 	public static BytecodeImage Emit(IrProgram program, bool debug = true)
 	{
+		if (debug && program.Components.Any(component => component.DebugGetters.Count != 0))
+			program = program with
+			{
+				Functions = [.. program.Functions, .. program.Components.SelectMany(component => component.DebugGetters)],
+				Components =
+				[
+					.. program.Components.Select(component => component with
+					{
+						Methods = [.. component.Methods, .. component.DebugGetters.Select(getter => getter.Name)],
+					})
+				],
+			};
+
 		using var image = new MemoryStream();
 		using var output = new BinaryWriter(image, Encoding.UTF8, leaveOpen: true);
 		var functions = program.Functions.Select((function, index) => (function.Name, index))

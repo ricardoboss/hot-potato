@@ -31,6 +31,10 @@ public sealed partial class AstBuilder
 			: TokenText(node, SyntaxTokenKind.Identifier);
 
 		var children = Rules(node).Select(Lower).ToList();
+		if (kind == AstKind.Accessor && Tokens(node).FirstOrDefault(token =>
+			    token.Token?.Kind == SyntaxTokenKind.KeywordPrivate) is { } visibility)
+			children.Insert(0, Make(visibility, AstKind.Visibility, "private"));
+
 		if (Has(node, SyntaxTokenKind.KeywordExternal))
 			children.Insert(0, Make(node, AstKind.Modifier, "external"));
 

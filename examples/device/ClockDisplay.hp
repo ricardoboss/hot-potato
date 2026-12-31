@@ -15,8 +15,8 @@ class ClockState : ComponentState<ClockDisplay, TimerError> {
     u64 displayedMinute = 0;
     u32 displayedConfiguration = 0;
     i32 displayedOffset = 0;
-    u32 completed = 0;
-    u32 errors = 0;
+    public u32 Completed { get; private set; } = 0;
+    public u32 Errors { get; private set; } = 0;
 
     public override Result<void, TimerError> Initialize() {
         var timer = try Timer.Create(coalesce: true);
@@ -154,7 +154,7 @@ class ClockState : ComponentState<ClockDisplay, TimerError> {
 
     [NonBlocking]
     bool Failed() {
-        errors++;
+        Errors++;
         drawn = false;
         return false;
     }
@@ -171,12 +171,10 @@ class ClockState : ComponentState<ClockDisplay, TimerError> {
 
     [NonBlocking]
     bool Presented() {
-        completed++;
+        Completed++;
         return true;
     }
 
-    [NonBlocking] public u32 Completed() { return completed; }
-    [NonBlocking] public u32 Errors() { return errors; }
     [NonBlocking] public i32 DisplayedOffset() { return displayedOffset; }
 }
 

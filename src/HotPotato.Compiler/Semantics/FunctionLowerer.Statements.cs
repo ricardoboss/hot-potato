@@ -128,6 +128,7 @@ internal sealed partial class FunctionLowerer
 
 		if (left.Kind == AstKind.Identifier && Find(left.Value) is null && FindField(left.Value) is { } field)
 		{
+			RequireWritableStateField(field, left);
 			if (node.Value != "=")
 				Unsupported(node, $"Assignment operator '{node.Value}'");
 
@@ -169,6 +170,7 @@ internal sealed partial class FunctionLowerer
 
 		if (target.Kind == AstKind.Identifier && Find(target.Value) is null && FindField(target.Value) is { } field)
 		{
+			RequireWritableStateField(field, target);
 			if (!field.Field.Type.IsInteger())
 				Fail(node, "HP2002", "Increment and decrement require integer storage.");
 			var original = Scalar(LowerIdentifier(target), target);
@@ -193,6 +195,12 @@ internal sealed partial class FunctionLowerer
 		var value = NewSlot(local.Type);
 		Emit(new IrInstruction.Binary(value, op, local, one, node.Span));
 		Emit(new IrInstruction.Copy(local, value, node.Span));
+	}
+
+	private void RequireWritableStateField(ComponentFieldSymbol field, AstNode node)
+	{
+		if (!field.Writable)
+			Fail(node, "HP2002", $"Property '{field.Field.Name}' is read-only.");
 	}
 
 	private BoundValue MutableTarget(AstNode node, bool read = false)
