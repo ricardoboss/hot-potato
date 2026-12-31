@@ -3,17 +3,21 @@
 <head>
 	<meta charset="utf-8" />
 	<meta name="viewport" content="width=device-width, initial-scale=1" />
-	<base href="@Edition.Root" />
+	<base href="@(PortalHome ? "/" : Edition.Root)" />
+	@if (IsHome && Edition.Versioned && !PortalHome)
+	{
+		<meta http-equiv="refresh" content="@("0; url=" + DocsLink)" />
+	}
 	<title>@Title | Hot Potato</title>
 	<meta name="description" content="@Description" />
-	<link rel="icon" href="@Edition.Link("/favicon.svg")" />
-	<link rel="stylesheet" href="@Edition.Link("/style.css")" />
-	<script src="@Edition.Link("/site.js")" defer></script>
+	<link rel="icon" href="@AssetLink("/favicon.svg")" />
+	<link rel="stylesheet" href="@AssetLink("/style.css")" />
+	<script src="@AssetLink("/site.js")" defer></script>
 </head>
-<body data-cli-version="@(Edition.IncludesCli ? Edition.Version : null)" data-sdk-version="@Edition.SdkVersion" data-versioned="@Edition.Versioned.ToString().ToLowerInvariant()" data-blazor-script="@(Edition.IncludesCli ? BlazorScript : null)">
-	<a class="skip" href="@Edition.Link(Page is null ? "/#content" : "/" + Page.Slug + "/#content")">Skip to content</a>
+<body data-cli-version="@(!PortalHome && Edition.IncludesCli ? Edition.Version : null)" data-sdk-version="@(PortalHome ? null : Edition.SdkVersion)" data-versioned="@(!PortalHome && Edition.Versioned ? "true" : "false")" data-blazor-script="@(!PortalHome && Edition.IncludesCli ? BlazorScript : null)">
+	<a class="skip" href="@AssetLink(Page is null ? "/#content" : "/" + Page.Slug + "/#content")">Skip to content</a>
 	<header class="topbar">
-		<a class="brand" href="@HomeLink"><img src="@Edition.Link("/favicon.svg")" alt="" /> Hot Potato</a>
+		<a class="brand" href="@HomeLink"><img src="@AssetLink("/favicon.svg")" alt="" /> Hot Potato</a>
 		<nav class="primary-nav" aria-label="Main navigation">
 			<a href="@HomeLink" aria-current="@(IsHome ? "page" : null)">Home</a>
 			<a href="@DocsLink" aria-current="@(!IsHome && !IsPlayground && Edition.Area != "sdk" ? "page" : null)">Docs</a>
@@ -40,6 +44,7 @@
 		<main id="content" class="home">
 			<section class="hero">
 				<div>
+					<img class="hero-mark" src="@AssetLink("/favicon.svg")" alt="" />
 					<h1>Small programs. Fast feedback.</h1>
 					<p>Write typed embedded code and update your microcontroller without reflashing the runtime.</p>
 					<div class="hero-actions"><a class="button primary" href="@DocsLink">Get started</a><a class="button" href="@PlaygroundLink">Try the playground</a></div>
@@ -56,11 +61,11 @@
 				<h2>Start building</h2>
 				<div class="start-links">
 					<a href="@DocsLink"><strong>Getting started</strong><span>Install the CLI and run your first program.</span></a>
-					<a href="@Edition.Link("/language/tour/")"><strong>Language</strong><span>Types, ownership, errors and components.</span></a>
+					<a href="@(PortalHome ? "/language/" : Edition.Link("/language/tour/"))"><strong>Language</strong><span>Types, ownership, errors and components.</span></a>
 					<a href="@SdkLink"><strong>SDK reference</strong><span>Core APIs, native bindings and supported hardware.</span></a>
 				</div>
 			</section>
-			<footer class="home-footer"><span>Hot Potato @Edition.Version</span><span><a href="@Edition.Link("/reference/status/")">Feature status</a> · <a href="@Edition.Link("/LICENSE")">MIT license</a> · <a href="@Edition.Link("/THIRD-PARTY-NOTICES.txt")">Third-party notices</a></span></footer>
+			<footer class="home-footer"><span>Hot Potato</span><span><a href="@(PortalHome ? "/reference/status/" : Edition.Link("/reference/status/"))">Feature status</a> · <a href="@AssetLink("/LICENSE")">MIT license</a>@if (Edition.IncludesCli) { <text> · <a href="@AssetLink("/THIRD-PARTY-NOTICES.txt")">Third-party notices</a></text> }</span></footer>
 		</main>
 	}
 	else if (IsPlayground)
@@ -166,7 +171,7 @@
 			}
 		</div>
 	}
-	@if (Edition.IncludesCli)
+	@if (Edition.IncludesCli && !PortalHome)
 	{
 		<div id="playground-bootstrap" hidden></div>
 	}
@@ -174,22 +179,24 @@
 </html>
 
 @code {
+	[Parameter] public bool PortalHome { get; set; }
 	[Parameter] public Article? Page { get; set; }
 	[Parameter] public IReadOnlyDictionary<string, Article> Articles { get; set; } = new Dictionary<string, Article>();
 	[Parameter] public string BlazorScript { get; set; } = "";
 	[Parameter] public SiteEdition Edition { get; set; } = new(null, "", "");
-	private bool IsHome => Page is null && Edition.IncludesCli;
+	private bool IsHome => PortalHome || Page is null && Edition.IncludesCli;
 	private bool IsPlayground => Page?.Slug == "playground";
 	private string HomeLink => Edition.Versioned ? "/" : Edition.Root;
-	private string DocsLink => Edition.IncludesCli ? Edition.Link("/getting-started/install/") : "/docs/";
-	private string SdkLink => Edition.Area == "sdk" ? Edition.Root : Edition.Versioned ? "/sdk/" : Edition.Link("/reference/sdk/");
-	private string PlaygroundLink => Edition.IncludesCli ? Edition.Link("/playground/") : "/playground/";
+	private string DocsLink => !PortalHome && Edition.IncludesCli ? Edition.Link("/getting-started/install/") : "/docs/";
+	private string SdkLink => PortalHome ? "/sdk/" : Edition.Area == "sdk" ? Edition.Root : Edition.Versioned ? "/sdk/" : Edition.Link("/reference/sdk/");
+	private string PlaygroundLink => !PortalHome && Edition.IncludesCli ? Edition.Link("/playground/") : "/playground/";
 	private bool IsSdkDeclaration => Page?.Slug.Contains("/api/", StringComparison.Ordinal) == true;
 	private string? CurrentNamespace => Edition.SdkNamespaces.FirstOrDefault(name =>
 		SdkReference.NamespaceSlug(name) == Page?.Slug ||
 		Page?.Slug.StartsWith(SdkReference.NamespaceSlug(name) + "/api/", StringComparison.Ordinal) == true);
 	private string? CurrentSection => Edition.Sections.FirstOrDefault(section => section.Slugs.Contains(Page?.Slug))?.Title;
-	private string Title => Page?.Title ?? (Edition.Area == "sdk" ? "SDK reference" : "Documentation");
+	private string AssetLink(string path) => PortalHome ? path : Edition.Link(path);
+	private string Title => PortalHome ? "Home" : Page?.Title ?? (Edition.Area == "sdk" ? "SDK reference" : "Documentation");
 	private string Description => Page?.Description ?? "A programming language and resident runtime for fast embedded development.";
 	private string[] Ordered => [.. Edition.Sections.SelectMany(section => section.Slugs)];
 	private Article? Previous => Array.IndexOf(Ordered, Page?.Slug) is > 0 and var index ? Articles[Ordered[index - 1]] : null;

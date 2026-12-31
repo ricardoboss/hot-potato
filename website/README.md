@@ -52,7 +52,7 @@ pwsh -File website/Assemble-Docs.ps1 -Snapshots ./snapshots -Output ./site
 
 The assembler validates snapshot identity, required pages and bundled SDK references. An empty output directory is required.
 The output contains `versions.json` and the version roots `/cli/v<VERSION>/` and `/sdk/v<VERSION>/`.
-The root, `/docs/`, `/sdk/` and `/playground/` open the latest stable snapshots automatically (the latest prerelease if no stable release exists).
+The root is a version-independent landing page with search across the latest stable CLI and SDK. The `/docs/`, `/sdk/` and `/playground/` shortcuts open the latest stable snapshots automatically (the latest prerelease if no stable release exists).
 Documentation version selectors live in their own sidebars. The full-screen playground switches between compiler/SDK pairs from CLI snapshots;
 it does not load arbitrary device SDKs into the browser. Version changes preserve the current source, function and arguments.
 Run `pwsh -File website/Test-DocsAssembly.ps1` to exercise latest-version redirects and the compiler/SDK catalog.

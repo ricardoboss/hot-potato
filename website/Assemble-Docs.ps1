@@ -99,7 +99,7 @@ $versions | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $desti
 
 $style = if ($versions.cli.latest) { $versions.cli.latest } else { $versions.sdk.latest }
 $styleDirectory = Join-Path $destination $style.url.Trim('/')
-foreach ($file in @('favicon.svg', 'style.css', 'LICENSE')) {
+foreach ($file in @('favicon.svg', 'style.css', 'site.js', 'LICENSE')) {
 	Copy-Item -LiteralPath (Join-Path $styleDirectory $file) -Destination (Join-Path $destination $file)
 }
 
@@ -126,17 +126,35 @@ function Write-LatestRedirect([string] $Page, [string] $Target, [string] $Title)
 }
 
 $homeUrl = if ($versions.cli.latest) { $versions.cli.latest.url } else { $versions.sdk.latest.url }
-Write-LatestRedirect (Join-Path $destination 'index.html') $homeUrl 'Hot Potato'
+$landing = Join-Path $styleDirectory 'portal.html'
+if (!(Test-Path -LiteralPath $landing -PathType Leaf)) { throw "Latest documentation snapshot is missing its portal landing page: $($style.url)" }
+Copy-Item -LiteralPath $landing -Destination (Join-Path $destination 'index.html')
+$search = @(foreach ($area in @('cli', 'sdk')) {
+	if ($versions[$area].latest) {
+		$directory = Join-Path $destination $versions[$area].latest.url.Trim('/')
+		Get-Content -LiteralPath (Join-Path $directory 'search.json') -Raw | ConvertFrom-Json
+	}
+})
+ConvertTo-Json -InputObject $search -Depth 6 | Set-Content -LiteralPath (Join-Path $destination 'search.json') -Encoding utf8
 $cli = if ($versions.cli.latest) { $versions.cli.latest.url } else { $homeUrl }
 $sdk = if ($versions.sdk.latest) { $versions.sdk.latest.url } else { $homeUrl }
-Write-LatestRedirect (Join-Path $destination 'cli/index.html') $cli 'CLI documentation'
+$docs = if ($versions.cli.latest) { $cli + 'getting-started/install/' } else { $homeUrl }
+Write-LatestRedirect (Join-Path $destination 'cli/index.html') $docs 'CLI documentation'
 Write-LatestRedirect (Join-Path $destination 'sdk/index.html') $sdk 'SDK reference'
 if ($versions.cli.latest) {
 	Write-LatestRedirect (Join-Path $destination 'docs/index.html') ($cli + 'getting-started/install/') 'Documentation'
 	Write-LatestRedirect (Join-Path $destination 'playground/index.html') ($cli + 'playground/') 'Playground'
+	Write-LatestRedirect (Join-Path $destination 'language/index.html') ($cli + 'language/tour/') 'Language'
+	Write-LatestRedirect (Join-Path $destination 'reference/status/index.html') ($cli + 'reference/status/') 'Feature status'
+	$notices = Join-Path $styleDirectory 'THIRD-PARTY-NOTICES.txt'
+	if (Test-Path -LiteralPath $notices -PathType Leaf) {
+		Copy-Item -LiteralPath $notices -Destination (Join-Path $destination 'THIRD-PARTY-NOTICES.txt')
+	}
 }
 else {
 	Write-LatestRedirect (Join-Path $destination 'docs/index.html') $homeUrl 'Documentation'
 	Write-LatestRedirect (Join-Path $destination 'playground/index.html') $homeUrl 'Documentation'
+	Write-LatestRedirect (Join-Path $destination 'language/index.html') $homeUrl 'Documentation'
+	Write-LatestRedirect (Join-Path $destination 'reference/status/index.html') $homeUrl 'Documentation'
 }
 Write-Host "Assembled $($names.Count) documentation snapshots at $destination"

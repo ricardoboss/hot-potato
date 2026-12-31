@@ -81,6 +81,22 @@ internal static class SiteBuilder
 			await File.WriteAllTextAsync(Path.Combine(target, "index.html"), rendered);
 		}
 
+		if (edition.Versioned)
+		{
+			var landing = await html.Dispatcher.InvokeAsync(async () =>
+			{
+				var component = await html.RenderComponentAsync<DocumentPage>(
+					ParameterView.FromDictionary(new Dictionary<string, object?>
+					{
+						[nameof(DocumentPage.PortalHome)] = true,
+						[nameof(DocumentPage.Edition)] = edition,
+					}));
+
+				return component.ToHtmlString();
+			});
+			await File.WriteAllTextAsync(Path.Combine(output, "portal.html"), landing);
+		}
+
 		await File.WriteAllTextAsync(Path.Combine(output, "search.json"),
 			JsonSerializer.Serialize(articles.Values.Where(article => article.Slug == "reference/errors" ||
 				article.Slug.StartsWith("reference/sdk/", StringComparison.Ordinal))
