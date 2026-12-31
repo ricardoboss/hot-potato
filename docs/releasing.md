@@ -20,3 +20,5 @@ Use SemVer, including prerelease identifiers when applicable. Tags must match th
 CLI and SDK tag workflows attach immutable documentation snapshots and deploy the assembled website after publishing. Each area selects its newest stable version, or its newest prerelease when no stable version exists. A standalone SDK snapshot takes precedence over the same SDK version bundled in a CLI release. Zed releases do not change the website.
 
 For local build and acceptance checks, see [packaging](../packaging/README.md) and [website](../website/README.md). The hosted workflows run the test suite before packaging the CLI and SDK. Zed releases validate the extension and pinned grammar independently.
+
+CI restores isolated .NET SDKs and WebAssembly workloads, NuGet and Cargo dependencies, and pinned build tools from caches. Builds and tests still run on cache hits.

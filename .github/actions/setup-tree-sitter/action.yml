@@ -1,0 +1,19 @@
+name: Set up cached Tree-sitter CLI
+description: Restore or install the pinned Tree-sitter CLI
+runs:
+  using: composite
+  steps:
+    - name: Cache Tree-sitter CLI
+      id: tree-sitter-cache
+      uses: actions/cache@v5
+      with:
+        path: ${{ runner.temp }}/hotpotato-tree-sitter
+        key: tree-sitter-v1-${{ runner.os }}-${{ runner.arch }}-0.27.3
+    - name: Install Tree-sitter CLI
+      if: steps.tree-sitter-cache.outputs.cache-hit != 'true'
+      shell: pwsh
+      run: npm install --prefix (Join-Path $env:RUNNER_TEMP 'hotpotato-tree-sitter') tree-sitter-cli@0.27.3
+    - name: Add Tree-sitter CLI to PATH
+      shell: pwsh
+      run: |
+        Join-Path $env:RUNNER_TEMP 'hotpotato-tree-sitter/node_modules/.bin' >> $env:GITHUB_PATH

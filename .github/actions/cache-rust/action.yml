@@ -1,0 +1,26 @@
+name: Cache Rust tools and dependencies
+description: Restore Rust toolchains and Cargo dependency downloads
+inputs:
+  toolchain:
+    description: Pinned Rust version
+    required: true
+  profile:
+    description: Installed targets and components
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Cache Rust toolchain
+      uses: actions/cache@v5
+      with:
+        path: ~/.rustup/toolchains/${{ inputs.toolchain }}-*
+        key: rust-v1-${{ runner.os }}-${{ runner.arch }}-${{ inputs.toolchain }}-${{ inputs.profile }}
+        restore-keys: rust-v1-${{ runner.os }}-${{ runner.arch }}-${{ inputs.toolchain }}-
+    - name: Cache Cargo dependencies
+      uses: actions/cache@v5
+      with:
+        path: |
+          ~/.cargo/registry
+          ~/.cargo/git
+        key: cargo-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('runtime/Cargo.lock', 'runtime/flasher/Cargo.lock', 'runtime/web/Cargo.lock', 'runtime/esp32/Cargo.lock', 'editors/zed/Cargo.lock') }}
+        restore-keys: cargo-v1-${{ runner.os }}-${{ runner.arch }}-

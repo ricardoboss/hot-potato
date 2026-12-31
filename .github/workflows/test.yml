@@ -18,9 +18,9 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-dotnet@v5
+      - uses: ./.github/actions/setup-dotnet
         with:
-          global-json-file: global.json
+          wasm: 'true'
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -29,6 +29,11 @@ jobs:
         with:
           node-version: '22'
           package-manager-cache: false
+      - uses: ./.github/actions/cache-rust
+        with:
+          toolchain: '1.99.1'
+          profile: wasi-rustfmt-clippy
+      - uses: ./.github/actions/setup-tree-sitter
       - name: Install build tools
         shell: pwsh
         run: |
@@ -36,8 +41,6 @@ jobs:
           rustup toolchain install 1.99.1 --profile minimal --component rustfmt --component clippy
           rustup override set 1.99.1
           rustup target add wasm32-wasip2
-          dotnet workload install wasm-tools
-          npm install --global tree-sitter-cli@0.27.3
       - name: Build host tools for CLI integration tests
         shell: pwsh
         run: |
