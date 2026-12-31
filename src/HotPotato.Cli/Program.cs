@@ -1,4 +1,5 @@
 using HotPotato.Cli;
+using HotPotato.Cli.Toolchain;
 using System.Text;
 
 Console.OutputEncoding = Encoding.UTF8;
@@ -7,16 +8,26 @@ var root = CliApplication.Create();
 
 if (args is ["__complete", var text])
 {
-	foreach (var item in root.Parse(text).GetCompletions(text.Length))
+	var completion = root.Parse(text);
+	if (CliSelector.TryDispatch(completion, args, out var completionExit))
+		return completionExit;
+
+	foreach (var item in completion.GetCompletions(text.Length))
 		Console.WriteLine(item.InsertText);
 
 	return 0;
 }
 
+var originalArguments = args;
 if (args is ["help", .. var topics])
 	args = [.. topics, "--help"];
 
 var result = root.Parse(args);
+if (CliSelector.TryDispatch(result, originalArguments, out var exitCode))
+	return exitCode;
+
+if (args is ["--info"] or ["--list-sdks"])
+	return 0;
 
 if (!Console.IsOutputRedirected && args.Any(argument => argument is "--help" or "-h" or "-?" or "/h" or "/?"))
 	return CliHelp.Show(result);

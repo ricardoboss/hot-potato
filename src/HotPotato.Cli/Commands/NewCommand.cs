@@ -1,5 +1,6 @@
 using System.CommandLine;
 using HotPotato.Projects;
+using HotPotato.Cli.Toolchain;
 
 namespace HotPotato.Cli.Commands;
 
@@ -21,7 +22,7 @@ internal static class NewCommand
 	{
 		try
 		{
-			var directory = ProjectScaffolder.CreateApplication(Environment.CurrentDirectory, name, target);
+			var directory = ProjectScaffolder.CreateApplication(Environment.CurrentDirectory, name, target, CliSelector.CurrentVersion);
 			CliFeedback.Success($"Created application {directory}");
 
 			return 0;

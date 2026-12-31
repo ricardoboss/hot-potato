@@ -7,3 +7,6 @@ namespace = "Monitor"
 
 [dependencies]
 monitor_math = { path = "../monitor-math" }
+
+[toolchain]
+allow-prerelease = true

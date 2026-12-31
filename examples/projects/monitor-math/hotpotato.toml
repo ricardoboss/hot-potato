@@ -4,3 +4,6 @@ version = "0.1.0"
 sdk = ">=0.1.0-alpha.14 <0.2.0"
 type = "library"
 namespace = "MonitorMath"
+
+[toolchain]
+allow-prerelease = true

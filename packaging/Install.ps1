@@ -43,6 +43,44 @@ else {
 	Move-Item -LiteralPath $stage -Destination $version
 }
 
+function Compare-Release([string] $Left, [string] $Right) {
+	$leftVersion = ($Left -split '\+', 2)[0] -split '-', 2
+	$rightVersion = ($Right -split '\+', 2)[0] -split '-', 2
+	$core = ([version]$leftVersion[0]).CompareTo([version]$rightVersion[0])
+	if ($core -ne 0) { return $core }
+	if ($leftVersion.Count -ne $rightVersion.Count) {
+		return $rightVersion.Count.CompareTo($leftVersion.Count)
+	}
+	if ($leftVersion.Count -eq 2) {
+		$leftParts = $leftVersion[1].Split('.')
+		$rightParts = $rightVersion[1].Split('.')
+		for ($i = 0; $i -lt [Math]::Min($leftParts.Count, $rightParts.Count); $i++) {
+			$l = $leftParts[$i]
+			$r = $rightParts[$i]
+			$ln = $l -match '^\d+$'
+			$rn = $r -match '^\d+$'
+			if ($ln -and $rn) {
+				$comparison = $l.Length.CompareTo($r.Length)
+				if ($comparison -eq 0) { $comparison = [String]::CompareOrdinal($l, $r) }
+			}
+			elseif ($ln -ne $rn) { $comparison = $rn.CompareTo($ln) }
+			else { $comparison = [String]::CompareOrdinal($l, $r) }
+			if ($comparison -ne 0) { return $comparison }
+		}
+		$count = $leftParts.Count.CompareTo($rightParts.Count)
+		if ($count -ne 0) { return $count }
+	}
+	return [String]::CompareOrdinal($Left, $Right)
+}
+
+$latest = Get-Item -LiteralPath $version
+foreach ($candidate in Get-ChildItem -LiteralPath $versions -Directory) {
+	if ($candidate.Name -notmatch '^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?\+[a-f0-9]{8}$' -or
+		!(Test-Path -LiteralPath (Join-Path $candidate.FullName 'release.json') -PathType Leaf) -or
+		!(Test-Path -LiteralPath (Join-Path $candidate.FullName 'bin\hotpotato.exe') -PathType Leaf)) { continue }
+	if ((Compare-Release $candidate.Name $latest.Name) -gt 0) { $latest = $candidate }
+}
+
 if (Test-Path -LiteralPath $current) {
 	$item = Get-Item -LiteralPath $current -Force
 	if ($item.LinkType -ne 'Junction') { throw 'Refusing to replace a non-junction current directory.' }
@@ -52,7 +90,7 @@ if (Test-Path -LiteralPath $current) {
 else { $previous = $null }
 
 try {
-	$null = New-Item -ItemType Junction -Path $current -Target $version
+	$null = New-Item -ItemType Junction -Path $current -Target $latest.FullName
 }
 catch {
 	if ($previous) { Move-Item -LiteralPath $previous -Destination $current }
@@ -68,7 +106,8 @@ if (!$NoPath) {
 	}
 	if (($env:Path -split ';') -notcontains $bin) { $env:Path += ";$bin" }
 }
-Write-Host "Hot Potato $($manifest.buildVersion) installed at $current"
+Write-Host "Hot Potato $($manifest.buildVersion) installed at $version"
+Write-Host "Active CLI: $($latest.Name)"
 Write-Host "CLI: $bin\hotpotato.exe"
 if (!$NoPath -and !$NoCompletion) {
 	$completion = Join-Path $bin 'hotpotato-completion.ps1'

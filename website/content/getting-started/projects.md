@@ -36,6 +36,9 @@ version = "0.1.0"
 sdk = ">=0.1.0-alpha.14 <0.2.0"
 type = "application"
 namespace = "Monitor"
+
+[toolchain]
+allow-prerelease = true
 ```
 
 `src/Main.hp`:
@@ -88,6 +91,36 @@ versioned. Builds, watch and editor analysis use the selected snapshot.
 Run `hotpotato restore --update` to resolve compatible SDK and Git dependencies again. A normal restore requires the
 locked SDK to be installed; it does not silently select a replacement. Backend compatibility is checked against the
 actual device native bindings, not its release version.
+
+## CLI version selection
+
+The launcher selects an installed CLI for each project. No pin selects the latest stable release across all majors. If you have only alpha releases, add the following to the project manifest (new alpha projects already include it):
+
+```toml
+[toolchain]
+allow-prerelease = true
+```
+
+To select an exact version:
+
+```toml
+[toolchain]
+cli = "0.1.0-alpha.48"
+```
+
+An explicit prerelease pin permits that prerelease. A pin requires the exact version by default; set `roll-forward` to permit newer installed versions. Available policies:
+
+| Policy | Selection |
+| --- | --- |
+| `disable` | Exact requested version. |
+| `patch` | Exact version if present, otherwise highest compatible patch. |
+| `minor` | Nearest compatible minor, highest patch. |
+| `major` | Nearest compatible major and minor, highest patch. |
+| `latestPatch` | Highest patch in the requested minor. |
+| `latestMinor` | Highest version in the requested major. |
+| `latestMajor` | Highest version across all majors. |
+
+The selectors do not download releases or roll back to versions below the pin. Use `hotpotato --info` to see which CLI was selected, the installed versions and the manifest policy. Commands that do not use a project run the launcher directly.
 
 ## Target selection
 

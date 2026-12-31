@@ -37,7 +37,7 @@ The alpha package is currently built from the repository; public downloads are n
 
 ## Upgrade
 
-Extract a later bundle and run its installer. The installation selects the newer version while retaining previous versions and the same user PATH entry. A future update command will check GitHub for newer releases.
+Extract a later bundle and run its installer. The installer keeps the newest installed CLI as the launcher while retaining previous versions and the same user PATH entry. Projects can select compatible installed versions using their [manifest](/getting-started/projects/#cli-version-selection). A future update command will check GitHub for newer releases.
 
 ## Choose where to run
 

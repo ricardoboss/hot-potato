@@ -7,6 +7,8 @@ The `hotpotato` executable is the main development tool. Run `hotpotato help` or
 
 | Command | What it does |
 | --- | --- |
+| `--info` | Show CLI and SDK versions and the active project selection policy. |
+| `--list-sdks` | List locally available SDK versions and locations. |
 | `dev tokens FILE` | Display lexical tokens and source locations. |
 | `dev parse FILE` | Display the full grammar-level syntax tree. |
 | `dev ast FILE` | Display abstract syntax without grammar scaffolding. |

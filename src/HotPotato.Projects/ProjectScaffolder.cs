@@ -7,7 +7,7 @@ namespace HotPotato.Projects;
 
 public static class ProjectScaffolder
 {
-	public static string CreateApplication(string directory, string name, string? target)
+	public static string CreateApplication(string directory, string name, string? target, string cliVersion)
 	{
 		if (!ProjectManifest.IsValidPackageName(name))
 			throw new ProjectException(
@@ -39,6 +39,9 @@ public static class ProjectScaffolder
 			""" + "\n";
 		if (target is not null)
 			manifest += $"target = \"{target}\"\n";
+
+		if (SemVersion.Parse(cliVersion, SemVersionStyles.Strict).IsPrerelease)
+			manifest += "\n[toolchain]\nallow-prerelease = true\n";
 
 		Directory.CreateDirectory(Path.Combine(root, "src"));
 		WriteNew(Path.Combine(root, ProjectManifest.FileName), manifest);

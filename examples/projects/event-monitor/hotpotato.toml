@@ -4,3 +4,6 @@ version = "0.1.0"
 sdk = ">=0.1.0-alpha.25 <0.2.0"
 type = "application"
 namespace = "EventMonitor"
+
+[toolchain]
+allow-prerelease = true
