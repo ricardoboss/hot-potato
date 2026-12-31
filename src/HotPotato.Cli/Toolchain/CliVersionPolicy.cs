@@ -29,29 +29,39 @@ internal sealed record CliVersionPolicy(SemVersion? Requested, RollForward RollF
 		return new(requested, rollForward, settings.AllowPrerelease ?? requested?.IsPrerelease ?? false);
 	}
 
-	public IEnumerable<InstalledCli> Selectable(IEnumerable<InstalledCli> installed)
+	public InstalledCli? Select(IEnumerable<InstalledCli> installed)
 	{
-		var requested = Requested;
-		var candidates = installed.Where(candidate => AllowPrerelease || !candidate.Version.IsPrerelease ||
-		                                              IsExact(candidate.Version));
-		if (requested is null)
-			return Latest(candidates);
+		InstalledCli? selected = null;
+		foreach (var candidate in installed)
+		{
+			if (!IsCompatible(candidate.Version))
+				continue;
 
-		var compatible = candidates.Where(candidate => candidate.Version.ComparePrecedenceTo(requested) >= 0);
-		var exact = Latest(compatible.Where(candidate => IsExact(candidate.Version)));
-		var sameMinor = compatible.Where(candidate =>
-			candidate.Version.Major == requested.Major && candidate.Version.Minor == requested.Minor);
-		var sameMajor = compatible.Where(candidate => candidate.Version.Major == requested.Major);
+			if (selected is null || Compare(candidate.Version, selected.Version) > 0)
+				selected = candidate;
+		}
+
+		return selected;
+	}
+
+	private bool IsCompatible(SemVersion version)
+	{
+		if (!AllowPrerelease && version.IsPrerelease && !IsExact(version))
+			return false;
+
+		if (Requested is not { } requested)
+			return true;
+
+		if (version.ComparePrecedenceTo(requested) < 0)
+			return false;
 
 		return RollForward switch
 		{
-			RollForward.Disable => exact,
-			RollForward.Patch => exact.Concat(Latest(sameMinor)),
-			RollForward.Minor => ClosestMinor(sameMajor),
-			RollForward.Major => ClosestMinor(compatible),
-			RollForward.LatestPatch => Latest(sameMinor),
-			RollForward.LatestMinor => Latest(sameMajor),
-			RollForward.LatestMajor => Latest(compatible),
+			RollForward.Disable => IsExact(version),
+			RollForward.Patch or RollForward.LatestPatch =>
+				version.Major == requested.Major && version.Minor == requested.Minor,
+			RollForward.Minor or RollForward.LatestMinor => version.Major == requested.Major,
+			RollForward.Major or RollForward.LatestMajor => true,
 			_ => throw new InvalidOperationException("Unknown CLI roll-forward policy."),
 		};
 	}
@@ -60,15 +70,25 @@ internal sealed record CliVersionPolicy(SemVersion? Requested, RollForward RollF
 	                                            version.ComparePrecedenceTo(requested) == 0 &&
 	                                            (requested.Metadata.Length == 0 || version.Equals(requested));
 
-	private static IOrderedEnumerable<InstalledCli> Latest(IEnumerable<InstalledCli> versions) =>
-		versions.OrderByDescending(candidate => candidate.Version, SemVersion.PrecedenceComparer)
-			.ThenByDescending(candidate => candidate.Version.ToString(), StringComparer.Ordinal);
+	private int Compare(SemVersion candidate, SemVersion selected)
+	{
+		if (RollForward == RollForward.Patch &&
+		    IsExact(candidate).CompareTo(IsExact(selected)) is var exact and not 0)
+			return exact;
 
-	private static IOrderedEnumerable<InstalledCli> ClosestMinor(IEnumerable<InstalledCli> versions) =>
-		versions.OrderBy(candidate => candidate.Version.Major)
-			.ThenBy(candidate => candidate.Version.Minor)
-			.ThenByDescending(candidate => candidate.Version, SemVersion.PrecedenceComparer)
-			.ThenByDescending(candidate => candidate.Version.ToString(), StringComparer.Ordinal);
+		if (RollForward is RollForward.Minor or RollForward.Major)
+		{
+			if (selected.Major.CompareTo(candidate.Major) is var major and not 0)
+				return major;
+
+			if (selected.Minor.CompareTo(candidate.Minor) is var minor and not 0)
+				return minor;
+		}
+
+		return candidate.ComparePrecedenceTo(selected) is var precedence and not 0
+			? precedence
+			: StringComparer.Ordinal.Compare(candidate.ToString(), selected.ToString());
+	}
 
 	public override string ToString()
 	{

@@ -59,10 +59,17 @@ finally { $zip.Dispose() }
 Invoke-Checked dotnet @('publish', (Join-Path $root 'src/HotPotato.Cli'), '-c', 'Release', '-r', 'win-x64', '-p:PublishAot=true', "-p:Version=$Version", "-p:InformationalVersion=$buildVersion", "-p:SourceRevisionId=$revision", '-p:IncludeSourceRevisionInInformationalVersion=false', '-o', $bin)
 # Debug symbols stay in the build output; install only the runnable host tools.
 Get-ChildItem -LiteralPath $bin -File -Filter '*.pdb' | ForEach-Object { Remove-Item -LiteralPath $_.FullName }
-Invoke-Checked cargo @('build', '--manifest-path', (Join-Path $root 'runtime/Cargo.toml'), '--locked', '--release')
-Copy-Item -LiteralPath (Join-Path $root 'runtime/target/release/hotpotato-vm.exe') -Destination $libexec
-Invoke-Checked cargo @('build', '--manifest-path', (Join-Path $root 'runtime/flasher/Cargo.toml'), '--locked', '--release')
-Copy-Item -LiteralPath (Join-Path $root 'runtime/flasher/target/release/hotpotato-flasher.exe') -Destination $libexec
+# The host utilities must work without the Visual C++ Redistributable on a clean Windows install.
+$hostTarget = 'x86_64-pc-windows-msvc'
+$previousRustFlags = $env:RUSTFLAGS
+try {
+	$env:RUSTFLAGS = "$previousRustFlags -C target-feature=+crt-static".Trim()
+	Invoke-Checked cargo @('build', '--manifest-path', (Join-Path $root 'runtime/Cargo.toml'), '--locked', '--release', '--target', $hostTarget)
+	Copy-Item -LiteralPath (Join-Path $root "runtime/target/$hostTarget/release/hotpotato-vm.exe") -Destination $libexec
+	Invoke-Checked cargo @('build', '--manifest-path', (Join-Path $root 'runtime/flasher/Cargo.toml'), '--locked', '--release', '--target', $hostTarget)
+	Copy-Item -LiteralPath (Join-Path $root "runtime/flasher/target/$hostTarget/release/hotpotato-flasher.exe") -Destination $libexec
+}
+finally { $env:RUSTFLAGS = $previousRustFlags }
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'hotpotato-completion.ps1') -Destination $bin
 foreach ($tool in @((Join-Path $bin 'hotpotato.exe'), (Join-Path $libexec 'hotpotato-vm.exe'), (Join-Path $libexec 'hotpotato-flasher.exe'))) {
 	$reported = & $tool --version

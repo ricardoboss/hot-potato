@@ -40,7 +40,7 @@ public sealed class CliSelectionTests
 		{
 			"3.0.0-alpha.2", "1.0.1", "1.0.3", "2.0.0", "1.1.1", "3.0.0-alpha.10", "1.2.0",
 		}.Select(version => new InstalledCli(SemVersion.Parse(version, SemVersionStyles.Strict), "unused"));
-		Assert.That(policy.Selectable(installed).FirstOrDefault()?.Version.ToString(), Is.EqualTo(expected));
+		Assert.That(policy.Select(installed)?.Version.ToString(), Is.EqualTo(expected));
 	}
 
 	[Test]

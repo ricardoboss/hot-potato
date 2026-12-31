@@ -7,10 +7,10 @@ The distribution contains the native Hot Potato compiler and CLI, the local VM, 
 Extract the ZIP and open PowerShell in its directory. Run:
 
 ```powershell
-.\Install.ps1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install.ps1
 ```
 
-The installer verifies checksums, stores the build under %LOCALAPPDATA%\HotPotato\versions, and keeps the current junction pointed at the newest installed semantic release. It adds the stable current\bin directory to your user PATH and registers the PowerShell completion script in your user profile. Restart any open terminals. Use -NoCompletion to leave your profile unchanged; dot-source hotpotato-completion.ps1 manually from the installed bin directory. For an upgrade, extract and run the installer from a later bundle; previous versions remain installed.
+The process-only execution-policy override does not change Windows settings. The installer verifies checksums, stores the build under %LOCALAPPDATA%\HotPotato\versions, and keeps the current junction pointed at the newest installed semantic release. It adds the stable current\bin directory to your user PATH and registers the PowerShell completion script in your user profile. Restart any open terminals. Use -NoCompletion to leave your profile unchanged; dot-source hotpotato-completion.ps1 manually from the installed bin directory. For an upgrade, extract and run the installer from a later bundle; previous versions remain installed.
 
 ## Run locally
 

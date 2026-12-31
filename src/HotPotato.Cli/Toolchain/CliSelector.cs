@@ -56,7 +56,7 @@ internal static class CliSelector
 				return false;
 			}
 
-			var selected = policy.Selectable(installed).FirstOrDefault();
+			var selected = policy.Select(installed);
 			if (info)
 				WriteInfo(selected?.Version.ToString(), installed, policy, policySource, false);
 
@@ -74,7 +74,7 @@ internal static class CliSelector
 					return false;
 
 				var latest = policy.Requested is null
-					? (policy with { AllowPrerelease = true, }).Selectable(installed).FirstOrDefault()
+					? (policy with { AllowPrerelease = true, }).Select(installed)
 					: null;
 				if (latest is not null)
 				{

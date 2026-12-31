@@ -4,6 +4,8 @@
 
 ### Changed
 
+- Make packaged Windows VM and flasher self-contained by linking the C runtime statically.
+
 - Infer project name, base namespace and application or library type instead of generating redundant manifest fields.
 
 - Keep project-independent commands available and offer an exact CLI pin when an unpinned project has no compatible installation.

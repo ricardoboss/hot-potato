@@ -16,8 +16,8 @@ public sealed partial class CompilerService
 		var target = units.FirstOrDefault(unit => unit.Project?.Source.Path == path);
 		if (target.Project is null)
 		{
-			var sdk = SdkDeclarations.Units.FirstOrDefault(unit => unit.Project.Source.Path == path);
-			target = (sdk.Ast, sdk.Project);
+			var sdkUnit = SdkDeclarations.Units.FirstOrDefault(unit => unit.Project.Source.Path == path);
+			target = (sdkUnit.Ast, sdkUnit.Project);
 		}
 
 		if (target.Project is not { } project)
