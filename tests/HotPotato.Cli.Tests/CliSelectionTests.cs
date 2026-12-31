@@ -71,12 +71,12 @@ public sealed class CliSelectionTests
 			Assert.That(newProject.ExitCode, Is.Zero, newProject.Error);
 			var generated = File.ReadAllText(Path.Combine(fixture.FullName, "app", ProjectManifest.FileName))
 				.Replace("[project]\n", "[project]\nname = \"app\"\nnamespace = \"App\"\n");
-			File.WriteAllText(manifest, generated.Split("[toolchain]", StringSplitOptions.None)[0]);
+			await File.WriteAllTextAsync(manifest, generated.Split("[toolchain]")[0]);
 			File.Copy(Path.Combine(fixture.FullName, "app", "src", "Main.hp"),
 				Path.Combine(project.CreateSubdirectory("src").FullName, "Main.hp"));
 
-			var pin = "\n[toolchain]\ncli = \"1.2.3\"\n";
-			File.AppendAllText(manifest, pin);
+			const string pin = "\n[toolchain]\ncli = \"1.2.3\"\n";
+			await File.AppendAllTextAsync(manifest, pin);
 			var info = await Run(launcher, project.FullName, "--info");
 			Assert.That(info.ExitCode, Is.Zero, info.Error);
 			Assert.That(info.Output, Does.Contain("Resolved CLI: 1.2.3+12345678").And.Contain(manifest)
@@ -103,7 +103,7 @@ public sealed class CliSelectionTests
 			Assert.That(pinnedVersion.Output.Trim(), Is.EqualTo(CliSelector.CurrentVersion));
 
 			// The packaged selector cannot silently fall back to an alpha for an unpinned project.
-			File.WriteAllText(manifest, generated.Split("[toolchain]", StringSplitOptions.None)[0]);
+			File.WriteAllText(manifest, generated.Split("[toolchain]")[0]);
 			var alphaOnly = fixture.CreateSubdirectory("other").CreateSubdirectory("versions");
 			var alphaLauncher = CopyCli(alphaOnly, "99.0.0-alpha.1");
 			var failed = await Run(alphaLauncher, project.FullName, "build");
@@ -126,7 +126,7 @@ public sealed class CliSelectionTests
 			Assert.That(ToolchainDocument.Read(manifest)?.Cli, Is.EqualTo("99.0.0-alpha.1"));
 			var pinnedBuild = await Run(alphaLauncher, project.FullName, "build");
 			Assert.That(pinnedBuild.ExitCode, Is.Zero, pinnedBuild.Error);
-			File.WriteAllText(manifest, generated.Split("[toolchain]", StringSplitOptions.None)[0] +
+			File.WriteAllText(manifest, generated.Split("[toolchain]")[0] +
 			                            "\n[toolchain]\ncli = \"0.0.1\"\n");
 			var unavailablePin = await Run(alphaLauncher, project.FullName, "compile", sourceFile);
 			Assert.That(unavailablePin.ExitCode, Is.Zero, unavailablePin.Error);

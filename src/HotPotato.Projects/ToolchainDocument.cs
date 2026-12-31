@@ -65,7 +65,7 @@ public sealed class ToolchainDocument
 			}
 
 			table.Items.Add(entry);
-			var rollForward = table.Items.OfType<KeyValueSyntax>().FirstOrDefault(item =>
+			var rollForward = table.Items.FirstOrDefault(item =>
 				PackageEditor.Segments(item.Key) is ["roll-forward"]);
 			if (rollForward is not null)
 				rollForward.Value = new StringValueSyntax("disable");

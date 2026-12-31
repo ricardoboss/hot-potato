@@ -5,7 +5,7 @@ namespace HotPotato.Tooling.Formatting;
 
 internal static class TokenSpacing
 {
-	private static readonly HashSet<string> JoinedOperators =
+	private static readonly HashSet<string> joinedOperators =
 	[
 		"++", "--", "==", "!=", "<=", ">=", "&&", "||", "+=", "-=", "*=", "/=", "%=", "=>", "//", "/*",
 	];
@@ -19,7 +19,7 @@ internal static class TokenSpacing
 		// Never introduce a different token by joining distinct operators.
 		if (previous.Text.Length > 0 &&
 		    next.Text.Length > 0 &&
-		    JoinedOperators.Contains($"{previous.Text[^1]}{next.Text[0]}"))
+		    joinedOperators.Contains($"{previous.Text[^1]}{next.Text[0]}"))
 			return true;
 
 		if (hints.TightBefore(next) || hints.TightAfter(previous))

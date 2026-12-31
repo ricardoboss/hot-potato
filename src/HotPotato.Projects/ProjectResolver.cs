@@ -9,7 +9,7 @@ public sealed class ProjectResolver(
 	string? sdkVersion = null,
 	string? installedVersionsDirectory = null)
 {
-	private static readonly StringComparer PathComparer =
+	private static readonly StringComparer pathComparer =
 		OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 	public static IReadOnlyList<SdkSnapshot> AvailableSdks => InstalledSdks.Read(null, null);
 
@@ -102,7 +102,7 @@ public sealed class ProjectResolver(
 
 			if (projects.TryGetValue(manifest.Name, out var existing))
 			{
-				if (!PathComparer.Equals(existing.Project.Manifest.File, manifest.File))
+				if (!pathComparer.Equals(existing.Project.Manifest.File, manifest.File))
 					throw new ProjectException(
 						$"Conflicting dependency '{manifest.Name}': {existing.Chain} " +
 						$"({existing.Project.Manifest.File}) and {chain} ({manifest.File}).");

@@ -174,7 +174,7 @@ internal sealed partial class FunctionLowerer
 		{
 			var pattern = arm.Children[0];
 			OutcomeTarget outcome;
-			AstNode? binding = null;
+			AstNode? binding;
 			if (pattern is { Kind: AstKind.DoErrorPattern, Value: "Error", Children: [var type, var name] })
 			{
 				var error = TypeOf(type);

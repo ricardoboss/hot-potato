@@ -354,7 +354,7 @@ internal sealed partial class FunctionLowerer
 			return true;
 
 		if (node is { Kind: AstKind.Call, Children: [var callee, ..] } &&
-		    ResolveFunction(callee) is { } function)
+		    ResolveFunction(callee) is { } calledFunction)
 		{
 			var positional = callee.Kind == AstKind.MemberAccess &&
 			                 NativeMemberNamespace(NaturalType(callee.Children[0])?.Scalar) is not null ? 1 : 0;
@@ -362,8 +362,8 @@ internal sealed partial class FunctionLowerer
 			foreach (var argument in arguments)
 			{
 				var parameter = argument.Value is { } name
-					? function.Parameters.FirstOrDefault(parameter => parameter.Named && parameter.Name == name)
-					: function.Parameters.ElementAtOrDefault(positional++);
+					? calledFunction.Parameters.FirstOrDefault(candidate => candidate.Named && candidate.Name == name)
+					: calledFunction.Parameters.ElementAtOrDefault(positional++);
 
 				if (parameter?.Access == ParameterAccess.BorrowMutable &&
 				    Root(argument.Children.Single()) is { } root && names.Contains(root))

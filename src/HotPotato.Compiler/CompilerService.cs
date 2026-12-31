@@ -309,10 +309,10 @@ public sealed partial class CompilerService
 			var parsedSdk = new HotPotatoParserService().Parse(text, $"{directory}/{ns}.hp");
 			diagnostics.AddRange(parsedSdk.Diagnostics);
 
-			if (AstBuilder.Build(parsedSdk) is { } sdk)
+			if (AstBuilder.Build(parsedSdk) is { } sdkAst)
 			{
 				ProjectSource sdkProject = new(parsedSdk.Source, "$sdk", ns, $"{ns}.hp", new HashSet<string>());
-				sdkUnits.Add((sdk, sdkProject));
+				sdkUnits.Add((sdkAst, sdkProject));
 			}
 		}
 

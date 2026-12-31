@@ -129,8 +129,8 @@ public sealed partial class CompilerService
 		IReadOnlyList<ProjectSource> sources,
 		SourceSpan span)
 	{
-		var sdk = SdkDeclarations.Units.FirstOrDefault(unit => unit.Project.Source.Path == span.Path);
-		if (sdk.Project is { } sdkProject && FindDeclaration(sdk.Ast, span) is { } sdkDeclaration)
+		var sdkUnit = SdkDeclarations.Units.FirstOrDefault(unit => unit.Project.Source.Path == span.Path);
+		if (sdkUnit.Project is { } sdkProject && FindDeclaration(sdkUnit.Ast, span) is { } sdkDeclaration)
 			return [new(sdkDeclaration.Value!, sdkProject.Source, sdkDeclaration, true)];
 
 		if (sources.FirstOrDefault(source => source.Source.Path == span.Path) is not { } project)
