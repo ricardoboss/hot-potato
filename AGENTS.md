@@ -6,7 +6,7 @@ Keep repository documentation suitable for public release: describe this project
 
 ## Project tracking (2026-12-28)
 
-Maintain TODO.md as the prioritized list of open work; remove completed items and reflect agreed changes to milestone order. Maintain CHANGELOG.md for user-visible changes from its introduction, under Unreleased until a version is prepared for public distribution. Both are repository-only documents. Do not add them to the website unless explicitly requested.
+Maintain TODO.md as the prioritized list of open work; remove completed items and reflect agreed changes to milestone order. Summarize decisions in project terms without verbatim conversation quotes. Maintain CHANGELOG.md for user-visible changes from its introduction, under Unreleased until a version is prepared for public distribution. Both are repository-only documents. Do not add them to the website unless explicitly requested.
 
 ## Verification cadence (2026-12-31)
 

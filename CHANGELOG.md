@@ -19,6 +19,8 @@
 
 ### Added
 
+- Select side-by-side installed CLI and SDK versions using project policy, lock exact SDK source contents, and expose selection diagnostics with --info and --list-sdks.
+
 - Infer call-scoped read-only and mutable borrows from callee parameters; show inferred mutable access in LSP inlay hints while retaining explicit moves.
 - Support postfix typed do-match recovery, scoped yield, block-bodied match arms and value-producing if expressions, with deterministic ownership cleanup.
 

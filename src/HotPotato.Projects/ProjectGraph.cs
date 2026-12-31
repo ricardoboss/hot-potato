@@ -8,6 +8,8 @@ public sealed record ProjectGraph(ProjectManifest Root, IReadOnlyList<ResolvedPr
 
 	public bool SdkLocked { get; init; }
 
+	public string? SdkLockSource { get; init; }
+
 	public string? ResolveTarget(string? requestedTarget = null)
 	{
 		var target = requestedTarget ?? Root.Target;

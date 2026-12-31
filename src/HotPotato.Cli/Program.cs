@@ -1,5 +1,6 @@
 using HotPotato.Cli;
 using HotPotato.Cli.Toolchain;
+using HotPotato.Projects;
 using System.Text;
 
 Console.OutputEncoding = Encoding.UTF8;
@@ -26,8 +27,24 @@ var result = root.Parse(args);
 if (CliSelector.TryDispatch(result, originalArguments, out var exitCode))
 	return exitCode;
 
-if (args is ["--info"] or ["--list-sdks"])
+if (args is ["--info"])
 	return 0;
+
+if (args is ["--list-sdks"])
+{
+	try
+	{
+		SdkInfo.List();
+
+		return 0;
+	}
+	catch (ProjectException exception)
+	{
+		CliFeedback.Error(exception.Message);
+
+		return 1;
+	}
+}
 
 if (!Console.IsOutputRedirected && args.Any(argument => argument is "--help" or "-h" or "-?" or "/h" or "/?"))
 	return CliHelp.Show(result);

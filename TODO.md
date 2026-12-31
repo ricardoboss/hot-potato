@@ -1,8 +1,10 @@
 # Open to-dos
 
-## First public prerelease priorities
+## First public release priorities
 
-Scope decision (2026-12-29): "Defer it and prioritize shipping", then "No wait, finish the in-flight work first". Defer the remaining lifecycle refinements and broader language/tooling work. The initial SDK must support an autonomous e-paper clock workflow. Only ownership and language functionality necessary for that workflow is a prerelease prerequisite.
+After Alpha 49, focus on first-release readiness: clean installation, fast feedback, intuitive tooling, progressive tutorials, and website polish. Defer feature expansion.
+
+The initial SDK must support an autonomous e-paper clock workflow. Limit remaining ownership and language work to concrete release blockers.
 
 ## 1. Basic native SDK and public prerelease
 
@@ -10,17 +12,9 @@ Scope decision (2026-12-29): "Defer it and prioritize shipping", then "No wait, 
 - [ ] Complete remaining text and byte-buffer helpers needed by the concrete initial native SDK (owned immutable UTF-8 strings and byte lists are implemented).
 - [ ] Verify RTC retention through warm device reset and loss of power (NTP, calendar conversion, RTC holdover and recovery verified on hardware).
 - [ ] Verify autonomous timer-triggered server fetch, rendering, display refresh and graceful failure on the target device.
-- [ ] Versioned SDK source libraries: package version selection, compatibility with firmware bindings and reproducible dependency resolution; evaluate shared on-device bytecode storage separately. Priority decision (2026-12-30): "I want to make sure we get to versioned SDK libraries sooner rather than later."
 - [ ] Verify the installer, CLI, firmware, and website examples from a clean installation.
 - [ ] Verify lifecycle, timers, differential uploads, incremental compilation, and both Debug and Release builds end-to-end.
 - [ ] Prepare versioned artifacts, integrity manifest, third-party license/provenance review (including panel calibration data), and release notes from the [changelog](CHANGELOG.md).
-
-## Next package gate (2026-12-31)
-
-- [x] Implement short-circuit `&&` and `||` with chaining and normal precedence.
-- [x] Compiler-backed Rename Symbol and Find All References across resolved project symbols (including open unsaved files).
-- [x] Prevent object-budget exhaustion when hot reload replaces a component whose native job still owns its old canvas or other owned payload. Reproduced by starting a present job, replacing a 4×4 rectangle with 6×6, then drawing before the old canvas returns.
-- [ ] Keep the three newest successful generated release archives; prune older archives only after packaging succeeds.
 
 ## Deferred work
 

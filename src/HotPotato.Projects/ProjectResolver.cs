@@ -42,7 +42,9 @@ public sealed class ProjectResolver(
 		var locked = previous.Git.ToDictionary(entry => (entry.Repository, entry.Reference));
 		var used = new Dictionary<(string Repository, string Reference), LockedGitDependency>();
 		var overrides = ProjectManifest.LoadOverrides(Path.Combine(root.Directory, ProjectManifest.OverrideFileName));
-		var overrideLock = overrides.Count == 0 ? null : ReadLock(Path.Combine(root.Directory, "build", "override.lock"));
+		var overrideLock = overrides.Count == 0
+			? null
+			: ReadLock(Path.Combine(root.Directory, "build", "override.lock"));
 		if (overrideLock is not null)
 			foreach (var entry in overrideLock.Git)
 				_ = locked.TryAdd((entry.Repository, entry.Reference), entry);
@@ -60,6 +62,9 @@ public sealed class ProjectResolver(
 		{
 			Sdk = sdk,
 			SdkLocked = !update && previousSdk is not null,
+			SdkLockSource = !update && previousSdk is not null
+				? overrideLock?.Sdk is not null ? Path.Combine(root.Directory, "build", "override.lock") : lockPath
+				: null,
 		};
 		foreach (var manifest in projects.Values.Select(entry => entry.Project.Manifest))
 			if (manifest.Target is { } target && !sdk.TargetIds.Contains(target, StringComparer.Ordinal))

@@ -8,8 +8,14 @@ internal static class CliApplication
 	public static RootCommand Create()
 	{
 		var root = new RootCommand("Hot Potato development tools");
-		root.Options.Add(new Option<bool>("--info") { Description = "Show installed toolchain and project selection.", });
-		root.Options.Add(new Option<bool>("--list-sdks") { Description = "List installed SDK versions and locations.", });
+		root.Options.Add(new Option<bool>("--info")
+		{
+			Description = "Show installed toolchain and project selection.",
+		});
+		root.Options.Add(new Option<bool>("--list-sdks")
+		{
+			Description = "List installed SDK versions and locations.",
+		});
 		root.Subcommands.Add(NewCommand.Create());
 		root.Subcommands.Add(CompileCommand.Create());
 		root.Subcommands.Add(BuildCommand.Create());

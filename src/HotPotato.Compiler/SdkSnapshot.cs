@@ -88,7 +88,10 @@ public sealed class SdkSnapshot
 
 			var bytes = File.ReadAllBytes(Path.Combine(directory, path));
 			var expected = entry.GetProperty("sha256").GetString();
-			if (!string.Equals(Convert.ToHexString(SHA256.HashData(bytes)), expected, StringComparison.OrdinalIgnoreCase))
+			if (!string.Equals(
+				    Convert.ToHexString(SHA256.HashData(bytes)),
+				    expected,
+				    StringComparison.OrdinalIgnoreCase))
 				throw new InvalidDataException($"SDK snapshot checksum mismatch: {path}.");
 
 			files.Add(relative, bytes);

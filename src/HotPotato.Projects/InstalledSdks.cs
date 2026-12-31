@@ -30,7 +30,8 @@ internal static class InstalledSdks
 				SemVersion.PrecedenceComparer).ThenBy(sdk => sdk.Location, StringComparer.Ordinal)];
 		}
 		catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
-		                                  or JsonException or InvalidDataException or InvalidOperationException or ArgumentException
+		                                  or JsonException or InvalidDataException or InvalidOperationException
+		                                  or ArgumentException
 		                                  or KeyNotFoundException)
 		{
 			throw new ProjectException($"Cannot read installed SDKs: {exception.Message}");
@@ -60,7 +61,8 @@ internal static class InstalledSdks
 		}
 
 		var candidates = installed
-			.Select(snapshot => (Snapshot: snapshot, Version: SemVersion.Parse(snapshot.Version, SemVersionStyles.Strict)))
+			.Select(snapshot =>
+				(Snapshot: snapshot, Version: SemVersion.Parse(snapshot.Version, SemVersionStyles.Strict)))
 			.Where(candidate => projects.All(project => project.Manifest.SdkRange.Contains(candidate.Version)))
 			.OrderByDescending(candidate => candidate.Version, SemVersion.PrecedenceComparer)
 			.ToList();

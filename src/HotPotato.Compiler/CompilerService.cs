@@ -22,7 +22,8 @@ public sealed partial class CompilerService
 	}
 
 	private SdkDeclarationSet SdkDeclarations =>
-		sdkDeclarations.GetOrAdd(sdk.Hash + ":" + selectedTarget?.Id, _ => new(() => LoadSdk(sdk, selectedTarget))).Value;
+		sdkDeclarations.GetOrAdd(sdk.Hash + ":" + selectedTarget?.Id,
+			_ => new(() => LoadSdk(sdk, selectedTarget))).Value;
 
 	public CompilationResult Compile(string text, string? path = null, bool reportUnusedImports = false) =>
 		Compile(new HotPotatoParserService().Parse(text, path), reportUnusedImports);

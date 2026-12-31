@@ -22,7 +22,11 @@ internal static class NewCommand
 	{
 		try
 		{
-			var directory = ProjectScaffolder.CreateApplication(Environment.CurrentDirectory, name, target, CliSelector.CurrentVersion);
+			var directory = ProjectScaffolder.CreateApplication(
+				Environment.CurrentDirectory,
+				name,
+				target,
+				CliSelector.CurrentVersion);
 			CliFeedback.Success($"Created application {directory}");
 
 			return 0;

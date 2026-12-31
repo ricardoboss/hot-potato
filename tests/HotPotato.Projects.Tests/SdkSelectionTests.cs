@@ -100,7 +100,12 @@ public sealed class SdkSelectionTests
 		}
 	}
 
-	private static string Install(string versions, string version, string function, string suffix = "", bool target = false)
+	private static string Install(
+		string versions,
+		string version,
+		string function,
+		string suffix = "",
+		bool target = false)
 	{
 		var directory = Directory.CreateDirectory(Path.Combine(versions, version + suffix)).FullName;
 		var sdk = Directory.CreateDirectory(Path.Combine(directory, "sdk")).FullName;

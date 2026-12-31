@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text.Json;
 using HotPotato.Cli.Toolchain;
 using HotPotato.Projects;
 using NUnit.Framework;
@@ -22,7 +24,11 @@ public sealed class CliSelectionTests
 	[TestCase("3.0.0-alpha.2", null, null, "3.0.0-alpha.2")]
 	[TestCase("3.0.0-alpha.2", "latestMajor", null, "3.0.0-alpha.10")]
 	[TestCase("3.0.0-alpha.2", "latestMajor", false, "3.0.0-alpha.2")]
-	public void ResolvesCompatibleVersions(string? requested, string? rollForward, bool? allowPrerelease, string? expected)
+	public void ResolvesCompatibleVersions(
+		string? requested,
+		string? rollForward,
+		bool? allowPrerelease,
+		string? expected)
 	{
 		var policy = CliVersionPolicy.FromSettings(new()
 		{
@@ -41,8 +47,10 @@ public sealed class CliSelectionTests
 	public void RejectsInvalidSelectionPolicy()
 	{
 		Assert.Throws<ProjectException>(() => CliVersionPolicy.FromSettings(new() { Cli = "^1.0.0", }, "project"));
-		Assert.Throws<ProjectException>(() => CliVersionPolicy.FromSettings(new() { RollForward = "patch", }, "project"));
-		Assert.Throws<ProjectException>(() => CliVersionPolicy.FromSettings(new() { RollForward = "feature", }, "project"));
+		Assert.Throws<ProjectException>(() =>
+			CliVersionPolicy.FromSettings(new() { RollForward = "patch", }, "project"));
+		Assert.Throws<ProjectException>(() =>
+			CliVersionPolicy.FromSettings(new() { RollForward = "feature", }, "project"));
 	}
 
 	[Test]
@@ -70,7 +78,14 @@ public sealed class CliSelectionTests
 			File.AppendAllText(manifest, pin);
 			var info = await Run(launcher, project.FullName, "--info");
 			Assert.That(info.ExitCode, Is.Zero, info.Error);
-			Assert.That(info.Output, Does.Contain("Resolved CLI: 1.2.3+12345678").And.Contain(manifest));
+			Assert.That(info.Output, Does.Contain("Resolved CLI: 1.2.3+12345678").And.Contain(manifest)
+				.And.Contain("Available SDKs:").And.Contain("Selected SDK:").And.Contain("SDK policy source:"));
+			var nested = await Run(launcher, Path.Combine(project.FullName, "src"), "--info");
+			Assert.That(nested.ExitCode, Is.Zero, nested.Error);
+			Assert.That(nested.Output, Does.Contain(manifest));
+			var sdks = await Run(launcher, fixture.FullName, "--list-sdks");
+			Assert.That(sdks.ExitCode, Is.Zero, sdks.Error);
+			Assert.That(sdks.Output, Does.Contain("sdk"));
 			var build = await Run(launcher, fixture.FullName, "build", project.Name, "--configuration", "Release");
 			Assert.That(build.ExitCode, Is.Zero, build.Error);
 			Assert.That(File.Exists(Path.Combine(project.FullName, "build", "release", "app.hpbc")), Is.True);
@@ -105,7 +120,23 @@ public sealed class CliSelectionTests
 		foreach (var file in source.GetFiles())
 			file.CopyTo(Path.Combine(bin.FullName, file.Name));
 
-		File.WriteAllText(Path.Combine(release.FullName, "release.json"), "{}");
+		var sdkSource = Path.Combine(TestContext.CurrentContext.TestDirectory, "Sdk");
+		var files = new List<object>();
+
+		foreach (var path in Directory.GetFiles(sdkSource, "*", SearchOption.AllDirectories))
+		{
+			var relative = "sdk/" + Path.GetRelativePath(sdkSource, path).Replace('\\', '/');
+			var destination = Path.Combine(release.FullName, relative);
+			_ = Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+			File.Copy(path, destination);
+			files.Add(new
+			{
+				path = relative,
+				sha256 = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))),
+			});
+		}
+
+		File.WriteAllText(Path.Combine(release.FullName, "release.json"), JsonSerializer.Serialize(new { files, }));
 
 		return Path.Combine(bin.FullName, "hotpotato.exe");
 	}

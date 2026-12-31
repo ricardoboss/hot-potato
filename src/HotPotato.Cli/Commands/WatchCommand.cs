@@ -234,7 +234,13 @@ internal static class WatchCommand
 
 						cache ??= new(Path.Combine(graph.Root.Directory, "build", "cache", "ir"));
 
-						return InspectionCommand.RunProject(sources, action, graph.Root.ResourceLimits, cache, target, graph.Sdk);
+						return InspectionCommand.RunProject(
+					sources,
+					action,
+					graph.Root.ResourceLimits,
+					cache,
+					target,
+					graph.Sdk);
 					});
 			}
 			else
