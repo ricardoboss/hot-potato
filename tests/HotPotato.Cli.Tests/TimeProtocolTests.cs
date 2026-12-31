@@ -34,7 +34,7 @@ public sealed class TimeProtocolTests
 	{
 		var payload = TimeProtocol.EncodeOffset(offset);
 		Assert.That(System.Buffers.Binary.BinaryPrimitives.ReadInt16LittleEndian(payload), Is.EqualTo(minutes));
-		var parse = HotPotato.Cli.CliApplication.Create().Parse(["device", "time", "offset", offset]);
+		var parse = CliApplication.Create().Parse(["device", "time", "offset", offset]);
 		Assert.That(parse.Errors, Is.Empty);
 	}
 

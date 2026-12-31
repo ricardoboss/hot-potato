@@ -281,7 +281,7 @@ internal sealed partial class Declarations
 			var definitions = Find(classTypes.Values.Concat(valueTypes.Values),
 				name,
 				scope,
-				definition => (definition.Declaration, definition.Scope));
+				typeDefinition => (typeDefinition.Declaration, typeDefinition.Scope));
 
 			if (definitions.Length == 0 && name is "Result" or "Rejected")
 				definitions = FindValueTypes(name, scope);

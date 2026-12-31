@@ -1,5 +1,4 @@
 using HotPotato.Compiler.Caching;
-using HotPotato.Syntax;
 using NUnit.Framework;
 
 namespace HotPotato.Compiler.Tests;

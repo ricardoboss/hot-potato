@@ -1,4 +1,3 @@
-using HotPotato.Syntax;
 using HotPotato.Syntax.Ast;
 using NUnit.Framework;
 

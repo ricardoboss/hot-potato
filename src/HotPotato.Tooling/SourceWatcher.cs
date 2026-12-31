@@ -15,10 +15,8 @@ public static class SourceWatcher
 			FullMode = BoundedChannelFullMode.DropWrite,
 			SingleReader = true,
 		});
-		using var watcher = new FileSystemWatcher(Path.GetDirectoryName(path)!, Path.GetFileName(path))
-		{
-			NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size,
-		};
+		using var watcher = new FileSystemWatcher(Path.GetDirectoryName(path)!, Path.GetFileName(path));
+		watcher.NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size;
 		watcher.Changed += (_, _) => changes.Writer.TryWrite(true);
 		watcher.Created += (_, _) => changes.Writer.TryWrite(true);
 		watcher.Renamed += (_, _) => changes.Writer.TryWrite(true);

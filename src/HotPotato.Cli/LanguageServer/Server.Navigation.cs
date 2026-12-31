@@ -1,6 +1,5 @@
 using HotPotato.Cli.LanguageServer.Protocol;
 using HotPotato.Compiler;
-using HotPotato.Syntax;
 using HotPotato.Syntax.Ast;
 using HotPotato.Tooling;
 
@@ -21,7 +20,7 @@ internal sealed partial class Server
 
 		var location = definition.IsSdk
 			? stubs.Open(definition)
-			: (Path: definition.Source.Path!, Span: definition.Span);
+			: (Path: definition.Source.Path!, definition.Span);
 		var uri = new Uri(Path.GetFullPath(location.Path)).AbsoluteUri;
 		var source = definition.IsSdk ? new(File.ReadAllText(location.Path), location.Path) : definition.Source;
 

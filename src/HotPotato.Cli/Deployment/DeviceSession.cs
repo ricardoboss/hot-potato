@@ -77,7 +77,7 @@ internal sealed class DeviceSession : IDisposable
 
 	public string ForgetWifi() => Execute(WifiProtocol.Forget, []);
 
-	public string ConfigureTime(byte[] server) => Execute(TimeProtocol.Configure, server);
+	public string ConfigureTime(byte[] timeServer) => Execute(TimeProtocol.Configure, timeServer);
 
 	public string TimeStatus() => Execute(TimeProtocol.Status, []);
 

@@ -142,10 +142,8 @@ internal sealed class GitDependencyCache(string cacheRoot)
 		foreach (var argument in arguments)
 			start.ArgumentList.Add(argument);
 
-		using var process = new Process
-		{
-			StartInfo = start,
-		};
+		using var process = new Process();
+		process.StartInfo = start;
 
 		try
 		{

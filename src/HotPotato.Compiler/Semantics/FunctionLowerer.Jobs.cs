@@ -120,7 +120,7 @@ internal sealed partial class FunctionLowerer
 				.. completions.Select(completion => (
 					completion.Handler.Name,
 					completion.Rank ?? rank,
-					CompletionAccess(completion.Handler)))
+					CompletionAccess(completion.Handler))),
 			],
 			node.Span)
 		{
@@ -244,9 +244,9 @@ internal sealed partial class FunctionLowerer
 			    : completion.Parameters is not [{ Type: var parameter, Access: var access }] ||
 			      parameter != result ||
 			      (access == ParameterAccess.Copy) == result.IsOwned) ||
-		    !completion.Declaration.Children.Where(child => child.Kind == AstKind.Attributes)
+		    completion.Declaration.Children.Where(child => child.Kind == AstKind.Attributes)
 			    .SelectMany(child => child.Children)
-			    .Any(attribute => attribute.Value == "NonBlocking"))
+			    .All(attribute => attribute.Value != "NonBlocking"))
 			Fail(expression, "HP2002", "Completion must be a nonblocking instance method with the job result.");
 
 		return completion;

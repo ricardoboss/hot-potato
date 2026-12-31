@@ -53,7 +53,7 @@ internal sealed partial class Declarations(
 					standaloneImports.Add(node);
 
 					break;
-				case AstKind.Import when scope is not null:
+				case AstKind.Import:
 					imports.Add((scope, node));
 
 					break;

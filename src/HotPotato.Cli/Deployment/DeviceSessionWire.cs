@@ -72,7 +72,7 @@ internal static class DeviceSessionWire
 	public static async Task Serve(Stream stream,
 		Func<Guid, byte, byte[], Action<string, string, string, long?>?, Task<string>> execute)
 	{
-		await stream.WriteAsync(new byte[]
+		await stream.WriteAsync(new[]
 		{
 			Ready,
 		});

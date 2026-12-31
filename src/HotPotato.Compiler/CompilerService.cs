@@ -85,7 +85,7 @@ public sealed partial class CompilerService(string? target = null)
 	{
 		var source = units.Count == 0 ? new("") : units[0].Parsed.Source;
 		var diagnostics = units.SelectMany(unit => unit.Parsed.Diagnostics).ToList();
-		var asts = units.Select(unit => (Ast: unit.Parsed.Ast, unit.Project))
+		var asts = units.Select(unit => (unit.Parsed.Ast, unit.Project))
 			.Where(unit => unit.Ast is not null)
 			.Select(unit => (Ast: unit.Ast!, unit.Project))
 			.ToList();

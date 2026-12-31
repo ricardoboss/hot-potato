@@ -42,7 +42,8 @@ internal sealed partial class Declarations
 			if (symbols.Length == 0)
 				symbols = [.. scope.Imports.Distinct(StringComparer.Ordinal)
 					.SelectMany(import => Find(declarations, $"{import}.{name}", scope, symbol => symbol))
-					.Distinct()];
+					.Distinct(),
+				];
 		}
 		if (symbols.Length > 0)
 			return symbols is [var symbol] ? symbol.Declaration.Span : null;

@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using HotPotato.Compiler.Semantics;
+using HotPotato.Grammar;
 using HotPotato.Syntax;
 using HotPotato.Syntax.Ast;
 
@@ -61,7 +62,7 @@ internal sealed class CompilationCacheKeys
 			writer.Write("Hot Potato IR cache 1");
 			writer.Write(typeof(CompilerService).Module.ModuleVersionId.ToByteArray());
 			writer.Write(typeof(HotPotatoParserService).Module.ModuleVersionId.ToByteArray());
-			writer.Write(typeof(HotPotato.Grammar.HotPotatoParser).Module.ModuleVersionId.ToByteArray());
+			writer.Write(typeof(HotPotatoParser).Module.ModuleVersionId.ToByteArray());
 			writer.Write(sdkHash);
 			WriteSourceIdentity(writer, source);
 			writer.Write(source.Source.Text);

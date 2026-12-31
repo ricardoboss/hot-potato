@@ -1,4 +1,3 @@
-using HotPotato.Tooling;
 using NUnit.Framework;
 
 namespace HotPotato.Tooling.Tests;

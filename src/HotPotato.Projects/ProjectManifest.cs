@@ -2,7 +2,6 @@ using System.Text.RegularExpressions;
 using System.Text.Json;
 using HotPotato.Compiler;
 using HotPotato.Compiler.Types;
-using HotPotato.Syntax;
 using Microsoft.Extensions.FileSystemGlobbing;
 using Semver;
 using Tomlyn;

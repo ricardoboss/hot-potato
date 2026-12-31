@@ -46,11 +46,11 @@ public sealed class ComponentEventTests
 			}
 			""");
 		Assert.That(result.Diagnostics, Is.Empty, string.Join(Environment.NewLine, result.Diagnostics));
-		IReadOnlyList<HotPotato.Compiler.Ir.IrInstruction.ConnectEvent> connections =
+		IReadOnlyList<Ir.IrInstruction.ConnectEvent> connections =
 		[
 			.. result.Program!.Functions.Single(function => function.ChildDescriptions)
 				.Blocks.SelectMany(block => block.Instructions)
-				.OfType<HotPotato.Compiler.Ir.IrInstruction.ConnectEvent>()
+				.OfType<Ir.IrInstruction.ConnectEvent>()
 		];
 		Assert.That(connections.Select(connection => connection.Handler),
 			Is.EqualTo(new[] { "Root.First", "Root.Second" }));
@@ -105,12 +105,12 @@ public sealed class ComponentEventTests
 		Assert.That(result.Diagnostics, Is.Empty, string.Join(Environment.NewLine, result.Diagnostics));
 		Assert.That(result.Program!.Functions.SelectMany(function => function.Blocks)
 			.SelectMany(block => block.Instructions)
-			.OfType<HotPotato.Compiler.Ir.IrInstruction.ConnectEvent>()
+			.OfType<Ir.IrInstruction.ConnectEvent>()
 			.Select(connection => connection.Access), Is.EqualTo(new[]
 			{
-				HotPotato.Compiler.Ir.EventPayloadAccess.Move,
-				HotPotato.Compiler.Ir.EventPayloadAccess.Read,
-				HotPotato.Compiler.Ir.EventPayloadAccess.Mutable,
+				Ir.EventPayloadAccess.Move,
+				Ir.EventPayloadAccess.Read,
+				Ir.EventPayloadAccess.Mutable,
 			}));
 	}
 

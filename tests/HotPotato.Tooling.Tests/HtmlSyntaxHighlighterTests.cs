@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text.RegularExpressions;
-using HotPotato.Tooling;
 using NUnit.Framework;
 
 namespace HotPotato.Tooling.Tests;

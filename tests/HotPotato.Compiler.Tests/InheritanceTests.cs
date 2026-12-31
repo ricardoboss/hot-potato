@@ -1,4 +1,3 @@
-using HotPotato.Syntax;
 using NUnit.Framework;
 
 namespace HotPotato.Compiler.Tests;
@@ -82,7 +81,7 @@ public sealed class InheritanceTests
 		Assert.That(result.Diagnostics, Is.Empty, string.Join(Environment.NewLine, result.Diagnostics));
 		var caller = result.Program!.Functions.Single(function => function.Name == "Derived.Double");
 		Assert.That(caller.Blocks.SelectMany(block => block.Instructions)
-			.OfType<HotPotato.Compiler.Ir.IrInstruction.Call>()
+			.OfType<Ir.IrInstruction.Call>()
 			.Single().Function, Is.EqualTo("Derived.Read"));
 	}
 

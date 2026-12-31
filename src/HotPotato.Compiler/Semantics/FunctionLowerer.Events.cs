@@ -70,9 +70,9 @@ internal sealed partial class FunctionLowerer
 				    : handler.Parameters is not [{ Type: var parameter, Access: var access }] ||
 				      parameter != member.Payload ||
 				      (access == ParameterAccess.Copy) == member.Payload.IsOwned) ||
-			    !handler.Declaration.Children.Where(child => child.Kind == AstKind.Attributes)
+			    handler.Declaration.Children.Where(child => child.Kind == AstKind.Attributes)
 				    .SelectMany(child => child.Children)
-				    .Any(attribute => attribute.Value == "NonBlocking"))
+				    .All(attribute => attribute.Value != "NonBlocking"))
 				Fail(callback,
 					"HP2002",
 					"An event callback must be a nonblocking instance method with the event payload.");
@@ -151,7 +151,7 @@ internal sealed partial class FunctionLowerer
 		IReadOnlyList<IrSlot> returnedHandles =
 		[
 			.. payload.Slots.Where(slot => slot.Type.IsOwnedHandleSlot())
-				.Select(slot => NewSlot(slot.Type.OptionalHandle()))
+				.Select(slot => NewSlot(slot.Type.OptionalHandle())),
 		];
 		Emit(new IrInstruction.EmitEvent(status, member.Index, payload.Slots, node.Span)
 		{
@@ -185,7 +185,7 @@ internal sealed partial class FunctionLowerer
 		var fields = rejected.Type.Structure!.Fields;
 		var error = FieldValue(rejected, fields["Error"]);
 		var tag = EmitBinary(BinaryOperator.Subtract, status, EmitConstant(PrimitiveType.U8, 1, node), node);
-		CopyValue(error, new(error.Type, [tag]), node);
+		CopyValue(error, error with { Slots = [tag] }, node);
 
 		if (!payload.Type.IsVoid)
 		{
@@ -215,7 +215,7 @@ internal sealed partial class FunctionLowerer
 					recovered.Add(returned);
 				}
 
-				payload = new(payload.Type, recovered);
+				payload = payload with { Slots = recovered };
 			}
 
 			CopyValue(FieldValue(rejected, fields["Payload"]), payload, node);

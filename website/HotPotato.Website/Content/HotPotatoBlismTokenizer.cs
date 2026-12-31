@@ -7,7 +7,7 @@ namespace HotPotato.Website.Content;
 
 internal sealed class HotPotatoBlismTokenizer : ITokenizer<SyntaxHighlightKind>
 {
-	public IEnumerable<Blism.Core.SyntaxToken<SyntaxHighlightKind>> Tokenize(string code)
+	public IEnumerable<SyntaxToken<SyntaxHighlightKind>> Tokenize(string code)
 	{
 		var offset = 0;
 

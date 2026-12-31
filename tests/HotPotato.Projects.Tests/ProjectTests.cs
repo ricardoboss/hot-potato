@@ -86,7 +86,7 @@ public sealed class ProjectTests
 			Assert.That(Directory.Exists(Path.Combine(fixture.FullName, "cache")), Is.False);
 
 			var graph = resolver.Restore(app);
-			var locked = File.ReadAllText(lockPath);
+			_ = File.ReadAllText(lockPath);
 			var lockTime = File.GetLastWriteTimeUtc(lockPath);
 			Assert.That(resolver.ReadSnapshot(app)
 					.ReadSources()
@@ -119,7 +119,7 @@ public sealed class ProjectTests
 			Assert.That(File.ReadAllText(lockPath), Does.Contain(second).And.Not.Contain(first));
 
 			var snapshot = updated.Projects.Single(project => project.Manifest.Name == "lib").Manifest.Directory;
-			locked = File.ReadAllText(lockPath);
+			var locked = File.ReadAllText(lockPath);
 			Write(snapshot, "value.hp", "public i32 Value() { return 99; }");
 			Assert.That(() => resolver.ReadSnapshot(app),
 				Throws.TypeOf<ProjectException>()

@@ -8,7 +8,7 @@ internal static class CompletionSources
 	public static IEnumerable<string> Ports(CompletionContext context) => context is not TextCompletionContext
 		? ["port"]
 		: SerialPort.GetPortNames()
-			.Where(port => port.StartsWith(context.WordToComplete ?? "", StringComparison.OrdinalIgnoreCase))
+			.Where(port => port.StartsWith(context.WordToComplete, StringComparison.OrdinalIgnoreCase))
 			.Order();
 
 	public static IEnumerable<string> SourcePaths(CompletionContext context) => Paths(context, "file", ".hp");
@@ -27,7 +27,7 @@ internal static class CompletionSources
 		if (context is not TextCompletionContext)
 			return [placeholder];
 
-		var word = context.WordToComplete ?? "";
+		var word = context.WordToComplete;
 		var prefix = word.Trim('"', '\'');
 		var separator = prefix.LastIndexOfAny([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar]);
 		var directory = separator < 0 ? "" : prefix[..(separator + 1)];

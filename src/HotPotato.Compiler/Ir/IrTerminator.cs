@@ -3,9 +3,9 @@ using HotPotato.Syntax;
 
 namespace HotPotato.Compiler.Ir;
 
-[JsonDerivedType(typeof(IrTerminator.Jump), nameof(IrTerminator.Jump))]
-[JsonDerivedType(typeof(IrTerminator.Branch), nameof(IrTerminator.Branch))]
-[JsonDerivedType(typeof(IrTerminator.Return), nameof(IrTerminator.Return))]
+[JsonDerivedType(typeof(Jump), nameof(Jump))]
+[JsonDerivedType(typeof(Branch), nameof(Branch))]
+[JsonDerivedType(typeof(Return), nameof(Return))]
 public abstract record IrTerminator(SourceSpan Span)
 {
 	public sealed record Jump(int Target, SourceSpan Span) : IrTerminator(Span);

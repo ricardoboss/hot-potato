@@ -11,8 +11,8 @@ public sealed class InlineLayoutTests
 	public void EmitsTypedMultiWordReturnAndStoresCallResultsInReverseStackOrder()
 	{
 		var span = new SourceText("").Span(0, 0);
-		var number = new IrSlot(0, PrimitiveType.U64, null);
-		var flag = new IrSlot(1, PrimitiveType.Bool, null);
+		var number = new IrSlot(0, PrimitiveType.U64);
+		var flag = new IrSlot(1, PrimitiveType.Bool);
 		IrFunction pair = new("Pair",
 			[PrimitiveType.U64, PrimitiveType.Bool],
 			[],

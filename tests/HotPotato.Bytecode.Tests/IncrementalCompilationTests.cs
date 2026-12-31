@@ -1,6 +1,5 @@
 using HotPotato.Compiler;
 using HotPotato.Compiler.Caching;
-using HotPotato.Syntax;
 using NUnit.Framework;
 
 namespace HotPotato.Bytecode.Tests;

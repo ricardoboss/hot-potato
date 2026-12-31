@@ -62,7 +62,7 @@ public sealed partial class Editor
 
 		try
 		{
-			editorModule = await JS.InvokeAsync<IJSObjectReference>("import", "./monaco-editor.js");
+			editorModule = await Js.InvokeAsync<IJSObjectReference>("import", "./monaco-editor.js");
 			editorReference = DotNetObjectReference.Create(this);
 			var keywords = Enumerable.Range(1, (int)SyntaxTokenKind.Whitespace)
 				.Select(HotPotatoLexer.DefaultVocabulary.GetLiteralName)
@@ -240,7 +240,7 @@ public sealed partial class Editor
 
 			var image = BytecodeEmitter.Emit(program).Bytes;
 			var fields = arguments.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-			module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./vm-bridge.js");
+			module ??= await Js.InvokeAsync<IJSObjectReference>("import", "./vm-bridge.js");
 			var value = await module.InvokeAsync<string>("run", image, string.Join('\0', [function.Trim(), .. fields]));
 			output = value.Length == 0 ? "(void)" : value;
 		}

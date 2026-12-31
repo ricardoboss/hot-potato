@@ -68,7 +68,7 @@ public sealed class PackageEditor(ProjectResolver? resolver = null)
 	private static void AddDependency(DocumentSyntax document, string name, DependencySpec dependency)
 	{
 		var fields = new List<KeyValueSyntax>();
-		foreach (var (key, value) in new (string, string?)[]
+		foreach (var (key, value) in new[]
 		         {
 			         ("path", dependency.Path),
 			         ("git", dependency.Git),

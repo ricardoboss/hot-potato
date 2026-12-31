@@ -100,7 +100,7 @@ public sealed record RuntimeCapabilities(
 
 			if (string.IsNullOrWhiteSpace(product) ||
 			    versions.Count == 0 ||
-			    versions.Contains((ushort)0) ||
+			    versions.Contains(0) ||
 			    patches.Contains((byte)0) ||
 			    maximum == 0 ||
 			    maximum > int.MaxValue)

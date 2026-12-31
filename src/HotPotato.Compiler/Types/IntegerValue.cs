@@ -14,7 +14,7 @@ internal static class IntegerValue
 	}
 
 	public static BigInteger Decode(PrimitiveType type, ulong bits) =>
-		type.IsSigned() && (bits & (1UL << 63)) != 0 ? (BigInteger)bits - (BigInteger.One << 64) : bits;
+		type.IsSigned() && (bits & (1UL << 63)) != 0 ? bits - (BigInteger.One << 64) : bits;
 
 	public static bool TryParse(string text, out BigInteger value)
 	{

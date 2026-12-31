@@ -11,7 +11,7 @@ namespace HotPotato.Cli.Deployment;
 internal sealed class SerialDeployment : IDisposable
 {
 	private const int MaxPayload = 32 * 1024;
-	private static readonly byte[] Magic = [.. "HPD1"u8];
+	private static readonly byte[] magic = [.. "HPD1"u8];
 	private readonly SerialPort port;
 	private readonly Lock state = new();
 	private readonly CancellationTokenSource stop = new();
@@ -214,7 +214,7 @@ internal sealed class SerialDeployment : IDisposable
 		}
 
 		var header = new byte[17];
-		Magic.CopyTo(header, 0);
+		magic.CopyTo(header, 0);
 		header[4] = command;
 		BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(5), (uint)payload.Length);
 		BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(9), Checksum(payload));
@@ -282,7 +282,7 @@ internal sealed class SerialDeployment : IDisposable
 				if (value < 0)
 					throw new IOException("UART connection closed.");
 
-				if (!unframed.Scan((byte)value, Magic))
+				if (!unframed.Scan((byte)value, magic))
 					continue;
 
 				ReadExactly(header, 4);

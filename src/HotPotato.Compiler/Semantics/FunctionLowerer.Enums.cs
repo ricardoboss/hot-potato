@@ -211,7 +211,7 @@ internal sealed partial class FunctionLowerer
 	{
 		var subjectNode = node.Children[0];
 		var local = FindLocalValue(subjectNode, out var owner);
-		var borrowed = owner is not null && local is { Type.IsOwned: true, Type.Enumeration: not null, };
+		var borrowed = owner is not null && local is { Type: { IsOwned: true, Enumeration: not null } };
 		var subject = borrowed ? local! : LowerExpression(subjectNode);
 		var enumeration = subject.Type.Enumeration;
 		if (enumeration is null)
@@ -256,7 +256,7 @@ internal sealed partial class FunctionLowerer
 			subject = borrow.Value;
 
 		var join = NewBlock();
-		BoundValue? result = context is null ? null : NewValue(context);
+		var result = context is null ? null : NewValue(context);
 		var before = OwnershipSnapshot();
 		Dictionary<LocalBinding, OwnershipState>? joined = null;
 
@@ -272,12 +272,12 @@ internal sealed partial class FunctionLowerer
 			{
 				var selected = NewBlock();
 				next = NewBlock();
-				Terminate(new IrTerminator.Branch(IsCase(subject, @case, node), selected.Id, next.Id, node.Span));
+				Terminate(new IrTerminator.Branch(IsCase(subject!, @case, node), selected.Id, next.Id, node.Span));
 				current = selected;
 			}
 
 			EnterScope();
-			var payload = UnpackEnum(subject, @case, arm);
+			var payload = UnpackEnum(subject!, @case, arm);
 
 			for (var j = 0; j < payload.Count; j++)
 			{
