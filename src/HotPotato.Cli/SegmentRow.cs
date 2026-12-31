@@ -2,7 +2,7 @@ using Spectre.Console.Rendering;
 
 namespace HotPotato.Cli;
 
-internal sealed class SegmentRow(IEnumerable<Segment> segments) : Renderable
+internal sealed class SegmentRow(IReadOnlyList<Segment> segments) : Renderable
 {
 	protected override Measurement Measure(RenderOptions options, int maxWidth)
 	{

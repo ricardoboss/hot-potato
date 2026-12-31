@@ -1,3 +1,5 @@
+// ReSharper disable AccessToDisposedClosure
+
 using System.IO.Pipes;
 using System.Text;
 using HotPotato.Cli.Deployment;

@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using NUnit.Framework;
 
@@ -34,5 +35,6 @@ public sealed class FailureFixtureTests
 			"Diagnostic count, order, message, code, line, column and span length must match exactly.");
 	}
 
+	[SuppressMessage("ReSharper", "NotAccessedPositionalProperty.Local")]
 	private sealed record ExpectedDiagnostic(string Code, string Message, int Line, int Column, int Length);
 }

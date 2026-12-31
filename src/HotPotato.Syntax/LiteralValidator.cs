@@ -8,7 +8,7 @@ namespace HotPotato.Syntax;
 internal static class LiteralValidator
 {
 	internal static void Validate(SourceText source,
-		IEnumerable<SyntaxToken> tokens,
+		IReadOnlyList<SyntaxToken> tokens,
 		List<SyntaxDiagnostic> diagnostics)
 	{
 		foreach (var token in tokens.Where(token => token.Kind == SyntaxTokenKind.InterpolatedString))

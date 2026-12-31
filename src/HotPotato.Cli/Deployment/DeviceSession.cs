@@ -309,8 +309,8 @@ internal sealed class DeviceSession : IDisposable
 
 		try
 		{
-			listener?.GetAwaiter().GetResult();
 			subscription?.GetAwaiter().GetResult();
+			listener?.GetAwaiter().GetResult();
 			portMonitor?.GetAwaiter().GetResult();
 			queue.Writer.TryComplete();
 			worker?.GetAwaiter().GetResult();

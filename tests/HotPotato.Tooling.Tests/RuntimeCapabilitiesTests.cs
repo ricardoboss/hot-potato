@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using HotPotato.Compiler.Types;
 using NUnit.Framework;
@@ -42,6 +43,7 @@ public sealed class RuntimeCapabilitiesTests
 
 		var valid = Payload("test", [1], 1, 32768);
 		for (var length = 0; length < valid.Length; length++)
+			// ReSharper disable once AccessToModifiedClosure
 			Assert.That(() => RuntimeCapabilities.Decode(valid[..length]), Throws.TypeOf<IOException>());
 
 		Assert.That(() => RuntimeCapabilities.Decode([.. valid, 0]), Throws.TypeOf<IOException>());
@@ -445,6 +447,7 @@ public sealed class RuntimeCapabilitiesTests
 	}
 
 	[Test]
+	[SuppressMessage("ReSharper", "AccessToDisposedClosure")]
 	public void NegotiatesContextualMultiWordNativeSignature()
 	{
 		var name = Encoding.UTF8.GetBytes("Core.Timers.Timer.Create");

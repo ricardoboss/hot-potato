@@ -1,6 +1,7 @@
 using System.CommandLine;
 using System.Text.Json;
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using HotPotato.Bytecode;
 using HotPotato.Cli.Deployment;
@@ -110,6 +111,7 @@ internal static class WatchCommand
 				onDisconnect: () =>
 				{
 					disconnected = true;
+					// ReSharper disable once AccessToDisposedClosure
 					stop.Cancel();
 				});
 			CliFeedback.Watching("device", port);
@@ -206,6 +208,7 @@ internal static class WatchCommand
 					Rebuild(action =>
 					{
 						var graph = new ProjectResolver().Restore(file);
+						// ReSharper disable once AccessToDisposedClosure
 						watcher.Update(graph);
 
 						if (!graph.Root.IsApplication)
@@ -217,8 +220,9 @@ internal static class WatchCommand
 						    SameSources(previous, sources) &&
 						    previousTarget == target &&
 						    previousLimits is not null &&
-						    previousLimits.OrderBy(pair => pair.Key)
-							    .SequenceEqual(graph.Root.ResourceLimits.OrderBy(pair => pair.Key)))
+						    previousLimits.Count == graph.Root.ResourceLimits.Count &&
+						    previousLimits.All(pair => graph.Root.ResourceLimits.TryGetValue(pair.Key, out var value) &&
+						                               pair.Value == value))
 							return 0;
 
 						previous = sources;
@@ -245,6 +249,7 @@ internal static class WatchCommand
 
 		return disconnected ? 1 : 0;
 
+		[SuppressMessage("ReSharper", "AccessToDisposedClosure")]
 		void Rebuild(Func<Action<IrProgram>, int> compile)
 		{
 			try
@@ -252,10 +257,11 @@ internal static class WatchCommand
 				var stopwatch = Stopwatch.StartNew();
 				var status = compile(program =>
 				{
-					if (!program.Functions.Any(function => function.EntryPoint))
+					if (!program.Functions.Any(f => f.EntryPoint))
 						throw new ProjectException(BytecodeEmitter.MissingEntryPoint);
 
 					var bytes = BytecodeEmitter.EmitApplication(program).Bytes;
+					// ReSharper disable once AccessToModifiedClosure
 					deployment ??= new(port,
 						trace,
 						watch: true,

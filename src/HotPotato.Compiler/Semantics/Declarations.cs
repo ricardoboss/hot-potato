@@ -478,28 +478,33 @@ internal sealed partial class Declarations(
 	{
 		if (scope is null)
 		{
-			var localSymbols = symbols
-				.Where(symbol => describe(symbol).Scope is null && describe(symbol).Declaration.Value == name)
-				.ToArray();
-
-			if (localSymbols.Length > 0)
-				return localSymbols;
-
-			var imported = symbols.Where(symbol =>
+			List<T> matches = [];
+			var hasLocal = false;
+			foreach (var symbol in symbols)
+			{
+				var (declaration, owner) = describe(symbol);
+				if (owner is null && declaration.Value == name)
 				{
-					var (declaration, owner) = describe(symbol);
+					if (!hasLocal)
+						matches.Clear();
 
-					return owner?.Source.Package == "$sdk" &&
-					       Visibility(declaration) == "public" &&
-					       (Qualified(declaration, owner) == name ||
-					        declaration.Value == name &&
-					        standaloneImports.Any(import => import.Value == owner.Source.Namespace));
-				}).ToArray();
-			if (!name.Contains('.'))
-				foreach (var symbol in imported)
+					hasLocal = true;
+					matches.Add(symbol);
+
+					continue;
+				}
+
+				if (!hasLocal && owner?.Source.Package == "$sdk" && Visibility(declaration) == "public" &&
+				    (Qualified(declaration, owner) == name || declaration.Value == name &&
+				        standaloneImports.Any(import => import.Value == owner.Source.Namespace)))
+					matches.Add(symbol);
+			}
+
+			if (!hasLocal && !name.Contains('.'))
+				foreach (var symbol in matches)
 					RecordImport(null, describe(symbol).Scope!.Source.Namespace);
 
-			return imported;
+			return [.. matches];
 		}
 
 		var available = symbols.Where(symbol =>

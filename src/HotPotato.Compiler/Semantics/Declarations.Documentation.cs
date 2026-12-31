@@ -34,7 +34,7 @@ internal sealed partial class Declarations
 			.Where(symbol => symbol.Component is null && symbol.ConfigurationConstructor is null)
 			.Select(symbol => (symbol.Declaration, symbol.Scope));
 		var globals = Globals.Values.Select(symbol => (symbol.Declaration, symbol.Scope));
-		var declarations = types.Concat(functions).Concat(globals);
+		(AstNode Declaration, SourceScope? Scope)[] declarations = [.. types, .. functions, .. globals];
 		var symbols = Find(declarations, name, scope, symbol => symbol);
 		if (symbols.Length == 0 && name.Contains('.'))
 		{

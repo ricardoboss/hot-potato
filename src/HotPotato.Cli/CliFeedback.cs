@@ -4,7 +4,7 @@ namespace HotPotato.Cli;
 
 internal static class CliFeedback
 {
-	private static readonly IAnsiConsole ErrorConsole =
+	private static readonly IAnsiConsole errorConsole =
 		AnsiConsole.Create(new()
 		{
 			Out = new AnsiConsoleOutput(Console.Error),
@@ -38,7 +38,7 @@ internal static class CliFeedback
 		if (Console.IsErrorRedirected)
 			Console.Error.WriteLine($"{direction} {message}{timing}");
 		else
-			ErrorConsole.MarkupLine($"[{color}]{direction}[/] {Markup.Escape(message)}[dim]{timing}[/]");
+			errorConsole.MarkupLine($"[{color}]{direction}[/] {Markup.Escape(message)}[dim]{timing}[/]");
 	}
 
 	private static void WriteError(string message, string color)
@@ -46,6 +46,6 @@ internal static class CliFeedback
 		if (Console.IsErrorRedirected)
 			Console.Error.WriteLine(message);
 		else
-			ErrorConsole.MarkupLine($"[{color}]{Markup.Escape(message)}[/]");
+			errorConsole.MarkupLine($"[{color}]{Markup.Escape(message)}[/]");
 	}
 }
