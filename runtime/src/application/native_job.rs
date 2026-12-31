@@ -104,6 +104,10 @@ impl NativeJob {
 		self.request.words().len() <= max_words && self.result.words().len() <= max_words
 	}
 
+	pub(super) fn uses_object_budget(&self) -> bool {
+		self.allocator.is_some()
+	}
+
 	pub fn return_layout(&self) -> &'static [ScalarType] {
 		self.binding.return_layout
 	}

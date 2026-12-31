@@ -22,6 +22,7 @@ pub struct VmApplication {
 	runtime: ApplicationRuntime<RuntimeEvent, NativeJob>,
 	limits: ExecutionLimits,
 	release: bool,
+	running_owned_job: Option<JobId>,
 	fault: Option<ExecutionError>,
 	lifecycle_fault: Option<String>,
 	initialization_failed: bool,
@@ -35,6 +36,7 @@ impl VmApplication {
 			runtime: ApplicationRuntime::with_job_payloads(limits).map_err(|_| "out of memory")?,
 			limits: limits.execution,
 			release: false,
+			running_owned_job: None,
 			fault: None,
 			lifecycle_fault: None,
 			initialization_failed: false,
@@ -111,6 +113,10 @@ impl VmApplication {
 
 	pub(crate) fn has_running_job(&self) -> bool {
 		self.runtime.has_running_job()
+	}
+
+	pub(crate) fn has_running_owned_job(&self) -> bool {
+		self.running_owned_job.is_some()
 	}
 
 	pub(crate) fn stop(&mut self, program: &Program<'_>, now: u64) {
@@ -299,11 +305,16 @@ impl VmApplication {
 	}
 
 	pub fn take_native_job_at(&mut self, utc: Option<u64>) -> Option<(JobId, NativeJob)> {
-		self.runtime.take_next_job_at(utc)
+		let (id, task) = self.runtime.take_next_job_at(utc)?;
+		if task.uses_object_budget() {
+			self.running_owned_job = Some(id);
+		}
+
+		Some((id, task))
 	}
 
 	pub fn take_native_job(&mut self) -> Option<(JobId, NativeJob)> {
-		self.runtime.take_next_job()
+		self.take_native_job_at(None)
 	}
 
 	pub fn complete_native_job(
@@ -320,6 +331,10 @@ impl VmApplication {
 			Err(message) => RuntimeEvent::NativeJobFault(message),
 		};
 		let outcome = self.runtime.complete_job(id, event);
+		if self.running_owned_job == Some(id) {
+			self.running_owned_job = None;
+		}
+
 		if let (Ok(_), Some(message)) = (&outcome, fault) {
 			self.tree.stop(
 				&mut VmLifecycle::new(program, self.limits, now),

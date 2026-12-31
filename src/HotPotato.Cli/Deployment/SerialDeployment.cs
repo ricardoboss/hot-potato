@@ -89,7 +89,7 @@ internal sealed class SerialDeployment : IDisposable
 					{
 						try
 						{
-							ConfirmActivation(image, RequestBytes(4, patch, trace), activated);
+							ConfirmActivation(image, RequestActivation(4, patch, trace), activated);
 
 							return $"Uploaded {patch.Length}-byte patch";
 						}
@@ -101,7 +101,7 @@ internal sealed class SerialDeployment : IDisposable
 				}
 			}
 
-			ConfirmActivation(image, RequestBytes(restart ? (byte)5 : (byte)1, image, trace), activated);
+			ConfirmActivation(image, RequestActivation(restart ? (byte)5 : (byte)1, image, trace), activated);
 			previousMode = mode;
 
 			return restart ? $"Restarted application ({image.Length} bytes)" : $"Uploaded {image.Length} bytes";
@@ -127,29 +127,34 @@ internal sealed class SerialDeployment : IDisposable
 		if (mode == ImageDeploymentMode.Standalone)
 			throw new IOException(BytecodeEmitter.MissingEntryPoint);
 
-		var wait = Stopwatch.StartNew();
 		try
 		{
-			while (true)
-			{
-				try
-				{
-					ConfirmActivation(image, RequestBytes(PersistentProtocol.Install, image, trace), activated);
-					previousMode = mode;
+			ConfirmActivation(image, RequestActivation(PersistentProtocol.Install, image, trace), activated);
+			previousMode = mode;
 
-					return $"Installed {image.Length} bytes";
-				}
-				catch (InstallBusyException) when (wait.Elapsed < TimeSpan.FromSeconds(65))
-				{
-					Thread.Sleep(TimeSpan.FromMilliseconds(250));
-				}
-			}
+			return $"Installed {image.Length} bytes";
 		}
 		catch
 		{
 			previousImage = null;
 
 			throw;
+		}
+	}
+
+	private byte[] RequestActivation(byte command, byte[] payload, Action<string, string, string, long?>? trace)
+	{
+		var wait = Stopwatch.StartNew();
+		while (true)
+		{
+			try
+			{
+				return RequestBytes(command, payload, trace);
+			}
+			catch (DeploymentBusyException) when (wait.Elapsed < TimeSpan.FromSeconds(65))
+			{
+				Thread.Sleep(TimeSpan.FromMilliseconds(250));
+			}
 		}
 	}
 
@@ -254,7 +259,7 @@ internal sealed class SerialDeployment : IDisposable
 			130 when deploy => response.Payload,
 			129 => throw new PatchBaseMismatchException(Encoding.UTF8.GetString(response.Payload)),
 			135 => throw new RestartRequiredException(Encoding.UTF8.GetString(response.Payload)),
-			PersistentProtocol.Busy => throw new InstallBusyException(Encoding.UTF8.GetString(response.Payload)),
+			PersistentProtocol.Busy => throw new DeploymentBusyException(Encoding.UTF8.GetString(response.Payload)),
 			255 => throw new IOException(Encoding.UTF8.GetString(response.Payload)),
 			_ => throw new IOException("Invalid response status."),
 		};

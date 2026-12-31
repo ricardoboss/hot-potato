@@ -4,6 +4,8 @@
 
 ### Changed
 
+- RAM deployment temporarily waits for native jobs holding owned allocations, preventing object-budget overlap after hot reload.
+
 - Embedded code editors let wheel scrolling reach the page when they cannot scroll further.
 
 - Isolate ESP32 native worker, command dispatch, Wi-Fi initialization, and event service stack frames so networking and component activation work within their stack budgets.

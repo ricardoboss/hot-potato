@@ -48,7 +48,7 @@ pub const APPLICATION_CRASHED: u8 = 132;
 pub const APPLICATION_OUTPUT: u8 = 133;
 pub const RUNTIME_STARTED: u8 = 134;
 pub const RESTART_REQUIRED: u8 = 135;
-pub const INSTALL_BUSY: u8 = 136;
+pub const DEPLOYMENT_BUSY: u8 = 136;
 pub const ERROR: u8 = 255;
 
 #[derive(Default)]
@@ -158,7 +158,7 @@ impl Deployment {
 			.as_ref()
 			.is_some_and(VmApplication::has_running_job)
 		{
-			return Err(DeploymentError::InstallBusy);
+			return Err(DeploymentError::Busy);
 		}
 
 		store.stage(program.image())?;
@@ -275,13 +275,10 @@ impl Deployment {
 		{
 			return Err(DeploymentError::RestartRequired);
 		}
-		if new_limits
-			&& self
-				.application
-				.as_ref()
-				.is_some_and(VmApplication::has_running_job)
-		{
-			return Err("cannot change resource limits while native work is running; retry after completion".into());
+		if self.application.as_ref().is_some_and(|application| {
+			application.has_running_owned_job() || (new_limits && application.has_running_job())
+		}) {
+			return Err(DeploymentError::Busy);
 		}
 		let result = if let Some(application) = self.application.as_mut()
 			&& !new_limits

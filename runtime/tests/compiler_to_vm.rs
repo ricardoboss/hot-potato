@@ -4159,6 +4159,13 @@ mod epaper {
 	static HISTORY: Mutex<History> = Mutex::new(History::new());
 	static OWNER: Mutex<Option<usize>> = Mutex::new(None);
 	static FAILURE: Mutex<Option<error::DisplayError>> = Mutex::new(None);
+	std::thread_local! {
+		static OVERLAP_FRAME: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+	}
+
+	pub(crate) fn expect_overlap_frame() {
+		OVERLAP_FRAME.set(true);
+	}
 
 	pub(crate) fn reset() {
 		*HISTORY.lock().unwrap() = History::new();
@@ -4177,6 +4184,11 @@ mod epaper {
 		assert_eq!(frame.len(), 4000);
 		let pixel_black =
 			|x: usize, y: usize| frame[(249 - x) * 16 + y / 8] & (0x80 >> (y % 8)) == 0;
+		if OVERLAP_FRAME.replace(false) {
+			assert!((121..125).all(|x| (22..26).all(|y| pixel_black(x, y))));
+			assert!(!pixel_black(125, 22));
+			return Ok(refresh_kind::RefreshKind::Full);
+		}
 		assert!(pixel_black(4, 4));
 		assert!(pixel_black(11, 11));
 		assert!(!pixel_black(3, 4));
@@ -4567,7 +4579,6 @@ class State : ComponentState<Root, void> {
 }
 
 #[test]
-#[ignore = "known hot-reload owned-job overlap; enable with the reload boundary fix"]
 fn edited_display_while_worker_owns_previous_canvas() {
 	use hotpotato_vm::deployment::{Deployment, INVOKE, UPLOAD};
 	let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
@@ -4630,10 +4641,22 @@ class State : ComponentState<Root, void> {
 		b"true"
 	);
 	let (job, task) = device.take_native_job().unwrap();
-	device.handle(UPLOAD, compile("6")).unwrap();
-	assert!(device.handle(INVOKE, b"Root.Draw".to_vec()).is_ok());
-	drop(task);
-	let _ = job;
+	let replacement = compile("6");
+	let previous = device.active_fingerprint();
+	assert!(matches!(
+		device.handle(UPLOAD, replacement.clone()),
+		Err(hotpotato_vm::deployment::DeploymentError::Busy)
+	));
+	assert_eq!(device.active_fingerprint(), previous);
+	epaper::expect_overlap_frame();
+	device.complete_native_job(job, task.execute(), 0);
+	device.handle(UPLOAD, replacement).unwrap();
+	assert_ne!(device.active_fingerprint(), previous);
+	assert_eq!(
+		device.handle(INVOKE, b"Root.Draw".to_vec()).unwrap(),
+		b"true"
+	);
+	assert!(device.take_application_fault().is_none());
 }
 
 #[test]

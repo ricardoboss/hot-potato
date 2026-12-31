@@ -1,12 +1,12 @@
 use alloc::string::String;
 
-use super::{BASE_MISMATCH, ERROR, INSTALL_BUSY, RESTART_REQUIRED};
+use super::{BASE_MISMATCH, DEPLOYMENT_BUSY, ERROR, RESTART_REQUIRED};
 
 #[derive(Debug)]
 pub enum DeploymentError {
 	BaseMismatch,
 	RestartRequired,
-	InstallBusy,
+	Busy,
 	Other(String),
 }
 
@@ -15,7 +15,7 @@ impl DeploymentError {
 		match self {
 			Self::BaseMismatch => BASE_MISMATCH,
 			Self::RestartRequired => RESTART_REQUIRED,
-			Self::InstallBusy => INSTALL_BUSY,
+			Self::Busy => DEPLOYMENT_BUSY,
 			Self::Other(_) => ERROR,
 		}
 	}
@@ -24,7 +24,7 @@ impl DeploymentError {
 		match self {
 			Self::BaseMismatch => "patch base mismatch",
 			Self::RestartRequired => "application resource limits changed; hot restart required",
-			Self::InstallBusy => "native work is running; installation waits for completion",
+			Self::Busy => "native work is running; deployment waits for completion",
 			Self::Other(message) => message,
 		}
 	}
