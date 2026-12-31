@@ -14,7 +14,7 @@ function New-Snapshot([string] $Area, [string] $Version, [string] $SdkVersion) {
 	Set-Content (Join-Path $folder 'index.html') "<base href=`"/$Area/v$Version/`">"
 	Set-Content (Join-Path $folder 'portal.html') '<base href="/"><main class="home">Hot Potato</main>'
 	@(@{title = "$Area $Version"; url = "/$Area/v$Version/"}) | ConvertTo-Json -AsArray | Set-Content (Join-Path $folder 'search.json')
-	$files = @('favicon.svg', 'style.css', 'site.js', 'LICENSE')
+	$files = @('favicon.svg', 'mark.svg', 'style.css', 'site.js', 'LICENSE')
 	$files += if ($Area -eq 'cli') { @('playground/index.html', 'vm/hotpotato_web.js') } else { @('reference/sdk/index.html', 'reference/targets/index.html') }
 	foreach ($file in $files) {
 		$path = Join-Path $folder $file

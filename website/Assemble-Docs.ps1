@@ -99,7 +99,7 @@ $versions | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $desti
 
 $style = if ($versions.cli.latest) { $versions.cli.latest } else { $versions.sdk.latest }
 $styleDirectory = Join-Path $destination $style.url.Trim('/')
-foreach ($file in @('favicon.svg', 'style.css', 'site.js', 'LICENSE')) {
+foreach ($file in @('favicon.svg', 'mark.svg', 'style.css', 'site.js', 'LICENSE')) {
 	Copy-Item -LiteralPath (Join-Path $styleDirectory $file) -Destination (Join-Path $destination $file)
 }
 

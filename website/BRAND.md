@@ -10,6 +10,6 @@ The icon is a warm, irregular potato containing a coding glyph (`>/<`). It shoul
 - Coding glyph: inward-facing chevrons, `>` on the left and `<` on the right, with a forward slash between them. Dark brown `#543518`, no fill, rounded line caps and joins. Chevrons use `M53 78l13 10-13 10m53-20-13 10 13 10`, width 5. Slash uses `M84 73l-8 29`, width 4.
 - Three subtle potato spots: `#b8792b`, circles centered at (56, 58) radius 3, (109, 65) radius 4, and (101, 108) radius 2.5.
 
-The mark has no text, gradients, shadows, or facial features. Keep the dark backplate and warm golden body in both light and dark environments. Scale the SVG proportionally without cropping or stretching, preserving the transparent outer margin. At small favicon sizes, the coding glyph should remain legible.
+The mark has no text, gradients, shadows, or facial features. Keep the dark backplate for the favicon and navigation emblem; the homepage uses the same golden potato without the backplate. Scale the SVG proportionally without cropping or stretching, preserving the transparent outer margin. At small favicon sizes, the coding glyph should remain legible.
 
-The canonical SVG is [`assets/favicon.svg`](assets/favicon.svg). The same vector serves as the favicon, navigation emblem and homepage icon. This specification preserves the original exact geometry and colors for reconstruction.
+The canonical SVG is [`assets/favicon.svg`](assets/favicon.svg). The favicon and navigation emblem share that vector; the homepage uses [the transparent mark](assets/mark.svg), with identical potato geometry and a closer viewBox. This specification preserves the original exact geometry and colors for reconstruction.

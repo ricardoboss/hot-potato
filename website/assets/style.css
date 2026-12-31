@@ -96,7 +96,8 @@ th { background: var(--surface); }
 .page-links { display: flex; justify-content: space-between; gap: 1rem; border-top: 1px solid var(--line); margin-top: 3rem; padding-top: 1.5rem; }
 .home { max-width: 1260px; margin: auto; padding: 3.9rem 2.25rem 2rem; }
 .hero { display: grid; align-items: center; grid-template-columns: 1fr 1.06fr; gap: 3.25rem; min-height: 405px; }
-.hero-mark { display: block; width: 84px; height: 84px; margin-bottom: 1.5rem; }
+.hero-visual { min-width: 0; }
+.hero-mark { display: block; width: 200px; height: auto; margin: 0 auto 1.5rem; }
 .hero h1 { font-size: clamp(2.6rem, 4.7vw, 4.25rem); line-height: 1.02; margin: 0 0 1.5rem; max-width: 12ch; letter-spacing: -.055em; font-weight: 720; }
 .hero p { font-size: 1.15rem; color: var(--muted); max-width: 44ch; margin: 0 0 1.8rem; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: .65rem; }
@@ -162,7 +163,7 @@ dialog::backdrop { background: #0008; }
 	.sidebar { display: none; position: relative; top: 0; height: auto; max-height: 55vh; border-right: 0; border-bottom: 1px solid var(--line); }
 	.sidebar.open { display: block; }
 	.article { padding: 1.75rem 1.25rem 3rem; }
-	.hero-mark { width: 64px; height: 64px; margin-bottom: 1rem; }
+	.hero-mark { width: 152px; margin-bottom: 1rem; }
 	.hero h1 { font-size: clamp(2.5rem,10vw,3rem); }
 	.hero-demo pre { padding: 1.1rem .85rem; font-size: .8rem; }
 }
