@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.0
+
 ### Changed
 
 - Keep redirected CLI output and diagnostics plain even when a CI environment enables terminal colors.
