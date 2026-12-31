@@ -33,5 +33,3 @@ if (queued) {
 ```
 
 This fragment is the reuse branch from the complete app in the next lesson. Only one job may own a frame at a time. If admission fails, the rejected request contains the original ownership.
-
-Next: [build the button-driven display](/tutorials/display/button/).

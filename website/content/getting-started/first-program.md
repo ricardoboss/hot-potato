@@ -43,4 +43,4 @@ hotpotato dev ir Hello.hp
 
 See the [tool reference](/tools/cli/).
 
-Next, [install the device runtime](/getting-started/device/) or continue with the [Fibonacci tutorial](/tutorials/fibonacci/).
+For a longer example, try the [Fibonacci tutorial](/tutorials/fibonacci/).

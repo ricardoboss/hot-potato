@@ -88,5 +88,3 @@ hotpotato invoke DisplayDemo.Displayed
 `Draw` returns `true` when the job is admitted. After the panel has refreshed, `Displayed` returns `true` and you can see a black rectangle in the upper-left. If the second command runs too soon, repeat it after a second.
 
 Experiment: move the rectangle to `(100, 50)`, upload again and invoke `Draw`.
-
-Next: [refresh again](/tutorials/display/refresh/).

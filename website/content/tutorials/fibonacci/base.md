@@ -15,5 +15,3 @@ public u64 Fibonacci(u32 index) {
 ```
 
 Run it with 0 and then 1. A conditional `if` selects the first return. This is intentionally incomplete for indices above 1; the next lesson adds the sequence.
-
-Next: [build the loop](/tutorials/fibonacci/loop/).

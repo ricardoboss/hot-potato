@@ -12,5 +12,3 @@ public u8 Add(u8 a, u8 b) {
 ```
 
 Run with 2 and 3, then try 200 and 55. Both sums fit.
-
-Next: [convert between widths](/tutorials/scalars/convert/).

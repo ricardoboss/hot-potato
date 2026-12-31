@@ -25,5 +25,3 @@ hotpotato invoke LocalHour -60
 ```
 
 The three values differ by an hour, except when the hour wraps across midnight. A value of 100 indicates the example could not obtain a valid date (it is not a valid hour). Use `LocalOffsetMinutes()` when the display should follow the configured device offset.
-
-Next: [build the clock display](/tutorials/clock/display/).

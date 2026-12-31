@@ -9,6 +9,9 @@
 	<div id="playground-bootstrap"></div>
 	<div id="playground" data-playground data-source="public u32 Answer() { return 42; }" data-function="Answer" data-arguments=""></div>
 	<script src="_framework/blazor.webassembly.js" autostart="false"></script>
-	<script type="module" src="playground.js"></script>
+	<script type="module">
+		import { mountPlaygrounds } from './playground.js';
+		await mountPlaygrounds(document.body);
+	</script>
 </body>
 </html>

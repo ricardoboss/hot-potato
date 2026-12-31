@@ -29,5 +29,3 @@ hotpotato invoke Answer
 ```
 
 Expected: 42. Change 42 to 43 and repeat the two commands. To separate compilation and transfer, use `hotpotato compile Answer.hp` then `hotpotato upload Answer.hpbc`.
-
-Next: [change code while it runs](/tutorials/device-loop/watch/).

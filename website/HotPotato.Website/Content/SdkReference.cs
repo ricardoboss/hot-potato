@@ -23,20 +23,17 @@ internal static class SdkReference
 			Module.Namespace + "." + (Owner is null ? Name : Owner.Value + "--" + Name);
 	}
 
-	public static string Markdown(string repository)
+	public static string NamespaceSlug(string name) => name.Length == 0 ? "reference/sdk" :
+		"reference/sdk/" + name.Replace('.', '/').ToLowerInvariant();
+
+	public static string DeclarationSlug(string name, string declaration) =>
+		NamespaceSlug(name) + "/api/" + declaration.ToLowerInvariant();
+
+	public static IReadOnlyDictionary<string, string> Pages(
+		string repository,
+		out IReadOnlyDictionary<string, string[]> declarationsByNamespace,
+		out string[] namespaces)
 	{
-		var output = new StringBuilder("""
-			---
-			title: SDK API reference
-			description: Public Hot Potato SDK namespaces, signatures, ownership and error contracts.
-			---
-
-			Import the namespace in each source file that uses its types or functions. Core declarations are available
-			for every target; device declarations require the corresponding target. Signatures are generated from the
-			actual SDK sources. Schedule blocking external functions through `Job.Schedule`.
-
-			""");
-		_ = output.AppendLine();
 		var sdk = Path.Combine(repository, "sdk");
 		var modules = Directory.GetFiles(sdk, "*.hp").Order(StringComparer.Ordinal)
 			.Select(file => ReadModule(file, null)).ToList();
@@ -55,13 +52,96 @@ internal static class SdkReference
 				.SelectMany(node => new[] { new Symbol(module, node), }
 					.Concat(DeclarationText.Members(node).Select(member => new Symbol(module, member, node)))))
 			.ToArray();
-		foreach (var module in modules)
-			AppendModule(output, module, symbols);
+		var publicSymbols = symbols.Where(symbol => symbol.Owner is null && DeclarationText.IsPublic(symbol.Declaration))
+			.ToArray();
+		namespaces = [.. publicSymbols.SelectMany(symbol => Ancestors(symbol.Module.Namespace))
+			.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
+		var groups = publicSymbols.GroupBy(symbol => symbol.Module.Namespace)
+			.ToDictionary(group => group.Key, group => group.OrderBy(symbol => symbol.Name, StringComparer.Ordinal).ToArray(),
+				StringComparer.Ordinal);
+		declarationsByNamespace = groups.ToDictionary(pair => pair.Key,
+			pair => pair.Value.Select(symbol => symbol.Name).Distinct(StringComparer.Ordinal).ToArray(),
+			StringComparer.Ordinal);
+		var pages = new Dictionary<string, string>(StringComparer.Ordinal);
+		foreach (var name in namespaces.Prepend(""))
+		{
+			var title = name.Length == 0 ? "SDK API reference" : name;
+			var description = name.Length == 0 ? "Public Hot Potato SDK namespaces and declarations." :
+				$"Public declarations in the {name} namespace.";
+			var output = new StringBuilder();
+			_ = output.AppendLine("---");
+			_ = output.AppendLine($"title: {title}");
+			_ = output.AppendLine($"description: {description}");
+			_ = output.AppendLine("---");
+			_ = output.AppendLine();
+			if (name.Length == 0)
+				_ = output.AppendLine("Core declarations are available for every target; device declarations require the corresponding target. Schedule blocking external functions through `Job.Schedule`.");
 
-		return output.ToString();
+			var children = namespaces.Where(child => ParentNamespace(child) == name).ToArray();
+			if (children.Length > 0)
+			{
+				_ = output.AppendLine();
+				_ = output.AppendLine("## Namespaces");
+				_ = output.AppendLine();
+				foreach (var child in children)
+					_ = output.AppendLine($"- [`{child}`](/{NamespaceSlug(child)}/)");
+
+				_ = output.AppendLine();
+			}
+
+			if (groups.TryGetValue(name, out var declarations))
+			{
+				foreach (var kind in declarations.GroupBy(symbol => GroupTitle(symbol.Declaration.Kind))
+				             .OrderBy(group => group.Key, StringComparer.Ordinal))
+				{
+					_ = output.AppendLine($"## {kind.Key}");
+					_ = output.AppendLine();
+					_ = output.AppendLine("| Name | Description |");
+					_ = output.AppendLine("| --- | --- |");
+					foreach (var declaration in kind.GroupBy(symbol => symbol.Name))
+					{
+						var symbol = declaration.First();
+						var summary = ReadDocumentation(symbol).Split("\n\n", 2)[0].Replace('\n', ' ');
+						var link = $"[`{symbol.Name}`](/{DeclarationSlug(name, symbol.Name)}/)";
+						var descriptionText = Render(summary, symbol, symbols).Replace("|", "\\|");
+						_ = output.AppendLine($"| {link} | {descriptionText} |");
+					}
+
+					_ = output.AppendLine();
+				}
+
+				foreach (var declaration in declarations.GroupBy(symbol => symbol.Name))
+				{
+					var detail = new StringBuilder();
+					_ = detail.AppendLine("---");
+					_ = detail.AppendLine($"title: {declaration.Key}");
+					_ = detail.AppendLine($"description: {name}.{declaration.Key}");
+					_ = detail.AppendLine("---");
+					_ = detail.AppendLine();
+					_ = detail.AppendLine($"**Namespace:** [`{name}`](/{NamespaceSlug(name)}/)");
+					_ = detail.AppendLine();
+					foreach (var symbol in declaration)
+						AppendDeclaration(detail, symbol, symbols);
+
+					pages.Add(DeclarationSlug(name, declaration.Key), detail.ToString());
+				}
+			}
+
+			pages.Add(NamespaceSlug(name), output.ToString());
+		}
+
+		return pages;
 	}
 
-	public static string TargetsMarkdown(string repository)
+	private static IEnumerable<string> Ancestors(string name)
+	{
+		for (var prefix = name; prefix.Length > 0; prefix = ParentNamespace(prefix))
+			yield return prefix;
+	}
+
+	private static string ParentNamespace(string name) => name.LastIndexOf('.') is var dot and >= 0 ? name[..dot] : "";
+
+	public static string TargetsMarkdown(string repository, IReadOnlyCollection<string> namespaces)
 	{
 		var output = new StringBuilder("""
 			---
@@ -83,7 +163,10 @@ internal static class SdkReference
 			_ = output.AppendLine("Provided namespaces:");
 			_ = output.AppendLine();
 			foreach (var declaration in json.RootElement.GetProperty("declarations").EnumerateArray())
-				_ = output.AppendLine($"- `{declaration.GetString()}`");
+			{
+				var name = declaration.GetString()!;
+				_ = output.AppendLine(namespaces.Contains(name) ? $"- [`{name}`](/{NamespaceSlug(name)}/)" : $"- `{name}`");
+			}
 
 			_ = output.AppendLine();
 		}
@@ -101,44 +184,58 @@ internal static class SdkReference
 		return new(Path.GetFileNameWithoutExtension(file), target, parsed.Source, ast);
 	}
 
-	private static void AppendModule(StringBuilder output, Module module, IReadOnlyList<Symbol> symbols)
+	private static string GroupTitle(AstKind kind) => kind switch
 	{
-		var declarations = symbols.Where(symbol => symbol.Module == module && symbol.Owner is null &&
-			DeclarationText.IsPublic(symbol.Declaration)).ToArray();
-		if (declarations.Length == 0)
-			return;
+		AstKind.Class => "Classes",
+		AstKind.Struct => "Structures",
+		AstKind.Enum => "Enums",
+		AstKind.Function => "Functions",
+		AstKind.Constant => "Constants",
+		_ => "Other declarations",
+	};
 
-		_ = output.AppendLine($"## {module.Namespace}");
-		_ = output.AppendLine();
-		_ = output.AppendLine(module.Target is null ? "Core SDK." : $"Target: `{module.Target}`.");
-		_ = output.AppendLine();
-		foreach (var symbol in declarations)
+	private static string ReadDocumentation(Symbol symbol)
+	{
+		var comment = DocumentationComment.Read(symbol.Module.Source, symbol.Declaration);
+		if (comment.Length == 0)
+			throw new InvalidOperationException($"Missing SDK documentation: {symbol.QualifiedName}.");
+
+		return comment;
+	}
+
+	private static void AppendDeclaration(StringBuilder output, Symbol symbol, IReadOnlyList<Symbol> symbols)
+	{
+		var module = symbol.Module;
+		if (module.Target is not null)
 		{
-			var comment = DocumentationComment.Read(module.Source, symbol.Declaration);
-			if (comment.Length == 0)
-				throw new InvalidOperationException($"Missing SDK documentation: {symbol.QualifiedName}.");
-
-			_ = output.AppendLine($"### {symbol.Name} {{#{symbol.Anchor}}}");
+			_ = output.AppendLine($"**Target:** `{module.Target}`");
 			_ = output.AppendLine();
-			_ = output.AppendLine(Render(comment, symbol, symbols));
+		}
+
+		_ = output.AppendLine($"<a id=\"{symbol.Anchor}\"></a>");
+		_ = output.AppendLine();
+		_ = output.AppendLine(Render(ReadDocumentation(symbol), symbol, symbols));
+		_ = output.AppendLine();
+		_ = output.AppendLine("## Definition");
+		_ = output.AppendLine();
+		_ = output.AppendLine("```hotpotato");
+		_ = output.AppendLine(DeclarationText.Declaration(module.Source, symbol.Declaration));
+		_ = output.AppendLine("```");
+		_ = output.AppendLine();
+		foreach (var member in symbols.Where(item => item.Module == module && item.Owner == symbol.Declaration))
+		{
+			_ = output.AppendLine($"## {member.Name} {{#{member.Anchor}}}");
 			_ = output.AppendLine();
 			_ = output.AppendLine("```hotpotato");
-			_ = output.AppendLine(DeclarationText.Declaration(module.Source, symbol.Declaration));
+			_ = output.AppendLine(DeclarationText.Signature(module.Source, member.Declaration));
 			_ = output.AppendLine("```");
 			_ = output.AppendLine();
-			foreach (var member in symbols.Where(item => item.Module == module && item.Owner == symbol.Declaration))
-			{
-				_ = output.AppendLine($"<a id=\"{member.Anchor}\"></a>");
-				_ = output.AppendLine();
-				var documentation = DocumentationComment.Read(module.Source, member.Declaration);
-				if (documentation.Length == 0)
-					continue;
+			var documentation = DocumentationComment.Read(module.Source, member.Declaration);
+			if (documentation.Length == 0)
+				continue;
 
-				_ = output.AppendLine($"#### {member.Name}");
-				_ = output.AppendLine();
-				_ = output.AppendLine(Render(documentation, member, symbols));
-				_ = output.AppendLine();
-			}
+			_ = output.AppendLine(Render(documentation, member, symbols));
+			_ = output.AppendLine();
 		}
 	}
 
@@ -157,7 +254,9 @@ internal static class SdkReference
 				? DeclarationText.IsPublic(target.Declaration)
 				: DeclarationText.IsPublic(target.Owner);
 
-			return visible ? $"[`{reference}`](#{target.Anchor})" : $"`{reference}`";
+			return visible
+				? $"[`{reference}`](/{DeclarationSlug(target.Module.Namespace, target.Owner?.Value ?? target.Name)}/#{target.Anchor})"
+				: $"`{reference}`";
 		});
 
 	private static IEnumerable<string> Parameters(AstNode declaration) => declaration.Children

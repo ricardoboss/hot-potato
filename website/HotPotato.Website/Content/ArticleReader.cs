@@ -45,7 +45,7 @@ internal static class ArticleReader
 		var document = Markdown.Parse(markdown, Pipeline);
 		foreach (var link in document.Descendants<LinkInline>())
 			if (link.Url is { } url)
-				link.Url = edition.Link(url);
+				link.Url = edition.Link(url.StartsWith('#') ? $"/{slug}/{url}" : url);
 
 		using var writer = new StringWriter();
 		var renderer = new HtmlRenderer(writer);

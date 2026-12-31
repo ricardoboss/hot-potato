@@ -78,5 +78,3 @@ hotpotato invoke JobDemo.Succeeded
 ```
 
 The first returns `true` when the job has been queued. Wait a second, then check `Completed`: it advances even though `Succeeded` is false. The callback executes after the worker finishes, not when you call `Schedule`.
-
-Next: [handle both kinds of failure](/tutorials/jobs/failure/).

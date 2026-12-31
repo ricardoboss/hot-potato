@@ -59,21 +59,46 @@ document.addEventListener('keydown', event => {
 		if (!dialog.open) openSearch();
 	}
 });
-document.querySelectorAll('pre').forEach(pre => {
-	if (!pre.querySelector('code') || pre.closest('[data-playground], .hero-demo')) return;
-	const button = document.createElement('button');
-	button.className = 'button copy-code';
-	button.textContent = 'Copy';
-	button.addEventListener('click', async () => {
-		await navigator.clipboard.writeText(pre.querySelector('code').textContent);
-		button.textContent = 'Copied';
-		setTimeout(() => button.textContent = 'Copy', 1200);
+function addCopyButtons(root) {
+	root.querySelectorAll('pre').forEach(pre => {
+		if (!pre.querySelector('code') || pre.closest('[data-playground], .hero-demo')) return;
+		const button = document.createElement('button');
+		button.className = 'button copy-code';
+		button.textContent = 'Copy';
+		button.addEventListener('click', async () => {
+			await navigator.clipboard.writeText(pre.querySelector('code').textContent);
+			button.textContent = 'Copied';
+			setTimeout(() => button.textContent = 'Copy', 1200);
+		});
+		const wrapper = document.createElement('div');
+		wrapper.className = 'code-wrapper';
+		pre.replaceWith(wrapper);
+		wrapper.append(pre, button);
 	});
-	const wrapper = document.createElement('div');
-	wrapper.className = 'code-wrapper';
-	pre.replaceWith(wrapper);
-	wrapper.append(pre, button);
-});
+}
+
+let playgroundModule;
+
+function playgrounds() {
+	playgroundModule ??= import(new URL('playground.js', document.baseURI));
+	return playgroundModule;
+}
+
+async function enhance(root) {
+	addCopyButtons(root);
+	if (root.querySelector('[data-playground]') && document.body.dataset.blazorScript)
+		await (await playgrounds()).mountPlaygrounds(root);
+}
+
+void enhance(document);
+if (document.querySelector('.article')) {
+	import(new URL('navigation.js', document.baseURI)).then(({ enableNavigation }) => enableNavigation({
+		beforeReplace: async article => {
+			if (playgroundModule) await (await playgroundModule).unmountPlaygrounds(article);
+		},
+		afterReplace: article => void enhance(article),
+	}));
+}
 
 // Each release has its own search index and assets; only the available-version catalog is shared.
 const selectors = [...document.querySelectorAll('[data-version-area]')];

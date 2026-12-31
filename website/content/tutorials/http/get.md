@@ -82,5 +82,3 @@ hotpotato invoke HttpDemo.Bytes
 ```
 
 After completion, expect a status of 200 and a body length matching your file. If you get 0, check that the server is reachable. Try decreasing the response budget or stopping the server to exercise the failure path.
-
-Next: [fetch periodically](/tutorials/http/periodic/).

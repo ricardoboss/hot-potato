@@ -83,5 +83,3 @@ hotpotato invoke Application.Received
 ```
 
 The second handler has its own counter. If an event should keep only the latest entirely pending emission, annotate the event declaration with `[Coalescing]`. Coalescing is source-owned, not chosen by the subscriber.
-
-Next: [change a connection](/tutorials/events/rewire/).

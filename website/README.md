@@ -63,7 +63,7 @@ The ordinary unversioned build and `--serve` commands remain available for local
 
 Editorial decision (2026-12-27): Getting Started describes the intended packaged CLI, SDK and local VM workflow, with hardware optional. Keep source-build prerequisites in the contributor reference and mark planned capabilities clearly rather than implying they are already available.
 
-Articles live in `content/`. Each has a title and description in its front matter. The sidebar order is defined in `HotPotato.Website/Content/Navigation.cs`. Use Markdown, and prefer focused tutorials with expected outputs over long all-in-one pages. To embed the shared inline Razor playground, use a fenced block with the function name, whitespace-separated arguments and expected result:
+Articles live in `content/`. Each has a title and description in its front matter. The sidebar order is defined in `HotPotato.Website/Content/Navigation.cs`. The website generates previous and next links from this order; do not duplicate them in article prose. Use Markdown, and prefer focused tutorials with expected outputs over long all-in-one pages. To embed the shared inline Razor playground, use a fenced block with the function name, whitespace-separated arguments and expected result:
 
 ````markdown
 ```hotpotato-run Double 21 | 42
@@ -73,7 +73,7 @@ public u32 Double(u32 value) {
 ```
 ````
 
-The SDK API reference is generated from `sdk/` declarations and their `///` documentation comments, including native declarations generated from the binding manifest. A public declaration without documentation fails the site build. Device tutorials can include a checked-in example using `{{device-example:Timer.hp}}` on its own line; the site compiler checks target bytecode emission when it builds.
+The SDK API reference is generated from `sdk/` declarations and their `///` documentation comments, including native declarations generated from the binding manifest. Namespace indexes group public declarations by kind; each declaration has a dedicated API page with its signature and documented members. References and navigation use these pages directly. A public declaration without documentation fails the site build. Device tutorials can include a checked-in example using `{{device-example:Timer.hp}}` on its own line; the site compiler checks target bytecode emission when it builds.
 
 Use `hotpotato` fences for non-executable Hot Potato language design snippets. Mark unsupported features clearly. Static snippets use Blism and desktop playgrounds use Monaco with a lightweight touch fallback. The lexer and token classification are shared with the CLI; editor colors and typography follow the same CSS palette. Monaco supplies line numbers, matching brackets, keyword completions from the grammar, and compiler diagnostic markers. The playground is a Razor component, and the website's small native browser scripts handle mounting, Monaco integration, navigation, search, theme and clipboard interactions. The VM adapter is under `runtime/web`.
 

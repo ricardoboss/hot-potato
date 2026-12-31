@@ -1,11 +1,6 @@
 @inject IJSRuntime Js
-@if (error is not null)
-{
-	<p role="alert">@error</p>
-}
-@code {
-	private string? error;
 
+@code {
 	protected override async Task OnAfterRenderAsync(bool firstRender)
 	{
 		if (!firstRender)
@@ -14,12 +9,11 @@
 		try
 		{
 			await using var module = await Js.InvokeAsync<IJSObjectReference>("import", "./playground-mount.js");
-			await module.InvokeVoidAsync("mount");
+			await module.InvokeVoidAsync("rendererReady");
 		}
 		catch (JSException exception)
 		{
-			error = exception.Message;
-			StateHasChanged();
+			Console.Error.WriteLine(exception.Message);
 		}
 	}
 }

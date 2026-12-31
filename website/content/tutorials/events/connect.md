@@ -74,5 +74,3 @@ hotpotato invoke Application.Latest
 ```
 
 Both numbers advance. The parent does not poll the child. `Emit` returns a typed result because a pending event queue can be full; this minimal example uses `_ =` to deliberately discard that result. Check it when losing an event matters.
-
-Next: [add subscribers](/tutorials/events/rank/).

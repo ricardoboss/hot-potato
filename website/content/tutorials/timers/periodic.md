@@ -53,5 +53,3 @@ hotpotato invoke Counter.Count
 Wait a few seconds between calls. The counter grows on its own. Change `1000` to `500` and observe the faster rate.
 
 For fixed cadence the timer schedules ticks at regular intervals. `Timer.Create(coalesce: true)` retains only the newest pending tick if the dispatcher falls behind. Lower subscriber ranks run before larger ranks; equal ranks use registration order. The full counter with deadlines is in `examples/device/Timer.hp`.
-
-Next: [wait once and rearm](/tutorials/timers/once/).

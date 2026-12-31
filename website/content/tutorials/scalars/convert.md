@@ -24,5 +24,3 @@ public i64 Widen(i8 value) {
 ```
 
 Try `Difference 3 5` and `Narrow 255` using the run controls. Expect -2 and 255.
-
-Next: [trigger a checked fault](/tutorials/scalars/fault/).

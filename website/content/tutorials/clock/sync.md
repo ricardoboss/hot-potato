@@ -28,5 +28,3 @@ hotpotato invoke UtcMilliseconds
 ```
 
 When time is available, `HasTime` returns `true` and UTC milliseconds returns a timestamp. If it is unavailable, the timestamp wrapper returns zero. The SDK itself reports availability as a typed result.
-
-Next: [convert to local time](/tutorials/clock/offset/).

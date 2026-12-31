@@ -54,5 +54,3 @@ hotpotato invoke Draw
 Expected: `true`. A black rectangle and the word Hello are now drawn in memory, then the frame is released. The display has not changed because drawing and refreshing are deliberately separate operations.
 
 Try changing the rectangle coordinates and text scale. The next lesson keeps the frame long enough to show it on the panel.
-
-Next: [show your first frame](/tutorials/display/present/).

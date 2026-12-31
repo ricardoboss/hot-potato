@@ -21,5 +21,3 @@ hotpotato invoke Application.Sum
 ```
 
 The length is 2 and the sum is the sensor reading plus 1000. If queue admission fails, the rejected emission returns the original owned list. See the [ownership guide](/language/ownership/) for borrowing and move semantics.
-
-Next: [schedule native work](/tutorials/jobs/).

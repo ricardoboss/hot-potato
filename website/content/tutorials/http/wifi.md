@@ -23,5 +23,3 @@ python -m http.server 8000
 ```
 
 Find your PC's LAN IP address, not `127.0.0.1`. Try `http://YOUR-PC-IP:8000/message.txt` in a browser. Stop the server with Ctrl+C when finished. If a firewall needs a rule, permit access only on the trusted local network.
-
-Next: [send a single GET](/tutorials/http/get/).

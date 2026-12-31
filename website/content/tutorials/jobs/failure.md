@@ -26,5 +26,3 @@ succeeded = match move response {
 ```
 
 Try submitting several jobs using the previous example. Then read `Completed`. Only accepted jobs can complete; a rejected call does not increment it. When a job should run ahead of another pending one, specify `rank:`; a larger rank does not interrupt running work.
-
-Next: [schedule for a UTC date](/tutorials/jobs/deadline/).

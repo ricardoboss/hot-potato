@@ -24,5 +24,3 @@ hotpotato run Ranges.hpbc Narrow 256
 ```
 
 The first faults with integer overflow; the second with a checked conversion error. Both give a nonzero exit code in the CLI. These are VM faults, not the recoverable typed `Result` values covered in the [error handling guide](/language/generics-errors/).
-
-Next: [replace an app over USB](/tutorials/device-loop/).

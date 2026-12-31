@@ -36,21 +36,28 @@ internal static class SiteBuilder
 
 		if (edition.IncludesSdk)
 		{
-			var reference = await ArticleReader.ReadText("reference/sdk",
-				SdkReference.Markdown(repository), html, edition);
-			articles.Add(reference.Slug, reference);
-			if (area == "sdk")
+			var pages = SdkReference.Pages(repository, out var declarations, out var namespaces);
+			edition = edition with
 			{
-				var targets = await ArticleReader.ReadText("reference/targets",
-					SdkReference.TargetsMarkdown(repository), html, edition);
-				articles.Add(targets.Slug, targets);
+				SdkNamespaces = namespaces,
+				SdkDeclarations = declarations,
+			};
+			foreach (var (slug, markdown) in pages)
+			{
+				var reference = await ArticleReader.ReadText(slug, markdown, html, edition);
+				articles.Add(reference.Slug, reference);
 			}
+
+			var targets = await ArticleReader.ReadText("reference/targets",
+				SdkReference.TargetsMarkdown(repository, edition.SdkNamespaces), html, edition);
+			articles.Add(targets.Slug, targets);
 		}
 
 		var slugs = edition.Sections.SelectMany(section => section.Slugs).ToHashSet(StringComparer.Ordinal);
-		if (!slugs.SetEquals(articles.Keys))
+		if (!slugs.SetEquals(articles.Keys.Where(slug => slug != "playground")))
 			throw new InvalidOperationException("Navigation must contain each article exactly once.");
 
+		SiteLinkValidation.Validate(edition, articles);
 		if (check && edition.IncludesCli)
 			await SampleChecker.Check(repository, articles.Values);
 
@@ -75,7 +82,8 @@ internal static class SiteBuilder
 		}
 
 		await File.WriteAllTextAsync(Path.Combine(output, "search.json"),
-			JsonSerializer.Serialize(articles.Values.Where(article => article.Slug is "reference/errors" or "reference/sdk")
+			JsonSerializer.Serialize(articles.Values.Where(article => article.Slug == "reference/errors" ||
+				article.Slug.StartsWith("reference/sdk/", StringComparison.Ordinal))
 				.SelectMany(article => article.Headings.Select(heading => new
 				{
 					title = heading.Title,

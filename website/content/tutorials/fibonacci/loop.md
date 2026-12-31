@@ -33,5 +33,3 @@ Save the code as `Fibonacci.hp` if you want to use the CLI:
 hotpotato compile Fibonacci.hp
 hotpotato run Fibonacci.hpbc Fibonacci 10
 ```
-
-Next: [explore the numeric boundary](/tutorials/fibonacci/limits/).

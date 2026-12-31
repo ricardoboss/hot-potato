@@ -1,3 +1,10 @@
+let markReady;
+export const ready = new Promise(resolve => markReady = resolve);
+
+export function rendererReady() {
+	markReady();
+}
+
 const handoffKey = 'hotpotato-playground-handoff';
 
 function restore(target) {
@@ -81,21 +88,40 @@ async function configureWorkspace(target) {
 	resize(50);
 }
 
-export async function mount() {
-	for (const target of document.querySelectorAll('[data-playground]')) {
+const components = new Map();
+
+export async function mount(root) {
+	for (const target of root.querySelectorAll('[data-playground]')) {
+		if (!target.isConnected || components.has(target)) continue;
+		const pending = Blazor.rootComponents.add(target, 'hotpotato-playground', {
+			source: target.dataset.source,
+			function: target.dataset.function,
+			arguments: target.dataset.arguments ?? '',
+			showControlsByDefault: target.dataset.expanded === 'true',
+			...restore(target),
+		});
+		components.set(target, pending);
 		try {
-			await Blazor.rootComponents.add(target, 'hotpotato-playground', {
-				source: target.dataset.source,
-				function: target.dataset.function,
-				arguments: target.dataset.arguments ?? '',
-				showControlsByDefault: target.dataset.expanded === 'true',
-				...restore(target),
-			});
-			await configureWorkspace(target);
+			await pending;
+			if (target.isConnected && components.has(target)) await configureWorkspace(target);
 		} catch (error) {
+			components.delete(target);
 			const notice = document.createElement('p');
 			notice.textContent = 'Playground initialization failed: ' + error.message;
 			target.append(notice);
+		}
+	}
+}
+
+export async function unmount(root) {
+	for (const target of root.querySelectorAll('[data-playground]')) {
+		const component = components.get(target);
+		if (!component) continue;
+		components.delete(target);
+		try {
+			await (await component).dispose();
+		} catch (error) {
+			console.warn('Playground disposal failed.', error);
 		}
 	}
 }

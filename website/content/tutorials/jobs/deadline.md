@@ -23,4 +23,4 @@ A deadline of zero is overdue when UTC is valid, so the completion count should 
 
 The `SubmitDate` method constructs a `DateTime` from calendar fields. Hot Potato `DateTime` always represents UTC. For local calendar fields, use `DateTimeOffset` with an explicit offset.
 
-Next: [HTTP requests](/tutorials/http/) or [e-paper](/tutorials/display/).
+For a display-focused example, see the [e-paper tutorial](/tutorials/display/).

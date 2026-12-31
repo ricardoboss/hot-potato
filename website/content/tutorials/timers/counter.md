@@ -41,5 +41,3 @@ hotpotato invoke Counter.Count
 ```
 
 The first count is 0 and the second is 1. Nothing happens without your command yet.
-
-Next: [count automatically](/tutorials/timers/periodic/).

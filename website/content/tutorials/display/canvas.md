@@ -48,5 +48,3 @@ hotpotato invoke Allocate
 ```
 
 Expected: `true`. Nothing changes on the panel yet. The entry point is a minimal stateless component; the invoked function returns a simple success flag so you can inspect it from the CLI.
-
-Next: [draw shapes and text](/tutorials/display/draw/).

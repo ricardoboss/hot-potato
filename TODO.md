@@ -18,6 +18,11 @@ The initial SDK must support an autonomous e-paper clock workflow. Limit remaini
 
 ## Deferred work
 
+### 0.1.1 investigations
+
+- [ ] Generalize `Core.Bits.LeadingZeroCount` to numeric types; investigate inferred generic arguments and the `numeric` constraint. Define floating-point semantics before expanding the API.
+- [ ] Investigate a Markdown discovery convention for namespace and project documentation, shared by generated references and editor tooling.
+
 ## 2. Application lifecycle and event scheduling refinements
 
 - [ ] Extend immutable component configuration to owned values; extend initialization failure callbacks to payload-carrying error enums.

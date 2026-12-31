@@ -10,13 +10,35 @@ public sealed record SiteEdition(string? Area, string Version, string SdkVersion
 	public string Root => Versioned ? $"/{Area}/v{Version}/" : "/";
 	public string? CliVersion => Area == "cli" ? Version : null;
 
-	internal IEnumerable<Section> Sections => Area switch
+	public IReadOnlyList<string> SdkNamespaces { get; init; } = [];
+	public IReadOnlyDictionary<string, string[]> SdkDeclarations { get; init; } = new Dictionary<string, string[]>();
+
+	internal IEnumerable<Section> Sections
 	{
-		"sdk" => [new("SDK reference", ["reference/sdk", "reference/targets",]),],
-		"cli" => Navigation.Sections.Select(section => new Section(section.Title,
-			[.. section.Slugs.Where(slug => slug != "reference/sdk")])),
-		_ => Navigation.Sections,
-	};
+		get
+		{
+			if (IncludesCli)
+				foreach (var section in Navigation.Sections)
+					yield return new(section.Title, [.. section.Slugs.Where(slug => slug != "reference/sdk")]);
+
+			if (IncludesSdk)
+			{
+				yield return new("SDK reference",
+				[
+					"reference/sdk",
+					.. SdkNamespaces.SelectMany(NamespacePages),
+				]);
+				yield return new("Targets", ["reference/targets"]);
+			}
+		}
+	}
+
+	private IEnumerable<string> NamespacePages(string name)
+	{
+		yield return SdkReference.NamespaceSlug(name);
+		foreach (var declaration in SdkDeclarations.GetValueOrDefault(name) ?? [])
+			yield return SdkReference.DeclarationSlug(name, declaration);
+	}
 
 	public string Link(string path)
 	{

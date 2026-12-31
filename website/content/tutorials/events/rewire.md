@@ -23,5 +23,3 @@ hotpotato invoke Sensor.Count
 ```
 
 The latest reading acquires an offset of 1000, and the sensor count keeps increasing. You can change which callback runs without resetting the child.
-
-Next: [send owned data](/tutorials/events/ownership/).

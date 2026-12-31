@@ -25,4 +25,4 @@ hotpotato invoke DisplayDemo.LastRefreshMs
 
 Press the button after the first image appears. Each confirmed press advances the pattern. Small changes should use automatic partial refresh when the panel supports it. You can also invoke `DisplayDemo.ForceFull` to request a full refresh.
 
-You now have a complete interactive display app. Next, [build a clock](/tutorials/clock/) that uses real time instead of button presses.
+You now have a complete interactive display app.

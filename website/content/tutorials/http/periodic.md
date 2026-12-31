@@ -23,5 +23,3 @@ hotpotato invoke HttpMonitor.Failures
 ```
 
 Wait a few seconds between checks. Stop the server and verify that failures increase; restart it and observe recovery without restarting the app.
-
-Next: [send headers and a body](/tutorials/http/post/).

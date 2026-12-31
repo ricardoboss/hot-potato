@@ -10,7 +10,7 @@
 	<link rel="stylesheet" href="@Edition.Link("/style.css")" />
 	<script src="@Edition.Link("/site.js")" defer></script>
 </head>
-<body data-cli-version="@(Edition.IncludesCli ? Edition.Version : null)" data-sdk-version="@Edition.SdkVersion" data-versioned="@Edition.Versioned.ToString().ToLowerInvariant()">
+<body data-cli-version="@(Edition.IncludesCli ? Edition.Version : null)" data-sdk-version="@Edition.SdkVersion" data-versioned="@Edition.Versioned.ToString().ToLowerInvariant()" data-blazor-script="@(Edition.IncludesCli ? BlazorScript : null)">
 	<a class="skip" href="@Edition.Link(Page is null ? "/#content" : "/" + Page.Slug + "/#content")">Skip to content</a>
 	<header class="topbar">
 		<a class="brand" href="@HomeLink"><img src="@Edition.Link("/favicon.svg")" alt="" /> Hot Potato</a>
@@ -86,9 +86,17 @@
 				@foreach (var section in Edition.Sections)
 				{
 					<details open><summary>@section.Title</summary>
-						@foreach (var slug in section.Slugs)
+						@if (Edition.IncludesSdk && section.Slugs.Contains("reference/sdk"))
 						{
-							<a class="@(slug == Page?.Slug ? "active" : "")" aria-current="@(slug == Page?.Slug ? "page" : null)" href="@Edition.Link("/" + slug + "/")">@Articles[slug].Title</a>
+							<a class="@(Page?.Slug == "reference/sdk" ? "active" : "")" aria-current="@(Page?.Slug == "reference/sdk" ? "page" : null)" href="@Edition.Link("/reference/sdk/")">Overview</a>
+							<SdkNamespaceTree Namespaces="Edition.SdkNamespaces" Edition="Edition" CurrentSlug="@Page?.Slug" />
+						}
+						else
+						{
+							@foreach (var slug in section.Slugs)
+							{
+								<a class="@(slug == Page?.Slug ? "active" : "")" aria-current="@(slug == Page?.Slug ? "page" : null)" href="@Edition.Link("/" + slug + "/")">@Articles[slug].Title</a>
+							}
 						}
 					</details>
 				}
@@ -96,7 +104,33 @@
 			<main id="content" class="article">
 				@if (Page is not null)
 				{
-					<div class="breadcrumb">@CurrentSection / @Page.Title</div>
+					<nav class="breadcrumb" aria-label="Breadcrumbs">
+						@if (CurrentNamespace is { } currentNamespace)
+						{
+							<a href="@Edition.Link("/reference/sdk/")">SDK reference</a>
+							@foreach (var name in Edition.SdkNamespaces.Where(name => currentNamespace == name || currentNamespace.StartsWith(name + ".", StringComparison.Ordinal)))
+							{
+								<span aria-hidden="true"> / </span>
+								var label = name[(name.LastIndexOf('.') + 1)..];
+								@if (name == currentNamespace && !IsSdkDeclaration)
+								{
+									<span aria-current="page">@label</span>
+								}
+								else
+								{
+									<a href="@Edition.Link("/" + SdkReference.NamespaceSlug(name) + "/")">@label</a>
+								}
+							}
+							@if (IsSdkDeclaration)
+							{
+								<span aria-hidden="true"> / </span><span aria-current="page">@Page.Title</span>
+							}
+						}
+						else
+						{
+							<span>@CurrentSection</span><span aria-hidden="true"> / </span><span aria-current="page">@Page.Title</span>
+						}
+					</nav>
 					<h1>@Page.Title</h1>
 					@((MarkupString)Page.Html)
 				}
@@ -104,14 +138,10 @@
 				{
 					<h1>SDK reference</h1>
 					<p>API declarations and supported targets for this SDK release.</p>
-					@foreach (var section in Edition.Sections)
-					{
-						@foreach (var slug in section.Slugs)
-						{
-							<h2><a href="@Edition.Link("/" + slug + "/")">@Articles[slug].Title</a></h2>
-							<p>@Articles[slug].Description</p>
-						}
-					}
+					<h2><a href="@Edition.Link("/reference/sdk/")">API reference</a></h2>
+					<p>Core and device namespaces.</p>
+					<h2><a href="@Edition.Link("/reference/targets/")">Targets</a></h2>
+					<p>Supported hardware and available APIs.</p>
 				}
 				<nav class="page-links" aria-label="Previous and next article">
 					@if (Previous is { } previous)
@@ -136,11 +166,9 @@
 			}
 		</div>
 	}
-	@if (Page?.HasPlayground == true)
+	@if (Edition.IncludesCli)
 	{
-		<div id="playground-bootstrap"></div>
-		<script src="@BlazorScript" autostart="false"></script>
-		<script type="module" src="@Edition.Link("/playground.js")"></script>
+		<div id="playground-bootstrap" hidden></div>
 	}
 </body>
 </html>
@@ -156,6 +184,10 @@
 	private string DocsLink => Edition.IncludesCli ? Edition.Link("/getting-started/install/") : "/docs/";
 	private string SdkLink => Edition.Area == "sdk" ? Edition.Root : Edition.Versioned ? "/sdk/" : Edition.Link("/reference/sdk/");
 	private string PlaygroundLink => Edition.IncludesCli ? Edition.Link("/playground/") : "/playground/";
+	private bool IsSdkDeclaration => Page?.Slug.Contains("/api/", StringComparison.Ordinal) == true;
+	private string? CurrentNamespace => Edition.SdkNamespaces.FirstOrDefault(name =>
+		SdkReference.NamespaceSlug(name) == Page?.Slug ||
+		Page?.Slug.StartsWith(SdkReference.NamespaceSlug(name) + "/api/", StringComparison.Ordinal) == true);
 	private string? CurrentSection => Edition.Sections.FirstOrDefault(section => section.Slugs.Contains(Page?.Slug))?.Title;
 	private string Title => Page?.Title ?? (Edition.Area == "sdk" ? "SDK reference" : "Documentation");
 	private string Description => Page?.Description ?? "A programming language and resident runtime for fast embedded development.";

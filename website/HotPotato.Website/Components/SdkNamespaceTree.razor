@@ -1,0 +1,37 @@
+@foreach (var name in Children)
+{
+	var slug = SdkReference.NamespaceSlug(name);
+	var label = name[(name.LastIndexOf('.') + 1)..];
+	var active = CurrentSlug == slug;
+	var declarations = Edition.SdkDeclarations.GetValueOrDefault(name) ?? [];
+	var hasChildren = declarations.Length > 0 || Namespaces.Any(child => child.StartsWith(name + ".", StringComparison.Ordinal));
+	@if (hasChildren)
+	{
+		<details class="namespace-branch" open="@(Prefix.Length == 0 || CurrentSlug?.StartsWith(slug, StringComparison.Ordinal) == true)">
+			<summary><a class="@(active ? "active" : "")" aria-current="@(active ? "page" : null)" href="@Edition.Link("/" + slug + "/")">@label</a></summary>
+			<div class="namespace-children">
+				<SdkNamespaceTree Namespaces="Namespaces" Edition="Edition" Prefix="@name" CurrentSlug="@CurrentSlug" />
+				@foreach (var declaration in declarations)
+				{
+					var declarationSlug = SdkReference.DeclarationSlug(name, declaration);
+					var selected = CurrentSlug == declarationSlug;
+					<a class="@(selected ? "active" : "")" aria-current="@(selected ? "page" : null)" href="@Edition.Link("/" + declarationSlug + "/")">@declaration</a>
+				}
+			</div>
+		</details>
+	}
+	else
+	{
+		<a class="@(active ? "active" : "")" aria-current="@(active ? "page" : null)" href="@Edition.Link("/" + slug + "/")">@label</a>
+	}
+}
+
+@code {
+	[Parameter] public IReadOnlyList<string> Namespaces { get; set; } = [];
+	[Parameter] public SiteEdition Edition { get; set; } = new(null, "", "");
+	[Parameter] public string Prefix { get; set; } = "";
+	[Parameter] public string? CurrentSlug { get; set; }
+
+	private IEnumerable<string> Children => Namespaces.Where(name => Prefix.Length == 0 ? !name.Contains('.') :
+		name.StartsWith(Prefix + ".", StringComparison.Ordinal) && name.LastIndexOf('.') == Prefix.Length);
+}
