@@ -153,7 +153,7 @@ public sealed class PackageEditor(ProjectResolver? resolver = null)
 		}
 	}
 
-	private static string[] Segments(KeySyntax? key) =>
+	internal static string[] Segments(KeySyntax? key) =>
 		key is null
 			? throw new ProjectException("Invalid package manifest key.")
 			: [Key(key.Key), .. key.DotKeys.Select(dot => Key(dot.Key))];
@@ -165,7 +165,7 @@ public sealed class PackageEditor(ProjectResolver? resolver = null)
 		_ => throw new ProjectException("Invalid package manifest key."),
 	};
 
-	private static void WriteManifest(string path, string content)
+	internal static void WriteManifest(string path, string content)
 	{
 		var temporary = $"{path}.{Guid.NewGuid():N}.tmp";
 		try

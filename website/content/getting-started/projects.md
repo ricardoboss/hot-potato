@@ -120,7 +120,7 @@ An explicit prerelease pin permits that prerelease. A pin requires the exact ver
 | `latestMinor` | Highest version in the requested major. |
 | `latestMajor` | Highest version across all majors. |
 
-The selectors do not download releases or roll back to versions below the pin. Use `hotpotato --info` to see which CLI was selected, the installed versions and the manifest policy. Commands that do not use a project run the launcher directly.
+The selectors do not download releases or roll back to versions below the pin. Use `hotpotato --info` to see which CLI was selected, the installed versions and the manifest policy. `hotpotato --version` always reports the running CLI. Source-file commands honor available explicit CLI pins in the nearest manifest; an absent or unavailable pin uses the running CLI. When a project-required command has no compatible installed version and no CLI pin, the terminal offers to pin the newest installed version.
 
 ## Target selection
 

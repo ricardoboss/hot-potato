@@ -95,6 +95,11 @@ public sealed class CliSelectionTests
 			File.Move(selectedDll, selectedDll + ".disabled");
 			var broken = await Run(launcher, project.FullName, "build");
 			Assert.That(broken.ExitCode, Is.Not.Zero);
+			var pinnedSource = Path.Combine(project.FullName, "src", "Main.hp");
+			var pinnedCompile = await Run(launcher, project.FullName, "compile", pinnedSource);
+			Assert.That(pinnedCompile.ExitCode, Is.Not.Zero);
+			var pinnedVersion = await Run(launcher, project.FullName, "--version");
+			Assert.That(pinnedVersion.Output.Trim(), Is.EqualTo(CliSelector.CurrentVersion));
 
 			// The packaged selector cannot silently fall back to an alpha for an unpinned project.
 			File.WriteAllText(manifest, generated.Split("[toolchain]", StringSplitOptions.None)[0]);
@@ -102,9 +107,58 @@ public sealed class CliSelectionTests
 			var alphaLauncher = CopyCli(alphaOnly, "99.0.0-alpha.1");
 			var failed = await Run(alphaLauncher, project.FullName, "build");
 			Assert.That(failed.ExitCode, Is.Not.Zero);
-			Assert.That(failed.Error, Does.Contain("No installed CLI satisfies"));
+			Assert.That(failed.Error, Does.Contain("No installed CLI satisfies").And.Contain("0.0-alpha.1")
+				.And.Not.Contain("Installed CLI versions:"));
+			Assert.That(ToolchainDocument.Read(manifest), Is.Null);
+			var versionInside = await Run(alphaLauncher, project.FullName, "--version");
+			Assert.That(versionInside.ExitCode, Is.Zero, versionInside.Error);
+			Assert.That(versionInside.Output.Trim(), Is.EqualTo(CliSelector.CurrentVersion));
+			var help = await Run(alphaLauncher, project.FullName, "build", "--help");
+			Assert.That(help.ExitCode, Is.Zero, help.Error);
+			var sourceFile = Path.Combine(project.FullName, "src", "Standalone.hp");
+			File.WriteAllText(sourceFile, "public i32 StandaloneAnswer() { return 42; }\n");
+			var standaloneCompile = await Run(alphaLauncher, project.FullName, "compile", sourceFile);
+			Assert.That(standaloneCompile.ExitCode, Is.Zero, standaloneCompile.Error);
+			var standaloneFormat = await Run(alphaLauncher, project.FullName, "format", sourceFile);
+			Assert.That(standaloneFormat.ExitCode, Is.Zero, standaloneFormat.Error);
+			ToolchainDocument.PinCli(manifest, "99.0.0-alpha.1");
+			Assert.That(ToolchainDocument.Read(manifest)?.Cli, Is.EqualTo("99.0.0-alpha.1"));
+			var pinnedBuild = await Run(alphaLauncher, project.FullName, "build");
+			Assert.That(pinnedBuild.ExitCode, Is.Zero, pinnedBuild.Error);
+			File.WriteAllText(manifest, generated.Split("[toolchain]", StringSplitOptions.None)[0] +
+			                            "\n[toolchain]\ncli = \"0.0.1\"\n");
+			var unavailablePin = await Run(alphaLauncher, project.FullName, "compile", sourceFile);
+			Assert.That(unavailablePin.ExitCode, Is.Zero, unavailablePin.Error);
 			var standalone = await Run(alphaLauncher, fixture.FullName, "--version");
 			Assert.That(standalone.ExitCode, Is.Zero, standalone.Error);
+		}
+		finally
+		{
+			fixture.Delete(true);
+		}
+	}
+
+	[TestCase("")]
+	[TestCase("# Keep this comment\n[toolchain]\nallow-prerelease = false\nroll-forward = \"latestMajor\"\n")]
+	[TestCase("# Keep this comment\ntoolchain = { allow-prerelease = false, roll-forward = \"latestMajor\" }\n")]
+	[TestCase("# Keep this comment\ntoolchain.allow-prerelease = false\ntoolchain.roll-forward = \"latestMajor\"\n")]
+	public void PinsCliWithoutRewritingOtherManifestSettings(string toolchain)
+	{
+		var fixture = Directory.CreateTempSubdirectory("hp-cli-pin-");
+		try
+		{
+			var manifest = Path.Combine(fixture.FullName, ProjectManifest.FileName);
+			var project = "[project]\nname = \"example\" # Retain this comment\n";
+			File.WriteAllText(manifest, toolchain + project);
+			ToolchainDocument.PinCli(manifest, "0.1.0-alpha.49+12345678");
+			var settings = ToolchainDocument.Read(manifest)!;
+			Assert.That(settings.Cli, Is.EqualTo("0.1.0-alpha.49+12345678"));
+			Assert.That(CliVersionPolicy.FromSettings(settings, manifest).RollForward, Is.EqualTo(RollForward.Disable));
+			Assert.That(File.ReadAllText(manifest), Does.Contain(project));
+			if (toolchain.Length != 0)
+				Assert.That(File.ReadAllText(manifest), Does.Contain("# Keep this comment"));
+
+			Assert.Throws<ProjectException>(() => ToolchainDocument.PinCli(manifest, "0.1.0-alpha.50"));
 		}
 		finally
 		{

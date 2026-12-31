@@ -10,7 +10,7 @@ Maintain TODO.md as the prioritized list of open work; remove completed items an
 
 ## Verification cadence (2026-12-31)
 
-Ricardo: "I'd like to reduce verification time. And do a full verification run just before package release." Run focused tests for changed behavior during implementation; run the full relevant suites and website checks once at the package release gate. Avoid redundant intermediate full runs.
+Ricardo: "I'd like to reduce verification time. And do a full verification run just before package release." Run focused tests for changed behavior during implementation; run the full relevant suites and website checks once at the package release gate. Avoid redundant intermediate full runs. For CLI routing changes, cover standalone commands both inside and outside projects with incompatible toolchain configuration.
 
 ## Website synchronization (2026-12-27)
 

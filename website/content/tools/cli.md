@@ -7,6 +7,7 @@ The `hotpotato` executable is the main development tool. Run `hotpotato help` or
 
 | Command | What it does |
 | --- | --- |
+| `--version` | Show the running CLI version. |
 | `--info` | Show CLI and SDK versions and the active project selection policy. |
 | `--list-sdks` | List locally available SDK versions and locations. |
 | `dev tokens FILE` | Display lexical tokens and source locations. |
@@ -33,6 +34,10 @@ The `hotpotato` executable is the main development tool. Run `hotpotato help` or
 | `device app status` | Show the persistent and running application fingerprints. |
 | `invoke NAME [ARGS...] [--port PORT]` | Invoke a named function in the active device application. |
 | `watch [INPUT] [--port PORT] [--full] [--restart] [--invoke NAME] [--arg VALUE]` | Build and upload source or project changes; `--restart` resets component state; optionally invoke a function. |
+
+Project commands resolve the CLI using `hotpotato.toml`. If an unpinned project has no compatible installed CLI, an interactive terminal offers to pin the newest installed version. Non-interactive commands report the suggested edit without changing the manifest.
+
+Source-file commands use an available CLI explicitly pinned by the nearest project manifest, or the running CLI otherwise. Version, help and device commands work independently of project configuration.
 
 ## Syntax inspection
 

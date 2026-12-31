@@ -4,6 +4,8 @@
 
 ### Changed
 
+- Keep project-independent commands available and offer an exact CLI pin when an unpinned project has no compatible installation.
+
 - RAM deployment temporarily waits for native jobs holding owned allocations, preventing object-budget overlap after hot reload.
 
 - Embedded code editors let wheel scrolling reach the page when they cannot scroll further.
