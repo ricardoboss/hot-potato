@@ -6,14 +6,33 @@
 
 ## Settled constraints
 
-Versioned Windows bundles are installed per user and validated through an integrity manifest. Every project specifies a compatible SDK range; the active SDK is verified across the dependency graph. Decision (2026-12-30): "I want to make sure we get to versioned SDK libraries sooner rather than later." Prioritize independently versioned, statically linked SDK source packages and SDK selection after the clock SDK path, before prerelease verification. Shared on-device bytecode libraries and automated update delivery remain separate decisions.
+Versioned Windows bundles are installed per user and validated through an integrity manifest. Every project specifies a compatible SDK range. Decision (2026-12-30): "I want to make sure we get to versioned SDK libraries sooner rather than later." Prioritize independently versioned, statically linked SDK source packages and SDK selection after the clock SDK path, before prerelease verification. Shared on-device bytecode libraries and automated update delivery remain separate decisions.
 
 A public prerelease requires a usable basic native SDK, not only the compiler and runtime foundation. Decision (2026-12-28): "I wouldn't consider releasing a prerelease without the native SDK offering basic features". The exact minimum SDK surface remains to be agreed.
+
+## Accepted SDK selection contract (2026-12-31)
+
+Install SDK source snapshots side by side in versioned toolchain bundles. The SDK has an independent semantic
+version in `sdk/VERSION`. The shipped integrity manifest covers its core sources, target manifests and target
+sources. Select the highest installed SDK that satisfies every project's SDK range in the dependency graph.
+Prerelease ranges must explicitly admit prerelease versions.
+
+Pin the exact SDK version and deterministic SHA-256 source hash in `hotpotato.lock`. Normal restore and read-only
+editor resolution honor the lock; explicit `restore --update` may select another compatible installed version.
+A missing or incompatible locked SDK is an error, not an implicit update. During local dependency overrides,
+the separate override lock also records the SDK. No automatic SDK download or registry is required.
+
+The selected source library remains trusted, compiler-provided and statically linked into application bytecode.
+Standalone compilation and the browser playground use the SDK embedded in the compiler. Project compilation and
+editor tooling use the selected installed snapshot. Source hashing includes all core and target declarations and
+target manifests; conflicting contents under the same SDK version are rejected during unlocked selection.
+
+Device compatibility is independent of SDK selection: the host checks the actual advertised native binding ABI
+and capability set before transfer, and the VM independently validates native imports before activation.
 
 ## Decisions needed
 
 - Define the first public prerelease feature scope, release channels, version naming and artifact publication.
-- Define SDK selection and version compatibility behavior across installed toolchains.
 - Specify integrity/signature verification, update discovery, and the explicit install/upgrade/rollback workflow for the future update command.
 
 ## Acceptance criteria

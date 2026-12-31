@@ -106,6 +106,12 @@ Invoke-Checked (Join-Path $converter 'esptool.exe') @('--chip', 'esp32', 'elf2im
 Invoke-Checked (Join-Path $libexec 'hotpotato-flasher.exe') @('validate', $target)
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Install.ps1') -Destination $stage
 
+$sdk = Join-Path $payload 'sdk'
+$null = New-Item -ItemType Directory -Path $sdk
+Copy-Item -LiteralPath (Join-Path $root 'sdk/VERSION') -Destination $sdk
+Get-ChildItem -LiteralPath (Join-Path $root 'sdk') -File -Filter '*.hp' | Copy-Item -Destination $sdk
+Copy-Item -LiteralPath (Join-Path $root 'sdk/targets') -Destination $sdk -Recurse
+
 $files = @(Get-ChildItem -LiteralPath $payload -Recurse -File | Sort-Object FullName | ForEach-Object {
 	@{ path = [IO.Path]::GetRelativePath($payload, $_.FullName).Replace('\','/'); sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash }
 })

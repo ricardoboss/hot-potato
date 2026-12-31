@@ -4,13 +4,17 @@ namespace HotPotato.Projects;
 
 public sealed record ProjectGraph(ProjectManifest Root, IReadOnlyList<ResolvedProject> Projects)
 {
+	public SdkSnapshot Sdk { get; init; } = SdkSnapshot.Bundled;
+
+	public bool SdkLocked { get; init; }
+
 	public string? ResolveTarget(string? requestedTarget = null)
 	{
 		var target = requestedTarget ?? Root.Target;
 
-		if (target is not null && !TargetManifest.Ids.Contains(target, StringComparer.Ordinal))
+		if (target is not null && !Sdk.TargetIds.Contains(target, StringComparer.Ordinal))
 			throw new ProjectException(
-				$"Unknown target '{target}'. Supported targets: {string.Join(", ", TargetManifest.Ids)}.");
+				$"Unknown target '{target}'. Supported targets: {string.Join(", ", Sdk.TargetIds)}.");
 
 		foreach (var project in Projects)
 		{

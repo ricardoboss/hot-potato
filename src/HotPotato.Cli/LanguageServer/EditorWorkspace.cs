@@ -82,7 +82,7 @@ internal sealed class EditorWorkspace(SdkStub? stubCache = null)
 			if (!caches.TryGetValue(directory, out var cache))
 				caches.Add(directory, cache = new());
 
-			var diagnostics = new CompilerService(graph.ResolveTarget())
+			var diagnostics = new CompilerService(graph.ResolveTarget(), graph.Sdk)
 				.Compile(sources, graph.Root.ResourceLimits, cache, reportUnusedImports: true)
 				.Diagnostics.ToList();
 			foreach (var document in open)
@@ -155,7 +155,7 @@ internal sealed class EditorWorkspace(SdkStub? stubCache = null)
 			var sources = Sources(graph);
 			var path = sources.FirstOrDefault(source => paths.Equals(source.Source.Path, document.Path))?.Source.Path;
 
-			return path is null ? [] : analyze(new(graph.ResolveTarget()), sources, path);
+			return path is null ? [] : analyze(new(graph.ResolveTarget(), graph.Sdk), sources, path);
 		}
 		catch (Exception exception) when (exception is ProjectException or IOException or UnauthorizedAccessException)
 		{
@@ -177,6 +177,8 @@ internal sealed class EditorWorkspace(SdkStub? stubCache = null)
 
 	private IReadOnlyList<ProjectSource> Sources(ProjectGraph graph) =>
 		graph.ReadSources(documents.ToDictionary(pair => pair.Key, pair => pair.Value.Text, paths));
+
+	public SdkSnapshot Sdk(OpenDocument document) => Graph(document)?.Sdk ?? SdkSnapshot.Bundled;
 
 	private ProjectGraph? Graph(OpenDocument document) =>
 		ProjectDirectory(document) is { } directory ? resolver.ReadSnapshot(directory) : null;

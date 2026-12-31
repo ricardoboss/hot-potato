@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using HotPotato.Compiler;
@@ -11,24 +10,22 @@ internal sealed class SdkStub(string? directory = null)
 	private readonly string root = directory ?? Path.Combine(
 		Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
 		"HotPotato", "cache", "declarations");
-	private static readonly string sdkVersion = typeof(CompilerService).Assembly
-		.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
-	private static readonly string versionKey = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sdkVersion)));
 
 	public bool IsStub(string path) => Path.GetFullPath(path).StartsWith(
 		root + Path.DirectorySeparatorChar,
 		OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
 
-	public (string Path, SourceSpan Span) Open(EditorDefinition definition)
+	public (string Path, SourceSpan Span) Open(EditorDefinition definition, SdkSnapshot? sdk = null)
 	{
 		var sourcePath = definition.Source.Path!.Replace('\\', '/').Split('/');
 		var ns = Path.GetFileNameWithoutExtension(sourcePath[^1]);
 		var segments = ns.Split('.');
 		var target = sourcePath is ["sdk", "targets", var id, ..] ? id : "core";
-		var project = Path.Combine(root, versionKey, target, segments[0]);
+		sdk ??= SdkSnapshot.Bundled;
+		var project = Path.Combine(root, sdk.Version, sdk.Hash, target, segments[0]);
 		Directory.CreateDirectory(project);
 		var manifest = Path.Combine(project, "hotpotato.toml");
-		var version = sdkVersion.Split('+')[0];
+		var version = sdk.Version;
 		WriteNew(manifest, $"""
 			# Generated SDK declaration project for navigation only.
 			[project]

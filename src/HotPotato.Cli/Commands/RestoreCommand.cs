@@ -16,7 +16,7 @@ internal static class RestoreCommand
 		project.CompletionSources.Add(CompletionSources.ProjectPaths);
 		var update = new Option<bool>("--update")
 		{
-			Description = "Resolve Git references again and update the lockfile",
+			Description = "Resolve compatible SDK and Git dependencies again and update the lockfile",
 		};
 		var command = new Command("restore", "Restore project dependencies");
 		command.Arguments.Add(project);

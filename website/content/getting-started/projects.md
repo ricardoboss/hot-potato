@@ -77,7 +77,17 @@ Build creates `build/debug/monitor.hpbc` and its source map. Use `--configuratio
 
 Project builds, uploads and watch automatically reuse unchanged source-file IR in the ignored `build/cache/ir` directory. Deleting that directory forces a clean build. Debug and Release share the same cached IR; final linking produces the selected configuration.
 
-Every application and library declares a compatible SDK version range. The active SDK must satisfy the ranges of all projects in the dependency graph. Use comparison ranges such as `>=0.1.0-alpha.14 <0.2.0` or caret ranges such as `^0.1.0`. Automatic SDK selection is planned.
+Every application and library declares a compatible SDK version range. The resolver selects the highest installed SDK
+that satisfies every project in the dependency graph, then records its exact version and source hash in
+`hotpotato.lock`. Commit the lockfile with the project.
+
+Use comparison ranges such as `>=0.1.0-alpha.14 <0.2.0` or caret ranges such as `^0.1.0`. Prereleases require a
+range that explicitly includes them. SDK snapshots ship with versioned toolchain bundles and are independently
+versioned. Builds, watch and editor analysis use the selected snapshot.
+
+Run `hotpotato restore --update` to resolve compatible SDK and Git dependencies again. A normal restore requires the
+locked SDK to be installed; it does not silently select a replacement. Backend compatibility is checked against the
+actual device native bindings, not its release version.
 
 ## Target selection
 

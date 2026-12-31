@@ -1,5 +1,5 @@
 using System.CommandLine;
-using HotPotato.Compiler;
+using HotPotato.Projects;
 
 namespace HotPotato.Cli.Commands;
 
@@ -11,7 +11,7 @@ internal static class TargetOption
 		{
 			Description = "Target board (defaults to the project target, if specified)",
 		};
-		option.AcceptOnlyFromAmong([.. TargetManifest.Ids]);
+		option.CompletionSources.Add(_ => ProjectResolver.AvailableTargets);
 
 		return option;
 	}

@@ -1,0 +1,138 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+using HotPotato.Compiler;
+using NUnit.Framework;
+
+namespace HotPotato.Projects.Tests;
+
+public sealed class SdkSelectionTests
+{
+	[Test]
+	public void SelectsAcrossDependenciesAndPinsExactSdkUntilUpdate()
+	{
+		var fixture = Directory.CreateTempSubdirectory("hp-installed-sdks-");
+
+		try
+		{
+			var versions = Directory.CreateDirectory(Path.Combine(fixture.FullName, "versions")).FullName;
+			_ = Install(versions, "1.1.0", "Older");
+			var pinned = Install(versions, "1.2.0", "Selected");
+			_ = Install(versions, "1.3.0", "TooNew");
+			var app = Project(fixture.FullName, "app", "application", ">=1.0.0 <2.0.0",
+				"[dependencies]\nlib = { path = \"../lib\" }");
+			_ = Project(fixture.FullName, "lib", "library", ">=1.0.0 <1.3.0");
+			File.WriteAllText(Path.Combine(app, "src", "Main.hp"),
+				"import TestSdk; public i32 Main() { return Selected(); }");
+			var resolver = new ProjectResolver(installedVersionsDirectory: versions);
+			var graph = resolver.Restore(app);
+			Assert.That(graph.Sdk.Version, Is.EqualTo("1.2.0"));
+			var result = new CompilerService(sdk: graph.Sdk).Compile(graph.ReadSources());
+			Assert.That(result.Diagnostics, Is.Empty, string.Join(Environment.NewLine, result.Diagnostics));
+
+			var replacement = Install(versions, "1.2.1", "Selected");
+			Assert.That(resolver.ReadSnapshot(app).Sdk.Hash, Is.EqualTo(graph.Sdk.Hash));
+			Assert.That(resolver.Restore(app).Sdk.Version, Is.EqualTo("1.2.0"));
+			Assert.That(resolver.Restore(app, update: true).Sdk.Version, Is.EqualTo("1.2.1"));
+			File.Delete(Path.Combine(replacement, "release.json"));
+			Assert.That(() => resolver.Restore(app),
+				Throws.TypeOf<ProjectException>().With.Message.Contains("Locked SDK 1.2.1"));
+			Assert.That(resolver.Restore(app, update: true).Sdk.Version, Is.EqualTo("1.2.0"));
+
+			File.AppendAllText(Path.Combine(pinned, "sdk", "TestSdk.hp"), "// corrupt");
+			Assert.That(() => resolver.ReadSnapshot(app),
+				Throws.TypeOf<ProjectException>().With.Message.Contains("checksum mismatch"));
+		}
+		finally
+		{
+			ProjectTests.DeleteFixture(fixture);
+		}
+	}
+
+	[Test]
+	public void SelectsExplicitPrereleasesAndRejectsSameVersionWithDifferentContents()
+	{
+		var fixture = Directory.CreateTempSubdirectory("hp-sdk-prerelease-");
+
+		try
+		{
+			var versions = Directory.CreateDirectory(Path.Combine(fixture.FullName, "versions")).FullName;
+			_ = Install(versions, "1.2.0-alpha.1", "Older");
+			_ = Install(versions, "1.2.0-alpha.2", "Selected");
+			var app = Project(fixture.FullName, "app", "application", ">=1.2.0-alpha.1 <1.2.0");
+			var resolver = new ProjectResolver(installedVersionsDirectory: versions);
+			Assert.That(resolver.ReadSnapshot(app).Sdk.Version, Is.EqualTo("1.2.0-alpha.2"));
+			_ = Install(versions, "1.2.0-alpha.2", "Conflicting", "-duplicate");
+			Assert.That(() => resolver.ReadSnapshot(app),
+				Throws.TypeOf<ProjectException>().With.Message.Contains("conflicting contents"));
+		}
+		finally
+		{
+			ProjectTests.DeleteFixture(fixture);
+		}
+	}
+
+	[Test]
+	public void UsesOnlyTargetsFromSelectedSdk()
+	{
+		var fixture = Directory.CreateTempSubdirectory("hp-sdk-target-");
+
+		try
+		{
+			var versions = Directory.CreateDirectory(Path.Combine(fixture.FullName, "versions")).FullName;
+			_ = Install(versions, "1.2.0", "Older", target: true);
+			_ = Install(versions, "1.3.0", "Newer");
+			var app = Project(fixture.FullName, "app", "application", "1.2.0", "target = \"test-board\"");
+			File.WriteAllText(Path.Combine(app, "src", "Main.hp"),
+				"import TestDevice; public i32 Main() { return TargetValue(); }");
+			var resolver = new ProjectResolver(installedVersionsDirectory: versions);
+			var graph = resolver.Restore(app);
+			Assert.That(graph.ResolveTarget(), Is.EqualTo("test-board"));
+			var result = new CompilerService(graph.ResolveTarget(), graph.Sdk).Compile(graph.ReadSources());
+			Assert.That(result.Diagnostics, Is.Empty, string.Join(Environment.NewLine, result.Diagnostics));
+
+			_ = Project(fixture.FullName, "other", "application", "1.3.0", "target = \"test-board\"");
+			Assert.That(() => resolver.ReadSnapshot(Path.Combine(fixture.FullName, "other")),
+				Throws.TypeOf<ProjectException>().With.Message.Contains("unknown target 'test-board'"));
+		}
+		finally
+		{
+			ProjectTests.DeleteFixture(fixture);
+		}
+	}
+
+	private static string Install(string versions, string version, string function, string suffix = "", bool target = false)
+	{
+		var directory = Directory.CreateDirectory(Path.Combine(versions, version + suffix)).FullName;
+		var sdk = Directory.CreateDirectory(Path.Combine(directory, "sdk")).FullName;
+		File.WriteAllText(Path.Combine(sdk, "VERSION"), version);
+		File.WriteAllText(Path.Combine(sdk, "TestSdk.hp"), $"public i32 {function}() {{ return 42; }}");
+		if (target)
+		{
+			var targetDirectory = Directory.CreateDirectory(Path.Combine(sdk, "targets", "test-board")).FullName;
+			File.WriteAllText(Path.Combine(sdk, "targets", "test-board.json"),
+				"""{"schema":1,"id":"test-board","declarations":["TestDevice"]}""");
+			File.WriteAllText(Path.Combine(targetDirectory, "TestDevice.hp"),
+				"public i32 TargetValue() { return 7; }");
+		}
+
+		var files = Directory.GetFiles(sdk, "*", SearchOption.AllDirectories).Select(path => new
+		{
+			path = "sdk/" + Path.GetRelativePath(sdk, path).Replace('\\', '/'),
+			sha256 = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))),
+		});
+		File.WriteAllText(Path.Combine(directory, "release.json"), JsonSerializer.Serialize(new { files, }));
+
+		return directory;
+	}
+
+	private static string Project(string root, string name, string type, string sdk, string extra = "")
+	{
+		var directory = Path.Combine(root, name);
+		Directory.CreateDirectory(Path.Combine(directory, "src"));
+		File.WriteAllText(Path.Combine(directory, ProjectManifest.FileName),
+			$"[project]\nname = \"{name}\"\nversion = \"1.0.0\"\n" +
+			$"type = \"{type}\"\nnamespace = \"{name}\"\nsdk = \"{sdk}\"\n{extra}");
+
+		return directory;
+	}
+}

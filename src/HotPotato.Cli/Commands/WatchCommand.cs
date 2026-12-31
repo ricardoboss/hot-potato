@@ -203,6 +203,7 @@ internal static class WatchCommand
 				CompilationCache? cache = null;
 				IReadOnlyList<ProjectSource>? previous = null;
 				string? previousTarget = null;
+				string? previousSdk = null;
 				IReadOnlyDictionary<ApplicationResourceLimit, uint>? previousLimits = null;
 				await foreach (var _ in watcher.Watch(TimeSpan.FromMilliseconds(100), watchStop.Token))
 					Rebuild(action =>
@@ -219,6 +220,7 @@ internal static class WatchCommand
 						if (previous is not null &&
 						    SameSources(previous, sources) &&
 						    previousTarget == target &&
+						    previousSdk == graph.Sdk.Hash &&
 						    previousLimits is not null &&
 						    previousLimits.Count == graph.Root.ResourceLimits.Count &&
 						    previousLimits.All(pair => graph.Root.ResourceLimits.TryGetValue(pair.Key, out var value) &&
@@ -227,11 +229,12 @@ internal static class WatchCommand
 
 						previous = sources;
 						previousTarget = target;
+						previousSdk = graph.Sdk.Hash;
 						previousLimits = graph.Root.ResourceLimits;
 
 						cache ??= new(Path.Combine(graph.Root.Directory, "build", "cache", "ir"));
 
-						return InspectionCommand.RunProject(sources, action, graph.Root.ResourceLimits, cache, target);
+						return InspectionCommand.RunProject(sources, action, graph.Root.ResourceLimits, cache, target, graph.Sdk);
 					});
 			}
 			else

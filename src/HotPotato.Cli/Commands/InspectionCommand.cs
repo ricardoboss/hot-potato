@@ -66,7 +66,7 @@ internal static class InspectionCommand
 			inspect,
 			graph.Root.ResourceLimits,
 			new(Path.Combine(graph.Root.Directory, "build", "cache", "ir")),
-			graph.ResolveTarget(target));
+			graph.ResolveTarget(target), graph.Sdk);
 	}
 
 	public static int RunProject(
@@ -74,9 +74,10 @@ internal static class InspectionCommand
 		Action<IrProgram> inspect,
 		IReadOnlyDictionary<ApplicationResourceLimit, uint>? limits = null,
 		CompilationCache? cache = null,
-		string? target = null)
+		string? target = null,
+		SdkSnapshot? sdk = null)
 	{
-		var result = new CompilerService(target).Compile(sources, limits, cache);
+		var result = new CompilerService(target, sdk).Compile(sources, limits, cache);
 
 		var console = AnsiConsole.Create(new()
 		{
