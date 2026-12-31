@@ -51,3 +51,13 @@ Set up the compiler, Rust and ESP toolchains as documented in the repository. Ru
 ```
 
 The build automatically resolves the ESP toolchain libclang directory and exposes its DLL dependencies in the build process. The release version is read from VERSION, and the same build version is embedded in the CLI and Rust VM. The build requires committed source, appends the short Git revision to the bundle name and Product Version, and includes the full revision in release.json. The bundle ZIP and SHA-256 file are in dist/. After a successful build, only the new bundle and two most recent previous generated bundles with checksums are retained. Other artifacts are untouched. Espressif's standalone image converter is a checksum-pinned build-time dependency only; it is not installed with Hot Potato.
+
+## Clean-install acceptance (maintainers)
+
+On Windows with Windows Sandbox enabled, run the offline first-user smoke test against a built bundle:
+
+```powershell
+.\packaging\Test-WindowsSandbox.ps1 -Bundle .\dist\hotpotato-VERSION-win-x64.zip
+```
+
+The test uses a blank Sandbox with the bundle mapped read-only, writes results to a separate directory, and leaves the existing installation untouched. Close the Sandbox after inspecting the result.

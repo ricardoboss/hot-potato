@@ -12,7 +12,7 @@ The initial SDK must support an autonomous e-paper clock workflow. Limit remaini
 - [ ] Complete remaining text and byte-buffer helpers needed by the concrete initial native SDK (owned immutable UTF-8 strings and byte lists are implemented).
 - [ ] Verify RTC retention through warm device reset and loss of power (NTP, calendar conversion, RTC holdover and recovery verified on hardware).
 - [ ] Verify autonomous timer-triggered server fetch, rendering, display refresh and graceful failure on the target device.
-- [ ] Verify the installer, CLI, firmware, and website examples from a clean installation.
+- [ ] Verify the release-candidate firmware and website examples. Clean offline Windows Sandbox installation and first-user CLI workflow passed; rerun the acceptance test for the published bundle.
 - [ ] Verify lifecycle, timers, differential uploads, incremental compilation, and both Debug and Release builds end-to-end.
 - [ ] Prepare versioned artifacts, integrity manifest, third-party license/provenance review (including panel calibration data), and release notes from the [changelog](CHANGELOG.md).
 
