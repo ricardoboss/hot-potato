@@ -56,7 +56,8 @@ internal static class CliSelector
 				return false;
 			}
 
-			var selected = policy.Select(installed);
+			var running = SemVersion.Parse(CurrentVersion, SemVersionStyles.Strict);
+			var selected = policy.Select(installed, running);
 			if (info)
 				WriteInfo(selected?.Version.ToString(), installed, policy, policySource, false);
 
@@ -74,7 +75,7 @@ internal static class CliSelector
 					return false;
 
 				var latest = policy.Requested is null
-					? (policy with { AllowPrerelease = true, }).Select(installed)
+					? (policy with { AllowPrerelease = true, }).Select(installed, running)
 					: null;
 				if (latest is not null)
 				{
@@ -102,7 +103,6 @@ internal static class CliSelector
 				return false;
 			}
 
-			var running = SemVersion.Parse(CurrentVersion, SemVersionStyles.Strict);
 			if (selected.Version.Equals(running) ||
 			    string.Equals(selected.Executable, Environment.ProcessPath, pathComparison))
 				return false;

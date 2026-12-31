@@ -103,5 +103,7 @@
 
 ### Fixed
 
+- Preserve installed versions while upgrading on Windows PowerShell, and keep the active build selected when semantic versions are equal.
+
 - Report invalid standalone value expressions and unsupported whole component description access accurately.
 - Increased the ESP32 main task stack and enabled its stack-end guard after discovering an overrun during application initialization.

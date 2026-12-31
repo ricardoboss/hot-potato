@@ -19,6 +19,9 @@ try {
     & $powershell -NoProfile -ExecutionPolicy Bypass -File $installer | ForEach-Object { Write-Host $_ }
     $installerExit = $LASTEXITCODE
     if ($installerExit -ne 0) { throw 'Installer failed' }
+    & $powershell -NoProfile -ExecutionPolicy Bypass -File $installer | ForEach-Object { Write-Host $_ }
+    if ($LASTEXITCODE -ne 0) { throw 'Reinstallation failed' }
+    if (Get-ChildItem (Join-Path $env:LOCALAPPDATA 'HotPotato') -Filter '.previous-*' -Force) { throw 'Previous junction not cleaned up' }
     $env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')
     $exe = (Get-Command hotpotato.exe -ErrorAction Stop).Source
     Write-Host ('Resolved PATH command: ' + $exe)

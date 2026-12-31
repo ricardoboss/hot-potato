@@ -76,6 +76,9 @@ jobs:
         run: cargo test --manifest-path runtime/Cargo.toml --locked --release
       - name: Test compiler and CLI
         run: dotnet test .github/ci/Tests.slnf -c Release
+      - name: Test Windows installer upgrade
+        shell: pwsh
+        run: ./packaging/Test-InstallerUpgrade.ps1
       - name: Check VM formatting and lint
         shell: pwsh
         run: |

@@ -29,7 +29,7 @@ internal sealed record CliVersionPolicy(SemVersion? Requested, RollForward RollF
 		return new(requested, rollForward, settings.AllowPrerelease ?? requested?.IsPrerelease ?? false);
 	}
 
-	public InstalledCli? Select(IEnumerable<InstalledCli> installed)
+	public InstalledCli? Select(IEnumerable<InstalledCli> installed, SemVersion? preferred = null)
 	{
 		InstalledCli? selected = null;
 		foreach (var candidate in installed)
@@ -37,7 +37,7 @@ internal sealed record CliVersionPolicy(SemVersion? Requested, RollForward RollF
 			if (!IsCompatible(candidate.Version))
 				continue;
 
-			if (selected is null || Compare(candidate.Version, selected.Version) > 0)
+			if (selected is null || Compare(candidate.Version, selected.Version, preferred) > 0)
 				selected = candidate;
 		}
 
@@ -70,7 +70,7 @@ internal sealed record CliVersionPolicy(SemVersion? Requested, RollForward RollF
 	                                            version.ComparePrecedenceTo(requested) == 0 &&
 	                                            (requested.Metadata.Length == 0 || version.Equals(requested));
 
-	private int Compare(SemVersion candidate, SemVersion selected)
+	private int Compare(SemVersion candidate, SemVersion selected, SemVersion? preferred)
 	{
 		if (RollForward == RollForward.Patch &&
 		    IsExact(candidate).CompareTo(IsExact(selected)) is var exact and not 0)
@@ -85,9 +85,18 @@ internal sealed record CliVersionPolicy(SemVersion? Requested, RollForward RollF
 				return minor;
 		}
 
-		return candidate.ComparePrecedenceTo(selected) is var precedence and not 0
-			? precedence
-			: StringComparer.Ordinal.Compare(candidate.ToString(), selected.ToString());
+		var precedence = candidate.ComparePrecedenceTo(selected);
+		if (precedence != 0)
+			return precedence;
+
+		if (IsExact(candidate).CompareTo(IsExact(selected)) is var requestedMatch and not 0)
+			return requestedMatch;
+
+		if (preferred is not null &&
+		    candidate.Equals(preferred).CompareTo(selected.Equals(preferred)) is var active and not 0)
+			return active;
+
+		return StringComparer.Ordinal.Compare(candidate.ToString(), selected.ToString());
 	}
 
 	public override string ToString()

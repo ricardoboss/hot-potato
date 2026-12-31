@@ -70,7 +70,7 @@ function Compare-Release([string] $Left, [string] $Right) {
 		$count = $leftParts.Count.CompareTo($rightParts.Count)
 		if ($count -ne 0) { return $count }
 	}
-	return [String]::CompareOrdinal($Left, $Right)
+	return 0
 }
 
 $latest = Get-Item -LiteralPath $version
@@ -97,7 +97,11 @@ catch {
 	throw
 }
 
-if ($previous) { Remove-Item -LiteralPath $previous -Force }
+if ($previous) {
+	if ((Get-Item -LiteralPath $previous -Force).LinkType -ne 'Junction') { throw 'Refusing to delete a non-junction previous directory.' }
+	# Windows PowerShell 5.1 cannot reliably remove a moved junction with Remove-Item.
+	[IO.Directory]::Delete($previous, $false)
+}
 $bin = Join-Path $current 'bin'
 if (!$NoPath) {
 	$path = [Environment]::GetEnvironmentVariable('Path', 'User')

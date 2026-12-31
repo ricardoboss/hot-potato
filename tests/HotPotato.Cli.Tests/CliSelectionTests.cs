@@ -10,6 +10,18 @@ namespace HotPotato.Cli.Tests;
 
 public sealed class CliSelectionTests
 {
+	[TestCase(null, "1.0.0+11111111", "1.0.0+11111111")]
+	[TestCase("1.0.0+ffffffff", "1.0.0+11111111", "1.0.0+ffffffff")]
+	[TestCase(null, "0.9.0+11111111", "1.0.0+ffffffff")]
+	public void PrefersRunningBuildWhenPrecedenceIsEqual(string? requested, string running, string expected)
+	{
+		string[] versions = ["1.0.0+ffffffff", "1.0.0+11111111", "0.9.0+11111111"];
+		var installed = versions.Select(version =>
+			new InstalledCli(SemVersion.Parse(version, SemVersionStyles.Strict), "unused"));
+		var policy = CliVersionPolicy.FromSettings(new() { Cli = requested, }, "project");
+		var selected = policy.Select(installed, SemVersion.Parse(running, SemVersionStyles.Strict));
+		Assert.That(selected?.Version.ToString(), Is.EqualTo(expected));
+	}
 	[TestCase(null, null, null, "2.0.0")]
 	[TestCase(null, null, true, "3.0.0-alpha.10")]
 	[TestCase("1.0.1", null, null, "1.0.1")]
