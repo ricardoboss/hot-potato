@@ -345,7 +345,7 @@ impl Deployment {
 			}
 			message
 		})?;
-		invocation.format_result(program, result)
+		result.map_err(String::from)
 	}
 }
 

@@ -21,6 +21,8 @@ public sealed record IrFunction(
 
 	public bool DebugCallable { get; init; }
 
+	public byte[]? DebugResultType { get; init; }
+
 	public bool NonBlocking { get; init; }
 
 	public IrInitializer? Initializer { get; init; }

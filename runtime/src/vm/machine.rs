@@ -1,4 +1,4 @@
-use alloc::vec::Vec;
+use alloc::{string::String, vec::Vec};
 
 use crate::{
 	NativeContext, Program, ScalarType,
@@ -53,24 +53,43 @@ pub fn execute_words(
 	)
 }
 
-pub(crate) fn execute_in_store(
+pub(crate) fn execute_debug(
 	program: &Program<'_>,
 	function_index: usize,
 	arguments: &[u64],
 	limits: ExecutionLimits,
-	store: ObjectStore,
-) -> Result<Option<u64>, ExecutionError> {
-	require_scalar_return(program, function_index)?;
-	Ok(execute_with_state(
+	store: Option<ObjectStore>,
+) -> Result<Result<String, &'static str>, ExecutionError> {
+	execute_with_state(
 		program,
 		function_index,
 		arguments,
-		(limits, Some(store)),
+		(limits, store),
 		None,
-		ExecutionOutput::Words,
-		|machine| machine.finish_words(function_index),
-	)?
-	.pop())
+		ExecutionOutput::Debug,
+		|machine| Ok(machine.finish_debug(function_index)),
+	)
+}
+
+pub(crate) fn execute_component_debug(
+	program: &Program<'_>,
+	component: usize,
+	function_index: usize,
+	state: &mut [u8],
+	arguments: &[u64],
+	limits: ExecutionLimits,
+	context: Option<NativeContext<'_>>,
+) -> Result<Result<String, &'static str>, ExecutionError> {
+	validate_component_instance(program, component, function_index, state)?;
+	execute_with_state(
+		program,
+		function_index,
+		arguments,
+		(limits, None),
+		Some((component, state, context)),
+		ExecutionOutput::Debug,
+		|machine| Ok(machine.finish_debug(function_index)),
+	)
 }
 
 pub fn execute_list(
@@ -277,6 +296,7 @@ fn execute_with_state<R>(
 		return Err(start_error("function does not return a list"));
 	}
 	if list_output.is_none()
+		&& !matches!(output, ExecutionOutput::Debug)
 		&& layout.words().any(|kind| {
 			matches!(
 				kind,
@@ -479,6 +499,25 @@ impl Machine<'_, '_, '_, '_> {
 		});
 		self.objects().release_owner(TEMP_OWNER);
 		result
+	}
+
+	fn finish_debug(&mut self, function_index: usize) -> Result<String, &'static str> {
+		if let Some(bytes) = self.program.debug_result_type(function_index) {
+			let descriptor = crate::debug_result_type::DebugResultType::parse(bytes)?;
+			let store = self
+				.context
+				.as_ref()
+				.map_or(&self.temporary, NativeContext::objects_ref);
+
+			return descriptor.format(&self.stack, store);
+		}
+
+		let result = self.finish_words(function_index)?.pop();
+		crate::named_invocation::NamedInvocation::format_scalar(
+			self.program,
+			function_index,
+			result,
+		)
 	}
 
 	fn finish_words(&mut self, function_index: usize) -> Result<Vec<u64>, &'static str> {

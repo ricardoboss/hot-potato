@@ -20,7 +20,6 @@ Scope decision (2026-12-29): "Defer it and prioritize shipping", then "No wait, 
 - [x] Implement short-circuit `&&` and `||` with chaining and normal precedence.
 - [x] Compiler-backed Rename Symbol and Find All References across resolved project symbols (including open unsaved files).
 - [x] Prevent object-budget exhaustion when hot reload replaces a component whose native job still owns its old canvas or other owned payload. Reproduced by starting a present job, replacing a 4×4 rectangle with 6×6, then drawing before the old canvas returns.
-- [ ] Support typed multi-word values in named invocation results, including structured `Result<T, E>` and struct values, without exposing opaque handles or leaking owned payloads.
 - [ ] Keep the three newest successful generated release archives; prune older archives only after packaging succeeds.
 
 ## Deferred work

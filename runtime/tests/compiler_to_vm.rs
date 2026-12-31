@@ -116,6 +116,113 @@ fn expect_fault(image: &Path, arguments: &[&str], expected: &str) {
 }
 
 #[test]
+fn structured_named_invocation_formats_live_owned_results() {
+	use hotpotato_vm::{
+		Program,
+		deployment::{Deployment, INVOKE, UPLOAD},
+		invoke_local,
+	};
+
+	let runtime = Path::new(env!("CARGO_MANIFEST_DIR"));
+	let repository = runtime.parent().unwrap();
+	let directory = FixtureDirectory::new();
+	let source = runtime.join("tests/fixtures/DebugResults.hp");
+	let image = directory.0.join("DebugResults.hpbc");
+	compile(repository, &source, &image);
+	let bytes = fs::read(&image).unwrap();
+	let cases = [
+		("ReadSample", "Sample { Number: -7, Active: true }"),
+		("ReadText", "\"Hello\\n\\\"world\\\" \u{e4}\""),
+		(
+			"ReadList",
+			"[Sample { Number: -7, Active: true }, Sample { Number: 42, Active: false }]",
+		),
+		(
+			"ReadPacket\x001",
+			"Ok(Packet { Name: \"hello\", Data: [7, 9], Value: Sample { Number: -7, Active: true } })",
+		),
+		("ReadPacket\x000", "Error(Unavailable)"),
+		("ReadChoice\x001", "Both([12], \"text\", -3)"),
+		("ReadChoice\x000", "Empty"),
+		("ReadEmpty", "Wrapper { Nested: Empty {}, Value: 7 }"),
+		("ReadVoid\x001", "Ok"),
+		("ReadVoid\x000", "Error(Unavailable)"),
+	];
+
+	let mut deployment = Deployment::default();
+	deployment.handle(UPLOAD, bytes.clone()).unwrap();
+	for (request, expected) in cases {
+		assert_eq!(invoke_local(&bytes, request).unwrap(), expected);
+		let args = request.split('\0').collect::<Vec<_>>();
+		expect(&image, &args, expected);
+		for _ in 0..100 {
+			assert_eq!(
+				deployment
+					.handle(INVOKE, request.as_bytes().to_vec())
+					.unwrap(),
+				expected.as_bytes()
+			);
+		}
+	}
+
+	for _ in 0..100 {
+		assert_eq!(
+			deployment
+				.handle(INVOKE, b"Root.Read\x001".to_vec())
+				.unwrap(),
+			cases[3].1.as_bytes()
+		);
+		assert_eq!(
+			deployment
+				.handle(INVOKE, b"Root.Read\x000".to_vec())
+				.unwrap(),
+			cases[4].1.as_bytes()
+		);
+	}
+
+	let mut malformed = bytes.clone();
+	malformed.pop();
+	assert!(Program::load(&malformed).is_err());
+
+	let project = directory.0.join("release-project");
+	fs::create_dir_all(project.join("src")).unwrap();
+	fs::write(
+		project.join("hotpotato.toml"),
+		r#"
+[project]
+name = "debugresults"
+version = "0.1.0"
+sdk = ">=0.1.0-alpha.14 <0.2.0"
+type = "application"
+namespace = "DebugResults"
+"#,
+	)
+	.unwrap();
+	fs::copy(&source, project.join("src/main.hp")).unwrap();
+	let release = project.join("build/release/debugresults.hpbc");
+	let output = compiler(repository)
+		.arg("build")
+		.arg(&project)
+		.args(["--configuration", "Release"])
+		.output()
+		.unwrap();
+	assert!(
+		output.status.success(),
+		"{}",
+		String::from_utf8_lossy(&output.stderr)
+	);
+	let release = fs::read(release).unwrap();
+	assert!(!release.windows(4).any(|window| window == b"DBGR"));
+	assert!(Program::load(&release).unwrap().is_release_application());
+	deployment.handle(UPLOAD, release).unwrap();
+	assert!(
+		deployment
+			.handle(INVOKE, b"DebugResults.ReadSample".to_vec())
+			.is_err()
+	);
+}
+
+#[test]
 fn compiler_to_vm() {
 	let runtime = Path::new(env!("CARGO_MANIFEST_DIR"));
 	let repository = runtime.parent().unwrap();

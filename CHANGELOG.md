@@ -19,6 +19,8 @@
 
 ### Added
 
+- Display named Debug invocation results for structs, enums, Result values, owned strings and lists without exposing handles.
+
 - Compiler-backed Find All References and Rename Symbol through the standard LSP, including unsaved project sources and collision detection.
 
 - Boolean `&&` and `||` support chaining, precedence and short-circuit evaluation using existing conditional branches.

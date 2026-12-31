@@ -5,7 +5,7 @@ use crate::scheduler::{
 use crate::{
 	ExecutionError, ExecutionLimits, NativeContext, Program, ScalarType,
 	memory::{BORROW_OWNER, TEMP_OWNER},
-	vm::{execute_component_words_with_context, execute_in_store},
+	vm::{execute_component_debug, execute_component_words_with_context, execute_debug},
 };
 use alloc::{string::String, vec::Vec};
 
@@ -501,7 +501,29 @@ impl VmApplication {
 		function: usize,
 		arguments: &[u64],
 	) -> Result<Option<u64>, ExecutionError> {
-		self.invoke_component_at(program, function, arguments, 0)
+		if program
+			.function(function)
+			.is_some_and(|signature| signature.return_layout().len() > 1)
+		{
+			return Err(ExecutionError {
+				function_index: function,
+				offset: 0,
+				message: "multi-word result requires word execution",
+			});
+		}
+
+		self.invoke_component_with(
+			program,
+			function,
+			arguments,
+			0,
+			|program, component, function, state, arguments, limits, context| {
+				execute_component_words_with_context(
+					program, component, function, state, arguments, limits, context,
+				)
+				.map(|mut words| words.pop())
+			},
+		)
 	}
 
 	pub(crate) fn invoke_global(
@@ -509,7 +531,7 @@ impl VmApplication {
 		program: &Program<'_>,
 		function: usize,
 		arguments: &[u64],
-	) -> Result<Option<u64>, ExecutionError> {
+	) -> Result<Result<String, &'static str>, ExecutionError> {
 		let store = self
 			.runtime
 			.objects()
@@ -519,7 +541,7 @@ impl VmApplication {
 				message: "application is stopped",
 			})?
 			.temporary_store();
-		execute_in_store(program, function, arguments, self.limits, store)
+		execute_debug(program, function, arguments, self.limits, Some(store))
 	}
 
 	pub(crate) fn invoke_component_at(
@@ -528,7 +550,26 @@ impl VmApplication {
 		function: usize,
 		arguments: &[u64],
 		now: u64,
-	) -> Result<Option<u64>, ExecutionError> {
+	) -> Result<Result<String, &'static str>, ExecutionError> {
+		self.invoke_component_with(program, function, arguments, now, execute_component_debug)
+	}
+
+	fn invoke_component_with<R>(
+		&mut self,
+		program: &Program<'_>,
+		function: usize,
+		arguments: &[u64],
+		now: u64,
+		execute: impl FnOnce(
+			&Program<'_>,
+			usize,
+			usize,
+			&mut [u8],
+			&[u64],
+			ExecutionLimits,
+			Option<NativeContext<'_>>,
+		) -> Result<R, ExecutionError>,
+	) -> Result<R, ExecutionError> {
 		let error = |message| ExecutionError {
 			function_index: function,
 			offset: 0,
@@ -562,16 +603,13 @@ impl VmApplication {
 			}) {
 			return Err(error("invalid invocation arguments"));
 		}
-		if signature.return_layout().len() > 1 {
-			return Err(error("multi-word result requires word execution"));
-		}
 		let (timers, scheduler, objects, rebuilds, events) = self
 			.runtime
 			.services()
 			.ok_or_else(|| error("application is stopped"))?;
 		let context = NativeContext::new(id, now, timers, scheduler, objects, rebuilds, events)
 			.for_description(configuration);
-		let result = execute_component_words_with_context(
+		let result = execute(
 			program,
 			component,
 			function,
@@ -579,8 +617,7 @@ impl VmApplication {
 			arguments,
 			self.limits,
 			Some(context),
-		)
-		.map(|mut words| words.pop());
+		);
 		if let Err(error) = result {
 			self.tree.stop(
 				&mut VmLifecycle::new(program, self.limits, now),

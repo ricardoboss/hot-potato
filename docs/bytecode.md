@@ -41,6 +41,18 @@ An image using native job instructions appends the ASCII tag JOBS before the opt
 
 Application resource limit overrides append the ASCII tag LIMT, a u8 count and entries consisting of a u8 resource ID and u32 limit. Feature 10 advertises resource-limit overrides. Images using typed initialization failure callbacks append ASCII FAIL after any optional tables and require feature 11. The event.connect instruction reserves index 65535 for the initialization failure callback, with rank zero. It records parent wiring separately from ordinary event subscriptions; the verifier checks the initializer's error tag width and the nonblocking parent method signature.
 
+Debug images can append ASCII DBGR after the optional tables; capability 15 is required when present.
+The section contains a u16 count followed by entries with a u16 function index, u32 descriptor byte count, and descriptor.
+Each descriptor begins with a u16 word count and the physical scalar tags, followed by a kind byte:
+0 scalar, 1 struct (u16-length UTF-8 type name, u16 member count, names and nested descriptors),
+2 enum (u16 case count, each u32 tag, name, u16 payload count and nested descriptors),
+3 list (nested element descriptor). Names use u16-length UTF-8.
+The loader checks the declared word layout against the function and verifies nested layouts and enum packing.
+Descriptors are limited to eight nested levels and absent in Release images.
+Invocation formats the active value while temporary owned objects are live, before releasing the temporary owner.
+Output is bounded by the protocol payload limit; opaque handles are not printed.
+
+
 Type IDs: void=0, bool=1, i8=2, i16=3, i32=4, i64=5, u8=6, u16=7, u32=8, u64=9, opaque ComponentDescription=10, TimerTick=11, TimerHandle=12, EventHandle=13, TimerCallback=14, ListHandle=15, OptionalListHandle=16 (internal typed nullable slot). Operand stack words are canonical 64-bit patterns: signed values are sign-extended, unsigned values zero-extended, and bool is 0 or 1. Local and component field storage packs individual scalar widths without padding; load-time verification derives byte offsets, and typed reads restore canonical stack values.
 
 ## Instructions

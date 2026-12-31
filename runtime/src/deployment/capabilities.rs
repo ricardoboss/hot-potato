@@ -3,6 +3,22 @@ use alloc::vec::Vec;
 use super::{MAX_PAYLOAD, patch::PATCH_VERSION};
 use crate::{application::ApplicationLimits, native_registry::NativeRegistry};
 
+const OWNED_LISTS: u8 = 1;
+const CONFIGURED_COMPONENTS: u8 = 2;
+const TYPED_COMPONENT_KEYS: u8 = 3;
+const COMPONENT_EVENTS: u8 = 4;
+const CHAINED_EVENT_CONNECTIONS: u8 = 5;
+const OPTIONAL_LIST_HANDLES: u8 = 6;
+const OWNED_EVENT_PAYLOADS: u8 = 7;
+const NATIVE_JOBS: u8 = 8;
+const OWNED_NATIVE_JOBS: u8 = 9;
+const APPLICATION_RESOURCE_LIMITS: u8 = 10;
+const INITIALIZATION_FAILURE_CALLBACKS: u8 = 11;
+const OWNED_STRINGS: u8 = 12;
+const NATIVE_VALUE_BINDINGS: u8 = 13;
+const ABSOLUTE_UTC_JOBS: u8 = 14;
+const STRUCTURED_DEBUG_RESULTS: u8 = 15;
+
 pub(crate) fn encode(
 	boot: Option<super::BootDiagnostics>,
 	registry: NativeRegistry,
@@ -99,7 +115,23 @@ pub(crate) fn encode(
 	field(
 		&mut payload,
 		10,
-		&[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
+		&[
+			OWNED_LISTS,
+			CONFIGURED_COMPONENTS,
+			TYPED_COMPONENT_KEYS,
+			COMPONENT_EVENTS,
+			CHAINED_EVENT_CONNECTIONS,
+			OPTIONAL_LIST_HANDLES,
+			OWNED_EVENT_PAYLOADS,
+			NATIVE_JOBS,
+			OWNED_NATIVE_JOBS,
+			APPLICATION_RESOURCE_LIMITS,
+			INITIALIZATION_FAILURE_CALLBACKS,
+			OWNED_STRINGS,
+			NATIVE_VALUE_BINDINGS,
+			ABSOLUTE_UTC_JOBS,
+			STRUCTURED_DEBUG_RESULTS,
+		],
 	)?;
 
 	advertise_limits(&mut payload, ApplicationLimits::default())?;

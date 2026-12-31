@@ -24,7 +24,7 @@ Use the repository's .editorconfig. Keep one top-level type per file, use extens
 
 ## Named constants (2026-12-30)
 
-Name protocol codes, error codes, bit masks, resource limits and other non-obvious numeric values with appropriately scoped constants or enums; never bury the wire meaning in numeric literals.
+Name protocol codes, error codes, bit masks, resource limits and other non-obvious numeric values with appropriately scoped constants or enums. When extending a protocol feature table, name every feature ID in that table on both the producer and consumer, preserving wire values.
 Use typed protocol models and source-generated serializers rather than crafting JSON fields with a writer. Prefer property and list patterns for combined checks. Import referenced type namespaces; fully qualify only to resolve an actual ambiguity.
 
 ## Diagnostics and implementation wording

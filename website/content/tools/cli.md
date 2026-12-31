@@ -77,7 +77,17 @@ hotpotato upload examples/device/Fibonacci.hp
 hotpotato invoke Fibonacci 10
 ```
 
-Upload accepts a source file, compiled `.hpbc` file, or an application project. Every deployable image requires an entry point; Debug invocation accepts public nonblocking functions. Invocation arguments are decimal integers; pass 0 or 1 for boolean inputs. Results are printed as signed/unsigned values or booleans. A void result prints nothing.
+Upload accepts a source file, compiled `.hpbc` file, or an application project. Every deployable image requires an entry point; Debug invocation accepts public nonblocking functions. Invocation arguments are decimal integers; pass 0 or 1 for boolean inputs. Scalar results print as signed/unsigned values or booleans; structs print named fields, enums and `Result<T, E>` print the active case and its payload, strings print quoted text, and lists print their elements. A void result prints nothing. Opaque native handles are not displayed. Structured results require a Debug build and support up to eight nested type levels.
+
+For example, invoke a function that returns a typed result:
+
+```hotpotato-run Read | Ok(7)
+enum ReadError { Unavailable }
+
+public Result<u32, ReadError> Read() {
+    return Ok(<u32>7);
+}
+```
 
 ## Protocol debugging
 

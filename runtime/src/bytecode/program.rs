@@ -19,6 +19,7 @@ pub struct Program<'a> {
 	list_layouts: Vec<Vec<ScalarType>>,
 	key_layouts: Vec<KeyLayout>,
 	event_layouts: Vec<EventLayout>,
+	debug_results: Vec<(usize, core::ops::Range<usize>)>,
 	pub(super) native_jobs: bool,
 	pub(super) owned_native_jobs: bool,
 	pub(super) scheduled_native_jobs: bool,
@@ -379,6 +380,38 @@ impl<'a> Program<'a> {
 			reader.take(4)?;
 		}
 
+		let mut debug_results = Vec::new();
+		if image
+			.get(reader.offset()..)
+			.is_some_and(|tail| tail.starts_with(b"DBGR"))
+		{
+			reader.take(4)?;
+			let count = usize::from(reader.u16()?);
+			if count == 0 || count > functions.len() {
+				return Err("invalid debug result table");
+			}
+
+			for _ in 0..count {
+				let index = usize::from(reader.u16()?);
+				let function = functions
+					.get(index)
+					.ok_or("invalid debug result function")?;
+				let length = reader.u32()? as usize;
+				let range = reader.range(length)?;
+				let descriptor =
+					crate::debug_result_type::DebugResultType::parse(&image[range.clone()])?;
+				let returns = function.view(&image, &storage_offsets).return_layout();
+				if !returns.words().eq(descriptor.layout().iter().copied())
+					|| debug_results.iter().any(|(previous, _)| *previous == index)
+				{
+					return Err("invalid debug result layout");
+				}
+
+				debug_results.try_reserve(1).map_err(|_| "out of memory")?;
+				debug_results.push((index, range));
+			}
+		}
+
 		if reader.offset() != image.len() {
 			return Err("trailing bytecode data");
 		}
@@ -396,6 +429,7 @@ impl<'a> Program<'a> {
 			list_layouts,
 			key_layouts,
 			event_layouts,
+			debug_results,
 			native_jobs,
 			owned_native_jobs,
 			scheduled_native_jobs,
@@ -423,6 +457,10 @@ impl<'a> Program<'a> {
 		}
 
 		drop(entry_points);
+		if program.is_release_application() && !program.debug_results.is_empty() {
+			return Err("debug result metadata in release application");
+		}
+
 		for component in 0..component_count {
 			if program
 				.functions()
@@ -445,6 +483,13 @@ impl<'a> Program<'a> {
 		}
 
 		Ok(program)
+	}
+
+	pub(crate) fn debug_result_type(&self, index: usize) -> Option<&[u8]> {
+		self.debug_results
+			.iter()
+			.find(|(function, _)| *function == index)
+			.map(|(_, range)| &self.image[range.clone()])
 	}
 
 	pub fn resource_limits(&self) -> ApplicationLimits {

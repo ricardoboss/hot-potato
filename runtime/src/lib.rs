@@ -10,6 +10,9 @@ pub mod worker;
 
 pub mod application;
 mod bytecode;
+mod debug_result_kind;
+mod debug_result_type;
+mod debug_text;
 pub mod deployment;
 mod instruction;
 pub mod memory;

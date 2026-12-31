@@ -131,6 +131,30 @@ public sealed class RuntimeCapabilitiesTests
 
 
 	[Test]
+	public void RequiresStructuredDebugResultFeature()
+	{
+		byte[] image =
+		[
+			.. "HPBC"u8, 1, 0, 1, 0,
+			1, 0, 70, 6, 0, 0, 1, 0, 6, 1, 0, 0, 0, 9,
+			0, 0, .. "FAIL"u8, .. "DBGR"u8, 1, 0, 0, 0, 4, 0, 0, 0, 1, 0, 6, 0,
+		];
+		var older = RuntimeCapabilities.Decode(Payload("older", [1], 1, 32768)) with
+		{
+			BytecodeFeatures = [11],
+		};
+		Assert.That(() => older.ValidateImage(image),
+			Throws.TypeOf<IOException>().With.Message.Contains("structured debug results"));
+
+		var capable = older with
+		{
+			BytecodeFeatures = [11, 15],
+		};
+		Assert.DoesNotThrow(() => capable.ValidateImage(image));
+		Assert.That(() => capable.ValidateImage(image[..^1]), Throws.TypeOf<IOException>());
+	}
+
+	[Test]
 	public void RequiresInitializationFailureCallbackFeature()
 	{
 		byte[] image = [.. "HPBC"u8, 1, 0, 0, 0, 0, 0, .. "FAIL"u8];

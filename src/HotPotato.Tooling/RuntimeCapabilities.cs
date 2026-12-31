@@ -10,6 +10,22 @@ public sealed record RuntimeCapabilities(
 	int MaxImageBytes,
 	IReadOnlyList<byte> PatchVersions)
 {
+	private const byte OwnedLists = 1;
+	private const byte ConfiguredComponents = 2;
+	private const byte TypedComponentKeys = 3;
+	private const byte ComponentEvents = 4;
+	private const byte ChainedEventConnections = 5;
+	private const byte OptionalListHandles = 6;
+	private const byte OwnedEventPayloads = 7;
+	private const byte NativeJobs = 8;
+	private const byte OwnedNativeJobs = 9;
+	private const byte ApplicationResourceLimits = 10;
+	private const byte InitializationFailureCallbacks = 11;
+	private const byte OwnedStrings = 12;
+	private const byte NativeValueBindings = 13;
+	private const byte AbsoluteUtcJobs = 14;
+	private const byte StructuredDebugResults = 15;
+
 	public IReadOnlyList<NativeBindingSignature> NativeBindings { get; init; } = [];
 
 	public IReadOnlyList<byte> OptionalCommands { get; init; } = [];
@@ -266,16 +282,16 @@ public sealed record RuntimeCapabilities(
 				var parameters = reader.ReadUInt16();
 				var slots = ReadExactly(reader, reader.ReadUInt16());
 
-				if (!BytecodeFeatures.Contains((byte)1) &&
+				if (!BytecodeFeatures.Contains(OwnedLists) &&
 				    (slots.Contains((byte)PrimitiveType.ListHandle) || result.Contains((byte)PrimitiveType.ListHandle)))
 					throw new IOException($"Runtime {ProductVersion} does not support owned lists.");
 
-				if (!BytecodeFeatures.Contains((byte)6) &&
+				if (!BytecodeFeatures.Contains(OptionalListHandles) &&
 				    (slots.Contains((byte)PrimitiveType.OptionalListHandle) ||
 				     result.Contains((byte)PrimitiveType.OptionalListHandle)))
 					throw new IOException($"Runtime {ProductVersion} does not support owned enum handles.");
 
-				if (!BytecodeFeatures.Contains((byte)12) &&
+				if (!BytecodeFeatures.Contains(OwnedStrings) &&
 				    (slots.Any(slot =>
 					     slot is (byte)PrimitiveType.StringHandle or (byte)PrimitiveType.OptionalStringHandle) ||
 				     result.Any(slot =>
@@ -315,7 +331,7 @@ public sealed record RuntimeCapabilities(
 				byte[]? access = null;
 				if (context == 2)
 				{
-					if (!BytecodeFeatures.Contains((byte)13))
+					if (!BytecodeFeatures.Contains(NativeValueBindings))
 						throw new IOException($"Runtime {ProductVersion} does not support native value bindings.");
 
 					if (length != 3 + slots.Length || (effects & 8) == 0)
@@ -339,7 +355,7 @@ public sealed record RuntimeCapabilities(
 			}
 
 			if (reader.BaseStream.Position < reader.BaseStream.Length)
-				ValidateComponentFeatures(reader);
+				ValidateComponentFeatures(reader, count);
 
 			return mode;
 		}
@@ -349,7 +365,7 @@ public sealed record RuntimeCapabilities(
 		}
 	}
 
-	private void ValidateComponentFeatures(BinaryReader reader)
+	private void ValidateComponentFeatures(BinaryReader reader, int functionCount)
 	{
 		var count = reader.ReadUInt16();
 
@@ -370,10 +386,10 @@ public sealed record RuntimeCapabilities(
 
 		if (ownedJobs || marker.AsSpan().SequenceEqual("JOBS"u8))
 		{
-			if (ownedJobs && !BytecodeFeatures.Contains((byte)9))
+			if (ownedJobs && !BytecodeFeatures.Contains(OwnedNativeJobs))
 				throw new IOException($"Runtime {ProductVersion} does not support owned native job payloads.");
 
-			if (!BytecodeFeatures.Contains((byte)8))
+			if (!BytecodeFeatures.Contains(NativeJobs))
 				throw new IOException($"Runtime {ProductVersion} does not support native job submission.");
 
 			if (reader.BaseStream.Position == reader.BaseStream.Length)
@@ -384,7 +400,7 @@ public sealed record RuntimeCapabilities(
 
 		if (marker.AsSpan().SequenceEqual("JUTC"u8))
 		{
-			if (!BytecodeFeatures.Contains((byte)14))
+			if (!BytecodeFeatures.Contains(AbsoluteUtcJobs))
 				throw new IOException($"Runtime {ProductVersion} does not support absolute UTC job scheduling.");
 
 			if (reader.BaseStream.Position == reader.BaseStream.Length)
@@ -407,7 +423,7 @@ public sealed record RuntimeCapabilities(
 
 		if (marker.AsSpan().SequenceEqual("CONF"u8))
 		{
-			if (!BytecodeFeatures.Contains((byte)2))
+			if (!BytecodeFeatures.Contains(ConfiguredComponents))
 				throw new IOException($"Runtime {ProductVersion} does not support configured components.");
 			for (var index = 0; index < count; index++)
 				_ = ReadExactly(reader, reader.ReadUInt16());
@@ -419,7 +435,7 @@ public sealed record RuntimeCapabilities(
 
 		if (marker.AsSpan().SequenceEqual("KEYS"u8))
 		{
-			if (!BytecodeFeatures.Contains((byte)3))
+			if (!BytecodeFeatures.Contains(TypedComponentKeys))
 				throw new IOException($"Runtime {ProductVersion} does not support typed component keys.");
 
 			var layouts = reader.ReadUInt16();
@@ -440,13 +456,13 @@ public sealed record RuntimeCapabilities(
 		var owned = marker.AsSpan().SequenceEqual("EVN3"u8);
 
 		if ((owned || chained || marker.AsSpan().SequenceEqual("EVNT"u8)) &&
-		    !BytecodeFeatures.Contains((byte)4))
+		    !BytecodeFeatures.Contains(ComponentEvents))
 			throw new IOException($"Runtime {ProductVersion} does not support component events.");
 
-		if (chained && !BytecodeFeatures.Contains((byte)5))
+		if (chained && !BytecodeFeatures.Contains(ChainedEventConnections))
 			throw new IOException($"Runtime {ProductVersion} does not support chained event connections.");
 
-		if (owned && !BytecodeFeatures.Contains((byte)7))
+		if (owned && !BytecodeFeatures.Contains(OwnedEventPayloads))
 			throw new IOException($"Runtime {ProductVersion} does not support owned event payloads.");
 
 		if (owned || chained || marker.AsSpan().SequenceEqual("EVNT"u8))
@@ -470,7 +486,7 @@ public sealed record RuntimeCapabilities(
 
 		if (marker.AsSpan().SequenceEqual("LIMT"u8))
 		{
-			if (!BytecodeFeatures.Contains((byte)10))
+			if (!BytecodeFeatures.Contains(ApplicationResourceLimits))
 				throw new IOException($"Runtime {ProductVersion} does not support application resource limits.");
 
 			var limits = reader.ReadByte();
@@ -504,11 +520,40 @@ public sealed record RuntimeCapabilities(
 			marker = ReadExactly(reader, 4);
 		}
 
-		if (!marker.AsSpan().SequenceEqual("FAIL"u8))
+		if (marker.AsSpan().SequenceEqual("FAIL"u8))
+		{
+			if (!BytecodeFeatures.Contains(InitializationFailureCallbacks))
+				throw new IOException($"Runtime {ProductVersion} does not support initialization failure callbacks.");
+
+			if (reader.BaseStream.Position == reader.BaseStream.Length)
+				return;
+
+			marker = ReadExactly(reader, 4);
+		}
+
+		if (!marker.AsSpan().SequenceEqual("DBGR"u8))
 			throw new IOException("Unknown bytecode metadata.");
 
-		if (!BytecodeFeatures.Contains((byte)11))
-			throw new IOException($"Runtime {ProductVersion} does not support initialization failure callbacks.");
+		if (!BytecodeFeatures.Contains(StructuredDebugResults))
+			throw new IOException($"Runtime {ProductVersion} does not support structured debug results.");
+
+		var results = reader.ReadUInt16();
+		HashSet<ushort> seenResults = [];
+		if (results == 0 || results > functionCount)
+			throw new IOException("Invalid debug result table.");
+
+		for (var index = 0; index < results; index++)
+		{
+			var function = reader.ReadUInt16();
+			if (function >= functionCount || !seenResults.Add(function))
+				throw new IOException("Invalid or duplicate debug result function.");
+
+			var length = reader.ReadUInt32();
+			if (length == 0 || length > reader.BaseStream.Length - reader.BaseStream.Position)
+				throw new IOException("Invalid debug result type.");
+
+			_ = ReadExactly(reader, checked((int)length));
+		}
 
 		if (reader.BaseStream.Position != reader.BaseStream.Length)
 			throw new IOException("Trailing bytecode metadata.");

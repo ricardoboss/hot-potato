@@ -29,6 +29,7 @@ The primary engineering metric is latency from a source edit to running changed 
 
 ### Deploy and run
 
+- Named Debug invocation displays typed results (including structs, enums, strings and lists) through Debug-only type metadata; format owned values before their temporary owner is released, never expose opaque handles. Release images omit this metadata.
 - Debug builds support differential uploads. Start with binary copy/insert deltas: reconstruct a separate complete image, validate its SHA-256 fingerprint and bytecode, then atomically activate it. Keep the last confirmed image in the shared host session; a new session starts with a full upload. Skip identical images, fall back to a full image when a delta is no smaller or its base differs, and support --full as an explicit override. Stable function/type/constant identities are reserved for later component-level replacement. An invalid patch or failed compilation must leave the previous application running.
 - Release builds use a compact fully linked image without hot-reload version machinery. Replace and restart the application without reflashing the resident runtime.
 - Debug applications run from volatile RAM by default; allow developers to explicitly choose flash persistence for Debug as well. Release defaults to persistent flash and starts automatically on boot. Persistence is independent of hot-reload eligibility. A persistent upload must leave a valid bootable application image.

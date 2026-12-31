@@ -215,6 +215,25 @@ public static class BytecodeEmitter
 		    .Any(connection => connection.IsInitializationFailure))
 			output.Write("FAIL"u8);
 
+		if (debug)
+		{
+			var results = program.Functions.Select((function, index) => (function.DebugResultType, index))
+				.Where(pair => pair.DebugResultType is not null)
+				.ToList();
+			if (results.Count != 0)
+			{
+				output.Write("DBGR"u8);
+				output.Write(checked((ushort)results.Count));
+
+				foreach (var (type, index) in results)
+				{
+					output.Write(checked((ushort)index));
+					output.Write(checked((uint)type!.Length));
+					output.Write(type);
+				}
+			}
+		}
+
 		return new(image.ToArray(), sourceMap);
 	}
 

@@ -1,4 +1,4 @@
-use crate::{ExecutionError, ExecutionLimits, Program, ScalarType, execute};
+use crate::{ExecutionError, ExecutionLimits, Program, ScalarType, vm::execute_debug};
 use alloc::{format, string::String, vec::Vec};
 
 pub(crate) struct NamedInvocation {
@@ -15,8 +15,15 @@ impl NamedInvocation {
 			.enumerate()
 			.find(|(_, function)| function.name() == name)
 			.ok_or("function not found")?;
-		if function.return_layout().scalar_type().is_none() {
-			return Err("multi-word results cannot be displayed by named invocation yet".into());
+		if program.debug_result_type(index).is_none()
+			&& !function.return_layout().scalar_type().is_some_and(|ty| {
+				ty.is_integer()
+					|| matches!(
+						ty,
+						ScalarType::Bool | ScalarType::Void | ScalarType::ComponentDescription
+					)
+			}) {
+			return Err("return type is not available for named invocation".into());
 		}
 		let mut arguments = Vec::new();
 		arguments
@@ -34,8 +41,9 @@ impl NamedInvocation {
 					| ScalarType::TimerHandle
 					| ScalarType::EventHandle
 					| ScalarType::TimerCallback
-			) {
-				return Err("component descriptions cannot be invocation arguments".into());
+			) || ty.is_owned_handle_slot()
+			{
+				return Err("opaque runtime values cannot be invocation arguments".into());
 			}
 			let value = if ty.is_signed() {
 				field.parse::<i64>().map(|value| value as u64)
@@ -47,14 +55,12 @@ impl NamedInvocation {
 		Ok(Self { index, arguments })
 	}
 
-	pub(crate) fn format_result(
-		&self,
+	pub(crate) fn format_scalar(
 		program: &Program<'_>,
+		index: usize,
 		value: Option<u64>,
-	) -> Result<String, String> {
-		let function = &program
-			.function(self.index)
-			.expect("verified function index");
+	) -> Result<String, &'static str> {
+		let function = &program.function(index).expect("verified function index");
 		Ok(match value {
 			None => String::new(),
 			Some(bits) => match function
@@ -77,9 +83,7 @@ impl NamedInvocation {
 				| ScalarType::EventHandle
 				| ScalarType::TimerCallback
 				| ScalarType::TimerTick => {
-					return Err(
-						"opaque runtime values are not available through named invocation".into(),
-					);
+					return Err("opaque runtime values are not available through named invocation");
 				},
 				ty if ty.is_signed() => format!("{}", bits as i64),
 				_ => format!("{bits}"),
@@ -100,12 +104,13 @@ pub(crate) fn format_fault(program: &Program<'_>, error: ExecutionError) -> Stri
 pub fn invoke_local(image: &[u8], request: &str) -> Result<String, String> {
 	let program = Program::load(image)?;
 	let invocation = NamedInvocation::parse(&program, request)?;
-	let result = execute(
+	execute_debug(
 		&program,
 		invocation.index,
 		&invocation.arguments,
 		ExecutionLimits::default(),
+		None,
 	)
-	.map_err(|error| format_fault(&program, error))?;
-	invocation.format_result(&program, result)
+	.map_err(|error| format_fault(&program, error))?
+	.map_err(String::from)
 }

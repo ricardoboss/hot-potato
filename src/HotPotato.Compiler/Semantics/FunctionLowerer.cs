@@ -71,6 +71,7 @@ internal sealed partial class FunctionLowerer(
 			}
 
 			LeaveScope();
+			var debugResultType = DebugResultType.Describe(function.ReturnType);
 
 			return new(function.Name,
 				returns,
@@ -85,15 +86,16 @@ internal sealed partial class FunctionLowerer(
 				NonBlocking = function.Declaration.Children.Where(child => child.Kind == AstKind.Attributes)
 					.SelectMany(child => child.Children)
 					.Any(attribute => attribute.Value == "NonBlocking"),
+				DebugResultType = debugResultType,
 				DebugCallable = function.ConfigurationConstructor is null &&
 				                function is
 				                {
 					                EntryPoint: false,
 					                Initializer: false,
 					                ChildDescriptions: false,
-					                ReturnType.Scalar: { } resultType,
 				                } &&
-				                resultType.AllowsDebugInvocation() &&
+				                (function.ReturnType.Scalar is { } resultType && resultType.AllowsDebugInvocation() ||
+				                 debugResultType is not null) &&
 				                function.Parameters.All(parameter =>
 					                parameter.Type.Scalar is { } type && type.AllowsDebugInvocation()) &&
 				                function.Declaration.Children.Any(child =>
