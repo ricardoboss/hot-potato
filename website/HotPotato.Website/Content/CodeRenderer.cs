@@ -99,15 +99,7 @@ internal sealed class CodeRenderer(bool showControlsByDefault, IReadOnlyDictiona
 			if (parts.Length == 0)
 				throw new InvalidOperationException("Runnable code block must specify a function.");
 
-			var compilation = new CompilerService().Compile(source);
-
-			if (compilation.Program is null ||
-			    !compilation.Program.Functions.Any(function => function.Name == parts[0]))
-				throw new InvalidOperationException(
-					$"Runnable example {parts[0]} does not compile: " +
-					$"{string.Join("; ", compilation.Diagnostics.Select(item => item.Message))}");
-
-			Samples.Add(new(BytecodeEmitter.Emit(compilation.Program).Bytes,
+			Samples.Add(RunnableSample.Compile(source,
 				parts[0],
 				parts.Length == 2 ? parts[1] : "",
 				spec[1]));

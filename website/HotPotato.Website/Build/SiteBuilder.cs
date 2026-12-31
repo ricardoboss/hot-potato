@@ -58,8 +58,15 @@ internal static class SiteBuilder
 			throw new InvalidOperationException("Navigation must contain each article exactly once.");
 
 		SiteLinkValidation.Validate(edition, articles);
-		if (check && edition.IncludesCli)
-			await SampleChecker.Check(repository, articles.Values);
+		if (edition.IncludesCli)
+		{
+			var heroSamples = HeroExample.All.Select(example =>
+				(Slug: $"home/{example.FileName}", Sample: RunnableSample.Compile(
+					example.Source, example.Function, example.Arguments, example.Expected))).ToArray();
+			if (check)
+				await SampleChecker.Check(repository, articles.Values.SelectMany(article =>
+					article.Samples.Select(sample => (article.Slug, sample))).Concat(heroSamples));
+		}
 
 		foreach (var article in articles.Values.Cast<Article?>().Append(null))
 		{

@@ -5,7 +5,7 @@ namespace HotPotato.Website.Build;
 
 internal static class SampleChecker
 {
-	public static async Task Check(string repository, IEnumerable<Article> articles)
+	public static async Task Check(string repository, IEnumerable<(string Slug, RunnableSample Sample)> samples)
 	{
 		var runtime = Path.Combine(repository, "runtime");
 		await ProcessRunner.Run(runtime, "cargo", "build", "--release", "--locked");
@@ -17,8 +17,7 @@ internal static class SampleChecker
 
 		try
 		{
-			foreach (var article in articles)
-			foreach (var sample in article.Samples)
+			foreach (var (slug, sample) in samples)
 			{
 				await File.WriteAllBytesAsync(file, sample.Image);
 				var start = new ProcessStartInfo(vm)
@@ -42,9 +41,9 @@ internal static class SampleChecker
 
 				if (process.ExitCode != 0 || !string.Equals(value, sample.Expected, StringComparison.Ordinal))
 					throw new InvalidOperationException(
-						$"{article.Slug}: {sample.Function} expected {sample.Expected}, got {value} {await error}.");
+						$"{slug}: {sample.Function} expected {sample.Expected}, got {value} {await error}.");
 
-				Console.WriteLine($"{article.Slug}: {sample.Function} = {value}");
+				Console.WriteLine($"{slug}: {sample.Function} = {value}");
 			}
 		}
 		finally

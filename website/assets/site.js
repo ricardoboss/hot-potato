@@ -12,6 +12,37 @@ document.querySelector('.nav-toggle')?.addEventListener('click', event => {
 	event.currentTarget.setAttribute('aria-expanded', String(open));
 });
 
+const timeExample = document.querySelector('[data-page-timestamp="true"]');
+if (timeExample) {
+	const timestamp = Math.floor(performance.timeOrigin);
+	const year = new Date(timestamp).getUTCFullYear();
+	timeExample.querySelector('.demo-result span').textContent = `Year(${timestamp})`;
+	timeExample.querySelector('.demo-result code').textContent = `Ok(${year})`;
+}
+
+const exampleTabs = [...document.querySelectorAll('.demo-tabs [role="tab"]')];
+function selectExample(tab) {
+	for (const item of exampleTabs) {
+		const selected = item === tab;
+		item.setAttribute('aria-selected', String(selected));
+		item.tabIndex = selected ? 0 : -1;
+		document.getElementById(item.getAttribute('aria-controls')).hidden = !selected;
+	}
+}
+for (const tab of exampleTabs) {
+	tab.addEventListener('click', () => selectExample(tab));
+	tab.addEventListener('keydown', event => {
+		const index = exampleTabs.indexOf(tab);
+		const next = event.key === 'ArrowRight' ? (index + 1) % exampleTabs.length
+			: event.key === 'ArrowLeft' ? (index + exampleTabs.length - 1) % exampleTabs.length
+			: event.key === 'Home' ? 0 : event.key === 'End' ? exampleTabs.length - 1 : -1;
+		if (next === -1) return;
+		event.preventDefault();
+		selectExample(exampleTabs[next]);
+		exampleTabs[next].focus();
+	});
+}
+
 const dialog = document.querySelector('#search-dialog');
 const input = document.querySelector('#search');
 const results = document.querySelector('#search-results');

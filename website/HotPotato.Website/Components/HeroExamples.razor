@@ -1,0 +1,25 @@
+<div class="hero-demo">
+	<div class="demo-title">
+		<div class="demo-tabs" role="tablist" aria-label="Example files">
+			@for (var index = 0; index < HeroExample.All.Count; index++)
+			{
+				var example = HeroExample.All[index];
+				<button type="button" role="tab" id="@($"demo-tab-{index}")" aria-controls="@($"demo-panel-{index}")"
+					aria-selected="@(index == 0 ? "true" : "false")" tabindex="@(index == 0 ? 0 : -1)">@example.FileName</button>
+			}
+		</div>
+		<span>Hot Potato</span>
+	</div>
+	<div class="demo-content">
+		@for (var index = 0; index < HeroExample.All.Count; index++)
+		{
+			var example = HeroExample.All[index];
+			<section class="demo-panel" id="@($"demo-panel-{index}")" role="tabpanel"
+				aria-labelledby="@($"demo-tab-{index}")" tabindex="0" hidden="@(index != 0)"
+				data-page-timestamp="@(example.UsePageTimestamp ? "true" : null)">
+				<HighlightedCode Source="@example.Source" />
+				<div class="demo-result"><code>@example.Expected</code><span>@example.Invocation</span></div>
+			</section>
+		}
+	</div>
+</div>
