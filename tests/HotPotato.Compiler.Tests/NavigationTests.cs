@@ -1,4 +1,5 @@
 using HotPotato.Syntax;
+using HotPotato.Syntax.Ast;
 using NUnit.Framework;
 
 namespace HotPotato.Compiler.Tests;
@@ -59,6 +60,27 @@ public sealed class NavigationTests
 			text.IndexOf("100", StringComparison.Ordinal) + 2).Single();
 		Assert.That(signature.Parameters.Select(parameter => parameter.Name), Is.EqualTo(new[] { "delay" }));
 		Assert.That(signature.ActiveParameter, Is.Zero);
+	}
+
+	[Test]
+	public void InspectsTheSelectedDeclarationRatherThanAnotherSameNamedSymbol()
+	{
+		const string text = """
+			const i32 value = 42;
+			i32 Read(i32 value) { return value; }
+			""";
+		var sources = new[] { Source("Main.hp", text), };
+		var compiler = new CompilerService();
+		var global = text.IndexOf("value", StringComparison.Ordinal);
+		var parameter = text.IndexOf("value", global + 1, StringComparison.Ordinal);
+		var read = text.LastIndexOf("value", StringComparison.Ordinal);
+		var declaration = compiler.InspectSymbol(sources, "Main.hp", parameter).Single().Definition!;
+		Assert.That(declaration.Span.Start, Is.EqualTo(parameter - "i32 ".Length));
+		Assert.That(declaration.Declaration.Kind, Is.EqualTo(AstKind.Parameter));
+		Assert.That(compiler.InspectSymbol(sources, "Main.hp", read).Single().Definition!.Span,
+			Is.EqualTo(declaration.Span));
+		Assert.That(compiler.InspectSymbol(sources, "Main.hp", global).Single().Definition!.Span,
+			Is.Not.EqualTo(declaration.Span));
 	}
 
 	private static ProjectSource Source(string path, string text) =>

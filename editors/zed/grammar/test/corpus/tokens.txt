@@ -110,3 +110,26 @@ do { yield 1; } match { Ok(value) => value, };
     (identifier)
     (punctuation))
   (punctuation))
+
+==================
+Documentation references and Markdown exclusions
+==================
+    /// Draw [canvas] and [Timer.Create].
+    /// Ordinary [link](https://example.com), [label][target], `[code]`, and \[escaped].
+    ///
+    // Regular [comment].
+    public void Draw() {}
+---
+
+(source_file
+  (documentation_comment
+    (documentation_reference)
+    (documentation_reference))
+  (documentation_comment)
+  (documentation_comment)
+  (line_comment)
+  (keyword)
+  (builtin_type)
+  (identifier)
+  (parenthesized)
+  (block))

@@ -7,6 +7,8 @@
 (character) @string
 (interpolated_string) @string
 (line_comment) @comment
+(documentation_comment) @comment
+(documentation_reference) @markup.link
 (block_comment) @comment
 (operator) @operator
 (punctuation) @punctuation.delimiter

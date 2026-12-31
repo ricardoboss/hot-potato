@@ -16,9 +16,9 @@ public static class DeclarationText
 	public static string Signature(SourceText source, AstNode node)
 	{
 		if (node.Children.FirstOrDefault(child => child.Kind == AstKind.Block) is { } body)
-			return source.Text[node.Span.Start..body.Span.Start].TrimEnd() + ";";
+			return Unindent(source, node.Span.Start, body.Span.Start) + ";";
 
-		var signature = source.Text.Substring(node.Span.Start, node.Span.Length).Trim();
+		var signature = Unindent(source, node.Span.Start, node.Span.Start + node.Span.Length);
 		return node.Kind == AstKind.Case ? signature.TrimEnd(',') + "," : signature;
 	}
 
@@ -31,11 +31,24 @@ public static class DeclarationText
 		if (brace < 0)
 			return Signature(source, node);
 
-		var header = source.Text[node.Span.Start..brace].TrimEnd();
+		var header = Unindent(source, node.Span.Start, brace);
 		var members = Members(node);
 		var lines = members.SelectMany(member => Signature(source, member).Split('\n')
-			.Select(line => "    " + line.Trim()));
+			.Select(line => "    " + line));
 		return header + " {\n" + string.Join("\n", lines) + "\n}";
+	}
+
+	private static string Unindent(SourceText source, int start, int end)
+	{
+		var line = start == 0 ? 0 : source.Text.LastIndexOf('\n', start - 1) + 1;
+		var indentation = source.Text[line..start];
+		var text = source.Text[start..end].Replace("\r\n", "\n").TrimEnd();
+
+		if (indentation.Length == 0 || indentation.Any(character => character is not (' ' or '\t')))
+			return text;
+
+		return string.Join("\n", text.Split('\n').Select((part, index) =>
+			index > 0 && part.StartsWith(indentation, StringComparison.Ordinal) ? part[indentation.Length..] : part));
 	}
 
 	public static string Stub(SourceText source, AstNode declaration)

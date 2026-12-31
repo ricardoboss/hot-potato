@@ -51,6 +51,10 @@
         },
         {
           "type": "SYMBOL",
+          "name": "documentation_comment"
+        },
+        {
+          "type": "SYMBOL",
           "name": "line_comment"
         },
         {
@@ -516,6 +520,97 @@
             "value": "\""
           }
         ]
+      }
+    },
+    "documentation_comment": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "TOKEN",
+          "content": {
+            "type": "PREC",
+            "value": 4,
+            "content": {
+              "type": "STRING",
+              "value": "///"
+            }
+          }
+        },
+        {
+          "type": "REPEAT",
+          "content": {
+            "type": "CHOICE",
+            "members": [
+              {
+                "type": "SYMBOL",
+                "name": "documentation_reference"
+              },
+              {
+                "type": "SYMBOL",
+                "name": "_documentation_markdown"
+              },
+              {
+                "type": "SYMBOL",
+                "name": "_documentation_text"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "documentation_reference": {
+      "type": "IMMEDIATE_TOKEN",
+      "content": {
+        "type": "PREC",
+        "value": 2,
+        "content": {
+          "type": "PATTERN",
+          "value": "\\[[a-zA-Z_]\\w*(\\.[a-zA-Z_]\\w*)*\\]"
+        }
+      }
+    },
+    "_documentation_markdown": {
+      "type": "IMMEDIATE_TOKEN",
+      "content": {
+        "type": "PREC",
+        "value": 3,
+        "content": {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "PATTERN",
+              "value": "\\[[^\\]\\r\\n]*\\](\\([^\\r\\n)]*\\)|\\[[^\\]\\r\\n]*\\]|:)"
+            },
+            {
+              "type": "PATTERN",
+              "value": "\\\\[^\\r\\n]"
+            },
+            {
+              "type": "PATTERN",
+              "value": "`[^`\\r\\n]*`"
+            }
+          ]
+        }
+      }
+    },
+    "_documentation_text": {
+      "type": "IMMEDIATE_TOKEN",
+      "content": {
+        "type": "PREC",
+        "value": 1,
+        "content": {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "PATTERN",
+              "value": "[^\\x5c\\x5b\\x60\\r\\n]+"
+            },
+            {
+              "type": "PATTERN",
+              "value": "[\\x5c\\x5b\\x60]"
+            }
+          ]
+        }
       }
     },
     "line_comment": {

@@ -32,6 +32,10 @@
           "named": true
         },
         {
+          "type": "documentation_comment",
+          "named": true
+        },
+        {
           "type": "identifier",
           "named": true
         },
@@ -112,6 +116,10 @@
           "named": true
         },
         {
+          "type": "documentation_comment",
+          "named": true
+        },
+        {
           "type": "identifier",
           "named": true
         },
@@ -160,6 +168,21 @@
     "fields": {}
   },
   {
+    "type": "documentation_comment",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "documentation_reference",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "keyword",
     "named": true,
     "fields": {}
@@ -199,6 +222,10 @@
         },
         {
           "type": "character",
+          "named": true
+        },
+        {
+          "type": "documentation_comment",
           "named": true
         },
         {
@@ -280,6 +307,10 @@
         },
         {
           "type": "character",
+          "named": true
+        },
+        {
+          "type": "documentation_comment",
           "named": true
         },
         {
@@ -410,6 +441,10 @@
     "named": false
   },
   {
+    "type": "///",
+    "named": false
+  },
+  {
     "type": "/=",
     "named": false
   },
@@ -528,6 +563,10 @@
   {
     "type": "do",
     "named": false
+  },
+  {
+    "type": "documentation_reference",
+    "named": true
   },
   {
     "type": "else",

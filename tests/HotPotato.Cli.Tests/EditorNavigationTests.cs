@@ -40,6 +40,19 @@ public sealed class EditorNavigationTests
 				[EntryPoint, NonBlocking]
 				public ComponentDescription Start() { return new Application(); }
 				public i32 Answer() { return Add(1, right: 2); }
+
+				class Screen : StatefulComponent<ScreenState> {}
+				class ScreenState : ComponentState<Screen, void> {
+				    protected override List<ComponentDescription> DescribeChildren() { return []; }
+
+				    /// Draws the [canvas].
+				    [NonBlocking]
+				    public u32 Draw(
+				        u32 canvas
+				    ) { return canvas; }
+
+				    public u32 Render() { return Draw(4); }
+				}
 				""";
 			using var requests = new MemoryStream();
 			using var responses = new MemoryStream();
@@ -49,6 +62,8 @@ public sealed class EditorNavigationTests
 			Request(transport, 2, "textDocument/definition", uri, text, "new Application", 5);
 			Request(transport, 3, "textDocument/signatureHelp", uri, text, "right: 2", 7);
 			Request(transport, 4, "textDocument/hover", uri, text, "return Add(1", 8);
+			Request(transport, 9, "textDocument/hover", uri, text, "u32 Draw(", 5);
+			Request(transport, 10, "textDocument/hover", uri, text, "return Draw(4", 8);
 			Open(transport, appUri, application);
 			Request(transport, 5, "textDocument/definition", appUri, application, "StatelessComponent", 5);
 			var importsPath = Path.Combine(src.FullName, "Imports.hp");
@@ -83,6 +98,12 @@ public sealed class EditorNavigationTests
 			Assert.That(signature.GetProperty("signatures")[0].GetProperty("parameters")[1]
 				.GetProperty("documentation").GetProperty("value").GetString(), Does.Contain("optional"));
 			Assert.That(Result(4).GetProperty("contents").GetProperty("value").GetString(), Does.Contain("Adds two values"));
+			var declarationHover = Result(9).GetProperty("contents").GetProperty("value").GetString();
+			Assert.That(declarationHover,
+				Does.StartWith("```hotpotato\n[NonBlocking]\npublic u32 Draw(\n    u32 canvas\n);\n```")
+					.And.Contain("Draws the").And.Contain("canvas"));
+			Assert.That(Result(10).GetProperty("contents").GetProperty("value").GetString(),
+				Is.EqualTo(declarationHover));
 			var stub = new Uri(Result(5).GetProperty("uri").GetString()!).LocalPath;
 			Assert.That(File.ReadAllText(stub), Does.Contain("StatelessComponent").And.Not.Contain("return []"));
 			var sdkDirectory = Directory.GetParent(stub)!.Parent!.Parent!;

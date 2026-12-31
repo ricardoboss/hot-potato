@@ -22,6 +22,25 @@ public sealed partial class CompilerService
 			return [];
 
 		var selected = tokens[index];
+		var parsed = parser.Parse(project.Source.Text, path);
+		var ast = AstBuilder.Build(parsed) ?? AstBuilder.BuildRecovered(parsed);
+		var matching = tokens.Where(token => token.Kind == selected.Kind && token.Text == selected.Text).ToArray();
+		if (FindNamedDeclaration(ast, selected, matching, project.Source) is { } declaration)
+		{
+			var kind = declaration.Kind switch
+			{
+				AstKind.Class or AstKind.Struct or AstKind.Enum or AstKind.GenericParameter => CompletionKind.Type,
+				AstKind.Function or AstKind.Constructor => CompletionKind.Function,
+				AstKind.Field => CompletionKind.Field,
+				AstKind.Property or AstKind.Event => CompletionKind.Property,
+				AstKind.Constant => CompletionKind.Constant,
+				AstKind.Case => CompletionKind.EnumMember,
+				_ => CompletionKind.Variable,
+			};
+
+			return [new(selected.Text, kind, Definition: new(selected.Text, project.Source, declaration, false))];
+		}
+
 		var exact = Complete(sources, path, selected.Span.Start + selected.Span.Length)
 			.Where(symbol => symbol.Name == selected.Text && symbol.ImportNamespace is null).ToArray();
 		if (exact.Length > 0)
@@ -42,6 +61,26 @@ public sealed partial class CompilerService
 			[.. target.Ast.Children.Where(node => node.Kind == AstKind.Import).Select(node => node.Value!)]);
 
 		return declarations.QualifiedCompletions(name, scope);
+	}
+
+	private static AstNode? FindNamedDeclaration(
+		AstNode node,
+		SyntaxToken token,
+		IReadOnlyList<SyntaxToken> matching,
+		SourceText source)
+	{
+		if (!Contains(node, token.Span.Start))
+			return null;
+
+		if (IsReferenceDeclaration(node) && node.Value == token.Text &&
+		    SymbolNameSpan(node, matching, source) == token.Span)
+			return node;
+
+		foreach (var child in node.Children)
+			if (FindNamedDeclaration(child, token, matching, source) is { } declaration)
+				return declaration;
+
+		return null;
 	}
 
 	public IReadOnlyList<EditorSignature> SignatureHelp(IReadOnlyList<ProjectSource> sources, string path, int offset)
