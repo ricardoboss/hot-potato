@@ -8,7 +8,13 @@ internal static class CliProcess
 {
 	internal static Task<CommandResult> Run(params string[] args) => RunInDirectory(Environment.CurrentDirectory, args);
 
-	internal static async Task<CommandResult> RunInDirectory(string directory, params string[] args)
+	internal static Task<CommandResult> RunWithGitHubActions(params string[] args) =>
+		RunInDirectory(Environment.CurrentDirectory, true, args);
+
+	internal static Task<CommandResult> RunInDirectory(string directory, params string[] args) =>
+		RunInDirectory(directory, false, args);
+
+	private static async Task<CommandResult> RunInDirectory(string directory, bool githubActions, params string[] args)
 	{
 		var path = Path.Combine(TestContext.CurrentContext.TestDirectory, "Cli", "hotpotato.dll");
 		var startInfo = new ProcessStartInfo("dotnet")
@@ -21,6 +27,12 @@ internal static class CliProcess
 			UseShellExecute = false,
 			CreateNoWindow = true,
 		};
+		if (githubActions)
+		{
+			startInfo.Environment["GITHUB_ACTIONS"] = "true";
+			_ = startInfo.Environment.Remove("NO_COLOR");
+		}
+
 		startInfo.ArgumentList.Add(path);
 		foreach (var argument in args)
 			startInfo.ArgumentList.Add(argument);

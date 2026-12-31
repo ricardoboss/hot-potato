@@ -4,11 +4,7 @@ namespace HotPotato.Cli;
 
 internal static class CliFeedback
 {
-	private static readonly IAnsiConsole errorConsole =
-		AnsiConsole.Create(new()
-		{
-			Out = new AnsiConsoleOutput(Console.Error),
-		});
+	private static readonly IAnsiConsole errorConsole = CliConsole.CreateError();
 
 	public static void Error(string message) => WriteError(message, "red");
 

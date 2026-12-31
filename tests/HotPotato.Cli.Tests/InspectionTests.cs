@@ -13,7 +13,7 @@ public sealed class InspectionTests
 	[TestCase("highlight", "public u64 Fibonacci")]
 	public async Task InspectsExample(string command, string expected)
 	{
-		var result = await CliProcess.Run("dev", command, Example);
+		var result = await CliProcess.RunWithGitHubActions("dev", command, Example);
 		Assert.That(result.ExitCode, Is.Zero, result.Error);
 		Assert.That(result.Output, Does.Contain(expected));
 		Assert.That(result.Error, Is.Empty);

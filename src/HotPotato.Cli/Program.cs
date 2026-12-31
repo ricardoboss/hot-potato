@@ -4,6 +4,7 @@ using HotPotato.Projects;
 using System.Text;
 
 Console.OutputEncoding = Encoding.UTF8;
+CliConsole.ConfigureStandardOutput();
 
 var root = CliApplication.Create();
 

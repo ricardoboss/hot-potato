@@ -25,7 +25,7 @@ public sealed class IrTests
 		try
 		{
 			await File.WriteAllTextAsync(path, source);
-			var result = await CliProcess.Run("dev", "ir", path);
+			var result = await CliProcess.RunWithGitHubActions("dev", "ir", path);
 			Assert.That(result.ExitCode, Is.EqualTo(1));
 			Assert.That(result.Error, Does.Contain("╭─ HP2001"));
 			Assert.That(result.Error, Does.Contain(range));
@@ -59,7 +59,7 @@ public sealed class IrTests
 		{
 			var identifier = new string('a', 100);
 			await File.WriteAllTextAsync(path, $"i32 F() {{ return {identifier}; }}");
-			var result = await CliProcess.Run("dev", "ir", path);
+			var result = await CliProcess.RunWithGitHubActions("dev", "ir", path);
 			Assert.That(result.ExitCode, Is.EqualTo(1));
 			Assert.That(result.Error, Does.Contain("╰────"));
 			Assert.That(result.Error, Does.Contain("────╯"));

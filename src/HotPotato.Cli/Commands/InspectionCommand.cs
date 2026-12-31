@@ -4,7 +4,6 @@ using HotPotato.Projects;
 using HotPotato.Compiler.Ir;
 using HotPotato.Compiler.Types;
 using HotPotato.Syntax;
-using Spectre.Console;
 
 namespace HotPotato.Cli.Commands;
 
@@ -79,10 +78,7 @@ internal static class InspectionCommand
 	{
 		var result = new CompilerService(target, sdk).Compile(sources, limits, cache);
 
-		var console = AnsiConsole.Create(new()
-		{
-			Out = new AnsiConsoleOutput(Console.Error),
-		});
+		var console = CliConsole.CreateError();
 
 		foreach (var diagnostic in result.Diagnostics)
 		{
@@ -113,10 +109,7 @@ internal static class InspectionCommand
 
 	private static int Report(SourceText source, IReadOnlyList<SyntaxDiagnostic> diagnostics)
 	{
-		var console = AnsiConsole.Create(new()
-		{
-			Out = new AnsiConsoleOutput(Console.Error),
-		});
+		var console = CliConsole.CreateError();
 		foreach (var diagnostic in diagnostics)
 			DiagnosticRenderer.Write(console, source, diagnostic);
 

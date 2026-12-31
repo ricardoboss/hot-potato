@@ -4,6 +4,8 @@
 
 ### Changed
 
+- Keep redirected CLI output and diagnostics plain even when a CI environment enables terminal colors.
+
 - Make packaged Windows VM and flasher self-contained by linking the C runtime statically.
 
 - Infer project name, base namespace and application or library type instead of generating redundant manifest fields.
