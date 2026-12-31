@@ -9,6 +9,7 @@ permissions:
 
 jobs:
   validate:
+    name: Validate
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v6
@@ -21,12 +22,14 @@ jobs:
           test "$GITHUB_REF_NAME" = "cli/v$version" || { echo "Tag must match cli/v$version"; exit 1; }
 
   tests:
+    name: Tests
     needs: validate
     uses: ./.github/workflows/test.yml
     with:
       release: true
 
   package:
+    name: Package
     needs: tests
     runs-on: windows-latest
     timeout-minutes: 60
@@ -98,6 +101,7 @@ jobs:
           if-no-files-found: error
 
   documentation:
+    name: Documentation
     needs: tests
     uses: ./.github/workflows/build-docs.yml
     with:
@@ -105,6 +109,7 @@ jobs:
       artifact_name: cli-docs
 
   publish:
+    name: Publish
     needs: [package, documentation]
     runs-on: ubuntu-26.04
     permissions:
@@ -156,6 +161,7 @@ jobs:
           gh release create "$tag" "${assets[@]}" --verify-tag --title "Hot Potato CLI $version" --notes-file release-notes.md "${flags[@]}"
 
   pages:
+    name: Deploy
     needs: publish
     uses: ./.github/workflows/deploy-docs.yml
     permissions:

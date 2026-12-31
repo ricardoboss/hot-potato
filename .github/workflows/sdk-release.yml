@@ -9,6 +9,7 @@ permissions:
 
 jobs:
   validate:
+    name: Validate
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v6
@@ -20,12 +21,14 @@ jobs:
           test "$GITHUB_REF_NAME" = "sdk/v$version" || { echo "Tag must match sdk/v$version"; exit 1; }
 
   tests:
+    name: Tests
     needs: validate
     uses: ./.github/workflows/test.yml
     with:
       release: true
 
   package:
+    name: Package
     needs: tests
     runs-on: windows-latest
     steps:
@@ -44,6 +47,7 @@ jobs:
           if-no-files-found: error
 
   documentation:
+    name: Documentation
     needs: tests
     uses: ./.github/workflows/build-docs.yml
     with:
@@ -51,6 +55,7 @@ jobs:
       artifact_name: sdk-docs
 
   publish:
+    name: Publish
     needs: [package, documentation]
     runs-on: ubuntu-26.04
     permissions:
@@ -85,6 +90,7 @@ jobs:
           gh release create "$tag" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --verify-tag --title "Hot Potato SDK $version" --notes "Standalone SDK $version. Install side by side with the bundled Hot Potato SDKs." "${flags[@]}"
 
   pages:
+    name: Deploy
     needs: publish
     uses: ./.github/workflows/deploy-docs.yml
     permissions:

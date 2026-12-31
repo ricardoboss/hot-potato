@@ -15,6 +15,7 @@ permissions:
 
 jobs:
   documentation:
+    name: Build
     runs-on: ubuntu-26.04
     timeout-minutes: 45
     steps:

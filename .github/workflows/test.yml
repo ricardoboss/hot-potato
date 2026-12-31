@@ -20,6 +20,7 @@ concurrency:
 
 jobs:
   changes:
+    name: Changes
     runs-on: ubuntu-26.04
     outputs:
       compiler_vm: ${{ steps.select.outputs.compiler_vm }}
@@ -45,6 +46,7 @@ jobs:
           python3 .github/ci/classify_changes.py "${args[@]}"
 
   compiler-vm:
+    name: Compiler & VM
     needs: changes
     if: needs.changes.outputs.compiler_vm == 'true'
     runs-on: windows-latest
@@ -82,6 +84,7 @@ jobs:
           cargo clippy --manifest-path runtime/Cargo.toml --locked --release --all-targets -- -D warnings
 
   flasher:
+    name: Flasher
     needs: changes
     if: needs.changes.outputs.flasher == 'true'
     runs-on: windows-latest
@@ -112,6 +115,7 @@ jobs:
           cargo clippy --manifest-path runtime/flasher/Cargo.toml --locked --release --all-targets -- -D warnings
 
   zed:
+    name: Zed
     needs: changes
     if: needs.changes.outputs.zed == 'true'
     runs-on: ubuntu-26.04
@@ -143,6 +147,7 @@ jobs:
           cargo check --manifest-path editors/zed/Cargo.toml --locked --target wasm32-wasip2
 
   website:
+    name: Website
     needs: changes
     if: needs.changes.outputs.website == 'true'
     uses: ./.github/workflows/build-docs.yml
@@ -150,6 +155,7 @@ jobs:
       cli: true
 
   result:
+    name: Result
     needs: [changes, compiler-vm, flasher, zed, website]
     if: ${{ always() }}
     runs-on: ubuntu-26.04
