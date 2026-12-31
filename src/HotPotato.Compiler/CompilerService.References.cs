@@ -50,7 +50,7 @@ public sealed partial class CompilerService
 		string newName)
 	{
 		var parser = new HotPotatoParserService();
-		if (parser.Tokenize(newName).Tokens.Where(token => token.Span.Length > 0).ToArray() is not
+		if (parser.Tokenize(newName).Tokens.Where(t => t.Span.Length > 0).ToArray() is not
 		    [{ Kind: SyntaxTokenKind.Identifier, Span.Start: 0 } token] || token.Text != newName)
 			throw new ArgumentException("Rename requires a valid identifier.", nameof(newName));
 

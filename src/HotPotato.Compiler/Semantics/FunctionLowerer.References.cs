@@ -67,7 +67,7 @@ internal sealed partial class FunctionLowerer
 
 				var candidates = CompleteMembers(node.Children[0]).Where(candidate => candidate.Name == node.Value)
 					.Select(candidate => candidate.Definition).OfType<EditorDefinition>()
-					.DistinctBy(definition => definition.Span).ToArray();
+					.DistinctBy(d => d.Span).ToArray();
 				if (candidates is [var definition])
 					return definition;
 
