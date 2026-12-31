@@ -81,6 +81,31 @@ internal sealed partial class Declarations
 			? null
 			: new(name, scope.Source.Source, declaration, scope.Source.Package == "$sdk");
 
+	internal EditorDefinition? EditorValueMemberDefinition(string typeKey, string name)
+	{
+		var generic = typeKey.IndexOf('<');
+		var key = generic < 0 ? typeKey : typeKey[..generic];
+		if (!valueTypes.TryGetValue(key, out var type))
+			return null;
+
+		var members = type.Declaration.Kind == AstKind.Enum
+			? type.Declaration.Children.FirstOrDefault(child => child.Kind == AstKind.EnumCaseList)?.Children ?? []
+			: type.Declaration.Children;
+		var member = members.SingleOrDefault(child => child.Value == name &&
+			child.Kind is AstKind.Field or AstKind.Property or AstKind.Case);
+
+		return member is null ? null : EditorDefinition(member, type.Scope);
+	}
+
+	internal EditorDefinition? EditorTypeDefinition(string name, SourceScope? scope)
+	{
+		var matches = Find(editorTypes, name, scope, DescribeType);
+		if (matches.Length == 0)
+			matches = FindValueTypes(name, scope);
+
+		return matches is [var match] ? EditorDefinition(match.Declaration, match.Scope) : null;
+	}
+
 	internal IReadOnlyList<CompletionSymbol> QualifiedCompletions(string name, SourceScope scope)
 	{
 		var types = Find(editorTypes, name, scope, DescribeType);

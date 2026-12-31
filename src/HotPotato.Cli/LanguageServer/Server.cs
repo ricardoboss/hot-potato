@@ -80,6 +80,14 @@ internal sealed partial class Server(Stream input, Stream output, string? stubCa
 						Respond(id, Definition(Params<LspPositionParams>(message)));
 
 						break;
+					case "textDocument/references" when initialized && !shutdown:
+						Respond(id, References(Params<LspReferenceParams>(message)));
+
+						break;
+					case "textDocument/rename" when initialized && !shutdown:
+						Respond(id, Rename(Params<LspRenameParams>(message)));
+
+						break;
 					case "textDocument/hover" when initialized && !shutdown:
 						Respond(id, Hover(Params<LspPositionParams>(message)));
 
@@ -119,6 +127,8 @@ internal sealed partial class Server(Stream input, Stream output, string? stubCa
 				TextDocumentSync: new(OpenClose: true, Change: LspProtocol.SyncFull, Save: true),
 				CodeActionProvider: true,
 				DefinitionProvider: true,
+				ReferencesProvider: true,
+				RenameProvider: true,
 				HoverProvider: true,
 				SignatureHelpProvider: new(["(", ",", ":"]),
 				CompletionProvider: new(["."])),

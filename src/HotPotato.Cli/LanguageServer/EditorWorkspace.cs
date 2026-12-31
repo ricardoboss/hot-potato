@@ -113,6 +113,12 @@ internal sealed class EditorWorkspace(SdkStub? stubCache = null)
 	public IReadOnlyList<CompletionSymbol> Inspect(OpenDocument document, int offset) =>
 		Analyze(document, (service, sources, path) => service.InspectSymbol(sources, path, offset));
 
+	public IReadOnlyList<EditorReference> References(OpenDocument document, int offset, bool includeDeclaration) =>
+		Analyze(document, (service, sources, path) => service.FindReferences(sources, path, offset, includeDeclaration));
+
+	public IReadOnlyList<EditorReference> Rename(OpenDocument document, int offset, string newName) =>
+		Analyze(document, (service, sources, path) => service.RenameReferences(sources, path, offset, newName));
+
 	public IReadOnlyList<EditorSignature> Signatures(OpenDocument document, int offset) =>
 		Analyze(document, (service, sources, path) => service.SignatureHelp(sources, path, offset));
 

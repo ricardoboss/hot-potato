@@ -15,12 +15,16 @@ namespace HotPotato.Cli.LanguageServer.Protocol;
 [JsonSerializable(typeof(RpcResponse<LspCompletionItem[]>))]
 [JsonSerializable(typeof(RpcResponse<LspCodeAction[]>))]
 [JsonSerializable(typeof(RpcResponse<LspLocation>))]
+[JsonSerializable(typeof(RpcResponse<LspLocation[]>))]
+[JsonSerializable(typeof(RpcResponse<LspWorkspaceEdit>))]
 [JsonSerializable(typeof(RpcResponse<LspHover>))]
 [JsonSerializable(typeof(RpcResponse<LspSignatureHelp>))]
 [JsonSerializable(typeof(LspDidOpenParams))]
 [JsonSerializable(typeof(LspDidChangeParams))]
 [JsonSerializable(typeof(LspDidCloseParams))]
 [JsonSerializable(typeof(LspPositionParams))]
+[JsonSerializable(typeof(LspReferenceParams))]
+[JsonSerializable(typeof(LspRenameParams))]
 [JsonSerializable(typeof(LspCodeActionParams))]
 internal sealed partial class LspJsonContext : JsonSerializerContext
 {

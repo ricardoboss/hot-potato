@@ -312,6 +312,85 @@ public sealed class LanguageServerTests
 		Assert.That(messages["shutdown"].GetProperty("jsonrpc").GetString(), Is.EqualTo(LspProtocol.JsonRpcVersion));
 	}
 
+	[Test]
+	public void RenameAndReferencesUseUnsavedCrossFileProjectSnapshot()
+	{
+		var fixture = Directory.CreateTempSubdirectory("hp-lsp-");
+		try
+		{
+			var src = fixture.CreateSubdirectory("src");
+			File.WriteAllText(Path.Combine(fixture.FullName, "hotpotato.toml"),
+				"""
+				[project]
+				name = "editor"
+				version = "0.1.0"
+				sdk = ">=0.1.0-alpha.1 <0.2.0"
+				type = "library"
+				namespace = "Editor"
+				""");
+			var declarationPath = Path.Combine(src.FullName, "Declaration.hp");
+			var declarationUri = new Uri(declarationPath).AbsoluteUri;
+			File.WriteAllText(declarationPath, "public i32 Compute() { return 1; }");
+			var path = Path.Combine(src.FullName, "Main.hp");
+			var uri = new Uri(path).AbsoluteUri;
+			const string text = "public i32 Answer() { return Compute(); }";
+			using var requests = new MemoryStream();
+			using var responses = new MemoryStream();
+			var transport = new MessageTransport(Stream.Null, requests);
+			Send(transport, new { jsonrpc = "2.0", id = 1, method = "initialize", });
+			Send(transport, new
+			{
+				jsonrpc = "2.0",
+				method = "textDocument/didOpen",
+				@params = new { textDocument = new { uri, languageId = "hot-potato", version = 1, text, }, },
+			});
+			var position = new { line = 0, character = text.IndexOf("Compute", StringComparison.Ordinal) + 1, };
+			var textDocument = new { uri, };
+			Send(transport, new
+			{
+				jsonrpc = "2.0",
+				id = 2,
+				method = "textDocument/references",
+				@params = new { textDocument, position, context = new { includeDeclaration = true, }, },
+			});
+			Send(transport, new
+			{
+				jsonrpc = "2.0",
+				id = 3,
+				method = "textDocument/rename",
+				@params = new { textDocument, position, newName = "Calculate", },
+			});
+			Send(transport, new { jsonrpc = "2.0", id = 4, method = "shutdown", });
+			Send(transport, new { jsonrpc = "2.0", method = "exit", });
+			requests.Position = 0;
+			Assert.That(new Server(requests, responses).Run(), Is.Zero);
+			responses.Position = 0;
+			var reader = new MessageTransport(responses, Stream.Null);
+			var messages = new Dictionary<int, JsonElement>();
+			while (reader.Read() is { } message)
+				using (message)
+					if (message.RootElement.TryGetProperty("id", out var id))
+						messages.Add(id.GetInt32(), message.RootElement.Clone());
+
+			var capabilities = messages[1].GetProperty("result").GetProperty("capabilities");
+			Assert.That(capabilities.GetProperty("referencesProvider").GetBoolean(), Is.True);
+			Assert.That(capabilities.GetProperty("renameProvider").GetBoolean(), Is.True);
+			var references = messages[2].GetProperty("result").EnumerateArray().ToArray();
+			Assert.That(references.Select(reference => reference.GetProperty("uri").GetString()),
+				Is.EquivalentTo(new[] { uri, declarationUri, }));
+			var changes = messages[3].GetProperty("result").GetProperty("changes");
+			Assert.That(changes.GetProperty(uri)[0].GetProperty("newText").GetString(), Is.EqualTo("Calculate"));
+			Assert.That(changes.GetProperty(declarationUri)[0].GetProperty("newText").GetString(),
+				Is.EqualTo("Calculate"));
+			Assert.That(File.Exists(path), Is.False);
+			Assert.That(File.ReadAllText(declarationPath), Does.Contain("Compute"));
+		}
+		finally
+		{
+			fixture.Delete(recursive: true);
+		}
+	}
+
 	private static void Send<T>(MessageTransport transport, T message) =>
 		transport.Send(JsonSerializer.SerializeToUtf8Bytes(message));
 }

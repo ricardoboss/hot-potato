@@ -17,6 +17,8 @@
 
 ### Added
 
+- Compiler-backed Find All References and Rename Symbol through the standard LSP, including unsaved project sources and collision detection.
+
 - Boolean `&&` and `||` support chaining, precedence and short-circuit evaluation using existing conditional branches.
 
 - Install a persistent application in a two-slot flash journal with a Release-by-default `hotpotato install` command, automatic boot activation, and `device app status`. RAM uploads remain independent.

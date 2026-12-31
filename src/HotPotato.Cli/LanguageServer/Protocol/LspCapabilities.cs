@@ -5,6 +5,8 @@ internal sealed record LspCapabilities(
 	LspTextDocumentSync TextDocumentSync,
 	bool CodeActionProvider,
 	bool DefinitionProvider,
+	bool ReferencesProvider,
+	bool RenameProvider,
 	bool HoverProvider,
 	LspTriggerOptions SignatureHelpProvider,
 	LspTriggerOptions CompletionProvider);
