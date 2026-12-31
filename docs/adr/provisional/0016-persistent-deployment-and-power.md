@@ -24,6 +24,10 @@ Decision (2026-12-30): "Use a separate device time offset +01:00 command". Store
 
 Hardware verification (2026-12-30): alpha.45 (982736-byte firmware) started with UTC as the default local offset. The e-paper clock presented +01:00, -05:30, and +01:00 again without reconfiguring NTP or altering UTC. A hardware reset retained +01:00 and the configured NTP hostname; the clock was restored with no presentation errors.
 
+Decision (2026-12-31): "Yeah, it should start all installed apps at the same time and run them in parallel. But for now, we will only allow installing a single app persistently". The first resident runtime installs one logical app; later, the runtime will start every installed app at boot. Keep a two-slot raw flash journal for the initial single app. Validate and verify an inactive slot before publishing its checksummed, generation-numbered commit record; interrupted writes preserve the previous bootable image. Only the newest valid slot starts. The installed image is independent of temporary RAM deployments. Decision (2026-12-31): "Let's as close as we can get to zero downtime deployments." Keep the old live application active until the replacement is ready; perform the shortest possible activation boundary. Decision (2026-12-31): "Okay, agreed". Use the existing raw `hp_apps` partition, not a large NVS partition, to avoid NVS RAM overhead. Isolate the single unsafe exclusive partition-open call in the ESP32 adapter; validate partition bounds, and keep the portable journal and VM entirely safe Rust.
+
+Decision (2026-12-31): "let's go with install". Use `hotpotato install` for persistent deployment, with Release as its default configuration. `upload` and `watch` continue to deploy to RAM only.
+
 ## Decisions needed
 
 - Specify persistent image commit/recovery rules; persist only valid images and define boot/autostart behavior.

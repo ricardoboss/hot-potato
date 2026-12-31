@@ -4567,6 +4567,76 @@ class State : ComponentState<Root, void> {
 }
 
 #[test]
+#[ignore = "known hot-reload owned-job overlap; enable with the reload boundary fix"]
+fn edited_display_while_worker_owns_previous_canvas() {
+	use hotpotato_vm::deployment::{Deployment, INVOKE, UPLOAD};
+	let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+	let directory = FixtureDirectory::new();
+	let source = directory.0.join("Overlap.hp");
+	let image = directory.0.join("Overlap.hpbc");
+	let program = r#"
+import Core.Components;
+import Core.Jobs;
+import Device.Display;
+import Device.Display.Canvas;
+import Device.Display.Epaper;
+public class Root : StatefulComponent<State> {}
+class State : ComponentState<Root, void> {
+    [NonBlocking] public bool Draw() {
+        return match move Create() {
+            Ok(canvas) => PresentFrame(move canvas),
+            Error(_) => false,
+        };
+    }
+    [NonBlocking] bool PresentFrame(move Canvas canvas) {
+        FillRectangle(borrow mutable canvas, 121, 22, SIZE, SIZE, PixelColor.Black);
+        var label = "UTC";
+        _ = DrawText(borrow mutable canvas, 140, 72, borrow label, 2, PixelColor.Black);
+        var request = new PresentRequest { Frame = move canvas, Mode = RefreshMode.Auto };
+        return match Job.Schedule(Present, move request, completion: Complete) {
+            Ok => true,
+            Error(rejected) => Reject(move rejected),
+        };
+    }
+    [NonBlocking] bool Reject(move Rejected<PresentRequest, JobError> rejected) {
+        _ = move rejected;
+        return false;
+    }
+    [NonBlocking] void Complete(move PresentResult result) { _ = move result; }
+}
+[EntryPoint, NonBlocking] public ComponentDescription Start() { return new Root(); }
+"#;
+	let compile = |size| {
+		fs::write(&source, program.replace("SIZE", size)).unwrap();
+		let result = compiler(repository)
+			.arg("compile")
+			.arg(&source)
+			.args(["--target", "lilygo-t5-v2-4-q299-a", "--output"])
+			.arg(&image)
+			.output()
+			.unwrap();
+		assert!(
+			result.status.success(),
+			"{} {}",
+			String::from_utf8_lossy(&result.stdout),
+			String::from_utf8_lossy(&result.stderr)
+		);
+		fs::read(&image).unwrap()
+	};
+	let mut device = Deployment::with_target_bindings(http_sdk_bindings::BINDINGS, None).unwrap();
+	device.handle(UPLOAD, compile("4")).unwrap();
+	assert_eq!(
+		device.handle(INVOKE, b"Root.Draw".to_vec()).unwrap(),
+		b"true"
+	);
+	let (job, task) = device.take_native_job().unwrap();
+	device.handle(UPLOAD, compile("6")).unwrap();
+	assert!(device.handle(INVOKE, b"Root.Draw".to_vec()).is_ok());
+	drop(task);
+	let _ = job;
+}
+
+#[test]
 fn device_time_sdk_returns_typed_unavailability_and_converts_calendar() {
 	use hotpotato_vm::deployment::{Deployment, INVOKE, UPLOAD};
 	let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();

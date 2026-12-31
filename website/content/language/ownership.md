@@ -7,6 +7,8 @@ description: Understand who owns data, who may access it, and when resources are
 Owned lists of copyable inline values support moves, call-scoped read-only and mutable borrows, checked access, and deterministic cleanup. Immutable UTF-8 strings support moves, read-only borrows and explicit cloning; mutable string borrows are invalid. General class ownership and stored or returned borrows remain implementation tasks.
 :::
 
+The planned call-site simplification will infer borrowing modes from parameter declarations and show inferred mutable access in editor inlay hints. The current compiler still requires explicit borrow arguments; `move` will remain explicit.
+
 ## Move responsibility explicitly
 
 ```hotpotato-run Answer | 42

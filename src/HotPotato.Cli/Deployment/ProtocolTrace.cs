@@ -17,13 +17,15 @@ internal static class ProtocolTrace
 			TimeProtocol.Configure => "NTP configure",
 			TimeProtocol.Status => "Time status",
 			TimeProtocol.Offset => "Local UTC offset",
+			PersistentProtocol.Install => "Install",
+			PersistentProtocol.Status => "Installed application status",
 			_ => $"Unknown ({command})",
 		};
 		var details = command switch
 		{
-			1 or 5 when payload.Length >= 6 =>
+			1 or 5 or PersistentProtocol.Install when payload.Length >= 6 =>
 				$"{payload.Length} bytes (bytecode v{BinaryPrimitives.ReadUInt16LittleEndian(payload.AsSpan(4))})",
-			1 or 5 => $"{payload.Length} bytes",
+			1 or 5 or PersistentProtocol.Install => $"{payload.Length} bytes",
 			2 => Invocation(payload),
 			4 when payload.Length >= ImageDelta.HeaderSize =>
 				$"{payload.Length} bytes → {BinaryPrimitives.ReadUInt16LittleEndian(payload.AsSpan(65))} bytes",
@@ -42,12 +44,12 @@ internal static class ProtocolTrace
 		var name = status switch
 		{
 			128 => "Success", 129 => "Base mismatch",
-			135 => "Restart required", 130 => "ApplicationChanged", 255 => "Error",
+			135 => "Restart required", PersistentProtocol.Busy => "Waiting for native work", 130 => "ApplicationChanged", 255 => "Error",
 			_ => $"Unknown ({status})",
 		};
 		var details = (command, status) switch
 		{
-			(1 or 4 or 5, 130) => Fingerprint(payload),
+			(1 or 4 or 5 or PersistentProtocol.Install, 130) => Fingerprint(payload),
 			(3, 128) => Capabilities(payload),
 			(WifiProtocol.Configure, _) => "",
 			_ => Encoding.UTF8.GetString(payload),
@@ -66,6 +68,7 @@ internal static class ProtocolTrace
 		132 => $"ApplicationCrashed: {Encoding.UTF8.GetString(frame.Payload)}",
 		133 => $"ApplicationOutput: {Encoding.UTF8.GetString(frame.Payload)}",
 		134 => Message("RuntimeStarted", StartupDetails(frame.Payload)),
+		130 => Message("ApplicationChanged", Fingerprint(frame.Payload)),
 		_ => $"Unknown notification ({frame.Kind})",
 	};
 

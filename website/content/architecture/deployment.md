@@ -11,8 +11,10 @@ The CLI and runtime exchange binary frames over USB UART at 115200 baud. Each fr
 | Invoke | UTF-8 function name and NUL-separated decimal scalar arguments |
 | Ping | No payload |
 | Patch | Binary delta |
+| Install | Complete image, staged and committed in flash |
+| Persistent status | No payload |
 
-The shared host session queues requests and assigns correlation IDs. Responses go only to the requesting command. A successful upload, patch or explicit restart emits one ApplicationChanged message carrying the active image fingerprint; other active watchers receive the notification. Runtime faults unrelated to a request are broadcast live. RuntimeStarted announces a reboot and invalidates an established host session; the next upload negotiates again and sends the full image. Optional boot fields identify the last hardware reset cause and configured main-task stack budget in both RuntimeStarted and Ping. A traced host session captures bounded raw UART panic output if the chip reports it. If USB is removed, the host reports DeviceDisconnected and active watch commands exit. Incomplete or bad-checksum frames do not activate. The image is volatile, and a reset clears it.
+The shared host session queues requests and assigns correlation IDs. Responses go only to the requesting command. A successful upload, patch or explicit restart emits one ApplicationChanged message carrying the active image fingerprint; other active watchers receive the notification. Runtime faults unrelated to a request are broadcast live. RuntimeStarted announces a reboot and invalidates an established host session; the next upload negotiates again and sends the full image. Optional boot fields identify the last hardware reset cause and configured main-task stack budget in both RuntimeStarted and Ping. A traced host session captures bounded raw UART panic output if the chip reports it. If USB is removed, the host reports DeviceDisconnected and active watch commands exit. Incomplete or bad-checksum frames do not activate. RAM uploads are volatile. A committed installed image starts automatically on boot; temporary RAM uploads never replace the installed image.
 
 The transport is intended for a trusted development host. CRC detects accidental errors, not malicious traffic, and the loader does not prove arbitrary untrusted bytecode safe.
 
@@ -22,7 +24,7 @@ A physical ESP32 run demonstrated 240 ms for compilation and upload of a 260-byt
 
 ## Next steps
 
-Debug transfers use a binary patch when it is smaller than the full image. The device reconstructs and validates the complete replacement before activation. Project builds and watch reuse the host-side incremental compiler cache. Component reload and autonomous crash notifications are implemented; offline target manifests and flash persistence are planned. Wi-Fi can reuse the logical protocol. The full wire contract is in `docs/deployment-protocol.md`.
+Debug transfers use a binary patch when it is smaller than the full image. The device reconstructs and validates the complete replacement before activation. Project builds and watch reuse the host-side incremental compiler cache. Component reload and autonomous crash notifications are implemented; offline target manifests are bundled. Persistent installation uses the reserved app partition and two independently erasable slots for one logical app; interrupted writes preserve the previous committed image. Wi-Fi can reuse the logical protocol. The full wire contract is in `docs/deployment-protocol.md`.
 
 ## Measured development latency
 

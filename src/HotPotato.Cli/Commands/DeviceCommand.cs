@@ -26,6 +26,7 @@ internal static class DeviceCommand
 		command.Subcommands.Add(setup);
 		command.Subcommands.Add(DeviceWifiCommand.Create());
 		command.Subcommands.Add(DeviceTimeCommand.Create());
+		command.Subcommands.Add(DeviceAppCommand.Create());
 
 		return command;
 	}

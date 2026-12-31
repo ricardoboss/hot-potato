@@ -63,6 +63,10 @@ internal sealed class DeviceSession : IDisposable
 	public string Upload(byte[] image, bool full = false, bool restart = false) =>
 		Execute(restart ? (byte)4 : full ? (byte)3 : (byte)1, image);
 
+	public string Install(byte[] image) => Execute(PersistentProtocol.Install, image);
+
+	public string InstalledStatus() => Execute(PersistentProtocol.Status, []);
+
 	public string Invoke(byte[] arguments) => Execute(2, arguments);
 
 	public string Inspect() => Execute(9, []);
@@ -235,6 +239,10 @@ internal sealed class DeviceSession : IDisposable
 						hash => notifications?.Publish($"ApplicationChanged: {ProtocolTrace.Fingerprint(hash)}",
 							request.Origin),
 						request.Operation == 4),
+					PersistentProtocol.Install => serial.Install(request.Payload,
+						request.Trace,
+						hash => notifications?.Publish($"ApplicationChanged: {ProtocolTrace.Fingerprint(hash)}", request.Origin)),
+					PersistentProtocol.Status => serial.OptionalRequest(request.Operation, request.Payload, request.Trace),
 					2 => serial.Request(2, request.Payload, request.Trace),
 					9 => serial.Inspect(request.Trace),
 					WifiProtocol.Configure or WifiProtocol.Status or WifiProtocol.Forget or TimeProtocol.Configure or

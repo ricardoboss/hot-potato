@@ -118,6 +118,41 @@ internal sealed class SerialDeployment : IDisposable
 		}
 	}
 
+	public string Install(byte[] image, Action<string, string, string, long?>? trace, Action<byte[]>? activated)
+	{
+		capabilities ??= RuntimeCapabilities.Decode(RequestBytes(3, [], trace));
+		PersistentProtocol.RequireInstallation(capabilities);
+
+		var mode = capabilities.ValidateImage(image);
+		if (mode == ImageDeploymentMode.Standalone)
+			throw new IOException(BytecodeEmitter.MissingEntryPoint);
+
+		var wait = Stopwatch.StartNew();
+		try
+		{
+			while (true)
+			{
+				try
+				{
+					ConfirmActivation(image, RequestBytes(PersistentProtocol.Install, image, trace), activated);
+					previousMode = mode;
+
+					return $"Installed {image.Length} bytes";
+				}
+				catch (InstallBusyException) when (wait.Elapsed < TimeSpan.FromSeconds(65))
+				{
+					Thread.Sleep(TimeSpan.FromMilliseconds(250));
+				}
+			}
+		}
+		catch
+		{
+			previousImage = null;
+
+			throw;
+		}
+	}
+
 	private void ConfirmActivation(byte[] image, byte[] hash, Action<byte[]>? activated)
 	{
 		if (!SHA256.HashData(image).AsSpan().SequenceEqual(hash))
@@ -211,7 +246,7 @@ internal sealed class SerialDeployment : IDisposable
 		if (trace is not null)
 			ProtocolTrace.Response(command, response.Kind, response.Payload, stopwatch.ElapsedMilliseconds, trace);
 
-		var deploy = command is 1 or 4 or 5;
+		var deploy = command is 1 or 4 or 5 or PersistentProtocol.Install;
 
 		return response.Kind switch
 		{
@@ -219,6 +254,7 @@ internal sealed class SerialDeployment : IDisposable
 			130 when deploy => response.Payload,
 			129 => throw new PatchBaseMismatchException(Encoding.UTF8.GetString(response.Payload)),
 			135 => throw new RestartRequiredException(Encoding.UTF8.GetString(response.Payload)),
+			PersistentProtocol.Busy => throw new InstallBusyException(Encoding.UTF8.GetString(response.Payload)),
 			255 => throw new IOException(Encoding.UTF8.GetString(response.Payload)),
 			_ => throw new IOException("Invalid response status."),
 		};

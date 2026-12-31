@@ -27,6 +27,8 @@ The `hotpotato` executable is the main development tool. Run `hotpotato help` or
 | `device time offset +01:00 [--port PORT]` | Persist an explicit local UTC offset independently of the NTP server. |
 | `device time configure SERVER [--port PORT]` | Save an NTP server hostname or IPv4 address. Defaults to pool.ntp.org. |
 | `upload [INPUT] [--port PORT] [--full]` | Compile and upload source or a project, or upload an existing HPBC image. |
+| `install [INPUT] [--configuration CONFIG]` | Install an app in flash (Release by default), activate it and start it on boot. |
+| `device app status` | Show the persistent and running application fingerprints. |
 | `invoke NAME [ARGS...] [--port PORT]` | Invoke a named function in the active device application. |
 | `watch [INPUT] [--port PORT] [--full] [--restart] [--invoke NAME] [--arg VALUE]` | Build and upload source or project changes; `--restart` resets component state; optionally invoke a function. |
 

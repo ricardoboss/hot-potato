@@ -38,6 +38,8 @@ pub const WIFI_FORGET: u8 = 8;
 pub const TIME_CONFIGURE: u8 = 10;
 pub const TIME_STATUS: u8 = 11;
 pub const TIME_OFFSET: u8 = 12;
+pub const INSTALL: u8 = 13;
+pub const PERSISTENT_STATUS: u8 = 14;
 pub const SUCCESS: u8 = 128;
 pub const BASE_MISMATCH: u8 = 129;
 pub const APPLICATION_CHANGED: u8 = 130;
@@ -46,6 +48,7 @@ pub const APPLICATION_CRASHED: u8 = 132;
 pub const APPLICATION_OUTPUT: u8 = 133;
 pub const RUNTIME_STARTED: u8 = 134;
 pub const RESTART_REQUIRED: u8 = 135;
+pub const INSTALL_BUSY: u8 = 136;
 pub const ERROR: u8 = 255;
 
 #[derive(Default)]
@@ -136,6 +139,43 @@ impl Deployment {
 			},
 			_ => Err("invalid command".into()),
 		}
+	}
+
+	/// Install a validated application at an event boundary. The commit record is published only after activation succeeds.
+	pub fn install_at<F: crate::persistent::AppFlash>(
+		&mut self,
+		store: &mut crate::persistent::PersistentStore<F>,
+		image: Vec<u8>,
+		now: u64,
+	) -> Result<Vec<u8>, DeploymentError> {
+		let program = Program::load_owned_with_registry(image, self.registry)?;
+		if program.entry_point().is_none() {
+			return Err("persistent installation requires an application entry point".into());
+		}
+
+		if self
+			.application
+			.as_ref()
+			.is_some_and(VmApplication::has_running_job)
+		{
+			return Err(DeploymentError::InstallBusy);
+		}
+
+		store.stage(program.image())?;
+		self.activate_application(&program, now, true)?;
+		self.image_hash = patch::fingerprint(program.image());
+		self.program = Some(program);
+		store.commit().map_err(|error| {
+			format!("application active in RAM; persistent commit failed: {error}")
+		})?;
+		Ok(self.image_hash.to_vec())
+	}
+
+	pub fn active_fingerprint(&self) -> Option<[u8; 32]> {
+		self.application
+			.as_ref()
+			.filter(|application| application.root().is_some())?;
+		Some(self.image_hash)
 	}
 
 	pub fn next_job_wake(&self, now: u64, utc: Option<u64>) -> Option<u64> {

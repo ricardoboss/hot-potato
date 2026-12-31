@@ -46,8 +46,9 @@ Hot Potato is an experimental toolchain. The syntax baseline is broader than the
 | Heterogeneous child lists and component reconciliation | Verified on ESP32, including explicit rebuilds and retained sibling timers |
 | Automatic compile and complete RAM-image upload on save | Implemented and tested on hardware |
 | Differential binary uploads in RAM | Implemented |
+| Persistent installation and auto-start | Portable journal recovery, installation tests and ESP32 cross-build pass; hardware reboot verification pending |
 | Incremental compiler cache | Implemented and benchmarked with Debug watch on ESP32 |
-| Release builds and cold replacement | Cold replacement and full-depth component activation verified on ESP32; optimized bytecode and flash auto-start remain planned |
+| Release builds and cold replacement | Cold replacement and full-depth component activation verified on ESP32; optimized bytecode remains planned |
 | E-paper panel support | App-linked owned canvas and text, full and panel-specific differential refresh, unchanged-frame skipping, and GPIO39 input verified on the initial board. The visual regression confirms changes on the glass, not just BUSY completion. |
 | Wi-Fi connectivity and bounded HTTP client jobs | Device-owned NVS provisioning, Wi-Fi reconnect, bounded GET, refused connection, timeout and recovery verified on ESP32. Typed headers and binary POST, refusal, timeout, and recovery are verified on ESP32; standard and extension methods pass host regressions. Clock synchronization uses automatic SNTP after Wi-Fi connects |
 | UTC clock and calendar conversion | Hardware-backed UTC clock and NTP holdover verified on ESP32. UTC-only DateTime and separate DateTimeOffset convert in app-linked SDK code, with explicit offsets. Automatic timezone/DST data is deferred. |

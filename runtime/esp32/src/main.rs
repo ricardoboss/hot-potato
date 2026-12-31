@@ -1,24 +1,26 @@
-#![forbid(unsafe_code)]
+#![deny(unsafe_code)]
 
 use esp_idf_hal::{peripherals::Peripherals, reset::ResetReason};
 use esp_idf_sys::{CONFIG_ESP_MAIN_TASK_STACK_SIZE, CONFIG_FREERTOS_HZ};
 use hotpotato_vm::deployment::{
 	APPLICATION_CHANGED, APPLICATION_CRASHED, APPLICATION_OUTPUT, BootDiagnostics, Deployment,
-	ERROR, FrameHeader, FrameReadError, FrameReceiver, MAX_PAYLOAD, PATCH, RESTART, RUNTIME_FAULT,
-	RUNTIME_STARTED, RequestFrame, ResetCause, SUCCESS, TIME_CONFIGURE, TIME_OFFSET, TIME_STATUS,
-	UPLOAD, WIFI_CONFIGURE, WIFI_FORGET, WIFI_STATUS,
+	ERROR, FrameHeader, FrameReadError, FrameReceiver, INSTALL, MAX_PAYLOAD, PATCH,
+	PERSISTENT_STATUS, RESTART, RUNTIME_FAULT, RUNTIME_STARTED, RequestFrame, ResetCause, SUCCESS,
+	TIME_CONFIGURE, TIME_OFFSET, TIME_STATUS, UPLOAD, WIFI_CONFIGURE, WIFI_FORGET, WIFI_STATUS,
 };
 use std::{io::Write, sync::LazyLock, time::Instant};
 
 mod generated_bindings {
 	include!("generated_bindings.rs");
 }
+mod app_partition;
 mod clock;
 mod clock_offset;
 mod clock_server;
 mod epaper;
 mod native_functions;
 mod native_worker;
+mod persistent_app;
 mod uart;
 mod wifi;
 mod wifi_credentials;
@@ -151,11 +153,27 @@ fn main() {
 			TIME_CONFIGURE,
 			TIME_STATUS,
 			TIME_OFFSET,
+			INSTALL,
+			PERSISTENT_STATUS,
 		]);
 	let mut worker = ResidentWorker::default();
 	let mut receiver = FrameReceiver::default();
 	let mut last_byte = milliseconds();
 	respond(&mut serial, RUNTIME_STARTED, 0, &boot.encode());
+	let mut persistent = match persistent_app::open() {
+		Ok(store) => Some(store),
+		Err(error) => {
+			respond(&mut serial, RUNTIME_FAULT, 0, error.as_bytes());
+			None
+		},
+	};
+	if let Some(store) = persistent.as_mut()
+		&& let Some(hash) =
+			persistent_app::boot(&mut deployment, store, milliseconds(), |message| {
+				respond(&mut serial, RUNTIME_FAULT, 0, message.as_bytes())
+			}) {
+		respond(&mut serial, APPLICATION_CHANGED, 0, &hash);
+	}
 
 	loop {
 		let now = milliseconds();
@@ -174,7 +192,14 @@ fn main() {
 			last_byte,
 		);
 		match poll_request(&mut serial, &mut receiver, ticks, &mut last_byte) {
-			Ok(Some(frame)) => handle(&mut serial, &mut deployment, &mut wifi, &mut clock, frame),
+			Ok(Some(frame)) => handle(
+				&mut serial,
+				&mut deployment,
+				&mut wifi,
+				&mut clock,
+				persistent.as_mut(),
+				frame,
+			),
 			Ok(None) => {},
 			Err(error) => read_error(&mut serial, error),
 		}
@@ -238,9 +263,38 @@ fn handle(
 	deployment: &mut Deployment,
 	wifi: &mut Wifi,
 	clock: &mut Clock,
+	persistent: Option<&mut persistent_app::Store>,
 	mut frame: RequestFrame,
 ) {
 	let header = frame.header;
+	if matches!(header.command, INSTALL | PERSISTENT_STATUS) {
+		let result = match (persistent, header.command) {
+			(Some(store), INSTALL) => deployment.install_at(store, frame.payload, milliseconds()),
+			(Some(store), PERSISTENT_STATUS) if frame.payload.is_empty() => {
+				persistent_app::status(deployment, store)
+			},
+			_ => Err("persistent application storage unavailable or invalid request".into()),
+		};
+		match result {
+			Ok(message) => respond(
+				serial,
+				if header.command == INSTALL {
+					APPLICATION_CHANGED
+				} else {
+					SUCCESS
+				},
+				header.correlation_id,
+				&message,
+			),
+			Err(error) => respond(
+				serial,
+				error.status(),
+				header.correlation_id,
+				error.message().as_bytes(),
+			),
+		}
+		return;
+	}
 	if matches!(header.command, TIME_CONFIGURE | TIME_STATUS | TIME_OFFSET) {
 		let result = match header.command {
 			TIME_CONFIGURE => clock.configure(&frame.payload).map(str::to_owned),

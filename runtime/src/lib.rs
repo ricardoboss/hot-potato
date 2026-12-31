@@ -22,6 +22,7 @@ mod native_invoke;
 mod native_registry;
 mod native_value_access;
 mod native_value_context;
+pub mod persistent;
 mod generated_bindings {
 	include!("generated_bindings.rs");
 }

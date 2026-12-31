@@ -29,6 +29,9 @@ Scope decision (2026-12-29): "Defer it and prioritize shipping", then "No wait, 
 
 - [ ] Classes, structs, enums, optional values, generic functions and types; extend ownership and borrow checking to general classes, collections, and native resource handles beyond the basic SDK.
 - [ ] Component state auto-properties with asymmetric accessor visibility, including public getters and private setters; debugger access to readable properties.
+- [ ] Scoped expression blocks and `yield` for multiline match arms, conditional expressions and typed `do { ... } match { ... }` recovery. Settle the precise inferred outcome representation and cleanup semantics.
+- [ ] Infer borrowed and mutable-borrowed arguments from the resolved callee parameter; retain explicit `move` and explicit borrow expressions for local bindings. Provide LSP inlay hints for inferred mutable borrows.
+- [ ] Prevent object-budget exhaustion when hot reload replaces a component whose native job still owns its old canvas or other owned payload. Reproduced by starting a present job, replacing a 4×4 rectangle with 6×6, then drawing before the old canvas returns; defer implementation until persistent install is hardware-verified.
 - [ ] Remaining effect analysis and enforcement.
 - [ ] Floating-point, character, immutable strings, borrowed slices, arrays, and collections.
 - [ ] Expand bundled target manifests with additional supported boards and capabilities.
@@ -37,6 +40,7 @@ Scope decision (2026-12-29): "Defer it and prioritize shipping", then "No wait, 
 ## 4. Developer tooling and deployment
 
 - [ ] Extend editor/IDE support with symbol navigation and richer manifest-based project/source/dependency presentation.
+- [ ] Compiler-backed Find All References and Rename across resolved project symbols (including open unsaved files).
 - [ ] IDE tooling integration: build/run, discover devices, upload, watch, protocol diagnostics, and debug the running application, runtime and device.
 - [ ] Source debugger: breakpoints, stepping, stack and local inspection while the resident runtime remains responsive.
 - [ ] Support typed multi-word values in named invocation results, including structured `Result<T, E>` and struct values, without exposing opaque handles or leaking owned payloads.

@@ -26,6 +26,8 @@ Immediately after the header, send exactly the declared number of bytes. CRC-32 
 | 10 — Time configure | UTF-8 NTP server hostname or IPv4 address (1–253 bytes) | UTF-8 configuration result |
 | 11 — Time status | Empty | UTF-8 UTC availability, NTP synchronization and local offset |
 | 12 — Time offset | Signed little-endian i16 minutes from UTC (-1439…1439) | UTF-8 configuration result |
+| 13 — Install | Complete HPBC image | ApplicationChanged (SHA-256 image fingerprint) |
+| 14 — Persistent status | Empty | UTF-8 installed and running image fingerprints |
 
 ### Device messages
 
@@ -61,7 +63,7 @@ Each field is encoded as tag u8, value length u16, then value bytes. Unknown tag
 | 6 | Extended native signatures | See bytecode format | No |
 | 7 | Reset cause | u8 | No |
 | 8 | Main-task stack bytes | u32 | No |
-| 9 | Optional supported commands | List of u8 command IDs (5 = Restart) | No |
+| 9 | Optional supported commands | List of u8 command IDs (5 = Restart, 13 = Install, 14 = Persistent status) | No |
 | 10 | Optional bytecode features | List of u8 feature IDs (1 = owned lists, 2 = configured component descriptions, 3 = typed component keys, 4 = component events, 5 = chained event connections, 6 = owned enum handle slots, 7 = owned event payloads, 8 = native job submission, 9 = owned native job payloads, 10 = application resource limits) | No |
 | 11 | Maximum application resource limits | List of records: resource ID u8, maximum u32 | No |
 
@@ -93,3 +95,5 @@ An upload is received in a separate bounded buffer and structurally validated us
 ## Verified on hardware
 
 A complete Fibonacci image (260 bytes) was uploaded and invoked on an ESP32-D0WD-V3. A different scalar program (466 bytes) replaced it without flashing. Invalid HPBC, incorrect CRC, and a truncated payload were rejected; successful invocation after each rejection confirmed the previous image remained active. An overflow fault was recoverable at the invocation boundary. A Windows x64 Native AOT CLI run measured 240 ms for compilation plus upload and 53 ms for invocation, including CLI startup.
+
+Persistent installation validates the image, writes and verifies the inactive slot, activates at a safe boundary, and publishes its generation-numbered integrity record only after successful activation. If native work is running, install returns status 136; the host retries without changing the existing slot or live application. The newest intact committed image is attempted at boot; the older valid image is a fallback if activation fails. RAM uploads do not write the app partition.
