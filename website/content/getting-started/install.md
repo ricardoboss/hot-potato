@@ -18,6 +18,8 @@ The Windows x64 alpha distribution is a ZIP bundle with an installer that provid
 - The Hot Potato SDK, including device runtime images and setup tools.
 - The local virtual machine.
 
+Hot Potato’s own source is MIT licensed. Bundles include the license and third-party notices.
+
 Extract the downloaded bundle into a directory, open PowerShell there, and run:
 
 ```powershell

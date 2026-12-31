@@ -87,6 +87,7 @@ try {
 finally { Pop-Location }
 
 # Retain required license notices, but no guides or example source in the payload.
+Copy-Item -LiteralPath (Join-Path $root 'LICENSE') -Destination $payload
 $notices = Join-Path $payload 'THIRD-PARTY-NOTICES.txt'
 foreach ($license in (Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'licenses') -File | Sort-Object Name)) {
 	Add-Content -LiteralPath $notices -Value ("=== $($license.Name) ===" + [Environment]::NewLine + (Get-Content -LiteralPath $license.FullName -Raw)) -Encoding utf8

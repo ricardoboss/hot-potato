@@ -170,3 +170,7 @@ See [example programs](examples) for small, runtime-independent language design 
 - [.NET nanoFramework](https://nanoframework.net/) — embedded CLR, separately deployed managed applications, native interop, and [deployment compatibility checks](https://docs.nanoframework.net/content/architecture/deployment.html). Unlike Hot Potato, it has a garbage collector.
 
 These are inspiration, not chosen dependencies.
+
+## License
+
+Hot Potato's original source is licensed under the [MIT License](LICENSE). Third-party components retain their respective licenses.
