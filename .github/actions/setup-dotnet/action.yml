@@ -9,7 +9,7 @@ runs:
   steps:
     - name: Cache isolated SDK and workloads
       id: sdk-cache
-      uses: actions/cache@v5
+      uses: actions/cache/restore@v5
       with:
         path: ${{ runner.temp }}/hotpotato-dotnet
         key: dotnet-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('global.json') }}-wasm-${{ inputs.wasm }}
@@ -22,6 +22,12 @@ runs:
       if: inputs.wasm == 'true' && steps.sdk-cache.outputs.cache-hit != 'true'
       shell: pwsh
       run: dotnet workload install wasm-tools --skip-manifest-update
+    - name: Save isolated SDK and workloads
+      if: steps.sdk-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v5
+      with:
+        path: ${{ runner.temp }}/hotpotato-dotnet
+        key: ${{ steps.sdk-cache.outputs.cache-primary-key }}
     - name: Cache NuGet packages
       uses: actions/cache@v5
       with:

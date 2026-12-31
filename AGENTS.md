@@ -12,6 +12,10 @@ Maintain TODO.md as the prioritized list of open work; remove completed items an
 
 Only the project maintainer authorizes a release. Agents must not create or push release tags, or publish releases, unless explicitly instructed to do so. Pushing ordinary source commits and running CI does not authorize publication.
 
+## CI push discipline (2026-12-31)
+
+Wait for the previous push's CI to finish before pushing again. Fix any failed checks before the next push. Cancel superseded branch/PR runs per ref, but never cancel a release run due to a source push.
+
 ## Verification cadence (2026-12-31)
 
 Ricardo: "I'd like to reduce verification time. And do a full verification run just before package release." Run focused tests for changed behavior during implementation; run the full relevant suites and website checks once at the package release gate. Avoid redundant intermediate full runs. For CLI routing changes, cover standalone commands both inside and outside projects with incompatible toolchain configuration.

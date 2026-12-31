@@ -7,6 +7,12 @@ inputs:
   profile:
     description: Installed targets and components
     required: true
+  scope:
+    description: Dependency cache scope for this Cargo workspace
+    required: true
+  lockfile:
+    description: Cargo lockfile or glob for the workspace
+    required: true
 runs:
   using: composite
   steps:
@@ -22,5 +28,8 @@ runs:
         path: |
           ~/.cargo/registry
           ~/.cargo/git
-        key: cargo-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('runtime/Cargo.lock', 'runtime/flasher/Cargo.lock', 'runtime/web/Cargo.lock', 'runtime/esp32/Cargo.lock', 'editors/zed/Cargo.lock') }}
-        restore-keys: cargo-v1-${{ runner.os }}-${{ runner.arch }}-
+        key: cargo-v2-${{ runner.os }}-${{ runner.arch }}-${{ inputs.scope }}-${{ hashFiles(inputs.lockfile) }}
+        restore-keys: |
+          cargo-v2-${{ runner.os }}-${{ runner.arch }}-${{ inputs.scope }}-
+          cargo-v2-${{ runner.os }}-${{ runner.arch }}-
+          cargo-v1-${{ runner.os }}-${{ runner.arch }}-

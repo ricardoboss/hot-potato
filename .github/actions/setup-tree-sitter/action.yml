@@ -5,7 +5,7 @@ runs:
   steps:
     - name: Cache Tree-sitter CLI
       id: tree-sitter-cache
-      uses: actions/cache@v5
+      uses: actions/cache/restore@v5
       with:
         path: ${{ runner.temp }}/hotpotato-tree-sitter
         key: tree-sitter-v1-${{ runner.os }}-${{ runner.arch }}-0.27.3
@@ -13,6 +13,12 @@ runs:
       if: steps.tree-sitter-cache.outputs.cache-hit != 'true'
       shell: pwsh
       run: npm install --prefix (Join-Path $env:RUNNER_TEMP 'hotpotato-tree-sitter') tree-sitter-cli@0.27.3
+    - name: Save Tree-sitter CLI
+      if: steps.tree-sitter-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v5
+      with:
+        path: ${{ runner.temp }}/hotpotato-tree-sitter
+        key: ${{ steps.tree-sitter-cache.outputs.cache-primary-key }}
     - name: Add Tree-sitter CLI to PATH
       shell: pwsh
       run: |

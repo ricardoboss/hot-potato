@@ -1,0 +1,13 @@
+{
+  "solution": {
+    "path": "..\\..\\HotPotato.slnx",
+    "projects": [
+      "tests\\HotPotato.Bytecode.Tests\\HotPotato.Bytecode.Tests.csproj",
+      "tests\\HotPotato.Cli.Tests\\HotPotato.Cli.Tests.csproj",
+      "tests\\HotPotato.Compiler.Tests\\HotPotato.Compiler.Tests.csproj",
+      "tests\\HotPotato.Projects.Tests\\HotPotato.Projects.Tests.csproj",
+      "tests\\HotPotato.Syntax.Tests\\HotPotato.Syntax.Tests.csproj",
+      "tests\\HotPotato.Tooling.Tests\\HotPotato.Tooling.Tests.csproj"
+    ]
+  }
+}

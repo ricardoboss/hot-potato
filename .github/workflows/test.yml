@@ -6,12 +6,47 @@ on:
   pull_request:
     branches: [main]
   workflow_call:
+    inputs:
+      release:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
+concurrency:
+  group: hotpotato-tests-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
 jobs:
-  test:
+  changes:
+    runs-on: ubuntu-26.04
+    outputs:
+      compiler_vm: ${{ steps.select.outputs.compiler_vm }}
+      flasher: ${{ steps.select.outputs.flasher }}
+      zed: ${{ steps.select.outputs.zed }}
+      website: ${{ steps.select.outputs.website }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Test change classifier
+        run: python3 -B -m unittest discover -s .github/ci -p 'test_*.py'
+      - name: Select affected jobs
+        id: select
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.sha }}
+          RELEASE: ${{ inputs.release }}
+        run: |
+          args=(--base "$BASE" --head "$HEAD")
+          if [[ "$RELEASE" == true ]]; then args+=(--release); fi
+          python3 .github/ci/classify_changes.py "${args[@]}"
+
+  compiler-vm:
+    needs: changes
+    if: needs.changes.outputs.compiler_vm == 'true'
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -19,54 +54,108 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-dotnet
-        with:
-          wasm: 'true'
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
+      - uses: ./.github/actions/cache-rust
+        with:
+          toolchain: '1.99.1'
+          profile: host-rustfmt-clippy
+          scope: vm
+          lockfile: runtime/Cargo.lock
+      - name: Install Rust
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          rustup toolchain install 1.99.1 --profile minimal --component rustfmt --component clippy
+          rustup override set 1.99.1
+      - name: Test portable VM and compiler integration
+        run: cargo test --manifest-path runtime/Cargo.toml --locked --release
+      - name: Test compiler and CLI
+        run: dotnet test .github/ci/Tests.slnf -c Release
+      - name: Check VM formatting and lint
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          cargo fmt --manifest-path runtime/Cargo.toml --check
+          cargo clippy --manifest-path runtime/Cargo.toml --locked --release --all-targets -- -D warnings
+
+  flasher:
+    needs: changes
+    if: needs.changes.outputs.flasher == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/cache-rust
+        with:
+          toolchain: '1.99.1'
+          profile: host-rustfmt-clippy
+          scope: flasher
+          lockfile: runtime/flasher/Cargo.lock
+      - name: Install Rust
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          rustup toolchain install 1.99.1 --profile minimal --component rustfmt --component clippy
+          rustup override set 1.99.1
+      - name: Test flasher
+        run: cargo test --manifest-path runtime/flasher/Cargo.toml --locked --release
+      - name: Check flasher formatting and lint
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          cargo fmt --manifest-path runtime/flasher/Cargo.toml --check
+          cargo clippy --manifest-path runtime/flasher/Cargo.toml --locked --release --all-targets -- -D warnings
+
+  zed:
+    needs: changes
+    if: needs.changes.outputs.zed == 'true'
+    runs-on: ubuntu-26.04
+    env:
+      RUSTUP_TOOLCHAIN: '1.90'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v6
         with:
           node-version: '22'
           package-manager-cache: false
       - uses: ./.github/actions/cache-rust
         with:
-          toolchain: '1.99.1'
-          profile: wasi-rustfmt-clippy
+          toolchain: '1.90'
+          profile: wasi
+          scope: zed
+          lockfile: editors/zed/Cargo.lock
       - uses: ./.github/actions/setup-tree-sitter
-      - name: Install build tools
-        shell: pwsh
-        run: |
-          $PSNativeCommandUseErrorActionPreference = $true
-          rustup toolchain install 1.99.1 --profile minimal --component rustfmt --component clippy
-          rustup override set 1.99.1
-          rustup target add wasm32-wasip2
-      - name: Build host tools for CLI integration tests
-        shell: pwsh
-        run: |
-          $PSNativeCommandUseErrorActionPreference = $true
-          cargo build --manifest-path runtime/Cargo.toml --locked --release
-          cargo build --manifest-path runtime/flasher/Cargo.toml --locked --release
-      - name: Test compiler and CLI
-        run: dotnet test HotPotato.slnx -c Release
-      - name: Test portable VM and flasher
-        shell: pwsh
-        run: |
-          $PSNativeCommandUseErrorActionPreference = $true
-          cargo test --manifest-path runtime/Cargo.toml --locked --release
-          cargo test --manifest-path runtime/flasher/Cargo.toml --locked --release
-      - name: Check Rust formatting and lint
-        shell: pwsh
-        run: |
-          $PSNativeCommandUseErrorActionPreference = $true
-          cargo fmt --manifest-path runtime/Cargo.toml --check
-          cargo fmt --manifest-path runtime/flasher/Cargo.toml --check
-          cargo clippy --manifest-path runtime/Cargo.toml --locked --release --all-targets -- -D warnings
-          cargo clippy --manifest-path runtime/flasher/Cargo.toml --locked --release --all-targets -- -D warnings
-      - name: Validate Zed grammar and extension
+      - name: Install Rust
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target wasm32-wasip2
+      - name: Validate grammar and extension
         shell: pwsh
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           ./editors/zed/Test-Highlight.ps1
           git diff --exit-code -- editors/zed/grammar
           cargo check --manifest-path editors/zed/Cargo.toml --locked --target wasm32-wasip2
+
+  website:
+    needs: changes
+    if: needs.changes.outputs.website == 'true'
+    uses: ./.github/workflows/build-docs.yml
+    with:
+      cli: true
+
+  result:
+    needs: [changes, compiler-vm, flasher, zed, website]
+    if: ${{ always() }}
+    runs-on: ubuntu-26.04
+    env:
+      RESULTS: ${{ toJSON(needs) }}
+    steps:
+      - name: Check results
+        run: |
+          echo "$RESULTS" | jq -e 'all(.[]; .result == "success" or .result == "skipped")'

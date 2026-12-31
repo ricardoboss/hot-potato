@@ -22,3 +22,5 @@ CLI and SDK tag workflows attach immutable documentation snapshots and deploy th
 For local build and acceptance checks, see [packaging](../packaging/README.md) and [website](../website/README.md). The hosted workflows run the test suite before packaging the CLI and SDK. Zed releases validate the extension and pinned grammar independently.
 
 CI restores isolated .NET SDKs and WebAssembly workloads, NuGet and Cargo dependencies, and pinned build tools from caches. Builds and tests still run on cache hits.
+
+On ordinary pushes and pull requests, CI selects compiler/VM, flasher, Zed and website checks from their changed inputs. Superseded branch or PR runs are cancelled; release calls verify all test groups and build their release documentation once. The browser build restores a pinned WebAssembly workload and downloads the checksum-verified upstream wasm-bindgen binary instead of compiling the tool.

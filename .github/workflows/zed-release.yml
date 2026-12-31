@@ -39,6 +39,8 @@ jobs:
         with:
           toolchain: '1.90'
           profile: wasi
+          scope: zed
+          lockfile: editors/zed/Cargo.lock
       - uses: ./.github/actions/setup-tree-sitter
       - name: Cache Zed extension builder
         id: zed-builder-cache

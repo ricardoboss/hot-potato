@@ -23,6 +23,8 @@ jobs:
   tests:
     needs: validate
     uses: ./.github/workflows/test.yml
+    with:
+      release: true
 
   package:
     needs: tests
@@ -44,6 +46,8 @@ jobs:
         with:
           toolchain: '1.99.1'
           profile: host
+          scope: cli-package
+          lockfile: runtime/**/Cargo.lock
       - name: Install host Rust
         shell: pwsh
         run: |
@@ -95,52 +99,10 @@ jobs:
 
   documentation:
     needs: tests
-    runs-on: ubuntu-26.04
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/setup-dotnet
-        with:
-          wasm: 'true'
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: '21'
-      - uses: ./.github/actions/cache-rust
-        with:
-          toolchain: '1.99.1'
-          profile: wasm
-      - name: Cache wasm-bindgen CLI
-        id: wasm-bindgen-cache
-        uses: actions/cache@v5
-        with:
-          path: ${{ runner.temp }}/hotpotato-wasm-bindgen
-          key: wasm-bindgen-v1-${{ runner.os }}-${{ runner.arch }}-0.2.131-rust-1.99.1
-      - name: Install website build tools
-        run: |
-          rustup toolchain install 1.99.1 --profile minimal --target wasm32-unknown-unknown
-          rustup override set 1.99.1
-      - name: Install wasm-bindgen CLI
-        if: steps.wasm-bindgen-cache.outputs.cache-hit != 'true'
-        run: cargo install wasm-bindgen-cli --version 0.2.131 --locked --root "$RUNNER_TEMP/hotpotato-wasm-bindgen"
-      - name: Add wasm-bindgen CLI to PATH
-        run: echo "$RUNNER_TEMP/hotpotato-wasm-bindgen/bin" >> "$GITHUB_PATH"
-      - name: Build versioned CLI and bundled SDK documentation
-        run: |
-          dotnet run --project website/HotPotato.Website -c Release -- --area cli --check
-          dotnet run --project website/HotPotato.Website -c Release -- --area sdk --check
-          mkdir -p "$GITHUB_WORKSPACE/docs-assets"
-          cli="$(tr -d '\r\n' < VERSION)"
-          sdk="$(tr -d '\r\n' < sdk/VERSION)"
-          (cd "website/HotPotato.Website/bin/hotpotato-docs-cli-v$cli" && zip -qr "$GITHUB_WORKSPACE/docs-assets/hotpotato-docs-cli-v$cli.zip" .)
-          (cd "website/HotPotato.Website/bin/hotpotato-docs-sdk-v$sdk" && zip -qr "$GITHUB_WORKSPACE/docs-assets/hotpotato-docs-sdk-v$sdk.zip" .)
-      - uses: actions/upload-artifact@v4
-        with:
-          name: cli-docs
-          path: docs-assets/*.zip
-          if-no-files-found: error
+    uses: ./.github/workflows/build-docs.yml
+    with:
+      cli: true
+      artifact_name: cli-docs
 
   publish:
     needs: [package, documentation]

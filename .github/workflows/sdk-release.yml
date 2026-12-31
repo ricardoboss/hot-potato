@@ -22,6 +22,8 @@ jobs:
   tests:
     needs: validate
     uses: ./.github/workflows/test.yml
+    with:
+      release: true
 
   package:
     needs: tests
@@ -43,27 +45,10 @@ jobs:
 
   documentation:
     needs: tests
-    runs-on: ubuntu-26.04
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/setup-dotnet
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: '21'
-      - name: Build versioned SDK reference
-        run: |
-          dotnet run --project website/HotPotato.Website -c Release -- --area sdk --check
-          mkdir -p "$GITHUB_WORKSPACE/docs-assets"
-          version="$(tr -d '\r\n' < sdk/VERSION)"
-          (cd "website/HotPotato.Website/bin/hotpotato-docs-sdk-v$version" && zip -qr "$GITHUB_WORKSPACE/docs-assets/hotpotato-docs-sdk-v$version.zip" .)
-      - uses: actions/upload-artifact@v4
-        with:
-          name: sdk-docs
-          path: docs-assets/*.zip
-          if-no-files-found: error
+    uses: ./.github/workflows/build-docs.yml
+    with:
+      cli: false
+      artifact_name: sdk-docs
 
   publish:
     needs: [package, documentation]
