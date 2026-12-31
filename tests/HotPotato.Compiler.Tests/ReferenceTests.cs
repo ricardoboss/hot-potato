@@ -104,6 +104,24 @@ public sealed class ReferenceTests
 			"Increment").Count, Is.EqualTo(2));
 	}
 
+	[Test]
+	public void RenamesTypedErrorPayloadBinding()
+	{
+		const string text = """
+			Result<u32, u32> Read() { return Error(7); }
+			u32 Answer() {
+				return do { yield try Read(); } match {
+					Ok(value) => value,
+					Error(u32 error) => { yield error; },
+				};
+			}
+			""";
+		ProjectSource[] sources = [Source("Main.hp", text)];
+		var offset = text.IndexOf("error", StringComparison.Ordinal);
+		Assert.That(new CompilerService().RenameReferences(sources, "Main.hp", offset, "failure").Count,
+			Is.EqualTo(2));
+	}
+
 	private static ProjectSource Source(string path, string text, string ns = "Test") =>
 		new(new(text, path), "test", ns, path, new HashSet<string>());
 }

@@ -41,7 +41,9 @@ internal sealed partial class FunctionLowerer
 			if (!initialized.Add(field.Name))
 				Fail(initializer, "HP2003", $"Duplicate initializer '{field.Name}'.");
 
-			var value = ConvertValue(LowerExpression(initializer.Children.Single(), field.Type),
+			var guarded = initialized.Any(name => name != field.Name && structure.Fields[name].Type.IsOwned);
+			var expression = initializer.Children.Single();
+			var value = ConvertValue(WithTemporaryGuard(guarded, () => LowerExpression(expression, field.Type)),
 				field.Type,
 				initializer);
 			CopyValue(FieldValue(target, field), value, initializer);

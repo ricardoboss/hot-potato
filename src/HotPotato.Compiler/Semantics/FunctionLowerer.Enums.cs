@@ -46,7 +46,10 @@ internal sealed partial class FunctionLowerer
 				Unsupported(arguments[i], "Named enum case arguments");
 
 			var expected = @case.Payload[i];
-			values.Add(ConvertValue(LowerExpression(arguments[i].Children.Single(), expected), expected, arguments[i]));
+			var operand = arguments[i].Children.Single();
+			var guarded = values.Any(value => value.Type.IsOwned);
+			values.Add(ConvertValue(WithTemporaryGuard(guarded, () => LowerExpression(operand, expected)),
+				expected, arguments[i]));
 		}
 
 		return BuildEnum(new(null, null, enumeration), @case, values, node);
@@ -183,7 +186,7 @@ internal sealed partial class FunctionLowerer
 		var value = LowerExpression(node.Children.Single());
 		var input = value.Type.Enumeration;
 		var output = function.ReturnType.Enumeration;
-		if (input?.IsResult != true || output?.IsResult != true)
+		if (input?.IsResult != true || (recoveryScopes.Count == 0 && output?.IsResult != true))
 			Fail(node, "HP2002", "try requires a Result value in a function returning Result.");
 
 		var ok = input.Cases["Ok"];
@@ -191,16 +194,26 @@ internal sealed partial class FunctionLowerer
 		if (!input.Cases.TryGetValue("Error", out var error))
 			return UnpackEnum(value, ok, node).SingleOrDefault() ?? new(PrimitiveType.Void, []);
 
-		if (!output.Cases.TryGetValue("Error", out var outputError))
+		if (recoveryScopes.Count == 0 && !output!.Cases.ContainsKey("Error"))
 			Fail(node, "HP2002", "A fallible result cannot propagate into Result<T, void>.");
+		if (recoveryScopes.Count == 0 && temporaryGuard != 0)
+			Unsupported(node, "Propagating through a partially evaluated expression");
+
 		var succeeded = NewBlock();
 		var failed = NewBlock();
 		Terminate(new IrTerminator.Branch(IsCase(value, ok, node), succeeded.Id, failed.Id, node.Span));
 		current = failed;
-		var failure = ConvertValue(UnpackEnum(value, error, node).Single(), outputError.Payload.Single(), node);
-		var returned = BuildEnum(function.ReturnType, outputError, [failure], node);
-		ReleaseOwnedBindings(node);
-		Terminate(new IrTerminator.Return(returned.Slots, node.Span));
+		var failure = UnpackEnum(value, error, node).Single();
+		if (recoveryScopes.Count != 0)
+			RouteScopedFailure(failure, node);
+		else
+		{
+			var outputError = output!.Cases["Error"];
+			failure = ConvertValue(failure, outputError.Payload.Single(), node);
+			var returned = BuildEnum(function.ReturnType, outputError, [failure], node);
+			ReleaseOwnedBindings(node);
+			Terminate(new IrTerminator.Return(returned.Slots, node.Span));
+		}
 
 		current = succeeded;
 
@@ -255,14 +268,17 @@ internal sealed partial class FunctionLowerer
 		if (borrowed)
 			subject = borrow.Value;
 
-		var join = NewBlock();
-		var result = context is null ? null : NewValue(context);
+		if (borrowed)
+			temporaryGuard++;
+
+		var target = NewOutcome(context);
 		var before = OwnershipSnapshot();
-		Dictionary<LocalBinding, OwnershipState>? joined = null;
+		var configuration = ConfigurationSnapshot();
 
 		for (var i = 0; i < arms.Count; i++)
 		{
 			RestoreOwnership(before);
+			RestoreConfiguration(configuration);
 			var arm = arms[i];
 			var pattern = arm.Children[0];
 			var @case = enumeration.Cases[pattern.Value!];
@@ -299,25 +315,19 @@ internal sealed partial class FunctionLowerer
 					ReleaseOwnedValue(payload[j], binding);
 			}
 
-			var expression = arm.Children[^1];
-			var value = LowerExpression(expression, result?.Type);
-			result ??= NewValue(value.Type);
-			CopyValue(result, ConvertValue(value, result.Type, expression), expression);
+			LowerOutcomeBody(arm.Children[^1], target);
 			LeaveScope();
-			if (joined is null)
-				joined = OwnershipSnapshot();
-			else
-				RequireEquivalentOwnership(joined, arm);
-
-			Terminate(new IrTerminator.Jump(join.Id, node.Span));
 			current = next;
 		}
 
-		current = join;
+		var result = FinishOutcome(target, node);
 		if (borrowed)
+		{
 			EndBorrow(borrow, node);
+			temporaryGuard--;
+		}
 
-		return result ?? throw new LoweringException();
+		return result;
 	}
 
 	private bool RequiresMutablePatternBorrow(AstNode node, IReadOnlySet<string> names)

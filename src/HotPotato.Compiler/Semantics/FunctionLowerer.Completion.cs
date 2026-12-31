@@ -60,6 +60,23 @@ internal sealed partial class FunctionLowerer
 		if (node.Kind == AstKind.Block)
 			EnterScope();
 
+		if (node is
+		    {
+			    Kind: AstKind.MatchArm,
+			    Children: [{ Kind: AstKind.DoErrorPattern, Children: [var type, var binding] }, var body],
+		    } && binding.Value is not (null or "_") && body.Span.Start <= offset)
+		{
+			EnterScope();
+			try
+			{
+				scopes.Peek().TryAdd(binding.Value, new(binding.Value, NewValue(TypeOf(type)), binding, true));
+			}
+			catch (LoweringException)
+			{
+				// An unresolved error type must not hide other visible names.
+			}
+		}
+
 		foreach (var child in node.Children)
 		{
 			if (child.Span.Start >= offset)

@@ -57,6 +57,7 @@ statement
     | 'for' '(' forInitializer ';' forCondition ';' forUpdate ')' statement
     | 'foreach' '(' ('var' | typeRef) Identifier 'in' expression ')' statement
     | 'return' expression? ';'
+    | 'yield' expression ';'
     | ('break' | 'continue') ';'
     | 'keep' '(' expression ')' block
     | 'keep' expression ';'
@@ -119,13 +120,20 @@ primaryExpression
     | '[' (expression (',' expression)* ','?)? ']'
     | 'new' typeRef ('(' argumentList? ')' objectInitializer? | objectInitializer)
     | matchExpression
+    | doMatchExpression
+    | ifExpression
     ;
 genericTypeReceiver : qualifiedName genericArguments '.' Identifier ;
 typedNumericLiteral : '<' numericType '>' Number ;
 objectInitializer : '{' (initializer (',' initializer)* ','?)? '}' ;
 initializer : Identifier '=' expression ;
 matchExpression : 'match' expression '{' matchArm (',' matchArm)* ','? '}' ;
-matchArm : pattern '=>' ('return' expression? | expression) ;
+matchArm : pattern '=>' matchBody ;
+matchBody : block | 'return' expression? | expression ;
+doMatchExpression : 'do' block 'match' '{' (doMatchArm (',' doMatchArm)* ','?)? '}' ;
+doMatchArm : (doErrorPattern | pattern) '=>' matchBody ;
+doErrorPattern : Identifier '(' typeRef (Identifier | '_') ')' ;
+ifExpression : 'if' '(' expression ')' block 'else' block ;
 pattern : '_' | 'null' | 'true' | 'false' | Number | String | Character | qualifiedName ('(' pattern (',' pattern)* ','? ')')? ;
 
 Identifier : [a-zA-Z] [a-zA-Z_0-9]* | '_' [a-zA-Z_0-9]+ ;

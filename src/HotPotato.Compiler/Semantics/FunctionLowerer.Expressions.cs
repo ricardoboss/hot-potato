@@ -9,7 +9,27 @@ internal sealed partial class FunctionLowerer
 {
 	private readonly Dictionary<int, BigInteger> known = [];
 
-	private BoundValue LowerExpression(AstNode node, ValueTypeSymbol? context = null)
+	private BoundValue LowerExpression(AstNode node, ValueTypeSymbol? context = null, bool allowVoid = false)
+	{
+		var guarded = node.Kind is AstKind.Array or AstKind.IndexAccess ||
+		              node.Kind == AstKind.Binary &&
+		              (NaturalType(node.Children[0])?.Scalar == PrimitiveType.StringHandle ||
+		               NaturalType(node.Children[1])?.Scalar == PrimitiveType.StringHandle);
+		if (guarded)
+			temporaryGuard++;
+
+		try
+		{
+			return LowerExpressionCore(node, context, allowVoid);
+		}
+		finally
+		{
+			if (guarded)
+				temporaryGuard--;
+		}
+	}
+
+	private BoundValue LowerExpressionCore(AstNode node, ValueTypeSymbol? context, bool allowVoid)
 	{
 		switch (node.Kind)
 		{
@@ -22,7 +42,7 @@ internal sealed partial class FunctionLowerer
 			case AstKind.New
 				when node.Children[0] is { Kind: AstKind.Type, Value: { } description, Children.Count: 0, } &&
 				     declarations.FindComponents(description, function.Scope) is [var concrete]:
-				return LowerDirectDescription(node, concrete);
+				return WithTemporaryGuard(true, () => LowerDirectDescription(node, concrete));
 			case AstKind.New:
 				return LowerStructConstruction(node);
 			case AstKind.Literal when IsStringLiteral(node):
@@ -47,6 +67,10 @@ internal sealed partial class FunctionLowerer
 				return BoundValue.Scalar(LowerUnary(node, context?.Scalar));
 			case AstKind.Match:
 				return LowerEnumMatch(node, context);
+			case AstKind.DoMatch:
+				return LowerDoMatch(node, context);
+			case AstKind.IfExpression:
+				return LowerIfExpression(node, context);
 			case AstKind.Cast:
 				if (!PrimitiveTypes.TryParse(node.Value, out var type) || !type.IsInteger())
 					Unsupported(node, $"Cast to '{node.Value}'");
@@ -58,7 +82,12 @@ internal sealed partial class FunctionLowerer
 			case AstKind.Call:
 				var result = TryLowerEnumCall(node, context) ?? LowerCall(node);
 				if (result is null)
-					Fail(node, "HP2002", "A void call cannot produce a value.");
+				{
+					if (!allowVoid)
+						Fail(node, "HP2002", "A void call cannot produce a value.");
+
+					return new(PrimitiveType.Void, []);
+				}
 
 				return result;
 			default:
@@ -554,13 +583,13 @@ internal sealed partial class FunctionLowerer
 			return LowerStringClone(node);
 
 		if (FindEventEmission(node) is { } member)
-			return LowerEventEmission(node, member);
+			return WithTemporaryGuard(true, () => LowerEventEmission(node, member));
 
 		if (IsJobSchedule(node))
-			return LowerJobSchedule(node);
+			return WithTemporaryGuard(true, () => LowerJobSchedule(node));
 
 		if (callee.Kind == AstKind.MemberAccess && NaturalType(callee.Children[0])?.ListElement is not null)
-			return LowerListCall(node);
+			return WithTemporaryGuard(true, () => LowerListCall(node));
 
 		if (targetOverride is null &&
 		    (QualifiedName(callee) is null || node.Children.Any(child => child.Kind == AstKind.GenericArguments)))
@@ -607,6 +636,7 @@ internal sealed partial class FunctionLowerer
 			var expected = parameter.Type;
 			var expression = argument.Children.Single();
 
+			var guarded = values.Any(value => value?.Type.IsOwned == true);
 			if (parameter.Access is ParameterAccess.Borrow or ParameterAccess.BorrowMutable)
 			{
 				var mutable = parameter.Access == ParameterAccess.BorrowMutable;
@@ -618,14 +648,15 @@ internal sealed partial class FunctionLowerer
 						mutable ? "A mutable borrow is required." : "A read-only borrow is required.");
 
 				var operand = explicitBorrow ? expression.Children.Single() : expression;
-				var borrow = BorrowValue(operand, mutable, expected);
+				var borrow = WithTemporaryGuard(guarded, () => BorrowValue(operand, mutable, expected));
 				if (mutable && !explicitBorrow)
 					inferredMutableBorrows?.Add(expression.Span);
 				borrows.Add(borrow);
 				values[index] = ConvertValue(borrow.Value, expected, argument);
 			}
 			else
-				values[index] = ConvertValue(LowerExpression(expression, expected), expected, argument);
+				values[index] = ConvertValue(WithTemporaryGuard(guarded, () => LowerExpression(expression, expected)),
+					expected, argument);
 		}
 
 		for (var i = 0; i < values.Length; i++)

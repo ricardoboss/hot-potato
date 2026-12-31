@@ -5151,3 +5151,45 @@ class State : ComponentState<Root, void> {
 
 #[path = "../esp32/src/clock_offset.rs"]
 mod clock_offset;
+
+#[test]
+fn scoped_outcomes_release_owned_payloads_and_locals_on_every_exit() {
+	let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+	let directory = FixtureDirectory::new();
+	let source = directory.0.join("ScopedOutcomes.hp");
+	let image = directory.0.join("ScopedOutcomes.hpbc");
+	fs::write(
+		&source,
+		r#"
+Result<string, List<u8>> Read(bool ok) {
+    if (ok) { return Ok("hello"); }
+    var error = new List<u8>();
+    error.Add(7);
+    return Error(move error);
+}
+u32 Answer(bool ok) {
+    return do {
+        var owned = "temporary";
+        var value = try Read(ok);
+        _ = owned.ByteLength;
+        yield move value;
+    } match {
+        Ok(value) => value.ByteLength,
+        Error(List<u8> error) => {
+            yield error.Length;
+        },
+    };
+}
+public u32 Run() {
+    var count = <u32>0;
+    for (u32 i = 0; i < 100; i++) {
+        count = count + Answer(true) + Answer(false);
+    }
+    return count;
+}
+"#,
+	)
+	.unwrap();
+	compile(repository, &source, &image);
+	expect(&image, &["Run"], "600");
+}

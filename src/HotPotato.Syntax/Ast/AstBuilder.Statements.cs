@@ -26,6 +26,7 @@ public sealed partial class AstBuilder
 			SyntaxTokenKind.KeywordWhile => Make(node, AstKind.While, children: rules.Select(Lower)),
 			SyntaxTokenKind.KeywordFor => Make(node, AstKind.For, children: rules.Select(Lower)),
 			SyntaxTokenKind.KeywordReturn => Make(node, AstKind.Return, children: rules.Select(Lower)),
+			SyntaxTokenKind.KeywordYield => Make(node, AstKind.Yield, children: rules.Select(Lower)),
 			SyntaxTokenKind.KeywordBreak => Make(node, AstKind.Break, children: rules.Select(Lower)),
 			SyntaxTokenKind.KeywordContinue => Make(node, AstKind.Continue, children: rules.Select(Lower)),
 			SyntaxTokenKind.KeywordKeep => Make(node, AstKind.Keep, children: rules.Select(Lower)),
@@ -46,16 +47,22 @@ public sealed partial class AstBuilder
 		};
 	}
 
-	private AstNode MatchArm(SyntaxNode node)
+	private AstNode MatchArm(SyntaxNode node) => Children(node, AstKind.MatchArm);
+
+	private AstNode MatchBody(SyntaxNode node) =>
+		Has(node, SyntaxTokenKind.KeywordReturn)
+			? Make(node, AstKind.Return, children: Rules(node).Select(Lower))
+			: Lower(Rules(node).Single());
+
+	private AstNode DoErrorPattern(SyntaxNode node)
 	{
-		var children = Rules(node).Select(Lower).ToArray();
+		var tokens = Tokens(node).ToArray();
+		var binding = tokens[^2];
 
-		if (Has(node, SyntaxTokenKind.KeywordReturn))
-			return Make(node,
-				AstKind.MatchArm,
-				children: [children[0], Make(node, AstKind.Return, children: children.Skip(1))]);
-
-		return Make(node, AstKind.MatchArm, children: children);
+		return Make(node,
+			AstKind.DoErrorPattern,
+			tokens[0].Token!.Text,
+			[Lower(Rules(node).Single()), Make(binding, AstKind.Pattern, binding.Token!.Text)]);
 	}
 
 	private AstNode Pattern(SyntaxNode node)

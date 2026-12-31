@@ -81,4 +81,8 @@ public enum AstKind
 	Foreach,
 	ExpressionStatement,
 	Invalid,
+	Yield,
+	DoMatch,
+	DoErrorPattern,
+	IfExpression,
 }

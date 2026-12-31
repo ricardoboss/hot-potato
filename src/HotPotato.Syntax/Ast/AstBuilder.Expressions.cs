@@ -98,7 +98,7 @@ public sealed partial class AstBuilder
 		    [
 			    {
 				    RuleKind: SyntaxRuleKind.TypedNumericLiteral or SyntaxRuleKind.MatchExpression
-				    or SyntaxRuleKind.GenericTypeReceiver,
+				    or SyntaxRuleKind.GenericTypeReceiver or SyntaxRuleKind.DoMatchExpression or SyntaxRuleKind.IfExpression,
 			    } literal,
 		    ])
 			return Lower(literal);

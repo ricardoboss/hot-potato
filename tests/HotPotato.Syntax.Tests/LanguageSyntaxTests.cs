@@ -25,6 +25,9 @@ public sealed class LanguageSyntaxTests
 	[TestCase("bool F() { return a === b && a !== c; }")]
 	[TestCase("void F() { Call((_, _) => true); }")]
 	[TestCase("borrow Screen Choose(Screen a, Screen b, bool first) { return first ? a : b; }")]
+	[TestCase("void F() { match result { Ok(value) => { Call(value); Call(value); }, Error(_) => Call(), }; }")]
+	[TestCase("i32 F() { return do { yield try Read(); } match { Ok(value) => value, Error(E _) => 0 }; }")]
+	[TestCase("u32 F(bool test) { return if (test) { yield <u32>1; } else { yield <u32>2; }; }")]
 	public void AgreedFormsParseAndLower(string text)
 	{
 		var result = new HotPotatoParserService().Parse(text);
@@ -34,7 +37,6 @@ public sealed class LanguageSyntaxTests
 
 	[TestCase("void F() { Call(x => x); }")]
 	[TestCase("void F() { Call(() => ); }")]
-	[TestCase("void F() { match result { Ok(value) => { Call(value); Call(value); }, Error(_) => Call(), }; }")]
 	[TestCase("void F<T:>(T value) { }")]
 	[TestCase("i32 F() { return 1<i32>; }")]
 	[TestCase("namespace Wrong { }")]

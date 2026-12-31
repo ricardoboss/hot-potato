@@ -52,6 +52,14 @@ internal sealed partial class FunctionLowerer
 				Fail(node, "HP2008", "A value expression is not a valid statement. Use or explicitly discard the value.");
 
 				break;
+			case AstKind.DoMatch or AstKind.Match or AstKind.IfExpression:
+				_ = LowerExpression(node, PrimitiveType.Void);
+
+				break;
+			case AstKind.Yield:
+				LowerYield(node);
+
+				break;
 			case AstKind.Return:
 				LowerReturn(node);
 
@@ -225,6 +233,8 @@ internal sealed partial class FunctionLowerer
 
 	private void LowerReturn(AstNode node)
 	{
+		if (expressionTargets.Count != 0 && temporaryGuard != 0)
+			Unsupported(node, "Returning through a partially evaluated expression");
 		if (function.ConfigurationConstructor is not null)
 		{
 			if (node.Children.Count != 0)

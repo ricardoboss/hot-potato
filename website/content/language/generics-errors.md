@@ -4,7 +4,7 @@ description: Reusable typed code, explicit constraints and typed error propagati
 ---
 
 :::note
-Type-generic inline structures, basic tagged enums, Result, try and flat exhaustive case matching execute. Generic functions, constraints and callable values are not implemented yet.
+Type-generic inline structures, basic tagged enums, Result, try, scoped recovery and flat exhaustive case matching execute. Generic functions, constraints and callable values are not implemented yet.
 :::
 
 ## Generic parameters
@@ -72,4 +72,52 @@ public u32 Answer(u32 first) {
 }
 ```
 
-`try` propagates a typed error through normal function return, not an exception. `Result<void, E>` represents a fallible operation with no useful success payload. `Result<T, void>` has only an `Ok` case; an `Error` cannot be constructed or propagated into it. `Result<void, void>` has payload-free success only. Use `match` when you need to handle outcomes differently.
+`try` outside scoped recovery propagates a typed error through normal function return, not an exception. `Result<void, E>` represents a fallible operation with no useful success payload. `Result<T, void>` has only an `Ok` case; an `Error` cannot be constructed or propagated into it. `Result<void, void>` has payload-free success only. Use `match` when you need to handle outcomes differently.
+
+## Handle several error types together
+
+A `do` block can use `try` several times. The trailing `match` handles each possible error type, even if several calls produce the same type.
+
+```hotpotato-run Answer 2 | 10
+enum DivideError { Zero }
+enum InputError { Invalid }
+
+Result<u32, DivideError> Divide(u32 numerator, u32 denominator) {
+    if (denominator == 0) { return Error(DivideError.Zero); }
+    return Ok(numerator / denominator);
+}
+
+Result<void, InputError> Check(u32 number) {
+    if (number > 100) { return Error(InputError.Invalid); }
+    return Ok();
+}
+
+public u32 Answer(u32 first) {
+    return do {
+        try Check(first);
+        var intermediate = try Divide(100, first);
+        yield try Divide(intermediate, 5);
+    } match {
+        Ok(value) => value,
+        Error(DivideError _) => 0,
+        Error(InputError _) => 0,
+    };
+}
+```
+
+`yield` produces the successful block value; `return` still exits the function. Write `Error(Type name)` to bind an error payload, or `Error(Type _)` to discard it explicitly. Every possible error type must have an arm. If the entire expression is void and the do block has no success payload, the `Ok` arm may be omitted.
+
+Match arms can also contain blocks that use `yield`. Conditional expressions use the same rule:
+
+```hotpotato-run Answer 1 | 42
+public u32 Answer(bool first) {
+    return if (first) {
+        var value = <u32>40;
+        yield value + 2;
+    } else {
+        yield <u32>0;
+    };
+}
+```
+
+A void block may simply fall through. Owned values are cleaned up when their scopes exit; explicit `finally` and `defer` are not implemented. Non-local exits through partially evaluated owned temporaries or active borrows are diagnosed rather than abandoning them.
