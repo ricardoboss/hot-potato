@@ -15,7 +15,7 @@ $Version = (Get-Content (Join-Path $root 'VERSION') -Raw).Trim()
 if ($Version -notmatch '^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$') { throw 'Invalid package version.' }
 $buildVersion = "$Version+$($revision.Substring(0, 8))"
 if (!$OutputDirectory) { $OutputDirectory = Join-Path $root 'dist' }
-$output = [IO.Path]::GetFullPath($OutputDirectory)
+$output = [IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetFullPath($OutputDirectory))
 $env:HOT_POTATO_BUILD_VERSION = $buildVersion
 
 function Invoke-Checked([string] $Program, [string[]] $Arguments) {
@@ -115,4 +115,15 @@ if (Test-Path -LiteralPath $destination) { throw "Package already exists: $desti
 Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $destination -CompressionLevel Optimal
 $hash = (Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash
 "$hash  $([IO.Path]::GetFileName($destination))" | Set-Content -LiteralPath "$destination.sha256" -Encoding ascii
+# Retain the new bundle and two previous successful builds; ignore unrelated artifacts.
+$previous = @(Get-ChildItem -LiteralPath $output -File | Where-Object {
+	$_.Name -match '^hotpotato-\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?\+[a-f0-9]{8}-win-x64\.zip$' -and
+	$_.FullName -ne $destination -and
+	-not $_.Attributes.HasFlag([IO.FileAttributes]::ReparsePoint) -and
+	(Test-Path -LiteralPath "$($_.FullName).sha256" -PathType Leaf)
+} | Sort-Object LastWriteTimeUtc -Descending)
+foreach ($obsolete in ($previous | Select-Object -Skip 2)) {
+	if ([IO.Path]::GetDirectoryName($obsolete.FullName) -ne $output) { throw 'Invalid release cleanup path.' }
+	Remove-Item -LiteralPath $obsolete.FullName, "$($obsolete.FullName).sha256"
+}
 Write-Host "Bundle: $destination"
