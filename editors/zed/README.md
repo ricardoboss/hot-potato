@@ -1,6 +1,6 @@
 # Hot Potato for Zed
 
-Syntax highlighting, brackets, syntax-aware indentation, live diagnostics, import quick fixes and context-aware completion with automatic imports for `.hp` files. The extension runs the installed `hotpotato lsp` executable through the standard Language Server Protocol. Install the CLI first and ensure it is on PATH. The language server reads existing dependencies and keeps unsaved changes in memory; run `hotpotato restore` for missing dependencies. Go to Definition opens project declarations or generated SDK stubs in namespace-aware declaration projects. Hover renders syntax-highlighted signatures and source Markdown, and active-argument signature help displays the corresponding documentation. Source doc-comment identifier references are highlighted. Namespace completion and unused-import hints use standard LSP. Debugging remains planned.
+Syntax highlighting, brackets, syntax-aware indentation, live diagnostics, import quick fixes and context-aware completion with automatic imports for `.hp` files. The extension runs the installed `hotpotato lsp` executable through the standard Language Server Protocol. Install the CLI first and ensure it is on PATH. The language server reads existing dependencies and keeps unsaved changes in memory; run `hotpotato restore` for missing dependencies. Go to Definition opens project declarations or generated SDK stubs in namespace-aware declaration projects. Hover renders syntax-highlighted signatures and source Markdown, and active-argument signature help displays the corresponding documentation. Source doc-comment identifier references are highlighted. Enable Zed's `inlay_hints.enabled` setting to see inferred mutable borrows. Namespace completion and unused-import hints use standard LSP. Debugging remains planned.
 
 The grammar derives its keyword and punctuation vocabulary from the compiler's ANTLR grammar. Its Tree-sitter parser is intentionally lexical: it tolerates incomplete edits without duplicating compiler semantics.
 
@@ -20,7 +20,7 @@ Commit the generated grammar and parser before preparing the dev extension, sinc
 .\editors\zed\Prepare-DevExtension.ps1
 ```
 
-In Zed, invoke **zed: install dev extension** and select the printed directory. A generated dev copy uses a local file URL and the current Git commit; the public manifest stays unchanged. Zed compiles the pinned parser using its WASI SDK and the language-server launcher using Rust's `wasm32-wasip2` target. Install the dev extension again after regenerating and committing the parser.
+In Zed, invoke **zed: install dev extension** and select the printed directory. A generated dev copy uses a local file URL and the current Git commit; the public manifest stays unchanged. Zed compiles the pinned parser using its WASI SDK and the language-server launcher using Rust's `wasm32-wasip2` target. Run the helper again after regenerating and committing the parser. Install the printed dev directory, not `editors/zed`, to keep the cached grammar on the local repository.
 
 See [Zed's extension documentation](https://zed.dev/docs/extensions/developing-extensions) for troubleshooting and installation.
 

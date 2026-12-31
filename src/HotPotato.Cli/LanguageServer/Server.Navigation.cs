@@ -65,7 +65,7 @@ internal sealed partial class Server
 
 		var markdown = RenderDocumentation(document, definition);
 
-		return new(new("```hotpotato\n" + definition.Signature + "\n```\n\n" + markdown));
+		return new(new("```hp\n" + definition.Signature + "\n```\n\n" + markdown));
 	}
 
 	private LspSignatureHelp? SignatureHelp(LspPositionParams parameters)

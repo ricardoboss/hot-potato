@@ -43,4 +43,4 @@ Start on your computer with [your first program](/getting-started/first-program/
 
 ## Zed language support
 
-In a source checkout, run `.\editors\zed\Prepare-DevExtension.ps1` from the repository root. In Zed, invoke **zed: install dev extension** and select the printed directory. Install the CLI first so Zed can launch `hotpotato lsp` from PATH. The extension supports syntax highlighting, completion, diagnostics, hover, navigation, references and rename. Run `hotpotato restore` if a project dependency is missing.
+In a source checkout, run `.\editors\zed\Prepare-DevExtension.ps1` from the repository root. In Zed, invoke **zed: install dev extension** and select the printed directory (not `editors/zed`). Install the CLI first so Zed can launch `hotpotato lsp` from PATH. The extension supports syntax highlighting, completion, diagnostics, hover, navigation, references and rename. Enable Zed's `inlay_hints.enabled` setting to see inferred mutable borrows. Run `hotpotato restore` if a project dependency is missing.

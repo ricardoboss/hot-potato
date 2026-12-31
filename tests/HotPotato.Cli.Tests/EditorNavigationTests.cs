@@ -100,7 +100,7 @@ public sealed class EditorNavigationTests
 			Assert.That(Result(4).GetProperty("contents").GetProperty("value").GetString(), Does.Contain("Adds two values"));
 			var declarationHover = Result(9).GetProperty("contents").GetProperty("value").GetString();
 			Assert.That(declarationHover,
-				Does.StartWith("```hotpotato\n[NonBlocking]\npublic u32 Draw(\n    u32 canvas\n);\n```")
+				Does.StartWith("```hp\n[NonBlocking]\npublic u32 Draw(\n    u32 canvas\n);\n```")
 					.And.Contain("Draws the").And.Contain("canvas"));
 			Assert.That(Result(10).GetProperty("contents").GetProperty("value").GetString(),
 				Is.EqualTo(declarationHover));

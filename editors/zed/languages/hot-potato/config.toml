@@ -1,5 +1,5 @@
 name = "Hot Potato"
-code_fence_block_name = "hotpotato"
+code_fence_block_name = "hp"
 grammar = "hot_potato"
 path_suffixes = ["hp"]
 line_comments = ["// "]
