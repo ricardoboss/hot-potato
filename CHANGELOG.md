@@ -19,6 +19,9 @@
 
 ### Added
 
+- Infer call-scoped read-only and mutable borrows from callee parameters; show inferred mutable access in LSP inlay hints while retaining explicit moves.
+- Support postfix typed do-match recovery, scoped yield, block-bodied match arms and value-producing if expressions, with deterministic ownership cleanup.
+
 - Component state auto-properties support asymmetric getter/setter visibility and direct public getter invocation in Debug builds.
 
 - Display named Debug invocation results for structs, enums, Result values, owned strings and lists without exposing handles.

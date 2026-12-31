@@ -176,6 +176,10 @@
         },
         {
           "type": "STRING",
+          "value": "do"
+        },
+        {
+          "type": "STRING",
           "value": "else"
         },
         {
@@ -260,6 +264,10 @@
         },
         {
           "type": "STRING",
+          "value": "private"
+        },
+        {
+          "type": "STRING",
           "value": "protected"
         },
         {
@@ -301,6 +309,10 @@
         {
           "type": "STRING",
           "value": "while"
+        },
+        {
+          "type": "STRING",
+          "value": "yield"
         }
       ]
     },

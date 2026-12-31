@@ -145,7 +145,8 @@ public sealed partial class CompilerService
 				    SymbolNameSpan(node, tokens, project.Source) is { } span)
 				{
 					var isDeclaration = IsReferenceDeclaration(node) ||
-					                    node.Kind == AstKind.Pattern && parent?.Kind is AstKind.Pattern or AstKind.DoErrorPattern;
+					                    node.Kind == AstKind.Pattern &&
+					                    parent?.Kind is AstKind.Pattern or AstKind.DoErrorPattern;
 					EditorDefinition? definition = isDeclaration
 						? Declarations.EditorDefinition(node, scope)
 						: ResolveReference(node, parent, call, construction, match, arm, span);

@@ -382,7 +382,9 @@ internal sealed partial class Declarations
 						    Writable = writable,
 						    DebugReadable = debugReadable,
 					    }))
-					Report(member, "HP2003", $"Duplicate {(member.Kind == AstKind.Field ? "field" : "property")} '{member.Value}'.");
+					Report(member,
+						"HP2003",
+						$"Duplicate {(member.Kind == AstKind.Field ? "field" : "property")} '{member.Value}'.");
 			}
 			else if (member.Kind != AstKind.Function)
 				Unsupported(member, $"Component member '{member.Kind.DisplayName()}'");
@@ -425,7 +427,9 @@ internal sealed partial class Declarations
 		if (getters is not [var getter] || setters.Count > 1 || accessors.Count != getters.Count + setters.Count ||
 		    accessors.Any(accessor => accessor.Children.Any(child => child.Kind != AstKind.Visibility)))
 		{
-			Report(property, "HP2002", "Component state requires auto-properties with a get accessor and optional set accessor.");
+			Report(property,
+				"HP2002",
+				"Component state requires auto-properties with a get accessor and optional set accessor.");
 
 			return false;
 		}

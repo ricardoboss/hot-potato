@@ -23,7 +23,11 @@ public static class BytecodeEmitter
 		if (debug && program.Components.Any(component => component.DebugGetters.Count != 0))
 			program = program with
 			{
-				Functions = [.. program.Functions, .. program.Components.SelectMany(component => component.DebugGetters)],
+				Functions =
+				[
+					.. program.Functions,
+					.. program.Components.SelectMany(component => component.DebugGetters),
+				],
 				Components =
 				[
 					.. program.Components.Select(component => component with

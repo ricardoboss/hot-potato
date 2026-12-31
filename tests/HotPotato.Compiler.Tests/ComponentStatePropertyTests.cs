@@ -26,7 +26,8 @@ public sealed class ComponentStatePropertyTests
 		Assert.That(component.Fields.Select(field => field.Name),
 			Is.EqualTo(new[] { "Count", "Ready", "Secret", "Hidden" }));
 		Assert.That(component.Fields.Select(field => field.InitialBits), Is.EqualTo(new ulong[] { 5, 1, 8, 3 }));
-		Assert.That(component.DebugGetters.Select(getter => getter.Name), Is.EqualTo(new[] { "Root.Count", "Root.Ready" }));
+		Assert.That(component.DebugGetters.Select(getter => getter.Name),
+			Is.EqualTo(new[] { "Root.Count", "Root.Ready" }));
 		Assert.That(component.DebugGetters.All(getter => getter.DebugCallable && getter.NonBlocking), Is.True);
 		Assert.That(component.DebugGetters.All(getter =>
 			getter.Blocks.Single().Instructions.Single() is IrInstruction.LoadField), Is.True);
@@ -53,7 +54,9 @@ public sealed class ComponentStatePropertyTests
 				public void Change() { {{body}} }
 			}
 			""");
-		Assert.That(result.Diagnostics.Any(diagnostic => diagnostic.Message.Contains(message, StringComparison.Ordinal)),
-			Is.True, string.Join(Environment.NewLine, result.Diagnostics));
+		Assert.That(
+			result.Diagnostics.Any(diagnostic => diagnostic.Message.Contains(message, StringComparison.Ordinal)),
+			Is.True,
+			string.Join(Environment.NewLine, result.Diagnostics));
 	}
 }

@@ -5193,3 +5193,35 @@ public u32 Run() {
 	compile(repository, &source, &image);
 	expect(&image, &["Run"], "600");
 }
+
+#[test]
+fn scoped_outcomes_and_inferred_borrows_preserve_public_state_properties() {
+	use hotpotato_vm::deployment::{Deployment, INVOKE, UPLOAD};
+	let runtime = Path::new(env!("CARGO_MANIFEST_DIR"));
+	let repository = runtime.parent().unwrap();
+	let directory = FixtureDirectory::new();
+	let image = directory.0.join("ScopedBorrowProperties.hpbc");
+	compile(
+		repository,
+		&runtime.join("tests/fixtures/ScopedBorrowProperties.hp"),
+		&image,
+	);
+	let mut deployment = Deployment::default();
+	deployment.handle(UPLOAD, fs::read(image).unwrap()).unwrap();
+	for _ in 0..100 {
+		for (request, expected) in [
+			(b"Root.Run\x001\x001".as_slice(), b"42".as_slice()),
+			(b"Root.Run\x000\x001", b"1"),
+			(b"Root.Run\x001\x000", b"2"),
+		] {
+			assert_eq!(
+				deployment.handle(INVOKE, request.to_vec()).unwrap(),
+				expected
+			);
+			assert_eq!(
+				deployment.handle(INVOKE, b"Root.Last".to_vec()).unwrap(),
+				expected
+			);
+		}
+	}
+}

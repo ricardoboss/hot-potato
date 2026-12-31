@@ -178,7 +178,10 @@ public sealed class ScopedOutcomeTests
 	[TestCase("yield <u32>1; return 0;")]
 	public void RejectsInvalidOutcomes(string body)
 	{
-		var result = new CompilerService().Compile("Result<u32,u32> Read() { return Ok(1); } u32 Test() { " + body + " }");
+		var result = new CompilerService().Compile($$"""
+			Result<u32, u32> Read() { return Ok(1); }
+			u32 Test() { {{body}} }
+			""");
 		Assert.That(result.Succeeded, Is.False);
 		Assert.That(result.Diagnostics, Is.Not.Empty);
 	}

@@ -77,3 +77,36 @@ public class Clock : StatefulComponent<ClockState> {
       (block
         (keyword)
         (punctuation)))))
+
+
+==================
+Property accessors and scoped outcomes
+==================
+public u32 Value { get; private set; }
+do { yield 1; } match { Ok(value) => value, };
+---
+
+(source_file
+  (keyword)
+  (builtin_type)
+  (identifier)
+  (block
+    (keyword)
+    (punctuation)
+    (keyword)
+    (keyword)
+    (punctuation))
+  (keyword)
+  (block
+    (keyword)
+    (number)
+    (punctuation))
+  (keyword)
+  (block
+    (identifier)
+    (parenthesized
+      (identifier))
+    (operator)
+    (identifier)
+    (punctuation))
+  (punctuation))

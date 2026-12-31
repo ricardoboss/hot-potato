@@ -1,0 +1,47 @@
+import Core.Components;
+
+enum FooError { Bad }
+enum BarError { Bad }
+
+public class Root : StatefulComponent<RootState> {}
+
+class RootState : ComponentState<Root, void> {
+    public u32 Last { get; private set; }
+
+    [NonBlocking]
+    public u32 Run(bool first, bool second) {
+        var values = new List<u32>();
+        Push(values);
+        Last = do {
+            var number = try Foo(first);
+            try Bar(second);
+            yield number + Size(values);
+        } match {
+            Ok(value) => value,
+            Error(FooError _) => 1,
+            Error(BarError _) => 2,
+        };
+        return Last;
+    }
+}
+
+[NonBlocking]
+void Push(borrow mutable List<u32> values) { values.Add(7); }
+
+[ReadOnly, NonBlocking]
+u32 Size(borrow List<u32> values) { return values.Length; }
+
+[NonBlocking]
+Result<u32, FooError> Foo(bool ok) {
+    if (ok) { return Ok(41); }
+    return Error(FooError.Bad);
+}
+
+[NonBlocking]
+Result<void, BarError> Bar(bool ok) {
+    if (ok) { return Ok(); }
+    return Error(BarError.Bad);
+}
+
+[EntryPoint, NonBlocking]
+public ComponentDescription Start() { return new Root(); }

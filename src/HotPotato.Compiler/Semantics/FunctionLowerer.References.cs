@@ -80,8 +80,9 @@ internal sealed partial class FunctionLowerer
 				return null;
 			}
 
-			if (arm?.Children[0].Children.FirstOrDefault(pattern => pattern.Kind == AstKind.Pattern && pattern.Value == node.Value &&
-			    pattern.Children.Count == 0) is { } payload)
+			if (arm?.Children[0].Children.FirstOrDefault(pattern =>
+				    pattern is { Kind: AstKind.Pattern, Children.Count: 0, } &&
+				    pattern.Value == node.Value) is { } payload)
 				return Declarations.EditorDefinition(payload, function.Scope);
 
 			if (Find(node.Value) is { } binding)

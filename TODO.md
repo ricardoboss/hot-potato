@@ -35,8 +35,6 @@ Scope decision (2026-12-29): "Defer it and prioritize shipping", then "No wait, 
 ## 3. Core language and device SDK
 
 - [ ] Classes, structs, enums, optional values, generic functions and types; extend ownership and borrow checking to general classes, collections, and native resource handles beyond the basic SDK.
-- [ ] Scoped expression blocks and `yield` for multiline match arms, conditional expressions and typed `do { ... } match { ... }` recovery. Settle the precise inferred outcome representation and cleanup semantics.
-- [ ] Infer borrowed and mutable-borrowed arguments from the resolved callee parameter; retain explicit `move` and explicit borrow expressions for local bindings. Provide LSP inlay hints for inferred mutable borrows.
 - [ ] Remaining effect analysis and enforcement.
 - [ ] Floating-point, character, immutable strings, borrowed slices, arrays, and collections.
 - [ ] Expand bundled target manifests with additional supported boards and capabilities.

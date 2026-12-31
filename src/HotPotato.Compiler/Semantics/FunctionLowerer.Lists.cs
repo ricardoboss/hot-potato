@@ -48,7 +48,10 @@ internal sealed partial class FunctionLowerer
 		return borrow;
 	}
 
-	private (BoundValue Value, LocalBinding? Binding) BorrowValue(AstNode node, bool mutable, ValueTypeSymbol? context = null)
+	private (BoundValue Value, LocalBinding? Binding) BorrowValue(
+		AstNode node,
+		bool mutable,
+		ValueTypeSymbol? context = null)
 	{
 		if (FindLocalValue(node, out var binding, mutable) is { } view && binding is not null)
 		{
