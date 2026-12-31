@@ -25,6 +25,8 @@
 
 ### Added
 
+- Publish CLI, SDK and Zed extension releases independently, with separately installable SDKs and versioned CLI and SDK documentation.
+
 - Select side-by-side installed CLI and SDK versions using project policy, lock exact SDK source contents, and expose selection diagnostics with --info and --list-sdks.
 
 - Infer call-scoped read-only and mutable borrows from callee parameters; show inferred mutable access in LSP inlay hints while retaining explicit moves.

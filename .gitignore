@@ -11,6 +11,7 @@ TestResults/
 **/.cargo/local.toml
 /dist/
 build/
+!/website/HotPotato.Website/Build/
 
 /editors/zed/extension.toml
 /editors/zed/extension.wasm

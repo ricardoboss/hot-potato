@@ -1,0 +1,19 @@
+id = "hot-potato"
+name = "Hot Potato"
+version = "0.1.0"
+schema_version = 1
+authors = ["Hot Potato contributors"]
+description = "Language support for Hot Potato"
+repository = "https://github.com/ricardoboss/hot-potato"
+
+[grammars.hot_potato]
+repository = "https://github.com/ricardoboss/hot-potato"
+rev = "a89adc3cc9ecea65d71b163f57c154d8df4289d3"
+path = "editors/zed/grammar"
+
+[language_servers.hot-potato]
+name = "Hot Potato"
+languages = ["Hot Potato"]
+
+[language_servers.hot-potato.language_ids]
+"Hot Potato" = "hot-potato"

@@ -33,7 +33,7 @@ internal static class SdkReference
 
 			Import the namespace in each source file that uses its types or functions. Core declarations are available
 			for every target; device declarations require the corresponding target. Signatures are generated from the
-			actual SDK sources. Blocking external functions run through [native jobs](/tutorials/jobs/).
+			actual SDK sources. Schedule blocking external functions through `Job.Schedule`.
 
 			""");
 		_ = output.AppendLine();
@@ -57,6 +57,37 @@ internal static class SdkReference
 			.ToArray();
 		foreach (var module in modules)
 			AppendModule(output, module, symbols);
+
+		return output.ToString();
+	}
+
+	public static string TargetsMarkdown(string repository)
+	{
+		var output = new StringBuilder("""
+			---
+			title: Supported targets
+			description: Targets supplied by this Hot Potato SDK release.
+			---
+
+			The core SDK is available for applications without a hardware target. Select a target in the project
+			manifest to access its device declarations.
+
+			""");
+		var targets = Path.Combine(repository, "sdk", "targets");
+		foreach (var manifest in Directory.GetFiles(targets, "*.json").Order(StringComparer.Ordinal))
+		{
+			using var json = JsonDocument.Parse(File.ReadAllText(manifest));
+			var target = json.RootElement.GetProperty("id").GetString()!;
+			_ = output.AppendLine($"## {target}");
+			_ = output.AppendLine();
+			_ = output.AppendLine("Provided namespaces:");
+			_ = output.AppendLine();
+			foreach (var declaration in json.RootElement.GetProperty("declarations").EnumerateArray())
+				_ = output.AppendLine($"- `{declaration.GetString()}`");
+
+			_ = output.AppendLine();
+		}
+		_ = output.AppendLine("See the [SDK API reference](/reference/sdk/) for declarations and signatures.");
 
 		return output.ToString();
 	}

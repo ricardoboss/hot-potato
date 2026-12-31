@@ -28,6 +28,35 @@ dotnet run --project website/HotPotato.Website -c Release -- --check
 
 The optional check also runs every inline example's bytecode with the host VM and verifies its expected output. Every interactive example is compiled when the site is generated.
 
+## Versioned release documentation
+
+Generate immutable CLI and SDK snapshots from their release checkout:
+
+```sh
+dotnet run --project website/HotPotato.Website -c Release -- --area cli --check
+dotnet run --project website/HotPotato.Website -c Release -- --area sdk --check
+```
+
+The CLI area uses the repository `VERSION` and includes its matching compiler, browser playground, language, tool and tutorial pages.
+The SDK area uses `sdk/VERSION` and includes only the generated API reference and supported targets. A CLI build links to the SDK version bundled with that CLI.
+
+Each command emits `website/HotPotato.Website/bin/hotpotato-docs-{cli|sdk}-v<VERSION>/`. Archive the contents directly at the ZIP
+root (including `snapshot.json`), using the directory name plus `.zip`. Keep release assets immutable; archive the bundled SDK
+reference from a CLI release when that SDK does not yet have an independent documentation release.
+
+Collect release ZIPs or extracted snapshot directories of those names in one folder and assemble the portal:
+
+```powershell
+pwsh -File website/Assemble-Docs.ps1 -Snapshots ./snapshots -Output ./site
+```
+
+The assembler validates snapshot identity, required pages and bundled SDK references. An empty output directory is required.
+The output contains the portal, `versions.json`, and the version roots `/cli/v<VERSION>/` and `/sdk/v<VERSION>/`. Each area
+selects its latest stable release independently, or its latest available prerelease if there is no stable release. The
+version selectors read the root catalog; all other assets and search data are local to the selected snapshot.
+
+The ordinary unversioned build and `--serve` commands remain available for local authoring.
+
 ## Contributing
 
 Editorial decision (2026-12-27): Getting Started describes the intended packaged CLI, SDK and local VM workflow, with hardware optional. Keep source-build prerequisites in the contributor reference and mark planned capabilities clearly rather than implying they are already available.

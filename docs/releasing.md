@@ -1,0 +1,22 @@
+# Publishing releases
+
+The release streams are independent. Commit the appropriate version file and release notes before tagging.
+
+| Stream | Tag | Version source | Published artifacts |
+| --- | --- | --- | --- |
+| CLI | `cli/v<version>` | `VERSION` | Windows x64 installer, matched VM and firmware, bundled SDK, CLI and bundled SDK documentation |
+| SDK | `sdk/v<version>` | `sdk/VERSION` | Standalone SDK installer and reference documentation |
+| Zed | `zed/v<version>` | `editors/zed/extension.toml` and `Cargo.toml` | Extension archive, manifest, sources and notices |
+
+Use SemVer, including prerelease identifiers when applicable. Tags must match the committed versions exactly. Push only the intended release tag; the corresponding workflow validates, builds and publishes the release. The CLI includes the SDK from its tagged checkout. Standalone SDK releases can be installed alongside bundled versions; the CLI resolves the configured SDK from all installed versions. Only stable CLI releases set GitHub's latest-release marker.
+
+## First-time Pages setup
+
+1. In GitHub, verify ownership of `ricardoboss.dev` and select **GitHub Actions** as the repository's Pages source.
+2. Configure the repository's Pages custom domain as `hot-potato.ricardoboss.dev`.
+3. Create a DNS CNAME for `hot-potato` pointing to `ricardoboss.github.io`, then enable HTTPS when verification completes.
+4. Allow the `cli/v*` and `sdk/v*` tag patterns in the `github-pages` deployment environment if deployment restrictions are enabled.
+
+CLI and SDK tag workflows attach immutable documentation snapshots and deploy the assembled website after publishing. Each area selects its newest stable version, or its newest prerelease when no stable version exists. A standalone SDK snapshot takes precedence over the same SDK version bundled in a CLI release. Zed releases do not change the website.
+
+For local build and acceptance checks, see [packaging](../packaging/README.md) and [website](../website/README.md). The hosted workflows run the test suite before packaging the CLI and SDK. Zed releases validate the extension and pinned grammar independently.

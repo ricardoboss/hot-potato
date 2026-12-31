@@ -1,5 +1,5 @@
 const entries = new WeakMap();
-const vs = '/_content/BlazorMonaco/lib/monaco-editor/min/vs';
+const vs = new URL('_content/BlazorMonaco/lib/monaco-editor/min/vs', document.baseURI).pathname;
 let loading;
 
 function load(keywords) {

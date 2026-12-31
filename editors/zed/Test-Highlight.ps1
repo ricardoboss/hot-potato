@@ -44,6 +44,22 @@ try {
             throw "Unexpected type highlight: $value"
         }
     }
+    $docSample = Join-Path ([IO.Path]::GetTempPath()) ([Guid]::NewGuid().ToString() + '.hp')
+    try {
+        [IO.File]::WriteAllLines($docSample, @(
+            '/// Draw [canvas] and [Timer.Create].',
+            '/// Ordinary [link](https://example.com), [label][target], `[code]`, and \[escaped].',
+            '// Regular [comment].',
+            'public void Draw() {}'
+        ))
+        $docCaptures = Invoke-TreeSitter @('query', '--grammar-path', '.', '../languages/hot-potato/highlights.scm', $docSample)
+        $links = @($docCaptures -match ' - link_text,')
+        if ($links.Count -ne 2 -or -not ($links -match '\[canvas\]') -or -not ($links -match '\[Timer\.Create\]')) {
+            throw 'Unexpected documentation identifier reference captures.'
+        }
+    } finally {
+        Remove-Item -LiteralPath $docSample
+    }
     Write-Output "Validated $($sources.Count) SDK and example files."
 } finally {
     Pop-Location

@@ -1,0 +1,69 @@
+name: Test suite
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Install build tools
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          rustup toolchain install 1.99.1 --profile minimal --component rustfmt --component clippy
+          rustup override set 1.99.1
+          rustup target add wasm32-wasip2
+          dotnet workload install wasm-tools
+          npm install --global tree-sitter-cli@0.27.3
+      - name: Build host tools for CLI integration tests
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          cargo build --manifest-path runtime/Cargo.toml --locked --release
+          cargo build --manifest-path runtime/flasher/Cargo.toml --locked --release
+      - name: Test compiler and CLI
+        run: dotnet test HotPotato.slnx -c Release
+      - name: Test portable VM and flasher
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          cargo test --manifest-path runtime/Cargo.toml --locked --release
+          cargo test --manifest-path runtime/flasher/Cargo.toml --locked --release
+      - name: Check Rust formatting and lint
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          cargo fmt --manifest-path runtime/Cargo.toml --check
+          cargo fmt --manifest-path runtime/flasher/Cargo.toml --check
+          cargo clippy --manifest-path runtime/Cargo.toml --locked --release --all-targets -- -D warnings
+          cargo clippy --manifest-path runtime/flasher/Cargo.toml --locked --release --all-targets -- -D warnings
+      - name: Validate Zed grammar and extension
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          ./editors/zed/Test-Highlight.ps1
+          git diff --exit-code -- editors/zed/grammar
+          cargo check --manifest-path editors/zed/Cargo.toml --locked --target wasm32-wasip2

@@ -1,0 +1,90 @@
+name: Zed extension release
+
+on:
+  push:
+    tags:
+      - 'zed/v*'
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+    env:
+      # Matches the pinned builder and Rust toolchain from Zed's extension-registry CI.
+      ZED_EXTENSION_CLI_SHA: 9ee3c503a4bbbc6b4a0f8a789acca4871d773223
+      RUSTUP_TOOLCHAIN: '1.90'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Validate release version and grammar pin
+        id: metadata
+        shell: bash
+        run: |
+          version=$(python3 editors/zed/Verify-Release.py "$GITHUB_REF_NAME")
+          printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          package-manager-cache: false
+
+      - name: Install build tools
+        run: |
+          npm install --global tree-sitter-cli@0.27.3
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target wasm32-wasip2
+          curl --fail --location --retry 3 --output "$RUNNER_TEMP/zed-extension" \
+            "https://zed-extension-cli.nyc3.digitaloceanspaces.com/$ZED_EXTENSION_CLI_SHA/x86_64-unknown-linux-gnu/zed-extension"
+          chmod +x "$RUNNER_TEMP/zed-extension"
+
+      - name: Validate grammar and queries
+        shell: pwsh
+        run: |
+          ./editors/zed/Test-Highlight.ps1
+          git diff --exit-code -- editors/zed/grammar
+
+      - name: Package the extension
+        run: |
+          cargo build --manifest-path editors/zed/Cargo.toml --release --locked --target wasm32-wasip2
+          mkdir -p "$RUNNER_TEMP/zed-build" "$RUNNER_TEMP/zed-scratch"
+          "$RUNNER_TEMP/zed-extension" --source-dir editors/zed \
+            --output-dir "$RUNNER_TEMP/zed-build" --scratch-dir "$RUNNER_TEMP/zed-scratch"
+          git diff --exit-code -- editors/zed/Cargo.lock
+
+      - name: Prepare release artifacts
+        shell: bash
+        env:
+          VERSION: ${{ steps.metadata.outputs.version }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/zed-release"
+          cp "$RUNNER_TEMP/zed-build/archive.tar.gz" "$RUNNER_TEMP/zed-release/hot-potato-zed-$VERSION.tar.gz"
+          cp "$RUNNER_TEMP/zed-build/manifest.json" "$RUNNER_TEMP/zed-release/hot-potato-zed-$VERSION.manifest.json"
+          python3 editors/zed/Write-ThirdPartyNotices.py "$RUNNER_TEMP/zed-release/THIRD-PARTY-NOTICES.txt"
+          mkdir -p "$RUNNER_TEMP/zed-source"
+          git archive --format=tar --prefix="hot-potato-zed-$VERSION/" \
+            HEAD LICENSE editors/zed src/HotPotato.Grammar/HotPotato.g4 | tar -xf - -C "$RUNNER_TEMP/zed-source"
+          cp "$RUNNER_TEMP/zed-release/THIRD-PARTY-NOTICES.txt" \
+            "$RUNNER_TEMP/zed-source/hot-potato-zed-$VERSION/THIRD-PARTY-NOTICES.txt"
+          tar -czf "$RUNNER_TEMP/zed-release/hot-potato-zed-$VERSION-source.tar.gz" \
+            -C "$RUNNER_TEMP/zed-source" "hot-potato-zed-$VERSION"
+
+      - name: Create GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.metadata.outputs.version }}
+        run: |
+          prerelease=()
+          if [[ "${VERSION%%+*}" == *-* ]]; then
+            prerelease=(--prerelease)
+          fi
+          gh release create "$GITHUB_REF_NAME" --verify-tag --latest=false "${prerelease[@]}" \
+            --title "Hot Potato for Zed $VERSION" \
+            --notes "Zed extension $VERSION. Install the Hot Potato CLI separately." \
+            "$RUNNER_TEMP/zed-release/"*

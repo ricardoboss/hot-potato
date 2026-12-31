@@ -1,0 +1,76 @@
+name: Deploy versioned documentation
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  assemble:
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/configure-pages@v5
+        id: pages
+      - name: Verify configured domain
+        env:
+          PAGES_HOST: ${{ steps.pages.outputs.host }}
+          PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+        run: |
+          test "$PAGES_HOST" = hot-potato.ricardoboss.dev && test -z "$PAGES_BASE_PATH" || { echo 'Configure the custom Pages domain first.'; exit 1; }
+      - name: Download immutable released documentation snapshots
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          mkdir snapshots
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select(.draft == false and (.tag_name | startswith("sdk/v"))) | [.published_at, .tag_name] | @tsv' > sdk-tags.tsv
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select(.draft == false and (.tag_name | startswith("cli/v"))) | [.published_at, .tag_name] | @tsv' > cli-tags.tsv
+          while IFS=$'\t' read -r date tag; do
+            test -n "$tag" || continue
+            gh release download "$tag" --pattern 'hotpotato-docs-sdk-v*.zip' --dir snapshots
+          done < <(sort sdk-tags.tsv)
+          while IFS=$'\t' read -r date tag; do
+            test -n "$tag" || continue
+            gh release download "$tag" --pattern 'hotpotato-docs-cli-v*.zip' --dir snapshots
+            gh release view "$tag" --json assets --jq '.assets[].name | select(startswith("hotpotato-docs-sdk-v") and endswith(".zip"))' > bundled-sdk-assets.txt
+            while IFS= read -r asset; do
+              test -n "$asset" || continue
+              [[ "$asset" =~ ^hotpotato-docs-sdk-v[0-9A-Za-z.+-]+\.zip$ ]] || exit 1
+              if [[ ! -f "snapshots/$asset" ]]; then
+                gh release download "$tag" --pattern "$asset" --dir snapshots
+              fi
+            done < bundled-sdk-assets.txt
+          done < <(sort cli-tags.tsv)
+          compgen -G 'snapshots/*.zip' > /dev/null
+      - name: Assemble versioned website and portal
+        shell: pwsh
+        run: ./website/Assemble-Docs.ps1 -Snapshots snapshots -Output pages-site
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: pages-site
+
+  deploy:
+    needs: assemble
+    runs-on: ubuntu-26.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment

@@ -21,7 +21,7 @@ For local Zed language support, see the [development extension](editors/zed).
 
 ## Project tracking
 
-[Open to-dos](TODO.md) · [Changelog](CHANGELOG.md)
+[Open to-dos](TODO.md) · [Changelog](CHANGELOG.md) · [Publishing releases](docs/releasing.md)
 
 ## Building the toolchain
 

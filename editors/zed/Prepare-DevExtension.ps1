@@ -10,26 +10,20 @@ $grammar = 'editors/zed/grammar'
 git -C $repository cat-file -e "${revision}:${grammar}/src/parser.c"
 if ($LASTEXITCODE -ne 0) { throw 'Generate and commit the Tree-sitter parser before preparing the extension.' }
 $uri = [Uri]::new([IO.Path]::GetFullPath($repository)).AbsoluteUri
-$manifest = @"
-id = "hot-potato"
-name = "Hot Potato"
-version = "0.1.0"
-schema_version = 1
-authors = ["Hot Potato contributors"]
-description = "Language support for Hot Potato"
-repository = "$uri"
+$manifest = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'extension.toml'))
+$manifest = $manifest -replace '(?m)^repository = ".*"$', "repository = `"$uri`""
+$manifest = $manifest -replace '(?m)^rev = ".*"$', "rev = `"$revision`""
 
-[grammars.hot_potato]
-repository = "$uri"
-rev = "$revision"
-path = "$grammar"
+$destination = Join-Path $PSScriptRoot '.dev-extension'
+$null = New-Item -ItemType Directory -Force -Path $destination
+foreach ($file in 'Cargo.toml', 'Cargo.lock', 'rustfmt.toml') {
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination $destination -Force
+}
+foreach ($directory in 'src', 'languages') {
+    $target = Join-Path $destination $directory
+    $null = New-Item -ItemType Directory -Force -Path $target
+    Copy-Item -Path (Join-Path $PSScriptRoot "$directory/*") -Destination $target -Recurse -Force
+}
 
-[language_servers.hot-potato]
-name = "Hot Potato"
-languages = ["Hot Potato"]
-
-[language_servers.hot-potato.language_ids]
-"Hot Potato" = "hot-potato"
-"@
-[IO.File]::WriteAllText((Join-Path $PSScriptRoot 'extension.toml'), $manifest + "`n", [Text.UTF8Encoding]::new($false))
-Write-Output $PSScriptRoot
+[IO.File]::WriteAllText((Join-Path $destination 'extension.toml'), $manifest, [Text.UTF8Encoding]::new($false))
+Write-Output $destination

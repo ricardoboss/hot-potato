@@ -12,7 +12,7 @@ A public prerelease requires a usable basic native SDK, not only the compiler an
 
 ## Accepted SDK selection contract (2026-12-31)
 
-Install SDK source snapshots side by side in versioned toolchain bundles. The SDK has an independent semantic
+Install SDK source snapshots side by side through versioned toolchain bundles or independent SDK releases. The SDK has an independent semantic
 version in `sdk/VERSION`. The shipped integrity manifest covers its core sources, target manifests and target
 sources. Select the highest installed SDK that satisfies every project's SDK range in the dependency graph.
 Prerelease ranges must explicitly admit prerelease versions.
@@ -21,6 +21,14 @@ Pin the exact SDK version and deterministic SHA-256 source hash in `hotpotato.lo
 editor resolution honor the lock; explicit `restore --update` may select another compatible installed version.
 A missing or incompatible locked SDK is an error, not an implicit update. During local dependency overrides,
 the separate override lock also records the SDK. No automatic SDK download or registry is required.
+
+Independent SDK releases use tags `sdk/v<version>` matching `sdk/VERSION`, with SDK-only ZIP archives and SHA-256
+checksums. The standalone installer validates the release manifest and installs under `sdks/<version>` alongside
+the toolchain's `versions/` directory, without changing the selected CLI, PATH or completion. Toolchain installers
+continue to bundle their current SDK. Both locations participate in the same project selection and lock policy.
+
+A future update checker discovers GitHub CLI releases tagged `cli/v<version>` and respects prerelease eligibility.
+It reports available updates without silently installing them.
 
 The selected source library remains trusted, compiler-provided and statically linked into application bytecode.
 Standalone compilation and the browser playground use the SDK embedded in the compiler. Project compilation and

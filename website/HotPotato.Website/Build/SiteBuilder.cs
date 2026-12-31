@@ -9,74 +9,63 @@ namespace HotPotato.Website.Build;
 
 internal static class SiteBuilder
 {
-	public static async Task<string> Build(string website, bool check)
+	public static async Task<string> Build(string website, bool check, string? area)
 	{
 		var repository = Path.GetFullPath(Path.Combine(website, ".."));
-		var client = Path.Combine(website, "HotPotato.Playground");
-		var output = Path.Combine(website, "HotPotato.Website", "bin", "site");
-		var runtime = Path.Combine(repository, "runtime", "web");
-		await ProcessRunner.Run(runtime,
-			"cargo",
-			"build",
-			"--locked",
-			"--release",
-			"--target",
-			"wasm32-unknown-unknown");
-		await ProcessRunner.Run(client, "dotnet", "publish", "-c", "Release");
-		var published = Path.Combine(client, "bin", "Release", "net11.0", "publish", "wwwroot");
+		var edition = SiteEdition.Read(repository, area);
+		var name = edition.Versioned ? $"hotpotato-docs-{area}-v{edition.Version}" : "site";
+		var output = Path.Combine(website, "HotPotato.Website", "bin", name);
 		PrepareOutput(output);
-		CopyTree(published, output, true);
 		CopyTree(Path.Combine(website, "assets"), output);
-		await ProcessRunner.Run(runtime,
-			"wasm-bindgen",
-			"--target",
-			"web",
-			"--no-typescript",
-			"--out-dir",
-			Path.Combine(output, "vm"),
-			Path.Combine(runtime, "target", "wasm32-unknown-unknown", "release", "hotpotato_web.wasm"));
+		File.Copy(Path.Combine(repository, "LICENSE"), Path.Combine(output, "LICENSE"), true);
 
-		var index = await File.ReadAllTextAsync(Path.Combine(published, "index.html"));
-		var script = Regex.Match(index, "src=\"([^\"]*blazor\\.webassembly[^\"]*\\.js)\"").Groups[1].Value;
+		var script = edition.IncludesCli ? await BuildPlayground(repository, website, output) : "";
+		if (edition.IncludesCli)
+			await WebsiteNotices.Write(repository, website, output);
 
-		if (script.Length == 0)
-			throw new InvalidOperationException("Published Blazor bootstrap script not found.");
-
-		using var services = new ServiceCollection().AddLogging().BuildServiceProvider();
+		await using var services = new ServiceCollection().AddLogging().BuildServiceProvider();
 		await using var html = new HtmlRenderer(services, services.GetRequiredService<ILoggerFactory>());
-
 		var content = Path.Combine(website, "content");
 		var articles = new Dictionary<string, Article>(StringComparer.Ordinal);
+		if (edition.IncludesCli)
+			foreach (var file in Directory.GetFiles(content, "*.md", SearchOption.AllDirectories))
+			{
+				var article = await ArticleReader.Read(content, file, html, edition);
+				articles.Add(article.Slug, article);
+			}
 
-		foreach (var file in Directory.GetFiles(content, "*.md", SearchOption.AllDirectories))
+		if (edition.IncludesSdk)
 		{
-			var article = await ArticleReader.Read(content, file, html);
-			articles.Add(article.Slug, article);
+			var reference = await ArticleReader.ReadText("reference/sdk",
+				SdkReference.Markdown(repository), html, edition);
+			articles.Add(reference.Slug, reference);
+			if (area == "sdk")
+			{
+				var targets = await ArticleReader.ReadText("reference/targets",
+					SdkReference.TargetsMarkdown(repository), html, edition);
+				articles.Add(targets.Slug, targets);
+			}
 		}
 
-		var reference = await ArticleReader.ReadText("reference/sdk", SdkReference.Markdown(repository), html);
-		articles.Add(reference.Slug, reference);
-
-		var slugs = Navigation.Sections.SelectMany(section => section.Slugs).ToHashSet(StringComparer.Ordinal);
-
+		var slugs = edition.Sections.SelectMany(section => section.Slugs).ToHashSet(StringComparer.Ordinal);
 		if (!slugs.SetEquals(articles.Keys))
 			throw new InvalidOperationException("Navigation must contain each article exactly once.");
 
-		if (check)
+		if (check && edition.IncludesCli)
 			await SampleChecker.Check(repository, articles.Values);
 
 		foreach (var article in articles.Values.Cast<Article?>().Append(null))
 		{
 			var target = article is null ? output : Path.Combine(output, article.Slug);
 			Directory.CreateDirectory(target);
-
 			var rendered = await html.Dispatcher.InvokeAsync(async () =>
 			{
 				var parameters = ParameterView.FromDictionary(new Dictionary<string, object?>
 				{
 					[nameof(DocumentPage.Page)] = article,
 					[nameof(DocumentPage.Articles)] = articles,
-					[nameof(DocumentPage.BlazorScript)] = "/" + script.TrimStart('/'),
+					[nameof(DocumentPage.BlazorScript)] = edition.Link("/" + script.TrimStart('/')),
+					[nameof(DocumentPage.Edition)] = edition,
 				});
 				var component = await html.RenderComponentAsync<DocumentPage>(parameters);
 
@@ -91,18 +80,57 @@ internal static class SiteBuilder
 				{
 					title = heading.Title,
 					description = article.Title,
-					url = "/" + article.Slug + "/#" + heading.Id,
+					url = edition.Link("/" + article.Slug + "/#" + heading.Id),
 					text = heading.Title,
 				}))
 				.Concat(articles.Values.Select(article => new
 				{
 					title = article.Title,
 					description = article.Description,
-					url = "/" + article.Slug + "/",
+					url = edition.Link("/" + article.Slug + "/"),
 					text = article.Markdown,
 				}))));
 
+		if (edition.Versioned)
+			await File.WriteAllTextAsync(Path.Combine(output, "snapshot.json"), JsonSerializer.Serialize(new
+			{
+				area,
+				version = edition.Version,
+				sdkVersion = edition.SdkVersion,
+			}));
+
 		return output;
+	}
+
+	private static async Task<string> BuildPlayground(string repository, string website, string output)
+	{
+		var client = Path.Combine(website, "HotPotato.Playground");
+		var runtime = Path.Combine(repository, "runtime", "web");
+		await ProcessRunner.Run(runtime,
+			"cargo",
+			"build",
+			"--locked",
+			"--release",
+			"--target",
+			"wasm32-unknown-unknown");
+		await ProcessRunner.Run(client, "dotnet", "publish", "-c", "Release");
+		var published = Path.Combine(client, "bin", "Release", "net11.0", "publish", "wwwroot");
+		CopyTree(published, output, true);
+		await ProcessRunner.Run(runtime,
+			"wasm-bindgen",
+			"--target",
+			"web",
+			"--no-typescript",
+			"--out-dir",
+			Path.Combine(output, "vm"),
+			Path.Combine(runtime, "target", "wasm32-unknown-unknown", "release", "hotpotato_web.wasm"));
+
+		var index = await File.ReadAllTextAsync(Path.Combine(published, "index.html"));
+		var script = Regex.Match(index, "src=\"([^\"]*blazor\\.webassembly[^\"]*\\.js)\"").Groups[1].Value;
+		if (script.Length == 0)
+			throw new InvalidOperationException("Published Blazor bootstrap script not found.");
+
+		return script;
 	}
 
 	private static void PrepareOutput(string directory)

@@ -14,7 +14,7 @@ const input = document.querySelector('#search');
 const results = document.querySelector('#search-results');
 let index;
 async function search() {
-	index ??= await fetch('/search.json').then(response => response.json());
+	index ??= await fetch(new URL('search.json', document.baseURI)).then(response => response.json());
 	const query = input.value.toLowerCase().trim();
 	const matches = query ? index.filter(article => (article.title + ' ' + article.description + ' ' + article.text).toLowerCase().includes(query)) : [];
 	results.replaceChildren();
@@ -57,3 +57,38 @@ document.querySelectorAll('pre').forEach(pre => {
 	pre.replaceWith(wrapper);
 	wrapper.append(pre, button);
 });
+
+// Each release has its own search index and assets; only the available-version catalog is shared.
+const selectors = [...document.querySelectorAll('[data-version-area]')];
+if (selectors.length) {
+	fetch('/versions.json').then(response => {
+		if (!response.ok) throw new Error('Version catalog unavailable.');
+		return response.json();
+	}).then(catalog => {
+		for (const select of selectors) {
+			const area = select.dataset.versionArea;
+			const current = select.dataset.versionCurrent;
+			const active = select.dataset.versionActive === 'true';
+			const versions = catalog[area]?.versions ?? [];
+			select.replaceChildren();
+			if (!active) {
+				const placeholder = new Option('Choose version', '', true, true);
+				placeholder.disabled = true;
+				select.add(placeholder);
+			}
+			for (const item of versions) {
+				const label = item.version + (item.prerelease ? ' (prerelease)' : '');
+				select.add(new Option(label, item.url, false, active && current === item.version));
+			}
+			if (active && !versions.some(item => item.version === current))
+				select.add(new Option(current, document.baseURI, true, true));
+			select.disabled = select.options.length === 0;
+			select.addEventListener('change', () => {
+				if (select.value) location.assign(select.value);
+			});
+		}
+	}).catch(() => {
+		// A snapshot can be previewed before assembly. Keep its explicit release label.
+		for (const select of selectors) select.disabled = true;
+	});
+}

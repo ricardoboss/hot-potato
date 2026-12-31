@@ -1,0 +1,171 @@
+name: Publish CLI release
+
+on:
+  push:
+    tags: ['cli/v*']
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Validate release tag
+        shell: bash
+        run: |
+          version="$(tr -d '\r\n' < VERSION)"
+          test "$GITHUB_REF_NAME" = "cli/v$version" || { echo "Tag must match cli/v$version"; exit 1; }
+
+  tests:
+    needs: validate
+    uses: ./.github/workflows/test.yml
+
+  package:
+    needs: tests
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install host Rust
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          rustup toolchain install 1.99.1 --profile minimal
+          rustup default 1.99.1
+          git config --global core.longpaths true
+      - name: Install ESP Rust
+        uses: esp-rs/xtensa-toolchain@v1.6
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        with:
+          version: '1.100.0.0'
+          buildtargets: esp32
+          ldproxy: true
+          default: false
+          override: false
+      - name: Build Windows installer and ESP32 firmware
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $target = (Join-Path $env:RUNNER_TEMP 'hp-esp').Replace('\', '/')
+          "[build]`ntarget-dir = `"$target`"" | Set-Content runtime/esp32/.cargo/local.toml
+          $env:LIBCLANG_PATH = Join-Path ((rustc +esp --print sysroot).Trim()) 'xtensa-esp32-elf-clang/esp-clang/bin'
+          ./packaging/Build-Windows.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cli-release
+          path: |
+            dist/*.zip
+            dist/*.zip.sha256
+          if-no-files-found: error
+
+  documentation:
+    needs: tests
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install website build tools
+        run: |
+          rustup toolchain install 1.99.1 --profile minimal --target wasm32-unknown-unknown
+          rustup override set 1.99.1
+          dotnet workload install wasm-tools
+          cargo install wasm-bindgen-cli --version 0.2.131 --locked
+      - name: Build versioned CLI and bundled SDK documentation
+        run: |
+          dotnet run --project website/HotPotato.Website -c Release -- --area cli --check
+          dotnet run --project website/HotPotato.Website -c Release -- --area sdk --check
+          mkdir -p "$GITHUB_WORKSPACE/docs-assets"
+          cli="$(tr -d '\r\n' < VERSION)"
+          sdk="$(tr -d '\r\n' < sdk/VERSION)"
+          (cd "website/HotPotato.Website/bin/hotpotato-docs-cli-v$cli" && zip -qr "$GITHUB_WORKSPACE/docs-assets/hotpotato-docs-cli-v$cli.zip" .)
+          (cd "website/HotPotato.Website/bin/hotpotato-docs-sdk-v$sdk" && zip -qr "$GITHUB_WORKSPACE/docs-assets/hotpotato-docs-sdk-v$sdk.zip" .)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cli-docs
+          path: docs-assets/*.zip
+          if-no-files-found: error
+
+  publish:
+    needs: [package, documentation]
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: cli-release
+          path: artifacts/cli
+      - uses: actions/download-artifact@v4
+        with:
+          name: cli-docs
+          path: artifacts/docs
+      - name: Publish GitHub release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(tr -d '\r\n' < VERSION)"
+          tag="cli/v$version"
+          test "$GITHUB_REF_NAME" = "$tag"
+          python3 - "$version" <<'PY'
+          import pathlib, re, sys
+          version = sys.argv[1]
+          changelog = pathlib.Path('CHANGELOG.md').read_text(encoding='utf-8')
+          sections = re.split(r'^## ', changelog, flags=re.MULTILINE)
+          for heading in (version, '[' + version + ']', 'Unreleased'):
+              for section in sections[1:]:
+                  title, _, body = section.partition('\n')
+                  if (title == heading or title.startswith(heading + ' ')) and body.strip():
+                      pathlib.Path('release-notes.md').write_text(body.strip() + '\n', encoding='utf-8')
+                      sys.exit(0)
+          sys.exit('CHANGELOG.md needs release notes')
+          PY
+          assets=(artifacts/cli/*.zip artifacts/cli/*.zip.sha256 artifacts/docs/*.zip)
+          for asset in "${assets[@]}"; do test -f "$asset"; done
+          if gh release view "$tag" --json assets > existing-release.json 2>/dev/null; then
+            for asset in "${assets[@]}"; do
+              jq -e --arg name "$(basename "$asset")" '.assets | any(.name == $name)' existing-release.json >/dev/null
+            done
+            echo 'Release already exists with the expected assets; leaving it unchanged.'
+            exit 0
+          fi
+          flags=(--latest=true)
+          if [[ "${version%%+*}" == *-* ]]; then flags=(--prerelease --latest=false); fi
+          gh release create "$tag" "${assets[@]}" --verify-tag --title "Hot Potato CLI $version" --notes-file release-notes.md "${flags[@]}"
+
+  pages:
+    needs: publish
+    uses: ./.github/workflows/deploy-docs.yml
+    permissions:
+      contents: read
+      pages: write
+      id-token: write

@@ -100,6 +100,57 @@ public sealed class SdkSelectionTests
 		}
 	}
 
+	[Test]
+	public void SelectsStandaloneSdkAlongsideToolchainsAndHonorsLock()
+	{
+		var fixture = Directory.CreateTempSubdirectory("hp-standalone-sdk-");
+
+		try
+		{
+			var versions = Directory.CreateDirectory(Path.Combine(fixture.FullName, "versions")).FullName;
+			var standalone = Directory.CreateDirectory(Path.Combine(fixture.FullName, "sdks")).FullName;
+			_ = Install(versions, "1.1.0", "Older");
+			var app = Project(fixture.FullName, "app", "application", ">=1.0.0 <2.0.0");
+			var resolver = new ProjectResolver(installedVersionsDirectory: versions);
+			var original = resolver.Restore(app);
+			var independent = Install(standalone, "1.2.0", "Standalone");
+			Assert.That(resolver.Restore(app).Sdk.Hash, Is.EqualTo(original.Sdk.Hash));
+			var updated = resolver.Restore(app, update: true);
+			Assert.That(updated.Sdk.Version, Is.EqualTo("1.2.0"));
+			Assert.That(updated.Sdk.Location, Is.EqualTo(Path.Combine(independent, "sdk")));
+
+			_ = Install(versions, "1.2.0", "Standalone");
+			Assert.That(resolver.Restore(app, update: true).Sdk.Hash, Is.EqualTo(updated.Sdk.Hash));
+			_ = Install(versions, "1.3.0", "Conflicting");
+			_ = Install(standalone, "1.3.0", "Different");
+			Assert.That(() => resolver.Restore(app, update: true),
+				Throws.TypeOf<ProjectException>().With.Message.Contains("conflicting contents"));
+		}
+		finally
+		{
+			ProjectTests.DeleteFixture(fixture);
+		}
+	}
+
+	[Test]
+	public void DiscoversStandaloneSdkWithoutInstalledToolchainDirectory()
+	{
+		var fixture = Directory.CreateTempSubdirectory("hp-only-sdk-");
+
+		try
+		{
+			var standalone = Directory.CreateDirectory(Path.Combine(fixture.FullName, "sdks")).FullName;
+			_ = Install(standalone, "1.2.0", "Standalone");
+			var app = Project(fixture.FullName, "app", "application", "1.2.0");
+			var resolver = new ProjectResolver(installedVersionsDirectory: Path.Combine(fixture.FullName, "versions"));
+			Assert.That(resolver.ReadSnapshot(app).Sdk.Version, Is.EqualTo("1.2.0"));
+		}
+		finally
+		{
+			ProjectTests.DeleteFixture(fixture);
+		}
+	}
+
 	private static string Install(
 		string versions,
 		string version,

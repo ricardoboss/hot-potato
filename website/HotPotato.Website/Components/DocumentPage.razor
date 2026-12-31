@@ -3,27 +3,61 @@
 <head>
 	<meta charset="utf-8" />
 	<meta name="viewport" content="width=device-width, initial-scale=1" />
-	<base href="/" />
+	<base href="@Edition.Root" />
 	<title>@Title | Hot Potato</title>
 	<meta name="description" content="@Description" />
-	<link rel="icon" href="/favicon.svg" />
-	<link rel="stylesheet" href="/style.css" />
-	<script src="/site.js" defer></script>
+	<link rel="icon" href="@Edition.Link("/favicon.svg")" />
+	<link rel="stylesheet" href="@Edition.Link("/style.css")" />
+	<script src="@Edition.Link("/site.js")" defer></script>
 </head>
 <body>
-	<a class="skip" href="@(Page is null ? "/#content" : "/" + Page.Slug + "/#content")">Skip to content</a>
+	<a class="skip" href="@Edition.Link(Page is null ? "/#content" : "/" + Page.Slug + "/#content")">Skip to content</a>
 	<header class="topbar">
-		<a class="brand" href="/"><img src="/favicon.svg" alt="" /> Hot Potato</a>
+		<a class="brand" href="@(Edition.Versioned ? "/" : Edition.Root)"><img src="@Edition.Link("/favicon.svg")" alt="" /> Hot Potato</a>
 		@if (Page is not null)
 		{
 			<button class="nav-toggle" aria-label="Toggle navigation" type="button">☰</button>
 		}
 		<button class="search-button" type="button">Search documentation <kbd>Ctrl K</kbd></button>
-		<a class="button primary playground-link" href="/playground/">Playground</a>
+		@if (Edition.IncludesCli)
+		{
+			<a class="button primary playground-link" href="@Edition.Link("/playground/")">Playground</a>
+		}
 		<label class="theme-switch">Theme
 			<select aria-label="Theme" id="theme"><option value="auto">Auto</option><option value="light">Light</option><option value="dark">Dark</option></select>
 		</label>
 	</header>
+	@if (Edition.Versioned)
+	{
+		<nav class="versions-bar" aria-label="Documentation versions">
+			<label>CLI
+				<select data-version-area="cli" data-version-active="@(Edition.Area == "cli" ? "true" : "false")" data-version-current="@Edition.CliVersion" aria-label="CLI documentation version">
+					@if (Edition.CliVersion is { } cli)
+					{
+						<option value="@Edition.Root" selected>@VersionLabel(cli)</option>
+					}
+					else
+					{
+						<option value="/cli/">Choose CLI version</option>
+					}
+				</select>
+			</label>
+			<label>SDK
+				<select data-version-area="sdk" data-version-active="@(Edition.Area == "sdk" ? "true" : "false")" data-version-current="@Edition.SdkVersion" aria-label="SDK documentation version">
+					<option value="@($"/sdk/v{Edition.SdkVersion}/")" selected>@VersionLabel(Edition.SdkVersion)</option>
+				</select>
+			</label>
+			<a href="@Edition.Root">@(Edition.Area == "sdk" ? "SDK reference" : "CLI documentation")</a>
+			@if (Edition.Area == "cli")
+			{
+				<a href="@Edition.Link("/reference/sdk/")">Bundled SDK API</a>
+			}
+			else
+			{
+				<a href="/cli/">CLI documentation</a>
+			}
+		</nav>
+	}
 	<dialog id="search-dialog">
 		<div class="search-row"><input id="search" type="search" placeholder="Search documentation" aria-label="Search documentation" /><button type="button" class="button" id="close-search">Close</button></div>
 		<div id="search-results" aria-live="polite"></div>
@@ -31,25 +65,42 @@
 	@if (Page is null)
 	{
 		<main id="content" class="home">
-			<section class="hero">
-				<div><h1>Small programs. Fast feedback.</h1><p>Write typed embedded code, compile on your PC, and replace the application on your microcontroller without reflashing the resident runtime.</p>
-					<a class="button primary" href="/getting-started/install/">Get started →</a>
-					<a class="button" href="/playground/">Try the playground</a></div>
-				<img src="/favicon.svg" alt="Hot Potato logo" />
-			</section>
-			<h2>Start building</h2>
+			@if (Edition.IncludesCli)
+			{
+				<section class="hero">
+					<div><h1>Small programs. Fast feedback.</h1><p>Write typed embedded code, compile on your PC, and replace the application on your microcontroller without reflashing the resident runtime.</p>
+						<a class="button primary" href="@Edition.Link("/getting-started/install/")">Get started →</a>
+						<a class="button" href="@Edition.Link("/playground/")">Try the playground</a></div>
+					<img src="@Edition.Link("/favicon.svg")" alt="Hot Potato logo" />
+				</section>
+				<h2>Start building</h2>
+			}
+			else
+			{
+				<h1>SDK @Edition.Version</h1>
+				<p>API declarations and supported targets for this SDK release.</p>
+			}
 			<div class="cards">
-				@foreach (var section in Navigation.Sections)
+				@foreach (var section in Edition.Sections)
 				{
 					<section class="card"><h3>@section.Title</h3>
 						@foreach (var slug in section.Slugs.Take(3))
 						{
-							<a href="@("/" + slug + "/")">@Articles[slug].Title</a>
+							<a href="@Edition.Link("/" + slug + "/")">@Articles[slug].Title</a>
 						}
 					</section>
 				}
 			</div>
-			<p class="notice">Hot Potato has a working scalar compiler and VM. The broader language grammar, component model, and differential hot reload are not fully implemented. See <a href="/reference/status/">feature status</a>.</p>
+			@if (Edition.IncludesCli)
+			{
+				<p class="notice">Hot Potato has a working scalar compiler and VM. The broader language grammar, component model, and differential hot reload are not fully implemented. See <a href="@Edition.Link("/reference/status/")">feature status</a>.</p>
+			}
+			<p><a href="@Edition.Link("/LICENSE")">License</a>
+				@if (Edition.IncludesCli)
+				{
+					<span> · <a href="@Edition.Link("/THIRD-PARTY-NOTICES.txt")">Third-party notices</a></span>
+				}
+			</p>
 		</main>
 	}
 	else if (Page.Slug == "playground")
@@ -63,12 +114,12 @@
 	{
 		<div class="docs-layout">
 			<nav class="sidebar" aria-label="Documentation">
-				@foreach (var section in Navigation.Sections)
+				@foreach (var section in Edition.Sections)
 				{
 					<details open><summary>@section.Title</summary>
 						@foreach (var slug in section.Slugs)
 						{
-							<a class="@(slug == Page.Slug ? "active" : "")" aria-current="@(slug == Page.Slug ? "page" : null)" href="@("/" + slug + "/")">@Articles[slug].Title</a>
+							<a class="@(slug == Page.Slug ? "active" : "")" aria-current="@(slug == Page.Slug ? "page" : null)" href="@Edition.Link("/" + slug + "/")">@Articles[slug].Title</a>
 						}
 					</details>
 				}
@@ -79,11 +130,11 @@
 				<nav class="page-links" aria-label="Previous and next article">
 					@if (Previous is { } previous)
 					{
-						<a href="@("/" + previous.Slug + "/")">← @previous.Title</a>
+						<a href="@Edition.Link("/" + previous.Slug + "/")">← @previous.Title</a>
 					}
 					@if (Next is { } next)
 					{
-						<a href="@("/" + next.Slug + "/")">@next.Title →</a>
+						<a href="@Edition.Link("/" + next.Slug + "/")">@next.Title →</a>
 					}
 				</nav>
 			</main>
@@ -91,7 +142,7 @@
 				<strong>On this page</strong>
 				@foreach (var heading in Page.Headings)
 				{
-					<a href="@("/" + Page.Slug + "/#" + heading.Id)">@heading.Title</a>
+					<a href="@Edition.Link("/" + Page.Slug + "/#" + heading.Id)">@heading.Title</a>
 				}
 			</aside>
 		</div>
@@ -100,7 +151,7 @@
 	{
 		<div id="playground-bootstrap"></div>
 		<script src="@BlazorScript" autostart="false"></script>
-		<script type="module" src="/playground.js"></script>
+		<script type="module" src="@Edition.Link("/playground.js")"></script>
 	}
 </body>
 </html>
@@ -109,9 +160,11 @@
 	[Parameter] public Article? Page { get; set; }
 	[Parameter] public IReadOnlyDictionary<string, Article> Articles { get; set; } = new Dictionary<string, Article>();
 	[Parameter] public string BlazorScript { get; set; } = "";
+	[Parameter] public SiteEdition Edition { get; set; } = new(null, "", "");
 	private string Title => Page?.Title ?? "Documentation";
 	private string Description => Page?.Description ?? "A programming language and resident runtime for fast embedded development.";
-	private string[] Ordered => Navigation.Sections.SelectMany(section => section.Slugs).ToArray();
+	private string[] Ordered => [.. Edition.Sections.SelectMany(section => section.Slugs)];
 	private Article? Previous => Array.IndexOf(Ordered, Page?.Slug) is > 0 and var index ? Articles[Ordered[index - 1]] : null;
 	private Article? Next => Array.IndexOf(Ordered, Page?.Slug) is var index && index >= 0 && index < Ordered.Length - 1 ? Articles[Ordered[index + 1]] : null;
+	private static string VersionLabel(string version) => version.Contains('-') ? version + " (prerelease)" : version;
 }

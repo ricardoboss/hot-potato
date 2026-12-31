@@ -14,7 +14,7 @@ internal static class ArticleReader
 {
 	private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder().UseAdvancedExtensions().Build();
 
-	public static Task<Article> Read(string root, string file, RazorRenderer html)
+	public static Task<Article> Read(string root, string file, RazorRenderer html, SiteEdition edition)
 	{
 		var slug = Path.GetRelativePath(root, file).Replace('\\', '/')[..^3];
 		var raw = File.ReadAllText(file).Replace("\r\n", "\n");
@@ -26,10 +26,10 @@ internal static class ArticleReader
 			return "```hotpotato-device lilygo-t5-v2-4-q299-a\n" + source + "\n```";
 		});
 
-		return ReadText(slug, raw, html);
+		return ReadText(slug, raw, html, edition);
 	}
 
-	public static async Task<Article> ReadText(string slug, string raw, RazorRenderer html)
+	public static async Task<Article> ReadText(string slug, string raw, RazorRenderer html, SiteEdition edition)
 	{
 		raw = raw.Replace("\r\n", "\n");
 		var parts = raw.Split("---\n", 3);
@@ -43,6 +43,10 @@ internal static class ArticleReader
 			.ToDictionary(pair => pair[0], pair => pair[1].Trim(), StringComparer.Ordinal);
 		var markdown = parts[2];
 		var document = Markdown.Parse(markdown, Pipeline);
+		foreach (var link in document.Descendants<LinkInline>())
+			if (link.Url is { } url)
+				link.Url = edition.Link(url);
+
 		using var writer = new StringWriter();
 		var renderer = new HtmlRenderer(writer);
 		Pipeline.Setup(renderer);

@@ -36,6 +36,8 @@ The initial SDK must support an autonomous e-paper clock workflow. Limit remaini
 
 ## 4. Developer tooling and deployment
 
+- [ ] Check for newer CLI releases on GitHub, respecting the configured prerelease policy; never install updates silently.
+
 - [ ] Extend editor/IDE support with symbol navigation and richer manifest-based project/source/dependency presentation.
 - [ ] IDE tooling integration: build/run, discover devices, upload, watch, protocol diagnostics, and debug the running application, runtime and device.
 - [ ] Source debugger: breakpoints, stepping, stack and local inspection while the resident runtime remains responsive.

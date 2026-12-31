@@ -158,3 +158,9 @@ textarea { font-weight: 400; }
 pre.diff code > span { display: inline-block; min-width: 100%; }
 pre.diff .addition { color: light-dark(#166534, #86efac); background: light-dark(#dcfce7, #16351f); }
 pre.diff .deletion { color: light-dark(#991b1b, #fca5a5); background: light-dark(#fee2e2, #402020); }
+
+.versions-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; padding: .5rem 1.5rem; border-bottom: 1px solid var(--line); background: var(--surface); }
+.versions-bar label { display: flex; gap: .4rem; align-items: center; font-size: .85rem; }
+.versions-bar select { background: var(--bg); border: 1px solid var(--line); border-radius: 4px; max-width: 13rem; }
+.versions-bar a { font-size: .85rem; }
+@media (max-width: 680px) { .versions-bar { padding: .5rem .75rem; } }

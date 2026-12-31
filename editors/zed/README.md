@@ -20,6 +20,31 @@ Commit the generated grammar and parser before preparing the dev extension, sinc
 .\editors\zed\Prepare-DevExtension.ps1
 ```
 
-In Zed, invoke **zed: install dev extension** and select the printed directory. The generated manifest references the local checkout via a file URL. Zed compiles the pinned parser using its WASI SDK and the language-server launcher using Rust's `wasm32-wasip2` target. Install the dev extension again after regenerating and committing the parser.
+In Zed, invoke **zed: install dev extension** and select the printed directory. A generated dev copy uses a local file URL and the current Git commit; the public manifest stays unchanged. Zed compiles the pinned parser using its WASI SDK and the language-server launcher using Rust's `wasm32-wasip2` target. Install the dev extension again after regenerating and committing the parser.
 
 See [Zed's extension documentation](https://zed.dev/docs/extensions/developing-extensions) for troubleshooting and installation.
+
+## Release the extension
+
+The Zed extension has its own SemVer in `extension.toml`, independent of the CLI, runtime and SDK releases.
+The Rust package version in `Cargo.toml` and `Cargo.lock` must match it.
+
+1. Regenerate and commit the Tree-sitter grammar, if changed. Update the manifest's grammar revision to the commit
+   containing the generated grammar; the release validates that the pinned tree matches the tagged grammar.
+2. Update the extension and Rust package versions together, and commit them.
+3. Tag that commit as `zed/v<version>` (for example, `zed/v0.1.0`) and push the tag to the public repository.
+
+The Zed release workflow runs the upstream Zed extension builder and attaches the compiled extension archive and
+its manifest, a source archive, and `THIRD-PARTY-NOTICES.txt` to a GitHub Release. The notices retain the project,
+Tree-sitter and actual Wasm-target Cargo dependency licenses; the source archive also includes them.
+Zed releases never replace the repository's Latest CLI release;
+prerelease versions are marked as such. It does not publish to the Zed extension gallery
+or bundle the Hot Potato CLI. For a source installation, select the released source archive's `editors/zed`
+directory as a dev extension (its manifest points at the released public grammar). Install the CLI independently.
+
+A GitHub Release is not a Zed registry release. Publishing to the gallery requires a separate reviewed pull request
+to [zed-industries/extensions](https://github.com/zed-industries/extensions), using the public repository as a
+submodule, `path = "editors/zed"`, and the same extension version. See the [official publishing
+guide](https://zed.dev/docs/extensions/publishing/publishing-guide). The upstream [extension
+builder](https://github.com/zed-industries/zed/blob/main/crates/extension_cli/src/main.rs) creates the registry-format
+binary archive and metadata.

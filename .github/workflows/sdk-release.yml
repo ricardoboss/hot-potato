@@ -1,0 +1,110 @@
+name: Publish SDK release
+
+on:
+  push:
+    tags: ['sdk/v*']
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Validate release tag
+        run: |
+          version="$(tr -d '\r\n' < sdk/VERSION)"
+          test "$GITHUB_REF_NAME" = "sdk/v$version" || { echo "Tag must match sdk/v$version"; exit 1; }
+
+  tests:
+    needs: validate
+    uses: ./.github/workflows/test.yml
+
+  package:
+    needs: tests
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Package SDK
+        shell: pwsh
+        run: ./packaging/Build-Sdk.ps1 -ExpectedTag $env:GITHUB_REF_NAME
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdk-release
+          path: |
+            dist/sdk/*.zip
+            dist/sdk/*.zip.sha256
+          if-no-files-found: error
+
+  documentation:
+    needs: tests
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Build versioned SDK reference
+        run: |
+          dotnet run --project website/HotPotato.Website -c Release -- --area sdk --check
+          mkdir -p "$GITHUB_WORKSPACE/docs-assets"
+          version="$(tr -d '\r\n' < sdk/VERSION)"
+          (cd "website/HotPotato.Website/bin/hotpotato-docs-sdk-v$version" && zip -qr "$GITHUB_WORKSPACE/docs-assets/hotpotato-docs-sdk-v$version.zip" .)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdk-docs
+          path: docs-assets/*.zip
+          if-no-files-found: error
+
+  publish:
+    needs: [package, documentation]
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: sdk-release
+          path: artifacts/sdk
+      - uses: actions/download-artifact@v4
+        with:
+          name: sdk-docs
+          path: artifacts/docs
+      - name: Publish SDK release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          tag="$GITHUB_REF_NAME"
+          version="${tag#sdk/v}"
+          assets=(artifacts/sdk/*.zip artifacts/sdk/*.zip.sha256 artifacts/docs/*.zip)
+          for asset in "${assets[@]}"; do test -f "$asset"; done
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets > existing-release.json 2>/dev/null; then
+            for asset in "${assets[@]}"; do
+              jq -e --arg name "$(basename "$asset")" '.assets | any(.name == $name)' existing-release.json >/dev/null
+            done
+            echo 'Release already exists with the expected assets; leaving it unchanged.'
+            exit 0
+          fi
+          flags=(--latest=false)
+          if [[ "${version%%+*}" == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$tag" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --verify-tag --title "Hot Potato SDK $version" --notes "Standalone SDK $version. Install side by side with the bundled Hot Potato SDKs." "${flags[@]}"
+
+  pages:
+    needs: publish
+    uses: ./.github/workflows/deploy-docs.yml
+    permissions:
+      contents: read
+      pages: write
+      id-token: write

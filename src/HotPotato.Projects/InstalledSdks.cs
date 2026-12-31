@@ -17,7 +17,11 @@ internal static class InstalledSdks
 
 		try
 		{
-			var installed = Directory.EnumerateDirectories(versionsDirectory)
+			var standalone = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(versionsDirectory))!, "sdks");
+			string[] roots = [versionsDirectory, standalone];
+			var installed = roots
+				.Where(Directory.Exists)
+				.SelectMany(Directory.EnumerateDirectories)
 				.Where(directory => !Path.GetFileName(directory).StartsWith('.'))
 				.Select(SdkSnapshot.ReadInstalled)
 				.OfType<SdkSnapshot>()
@@ -49,7 +53,7 @@ internal static class InstalledSdks
 				snapshot.Version == locked.Version && snapshot.Hash == locked.Hash);
 			if (selected is null)
 				throw new ProjectException($"Locked SDK {locked.Version} ({locked.Hash}) is not installed. " +
-				                           "Install the matching toolchain bundle or run hotpotato restore --update.");
+				                           "Install the matching SDK or toolchain bundle, or run hotpotato restore --update.");
 
 			var version = SemVersion.Parse(selected.Version, SemVersionStyles.Strict);
 			if (projects.FirstOrDefault(project => !project.Manifest.SdkRange.Contains(version)) is
@@ -91,11 +95,14 @@ internal static class InstalledSdks
 			return parent.FullName;
 
 		var versions = Path.Combine(toolchain.FullName, "versions");
-		if (Directory.Exists(versions))
+		if (Directory.Exists(versions) || Directory.Exists(Path.Combine(toolchain.FullName, "sdks")))
 			return versions;
 
 		versions = parent is null ? null : Path.Combine(parent.FullName, "versions");
 
-		return Directory.Exists(versions) ? versions : null;
+		return parent is not null &&
+		       (Directory.Exists(versions) || Directory.Exists(Path.Combine(parent.FullName, "sdks")))
+			? versions
+			: null;
 	}
 }
