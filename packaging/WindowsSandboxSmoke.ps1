@@ -65,6 +65,7 @@ try {
     if ($LASTEXITCODE -ne 0 -or $standalone.Trim() -ne '7') { throw 'Standalone run failed' }
     & hotpotato device list | ForEach-Object { Write-Host $_ }
     if ($LASTEXITCODE -ne 0) { throw 'Device listing failed' }
+    Remove-Item -LiteralPath 'Standalone.hp'
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = $exe
     $psi.Arguments = 'build'
@@ -77,9 +78,16 @@ try {
     $child.StandardInput.Close()
     $errorText = $child.StandardError.ReadToEnd()
     $child.WaitForExit()
-    if ($child.ExitCode -eq 0 -or !$errorText.Contains($manifest.buildVersion) -or !$errorText.Contains('Pin [toolchain].cli')) { throw ('Expected actionable unpinned project error: ' + $errorText) }
+    $buildExit = $child.ExitCode
     $child.Dispose()
-    Write-Host 'Unpinned required project command reports exact pin without prompting.'
+    if ($manifest.version.Contains('-')) {
+        if ($buildExit -eq 0 -or !$errorText.Contains($manifest.buildVersion) -or !$errorText.Contains('Pin [toolchain].cli')) { throw ('Expected actionable unpinned prerelease project error: ' + $errorText) }
+        Write-Host 'Unpinned prerelease project reports exact pin without prompting.'
+    }
+    else {
+        if ($buildExit -ne 0) { throw ('Unpinned stable project build failed: ' + $errorText) }
+        Write-Host 'Unpinned project resolves the installed stable CLI.'
+    }
     $profile = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'WindowsPowerShell\profile.ps1'
     if (!(Test-Path -LiteralPath $profile) -or !(Get-Content $profile -Raw).Contains('hotpotato-completion.ps1')) { throw 'PowerShell completion profile missing' }
     $success = $true
