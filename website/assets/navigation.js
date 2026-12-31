@@ -28,6 +28,18 @@ export function enableNavigation({ beforeReplace, afterReplace }) {
 		}
 	}
 
+	function revealActive() {
+		const active = sidebar.querySelector('a[aria-current="page"]');
+		if (!active || !sidebar.clientHeight) return;
+
+		const viewport = sidebar.getBoundingClientRect();
+		const entry = active.getBoundingClientRect();
+		const top = viewport.top + sidebar.clientTop;
+		const bottom = top + sidebar.clientHeight;
+		if (entry.top < top) sidebar.scrollTop += entry.top - top;
+		else if (entry.bottom > bottom) sidebar.scrollTop += entry.bottom - bottom;
+	}
+
 	function scrollToDocument(url, scrollY) {
 		if (scrollY !== undefined) {
 			window.scrollTo(0, scrollY);
@@ -76,6 +88,7 @@ export function enableNavigation({ beforeReplace, afterReplace }) {
 			document.querySelector('.skip').href = url.pathname + '#content';
 			updateActive(url);
 			sidebar.scrollTop = sidebarScroll;
+			revealActive();
 			const search = document.querySelector('#search-dialog');
 			if (search.open) search.close();
 			if (matchMedia('(max-width: 600px)').matches) {
@@ -92,6 +105,10 @@ export function enableNavigation({ beforeReplace, afterReplace }) {
 			if (request === generation) oldArticle.removeAttribute('aria-busy');
 		}
 	}
+
+	updateActive(new URL(location.href));
+	revealActive();
+	document.querySelector('.nav-toggle')?.addEventListener('click', revealActive);
 
 	history.scrollRestoration = 'manual';
 	rememberScroll();
