@@ -64,6 +64,8 @@ public sealed class ProjectTests
 		try
 		{
 			var lib = Create(fixture.FullName, "lib", "Lib", "library");
+			File.WriteAllText(Path.Combine(lib, ProjectManifest.FileName),
+				"[project]\nversion = \"0.1.0\"\nsdk = \">=1.0.0 <2.0.0\"\n");
 			Write(lib, "value.hp", "public i32 Value() { return 42; }");
 			Git(lib, "init", "-b", "main");
 			Git(lib, "config", "user.name", "Hot Potato test");
@@ -361,6 +363,45 @@ public sealed class ProjectTests
 			if (file.IsReadOnly)
 				file.IsReadOnly = false;
 		fixture.Delete(true);
+	}
+
+	[Test]
+	public void InfersProjectNameNamespaceAndTypeFromOwnIncludedSources()
+	{
+		var fixture = Directory.CreateTempSubdirectory("hp-project-defaults-");
+		try
+		{
+			var root = fixture.CreateSubdirectory("42-clock_display");
+			var code = root.CreateSubdirectory("code");
+			var excluded = code.CreateSubdirectory("excluded");
+			var manifest = Path.Combine(root.FullName, ProjectManifest.FileName);
+			var settings = "[project]\nversion = \"0.1.0\"\nsdk = \"1.2.3\"\n" +
+			               "[sources]\nroot = \"code\"\nexclude = [\"excluded/**\"]\n";
+			File.WriteAllText(manifest, settings);
+			File.WriteAllText(Path.Combine(code.FullName, "Helper.hp"),
+				"// [EntryPoint]\npublic string Text() { return \"[EntryPoint]\"; }");
+			var entry = "[EntryPoint, NonBlocking] public ComponentDescription Start() { return new App(); }";
+			File.WriteAllText(Path.Combine(excluded.FullName, "Main.hp"), entry);
+			var library = ProjectManifest.Load(root.FullName);
+			Assert.That(library.Name, Is.EqualTo("42-clock_display"));
+			Assert.That(library.Namespace, Is.EqualTo("_42ClockDisplay"));
+			Assert.That(library.IsApplication, Is.False);
+
+			File.WriteAllText(Path.Combine(code.CreateSubdirectory("Nested").FullName, "Main.hp"), entry);
+			var application = ProjectManifest.Load(root.FullName);
+			Assert.That(application.IsApplication, Is.True);
+
+			File.WriteAllText(manifest, settings.Replace("[project]\n",
+				"[project]\nname = \"custom-name\"\nnamespace = \"Explicit.Namespace\"\ntype = \"library\"\n"));
+			var explicitSettings = ProjectManifest.Load(root.FullName);
+			Assert.That(explicitSettings.Name, Is.EqualTo("custom-name"));
+			Assert.That(explicitSettings.Namespace, Is.EqualTo("Explicit.Namespace"));
+			Assert.That(explicitSettings.IsApplication, Is.False);
+		}
+		finally
+		{
+			DeleteFixture(fixture);
+		}
 	}
 
 	private static string Create(string root,

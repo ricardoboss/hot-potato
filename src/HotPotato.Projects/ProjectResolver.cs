@@ -157,7 +157,10 @@ public sealed class ProjectResolver(
 					directory = ProjectManifest.ResolveInside(dependencyCache, dependency.Subdir ?? ".");
 				}
 
-				var child = ProjectManifest.Load(directory);
+				var inferredName = dependencyCache is not null && Path.GetRelativePath(dependencyCache, directory) == "."
+					? name
+					: null;
+				var child = ProjectManifest.Load(directory, null, inferredName);
 
 				if (child.Name != name)
 					throw new ProjectException($"{manifest.File}: dependency '{name}' names project '{child.Name}'.");

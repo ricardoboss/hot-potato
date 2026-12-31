@@ -69,7 +69,8 @@ public sealed class CliSelectionTests
 			var manifest = Path.Combine(project.FullName, ProjectManifest.FileName);
 			var newProject = await Run(launcher, fixture.FullName, "new", "app");
 			Assert.That(newProject.ExitCode, Is.Zero, newProject.Error);
-			var generated = File.ReadAllText(Path.Combine(fixture.FullName, "app", ProjectManifest.FileName));
+			var generated = File.ReadAllText(Path.Combine(fixture.FullName, "app", ProjectManifest.FileName))
+				.Replace("[project]\n", "[project]\nname = \"app\"\nnamespace = \"App\"\n");
 			File.WriteAllText(manifest, generated.Split("[toolchain]", StringSplitOptions.None)[0]);
 			File.Copy(Path.Combine(fixture.FullName, "app", "src", "Main.hp"),
 				Path.Combine(project.CreateSubdirectory("src").FullName, "Main.hp"));

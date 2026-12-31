@@ -31,15 +31,14 @@ monitor/
 
 ```toml
 [project]
-name = "monitor"
 version = "0.1.0"
 sdk = ">=0.1.0-alpha.14 <0.2.0"
-type = "application"
-namespace = "Monitor"
 
 [toolchain]
 allow-prerelease = true
 ```
+
+The project name defaults to the directory name (`monitor`), the namespace to its PascalCase form (`Monitor`), and the type to application when an included source declares `[EntryPoint]`, or library otherwise. Set `name`, `namespace`, or `type` explicitly to override these defaults.
 
 `src/Main.hp`:
 
@@ -135,7 +134,7 @@ Add the target key to the existing project table, or pass `--target lilygo-t5-v2
 
 ## Source and namespace rules
 
-By default, every `.hp` under `src/` is included recursively. Set the base namespace in the manifest; directory names define subnamespaces. A declaration is file-private by default, `internal` within the package, or `public` across packages.
+By default, every `.hp` under `src/` is included recursively. The base namespace defaults to the project name in PascalCase; override it in the manifest if needed. Directory names define subnamespaces. A declaration is file-private by default, `internal` within the package, or `public` across packages.
 
 Customize discovery with:
 
@@ -148,7 +147,7 @@ exclude = ["Generated/**"]
 
 ## Source libraries and dependencies
 
-A library has the same manifest structure with `type = "library"`. Add or remove dependencies by their project names:
+A project without an entry point is a library by default. Add or remove dependencies by their project names:
 
 ```sh
 hotpotato package add monitor_math --path ../monitor-math

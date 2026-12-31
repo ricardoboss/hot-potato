@@ -2,6 +2,8 @@ using System.Text.RegularExpressions;
 using System.Text.Json;
 using HotPotato.Compiler;
 using HotPotato.Compiler.Types;
+using HotPotato.Syntax;
+using HotPotato.Syntax.Ast;
 using Microsoft.Extensions.FileSystemGlobbing;
 using Semver;
 using Tomlyn;
@@ -54,7 +56,7 @@ public sealed partial class ProjectManifest
 
 	public static ProjectManifest Load(string path) => Load(path, null);
 
-	internal static ProjectManifest Load(string path, string? content)
+	internal static ProjectManifest Load(string path, string? content, string? inferredName = null)
 	{
 		var file = Path.GetFullPath(System.IO.Directory.Exists(path) ? Path.Combine(path, FileName) : path);
 
@@ -62,18 +64,19 @@ public sealed partial class ProjectManifest
 			throw new ProjectException($"Project manifest not found: {file}");
 
 		var data = Read(file, content);
-		var project = data.Project;
+		var project = data.Project ?? throw new ProjectException($"{file}: expected [project] settings.");
+		project.Name ??= inferredName ?? Path.GetFileName(Path.GetDirectoryName(file));
+		if (string.IsNullOrWhiteSpace(project.Name) || !IsValidPackageName(project.Name))
+			throw new ProjectException($"{file}: [project].name must be a valid package name.");
 
-		if (project is null ||
-		    string.IsNullOrWhiteSpace(project.Name) ||
-		    !IsValidPackageName(project.Name) ||
-		    string.IsNullOrWhiteSpace(project.Version) ||
-		    !SemVersion.TryParse(project.Version, SemVersionStyles.Strict, out _) ||
-		    project.Type is not ("application" or "library") ||
-		    string.IsNullOrWhiteSpace(project.Namespace) ||
+		project.Namespace ??= InferNamespace(project.Name);
+		if (string.IsNullOrWhiteSpace(project.Namespace) ||
 		    !project.Namespace.Split('.').All(segment => Identifier().IsMatch(segment)))
-			throw new ProjectException(
-				$"{file}: expected [project] name, semantic version, type (application or library), and namespace.");
+			throw new ProjectException($"{file}: [project].namespace must be a valid namespace.");
+
+		if (string.IsNullOrWhiteSpace(project.Version) ||
+		    !SemVersion.TryParse(project.Version, SemVersionStyles.Strict, out _))
+			throw new ProjectException($"{file}: [project].version must be a semantic version.");
 
 		if (string.IsNullOrWhiteSpace(project.Sdk) || !SemVersionRange.TryParse(project.Sdk, out var sdkRange))
 			throw new ProjectException($"{file}: [project].sdk must be a valid semantic version range.");
@@ -82,6 +85,14 @@ public sealed partial class ProjectManifest
 			ValidateDependency(file, name, spec);
 
 		var limits = new Dictionary<ApplicationResourceLimit, uint>();
+		var manifest = new ProjectManifest(file, data, sdkRange)
+		{
+			ResourceLimits = limits,
+		};
+		_ = manifest.SourceRoot;
+		project.Type ??= manifest.HasEntryPoint() ? "application" : "library";
+		if (project.Type is not ("application" or "library"))
+			throw new ProjectException($"{file}: [project].type must be application or library.");
 
 		if (data.Limits.Count != 0 && project.Type != "application")
 			throw new ProjectException($"{file}: [limits] is only supported for applications.");
@@ -102,12 +113,6 @@ public sealed partial class ProjectManifest
 
 			limits.Add(limit, (uint)value);
 		}
-
-		var manifest = new ProjectManifest(file, data, sdkRange)
-		{
-			ResourceLimits = limits,
-		};
-		_ = manifest.SourceRoot;
 
 		return manifest;
 	}
@@ -223,6 +228,35 @@ public sealed partial class ProjectManifest
 		}
 
 		return sources;
+	}
+
+	private static string InferNamespace(string name)
+	{
+		var segments = name.Split(['-', '_'], StringSplitOptions.RemoveEmptyEntries);
+		var result = string.Concat(segments.Select(segment => char.ToUpperInvariant(segment[0]) + segment[1..]));
+
+		return char.IsDigit(result[0]) ? "_" + result : result;
+	}
+
+	private bool HasEntryPoint()
+	{
+		if (!System.IO.Directory.Exists(SourceRoot))
+			return false;
+		var parser = new HotPotatoParserService();
+		foreach (var source in ReadSources(new HashSet<string>()))
+		{
+			if (!source.Source.Text.Contains("EntryPoint", StringComparison.Ordinal))
+				continue;
+
+			var parsed = parser.Parse(source.Source.Text, source.Source.Path);
+			var ast = AstBuilder.Build(parsed) ?? AstBuilder.BuildRecovered(parsed);
+			if (ast.Children.Any(node => node.Kind == AstKind.Function &&
+			    node.Children.Where(child => child.Kind == AstKind.Attributes)
+				    .SelectMany(child => child.Children).Any(attribute => attribute.Value == "EntryPoint")))
+				return true;
+		}
+
+		return false;
 	}
 
 	internal static string ResolveInside(string root, string relative)

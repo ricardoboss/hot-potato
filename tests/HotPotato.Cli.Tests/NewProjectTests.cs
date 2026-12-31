@@ -19,7 +19,7 @@ public sealed class NewProjectTests
 			Assert.That(result.ExitCode, Is.Zero, result.Error);
 			var root = Path.Combine(fixture.FullName, "demo-clock");
 			var manifest = File.ReadAllText(Path.Combine(root, "hotpotato.toml"));
-			Assert.That(manifest, Does.Contain("namespace = \"DemoClock\""));
+			Assert.That(manifest, Does.Not.Contain("name =").And.Not.Contain("namespace =").And.Not.Contain("type ="));
 			if (target is not null)
 				Assert.That(manifest, Does.Contain($"target = \"{target}\""));
 			else

@@ -21,21 +21,13 @@ public static class ProjectScaffolder
 		if (Directory.Exists(root) || File.Exists(root))
 			throw new ProjectException($"Project directory already exists: {root}");
 
-		var segments = name.Split(['-', '_'], StringSplitOptions.RemoveEmptyEntries);
-		var projectNamespace = string.Concat(segments.Select(segment => char.ToUpperInvariant(segment[0]) + segment[1..]));
-		if (char.IsDigit(projectNamespace[0]))
-			projectNamespace = "_" + projectNamespace;
-
 		var sdk = SemVersion.Parse(ProjectResolver.CurrentSdkVersion, SemVersionStyles.Strict);
 		var minimum = sdk.ToString().Split('+')[0];
 		var maximum = string.Create(CultureInfo.InvariantCulture, $"{sdk.Major}.{sdk.Minor + 1}.0");
 		var manifest = $"""
 			[project]
-			name = "{name}"
 			version = "0.1.0"
 			sdk = ">={minimum} <{maximum}"
-			type = "application"
-			namespace = "{projectNamespace}"
 			""" + "\n";
 		if (target is not null)
 			manifest += $"target = \"{target}\"\n";
