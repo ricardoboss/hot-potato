@@ -18,6 +18,11 @@ The initial SDK must support an autonomous e-paper clock workflow. Limit remaini
 
 ## Deferred work
 
+### 0.1.1 platform support
+
+- [ ] Support the CLI and local VM on Linux x64, with a usable Linux release package and CI workflows that execute on both Linux and Windows.
+- [ ] Tentatively include Debian on Raspberry Pi 2 (ARMv7/armhf) and Raspberry Pi 4 (ARM64/arm64); confirm toolchain, package and hardware acceptance before committing to the release scope.
+
 ### 0.1.1 investigations
 
 - [ ] Generalize `Core.Bits.LeadingZeroCount` to numeric types; investigate inferred generic arguments and the `numeric` constraint. Define floating-point semantics before expanding the API.
