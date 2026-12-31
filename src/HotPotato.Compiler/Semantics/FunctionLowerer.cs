@@ -72,7 +72,15 @@ internal sealed partial class FunctionLowerer(
 			}
 
 			LeaveScope();
-			var debugResultType = DebugResultType.Describe(function.ReturnType);
+			var debugResultType = function is
+			{
+				ConfigurationConstructor: null,
+				EntryPoint: false,
+				Initializer: false,
+				ChildDescriptions: false,
+			}
+				? DebugResultType.Describe(function.ReturnType)
+				: null;
 
 			return new(function.Name,
 				returns,
