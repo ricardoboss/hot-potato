@@ -77,6 +77,7 @@ foreach ($asset in $assets) {
 		version = $version
 		url = "/$key/"
 		prerelease = $null -ne $parsed.PreReleaseLabel
+		sdkVersion = [string]$manifest.sdkVersion
 	}
 }
 
@@ -102,41 +103,21 @@ foreach ($file in @('favicon.svg', 'style.css', 'LICENSE')) {
 	Copy-Item -LiteralPath (Join-Path $styleDirectory $file) -Destination (Join-Path $destination $file)
 }
 
-function Write-Portal([string] $Page, [string[]] $Areas) {
-	$cards = foreach ($area in $Areas) {
-		$title = if ($area -eq 'cli') { 'CLI documentation' } else { 'SDK reference' }
-		$entry = $versions[$area]
-		$latest = $entry.latest
-		$description = if ($area -eq 'cli') { 'Language, tutorials, installation, CLI tools, and browser playground.' } else { 'API reference and supported hardware targets.' }
-		$links = foreach ($item in $entry.versions) {
-			$label = $item.version + $(if ($item.prerelease) { ' (prerelease)' } else { '' })
-			"<li><a href=`"$($item.url)`">$label</a></li>"
-		}
-		$button = if ($latest) {
-			$label = if ($latest.prerelease) { 'Latest prerelease' } else { 'Latest stable' }
-			"<a class=`"button primary`" href=`"$($latest.url)`">$label · $($latest.version)</a>"
-		}
-		else { '<p>No published versions yet.</p>' }
-		"<section class=`"card`"><h2>$title</h2><p>$description</p>$button<ul>$($links -join '')</ul></section>"
-	}
+function Write-LatestRedirect([string] $Page, [string] $Target, [string] $Title) {
+	$destinationLink = [System.Net.WebUtility]::HtmlEncode($Target)
 	$body = @"
 <!doctype html>
 <html lang="en">
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<title>Hot Potato documentation</title>
+	<title>$Title | Hot Potato</title>
 	<link rel="icon" href="/favicon.svg">
 	<link rel="stylesheet" href="/style.css">
+	<link rel="canonical" href="$destinationLink">
+	<meta http-equiv="refresh" content="0; url=$destinationLink">
 </head>
-<body>
-	<header class="topbar"><a class="brand" href="/"><img src="/favicon.svg" alt=""> Hot Potato</a></header>
-	<main class="home">
-		<h1>Hot Potato documentation</h1>
-		<div class="cards">$($cards -join '')</div>
-		<p><a href="/LICENSE">License</a></p>
-	</main>
-</body>
+<body><main class="home"><p><a href="$destinationLink">Open $Title</a></p></main></body>
 </html>
 "@
 	$directory = Split-Path -Parent $Page
@@ -144,7 +125,18 @@ function Write-Portal([string] $Page, [string[]] $Areas) {
 	[IO.File]::WriteAllText($Page, $body)
 }
 
-Write-Portal (Join-Path $destination 'index.html') @('cli', 'sdk')
-Write-Portal (Join-Path $destination 'cli/index.html') @('cli')
-Write-Portal (Join-Path $destination 'sdk/index.html') @('sdk')
+$homeUrl = if ($versions.cli.latest) { $versions.cli.latest.url } else { $versions.sdk.latest.url }
+Write-LatestRedirect (Join-Path $destination 'index.html') $homeUrl 'Hot Potato'
+$cli = if ($versions.cli.latest) { $versions.cli.latest.url } else { $homeUrl }
+$sdk = if ($versions.sdk.latest) { $versions.sdk.latest.url } else { $homeUrl }
+Write-LatestRedirect (Join-Path $destination 'cli/index.html') $cli 'CLI documentation'
+Write-LatestRedirect (Join-Path $destination 'sdk/index.html') $sdk 'SDK reference'
+if ($versions.cli.latest) {
+	Write-LatestRedirect (Join-Path $destination 'docs/index.html') ($cli + 'getting-started/install/') 'Documentation'
+	Write-LatestRedirect (Join-Path $destination 'playground/index.html') ($cli + 'playground/') 'Playground'
+}
+else {
+	Write-LatestRedirect (Join-Path $destination 'docs/index.html') $homeUrl 'Documentation'
+	Write-LatestRedirect (Join-Path $destination 'playground/index.html') $homeUrl 'Documentation'
+}
 Write-Host "Assembled $($names.Count) documentation snapshots at $destination"

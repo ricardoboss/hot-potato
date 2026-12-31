@@ -7,7 +7,10 @@ theme.addEventListener('change', () => {
 	document.documentElement.dataset.theme = theme.value;
 	localStorage.setItem('hotpotato-theme', theme.value);
 });
-document.querySelector('.nav-toggle')?.addEventListener('click', () => document.querySelector('.sidebar')?.classList.toggle('open'));
+document.querySelector('.nav-toggle')?.addEventListener('click', event => {
+	const open = document.querySelector('.sidebar')?.classList.toggle('open');
+	event.currentTarget.setAttribute('aria-expanded', String(open));
+});
 
 const dialog = document.querySelector('#search-dialog');
 const input = document.querySelector('#search');
@@ -35,6 +38,20 @@ function openSearch() {
 }
 document.querySelector('.search-button').addEventListener('click', openSearch);
 document.querySelector('#close-search').addEventListener('click', () => dialog.close());
+if (!('closedBy' in HTMLDialogElement.prototype)) {
+	const outside = event => {
+		const bounds = dialog.getBoundingClientRect();
+		return event.target === dialog && (event.clientX < bounds.left || event.clientX > bounds.right ||
+			event.clientY < bounds.top || event.clientY > bounds.bottom);
+	};
+	let startedOutside = false;
+	dialog.addEventListener('pointerdown', event => { startedOutside = outside(event); });
+	dialog.addEventListener('pointerup', event => {
+		if (startedOutside && outside(event)) dialog.close();
+		startedOutside = false;
+	});
+}
+
 input.addEventListener('input', search);
 document.addEventListener('keydown', event => {
 	if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
@@ -43,7 +60,7 @@ document.addEventListener('keydown', event => {
 	}
 });
 document.querySelectorAll('pre').forEach(pre => {
-	if (!pre.querySelector('code') || pre.closest('[data-playground]')) return;
+	if (!pre.querySelector('code') || pre.closest('[data-playground], .hero-demo')) return;
 	const button = document.createElement('button');
 	button.className = 'button copy-code';
 	button.textContent = 'Copy';
@@ -68,23 +85,32 @@ if (selectors.length) {
 		for (const select of selectors) {
 			const area = select.dataset.versionArea;
 			const current = select.dataset.versionCurrent;
-			const active = select.dataset.versionActive === 'true';
 			const versions = catalog[area]?.versions ?? [];
 			select.replaceChildren();
-			if (!active) {
-				const placeholder = new Option('Choose version', '', true, true);
-				placeholder.disabled = true;
-				select.add(placeholder);
-			}
 			for (const item of versions) {
-				const label = item.version + (item.prerelease ? ' (prerelease)' : '');
-				select.add(new Option(label, item.url, false, active && current === item.version));
+				const latest = item.version === catalog[area].latest?.version;
+				const label = item.version + (item.prerelease ? ' (prerelease)' : '') + (latest ? ' · Latest' : '');
+				select.add(new Option(label, item.url, false, current === item.version));
 			}
-			if (active && !versions.some(item => item.version === current))
+			if (!versions.some(item => item.version === current))
 				select.add(new Option(current, document.baseURI, true, true));
-			select.disabled = select.options.length === 0;
-			select.addEventListener('change', () => {
-				if (select.value) location.assign(select.value);
+			select.addEventListener('change', async () => {
+				if (!select.value) return;
+				const destination = new URL(select.value, location.origin);
+				const basePath = new URL(document.baseURI).pathname;
+				if (location.pathname.startsWith(basePath)) {
+					const relative = location.pathname.slice(basePath.length);
+					if (relative) {
+						const corresponding = new URL(relative, destination);
+						try {
+							if ((await fetch(corresponding, { method: 'HEAD' })).ok) {
+								location.assign(corresponding);
+								return;
+							}
+						} catch { /* Fall back to the version's home page. */ }
+					}
+				}
+				location.assign(destination);
 			});
 		}
 	}).catch(() => {

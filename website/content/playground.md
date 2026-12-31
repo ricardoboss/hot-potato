@@ -22,5 +22,3 @@ public u64 Fibonacci(u32 index) {
     return current;
 }
 ```
-
-Edit the source and run any named function. Native hardware APIs are unavailable in the browser; see [feature status](/reference/status/).

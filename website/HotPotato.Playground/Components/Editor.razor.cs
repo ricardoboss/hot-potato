@@ -22,6 +22,15 @@ public sealed partial class Editor
 	[Parameter]
 	public bool ShowControlsByDefault { get; set; }
 
+	[Parameter]
+	public string? InitialSource { get; set; }
+
+	[Parameter]
+	public string? InitialFunction { get; set; }
+
+	[Parameter]
+	public string? InitialArguments { get; set; }
+
 	private string source = "";
 	private string highlighted = "";
 	private string function = "";
@@ -53,6 +62,11 @@ public sealed partial class Editor
 	{
 		expanded = ShowControlsByDefault;
 		ResetSource();
+		if (InitialSource is not null && InitialSource.Length <= 32 * 1024)
+			SourceContent = InitialSource;
+
+		function = InitialFunction ?? function;
+		arguments = InitialArguments ?? arguments;
 	}
 
 	protected override async Task OnAfterRenderAsync(bool firstRender)

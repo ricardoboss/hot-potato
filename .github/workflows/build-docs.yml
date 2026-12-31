@@ -66,6 +66,9 @@ jobs:
       - name: Add wasm-bindgen CLI to PATH
         if: inputs.cli
         run: echo "$RUNNER_TEMP/hotpotato-wasm-bindgen" >> "$GITHUB_PATH"
+      - name: Test documentation routing
+        shell: pwsh
+        run: ./website/Test-DocsAssembly.ps1
       - name: Build and verify CLI documentation
         if: inputs.cli
         run: dotnet run --project website/HotPotato.Website -c Release -- --area cli --check

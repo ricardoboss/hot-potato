@@ -1,7 +1,12 @@
 @inject IJSRuntime Js
 @implements IAsyncDisposable
 
-<section class="playground" aria-label="Hot Potato playground">
+<section class="playground @(ShowControlsByDefault ? "workspace" : "")" aria-label="Hot Potato playground">
+	@if (ShowControlsByDefault)
+	{
+		<div class="workspace-file">Main.hp</div>
+		<div class="workspace-divider" role="separator" aria-label="Resize editor and output" aria-orientation="vertical" tabindex="0"></div>
+	}
 	<div class="source-editor @(!expanded ? "with-run" : "")">
 		<div class="monaco-host" @ref="editorHost" hidden="@(!monacoActive)"></div>
 		@if (!monacoActive)
@@ -20,11 +25,22 @@
 			@if (expanded)
 			{
 				<div class="playground-controls">
-					<label>Function <input @bind="function" /></label>
-					<label>Arguments <input @bind="arguments" placeholder="e.g. 10" /></label>
+					<label>Function <input @bind="function" @bind:event="oninput" /></label>
+					<label>Arguments <input @bind="arguments" @bind:event="oninput" placeholder="e.g. 10" /></label>
 					<button class="button primary" @onclick="RunAsync" disabled="@running">@(running ? "Running…" : "Run")</button>
 					<button class="button" @onclick="Reset" disabled="@running">Reset</button>
-					@if (!ShowControlsByDefault)
+					@if (ShowControlsByDefault)
+					{
+						<details class="playground-settings">
+							<summary class="button" aria-label="Playground settings">Settings</summary>
+							<div class="settings-popover">
+								<h3>Playground settings</h3>
+								<label>Compiler<select data-playground-compiler aria-label="Compiler version"></select></label>
+								<label>SDK<select data-playground-sdk aria-label="SDK version"></select></label>
+							</div>
+						</details>
+					}
+					else
 					{
 						<button class="button" @onclick="Collapse" disabled="@running" aria-label="Hide execution controls">Hide</button>
 					}
@@ -33,5 +49,9 @@
 			<div class="console-label">Console</div>
 			<pre class="console @(failed ? "console-error" : "")" aria-live="polite">@output</pre>
 		</div>
+	}
+	@if (ShowControlsByDefault)
+	{
+		<div class="workspace-status"><span data-playground-toolchain></span><span>UTF-8 · 4 spaces</span></div>
 	}
 </section>

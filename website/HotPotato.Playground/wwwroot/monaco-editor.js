@@ -69,7 +69,7 @@ export async function create(host, dotnet, source, keywords, standalone) {
 			quickSuggestions: { other: true, comments: false, strings: false }, tabSize: 4, insertSpaces: true,
 		});
 		const decorations = editor.createDecorationsCollection();
-		const resize = () => host.style.height = Math.min(standalone ? 600 : 550, Math.max(standalone ? 280 : 100, model.getLineCount() * 22 + 24)) + 'px';
+		const resize = () => { if (!standalone) host.style.height = Math.min(550, Math.max(100, model.getLineCount() * 22 + 24)) + 'px'; };
 		resize();
 		let resetting = false;
 		const change = model.onDidChangeContent(() => {
@@ -115,6 +115,7 @@ export function markers(host, source, diagnostics) {
 
 export function setReadOnly(host, readOnly) { entries.get(host)?.editor.updateOptions({ readOnly }); }
 export function reset(host, source) { entries.get(host)?.reset(source); }
+export function readSource(host) { return entries.get(host)?.model.getValue(); }
 export function dispose(host) {
 	const entry = entries.get(host);
 	if (!entry) return;
