@@ -61,3 +61,13 @@ On Windows with Windows Sandbox enabled, run the offline first-user smoke test a
 ```
 
 The test uses a blank Sandbox with the bundle mapped read-only, writes results to a separate directory, and leaves the existing installation untouched. Close the Sandbox after inspecting the result.
+
+## Release preview
+
+Run the CLI release workflow manually against a branch without publishing a GitHub release or deploying Pages:
+
+```sh
+gh workflow run cli-release.yml --ref <branch>
+```
+
+The preview runs the same tests, Windows packaging and documentation build as a tag-triggered release and uploads the candidate artifacts. Only a matching `cli/v<version>` tag push enables publication and deployment.
