@@ -1,3 +1,6 @@
+Microsoft .NET (including Native AOT), System.CommandLine, System.IO.Ports and Microsoft.Extensions.FileSystemGlobbing
+Source: https://github.com/dotnet/dotnet/blob/d203efbcc95e6e682202de9bfe890a1bfd20a3f9/LICENSE.TXT
+
 The MIT License (MIT)
 
 Copyright (c) .NET Foundation and Contributors

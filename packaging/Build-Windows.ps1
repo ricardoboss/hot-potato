@@ -75,38 +75,42 @@ foreach ($tool in @((Join-Path $bin 'hotpotato.exe'), (Join-Path $libexec 'hotpo
 	$reported = & $tool --version
 	if ($LASTEXITCODE -ne 0 -or $reported -ne $buildVersion) { throw "Product version mismatch: $tool" }
 }
+$hostRustSysroot = (& rustc --print sysroot).Trim()
 # Build the embedded runtime with the same version and source revision as the host.
 & (Join-Path $root 'tools/Use-EspClang.ps1')
 Push-Location (Join-Path $root 'runtime/esp32')
 try {
-	Invoke-Checked cargo @('build', '--locked', '--release')
-	$metadata = cargo metadata --format-version 1 --no-deps | ConvertFrom-Json
-	if ($LASTEXITCODE -ne 0) { throw 'Could not determine ESP32 artifact directory.' }
-	$firmware = Join-Path $metadata.target_directory 'xtensa-esp32-espidf/release'
+	$espIdfOutput = $null
+	& cargo build --locked --release --message-format=json-render-diagnostics | ForEach-Object {
+		$message = $_ | ConvertFrom-Json
+		if ($message.reason -eq 'build-script-executed' -and $message.package_id -match '#esp-idf-sys@') {
+			$espIdfOutput = $message.out_dir
+		}
+		if ($message.reason -eq 'compiler-message' -and $message.message.rendered) {
+			Write-Host $message.message.rendered
+		}
+	}
+	if ($LASTEXITCODE -ne 0 -or !$espIdfOutput) { throw 'ESP32 build or ESP-IDF artifact discovery failed.' }
+	$firmwareMetadata = cargo metadata --format-version 1 --filter-platform xtensa-esp32-espidf --locked | ConvertFrom-Json
+	if ($LASTEXITCODE -ne 0) { throw 'Could not determine ESP32 dependencies and artifact directory.' }
+	$firmware = Join-Path $firmwareMetadata.target_directory 'xtensa-esp32-espidf/release'
+	$espRustSysroot = (& rustc --print sysroot).Trim()
 }
 finally { Pop-Location }
 
 # Retain required license notices, but no guides or example source in the payload.
 Copy-Item -LiteralPath (Join-Path $root 'LICENSE') -Destination $payload
 $notices = Join-Path $payload 'THIRD-PARTY-NOTICES.txt'
-foreach ($license in (Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'licenses') -File | Sort-Object Name)) {
-	Add-Content -LiteralPath $notices -Value ("=== $($license.Name) ===" + [Environment]::NewLine + (Get-Content -LiteralPath $license.FullName -Raw)) -Encoding utf8
-}
-$packages = @{}
-foreach ($manifest in 'runtime/flasher/Cargo.toml', 'runtime/Cargo.toml') {
-	$metadata = cargo metadata --manifest-path (Join-Path $root $manifest) --format-version 1 --filter-platform x86_64-pc-windows-msvc --locked | ConvertFrom-Json
-	if ($LASTEXITCODE -ne 0) { throw "Could not determine dependencies of $manifest." }
-	$resolved = @($metadata.resolve.nodes.id)
-	foreach ($package in $metadata.packages) {
-		if ($package.source -and $resolved -contains $package.id) { $packages[$package.id] = $package }
-	}
-}
-foreach ($package in ($packages.Values | Sort-Object name, version)) {
-	$packageDirectory = Split-Path -Parent $package.manifest_path
-	$licenses = @(Get-ChildItem -LiteralPath $packageDirectory -File | Where-Object Name -Match '^(LICENSE|COPYING|NOTICE)([._-]|$)')
-	foreach ($license in $licenses) {
-		Add-Content -LiteralPath $notices -Value ("=== $($package.name) $($package.version) / $($license.Name) ===" + [Environment]::NewLine + (Get-Content -LiteralPath $license.FullName -Raw)) -Encoding utf8
-	}
+& (Join-Path $PSScriptRoot 'Write-ThirdPartyNotices.ps1') -RepositoryRoot $root -Destination $notices -FirmwareMetadata $firmwareMetadata -EspIdfOutput $espIdfOutput
+$rustNotices = Join-Path $payload 'licenses'
+$null = New-Item -ItemType Directory -Path $rustNotices
+foreach ($toolchain in @(@{ name = 'host'; root = $hostRustSysroot }, @{ name = 'esp32'; root = $espRustSysroot })) {
+	$copyright = @('share/doc/rust/COPYRIGHT-library.html', 'lib/rustlib/src/rust/COPYRIGHT-library.html') |
+		ForEach-Object { Join-Path $toolchain.root $_ } | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+	if (!$copyright) { throw "Missing Rust standard library notices for $($toolchain.name)." }
+	$name = "rust-$($toolchain.name)-COPYRIGHT-library.html"
+	Copy-Item -LiteralPath $copyright -Destination (Join-Path $rustNotices $name)
+	Add-Content -LiteralPath $notices -Value "Rust $($toolchain.name) standard library notices: licenses/$name" -Encoding utf8
 }
 Copy-Item -LiteralPath (Join-Path $firmware 'bootloader.bin') -Destination $target
 Invoke-Checked (Join-Path $libexec 'hotpotato-flasher.exe') @('partition-table', (Join-Path $target 'partition-table.bin'))

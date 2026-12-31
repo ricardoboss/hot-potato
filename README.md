@@ -173,4 +173,4 @@ These are inspiration, not chosen dependencies.
 
 ## License
 
-Hot Potato's original source is licensed under the [MIT License](LICENSE). Third-party components retain their respective licenses.
+Hot Potato's original source is licensed under the [MIT License](LICENSE). Third-party components retain their respective licenses. The DEPG0213BN [waveform provenance notice](packaging/licenses/GxEPD2-calibration.txt) identifies the upstream GPL-3.0 reference; MIT does not grant rights to any upstream material.

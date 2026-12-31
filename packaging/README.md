@@ -1,6 +1,6 @@
 # Hot Potato for Windows x64
 
-The distribution contains the native Hot Potato compiler and CLI, the local VM, standalone Rust flashing backend, resident classic ESP32 runtime, completion script, integrity manifest and required third-party notices. The docs and examples live in the source repository and website, not in the installed payload.
+The distribution contains the native Hot Potato compiler and CLI, the local VM, standalone Rust flashing backend, resident classic ESP32 runtime, completion script, integrity manifest and required third-party notices. The build collects notices from the exact NuGet, Rust and ESP-IDF component inventory, includes the standard-library notices, and verifies the dependency license files. The docs and examples live in the source repository and website, not in the installed payload.
 
 ## Install
 
