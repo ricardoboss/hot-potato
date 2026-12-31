@@ -8,6 +8,10 @@ Keep repository documentation suitable for public release: describe this project
 
 Maintain TODO.md as the prioritized list of open work; remove completed items and reflect agreed changes to milestone order. Summarize decisions in project terms without verbatim conversation quotes. Maintain CHANGELOG.md for user-visible changes from its introduction, under Unreleased until a version is prepared for public distribution. Both are repository-only documents. Do not add them to the website unless explicitly requested.
 
+## Release authority (2026-12-31)
+
+Only the project maintainer authorizes a release. Agents must not create or push release tags, or publish releases, unless explicitly instructed to do so. Pushing ordinary source commits and running CI does not authorize publication.
+
 ## Verification cadence (2026-12-31)
 
 Ricardo: "I'd like to reduce verification time. And do a full verification run just before package release." Run focused tests for changed behavior during implementation; run the full relevant suites and website checks once at the package release gate. Avoid redundant intermediate full runs. For CLI routing changes, cover standalone commands both inside and outside projects with incompatible toolchain configuration.
