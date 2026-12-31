@@ -14,7 +14,7 @@ The initial SDK must support an autonomous e-paper clock workflow. Limit remaini
 - [ ] Verify autonomous timer-triggered server fetch, rendering, display refresh and graceful failure on the target device.
 - [ ] Verify the release-candidate firmware and website examples. Clean offline Windows Sandbox installation and first-user CLI workflow passed; rerun the acceptance test for the published bundle.
 - [ ] Verify lifecycle, timers, differential uploads, incremental compilation, and both Debug and Release builds end-to-end.
-- [ ] Prepare versioned artifacts, integrity manifest, third-party notices and provenance review (preserve the GPL-referenced panel waveform notice; no separate permissive grant has been verified), and release notes from the [changelog](CHANGELOG.md).
+- [ ] Prepare versioned artifacts, integrity manifest, third-party notices, and release notes from the [changelog](CHANGELOG.md).
 
 ## Deferred work
 

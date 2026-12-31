@@ -1,6 +1,5 @@
 // DEPG0213BN register calibration parameters, confirmed on the physical panel.
-// Reference: https://github.com/ZinggJM/GxEPD2/blob/master/src/epd/GxEPD2_213_BN.cpp
-// Upstream GPL-3.0 provenance: see packaging/licenses/GxEPD2-calibration.txt.
+// Upstream source and license: LICENSE-GxEPD2-calibration.txt.
 // This is the controller's 153-byte waveform register, not voltage register settings.
 pub(super) const PARTIAL_WAVEFORM: [u8; 153] = {
 	let mut waveform = [0; 153];

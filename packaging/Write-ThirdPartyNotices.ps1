@@ -25,6 +25,9 @@ foreach ($license in (Get-ChildItem -LiteralPath $licenseDirectory -File | Sort-
 	Add-Notice $license.Name $license.FullName
 }
 
+$panelLicense = Join-Path $RepositoryRoot 'runtime/esp32/src/epaper/LICENSE-GxEPD2-calibration.txt'
+Add-Notice (Split-Path -Leaf $panelLicense) $panelLicense
+
 # Preserve the license and third-party notice files distributed by NuGet, where provided.
 $assets = Get-Content -LiteralPath (Join-Path $RepositoryRoot 'src/HotPotato.Cli/obj/project.assets.json') -Raw | ConvertFrom-Json -AsHashtable
 foreach ($entry in ($assets.libraries.GetEnumerator() | Sort-Object Key)) {

@@ -12,7 +12,7 @@ You do not need .NET, Java, Rust, Cargo, ESP-IDF or a connected device to develo
 
 ## Install the toolchain
 
-The Windows x64 alpha distribution is a ZIP bundle with an installer that provides:
+The [Windows x64 CLI bundle](https://github.com/ricardoboss/hot-potato/releases) includes:
 
 - The Hot Potato CLI and compiler.
 - The Hot Potato SDK, including device runtime images and setup tools.
@@ -33,10 +33,6 @@ hotpotato --version
 hotpotato --help
 ```
 
-:::note
-The alpha package is currently built from the repository; public downloads are not available yet. If you have not received a bundle, use the [browser playground](/playground/) or [build Hot Potato from source](/reference/build-from-source/).
-:::
-
 ## Upgrade
 
 Extract a later bundle and run its installer. The installer keeps the newest installed CLI as the launcher while retaining previous versions and the same user PATH entry. Projects can select compatible installed versions using their [manifest](/getting-started/projects/#cli-version-selection). A future update command will check GitHub for newer releases.
@@ -47,4 +43,4 @@ Start on your computer with [your first program](/getting-started/first-program/
 
 ## Zed language support
 
-In a source checkout, run `.\editors\zed\Prepare-DevExtension.ps1` from the repository root. In Zed, invoke **zed: install dev extension** and select the printed directory. The extension adds syntax highlighting, bracket matching, syntax-aware indentation, live compiler diagnostics, import quick fixes and context-aware completion with automatic imports for `.hp` files. Install the Hot Potato CLI first so Zed can launch `hotpotato lsp` from PATH. Opening a project never restores Git dependencies or changes its files: run `hotpotato restore` if a dependency is missing. Go to Definition opens project source and generates version-matched SDK declaration projects on demand. Find All References and Rename Symbol use resolved project declarations across saved and unsaved files; rename checks the edited snapshot for collisions and does not edit SDK stubs. Hover displays syntax-highlighted signatures and source Markdown; signature help renders the active argument documentation, and source documentation identifier references are highlighted. Namespace completion browses available imports, and unused imports receive an editor hint. Debugging remains planned.
+In a source checkout, run `.\editors\zed\Prepare-DevExtension.ps1` from the repository root. In Zed, invoke **zed: install dev extension** and select the printed directory. Install the CLI first so Zed can launch `hotpotato lsp` from PATH. The extension supports syntax highlighting, completion, diagnostics, hover, navigation, references and rename. Run `hotpotato restore` if a project dependency is missing.

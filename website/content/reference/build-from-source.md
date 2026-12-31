@@ -20,7 +20,7 @@ The host tools have been verified on Windows x64. The VM core is portable; other
 From the repository root:
 
 ```sh
-dotnet build -c Release
+dotnet build src/HotPotato.Cli -c Release
 cargo build --manifest-path runtime/Cargo.toml --release
 ```
 
@@ -53,7 +53,7 @@ hotpotato --help
 ## Verify the setup
 
 ```sh
-dotnet test -c Release
+dotnet test .github/ci/Tests.slnf -c Release
 cargo test --manifest-path runtime/Cargo.toml --release --locked
 ```
 

@@ -4,7 +4,7 @@ This static website is generated from Markdown with Markdig and Razor components
 
 ## Build and preview
 
-Install the .NET 11 SDK, Java and Rust toolchain as described in the main project README, plus the official browser toolchains:
+Install the .NET 11 SDK, Java and Rust toolchain as described in the [contributor guide](../CONTRIBUTING.md), plus the official browser toolchains:
 
 ```sh
 dotnet workload install wasm-tools
