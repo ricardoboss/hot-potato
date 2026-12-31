@@ -303,9 +303,9 @@ internal sealed partial class FunctionLowerer
 		if (method is null ||
 		    !method.ReturnType.IsVoid ||
 		    method.Parameters is not [{ Type.Scalar: PrimitiveType.TimerTick, }] ||
-		    !method.Declaration.Children.Where(child => child.Kind == AstKind.Attributes)
+		    method.Declaration.Children.Where(child => child.Kind == AstKind.Attributes)
 			    .SelectMany(child => child.Children)
-			    .Any(attribute => attribute.Value == "NonBlocking"))
+			    .All(attribute => attribute.Value != "NonBlocking"))
 			Fail(node,
 				"HP2002",
 				"A timer callback must be a nonblocking instance method accepting one TimerTick " +
@@ -331,18 +331,15 @@ internal sealed partial class FunctionLowerer
 			return value;
 		}
 
-		if (node.Kind == AstKind.MemberAccess &&
-		    node.Value == "ByteLength" &&
+		if (node is { Kind: AstKind.MemberAccess, Value: "ByteLength" } &&
 		    NaturalType(node.Children[0])?.Scalar == PrimitiveType.StringHandle)
 			return LowerStringLength(node);
 
-		if (node.Kind == AstKind.MemberAccess &&
-		    node.Value == "Length" &&
+		if (node is { Kind: AstKind.MemberAccess, Value: "Length" } &&
 		    NaturalType(node.Children[0])?.ListElement is not null)
 			return LowerListLength(node);
 
-		if (node.Kind == AstKind.MemberAccess &&
-		    node.Value == "Timer" &&
+		if (node is { Kind: AstKind.MemberAccess, Value: "Timer" } &&
 		    NaturalType(node.Children[0])?.Scalar == PrimitiveType.TimerTick)
 		{
 			var eventValue = LowerExpression(node.Children[0]);
@@ -352,8 +349,7 @@ internal sealed partial class FunctionLowerer
 			return target;
 		}
 
-		if (node.Kind == AstKind.MemberAccess &&
-		    node.Value == "Tick" &&
+		if (node is { Kind: AstKind.MemberAccess, Value: "Tick" } &&
 		    NaturalType(node.Children[0])?.Scalar == PrimitiveType.TimerHandle)
 		{
 			var timer = LowerExpression(node.Children[0]);
@@ -456,6 +452,9 @@ internal sealed partial class FunctionLowerer
 
 	private IrSlot LowerBinary(AstNode node, PrimitiveType? context)
 	{
+		if (node.Value is "&&" or "||")
+			return LowerLogical(node);
+
 		var op = node.Value switch
 		{
 			"+" => BinaryOperator.Add,
@@ -481,6 +480,38 @@ internal sealed partial class FunctionLowerer
 		var right = Scalar(LowerExpression(rightNode, left.Type), rightNode);
 
 		return EmitBinary(op.Value, left, right, node);
+	}
+
+	private IrSlot LowerLogical(AstNode node)
+	{
+		var leftNode = node.Children[0];
+		var left = Convert(Scalar(LowerExpression(leftNode, PrimitiveType.Bool), leftNode),
+			PrimitiveType.Bool,
+			leftNode);
+		var result = NewSlot(PrimitiveType.Bool);
+		Emit(new IrInstruction.Copy(result, left, leftNode.Span));
+		var rightBlock = NewBlock();
+		var join = NewBlock();
+		var conjunction = node.Value == "&&";
+		Terminate(new IrTerminator.Branch(left,
+			conjunction ? rightBlock.Id : join.Id,
+			conjunction ? join.Id : rightBlock.Id,
+			node.Span));
+
+		var before = OwnershipSnapshot();
+		var beforeConfiguration = ConfigurationSnapshot();
+		current = rightBlock;
+		var rightNode = node.Children[1];
+		var right = Convert(Scalar(LowerExpression(rightNode, PrimitiveType.Bool), rightNode),
+			PrimitiveType.Bool,
+			rightNode);
+		Emit(new IrInstruction.Copy(result, right, rightNode.Span));
+		RequireEquivalentOwnership(before, node);
+		initializedConfiguration.IntersectWith(beforeConfiguration);
+		Terminate(new IrTerminator.Jump(join.Id, node.Span));
+		current = join;
+
+		return result;
 	}
 
 	private IrSlot LowerUnary(AstNode node, PrimitiveType? context)
@@ -518,8 +549,7 @@ internal sealed partial class FunctionLowerer
 	{
 		var callee = node.Children[0];
 
-		if (callee.Kind == AstKind.MemberAccess &&
-		    callee.Value == "Clone" &&
+		if (callee is { Kind: AstKind.MemberAccess, Value: "Clone" } &&
 		    NaturalType(callee.Children[0])?.Scalar == PrimitiveType.StringHandle)
 			return LowerStringClone(node);
 
@@ -675,8 +705,7 @@ internal sealed partial class FunctionLowerer
 		if (IsStringLiteral(node))
 			return PrimitiveType.StringHandle;
 
-		if (node.Kind == AstKind.MemberAccess &&
-		    node.Value == "ByteLength" &&
+		if (node is { Kind: AstKind.MemberAccess, Value: "ByteLength" } &&
 		    NaturalType(node.Children[0])?.Scalar == PrimitiveType.StringHandle)
 			return PrimitiveType.U32;
 
@@ -697,18 +726,15 @@ internal sealed partial class FunctionLowerer
 		if (node.Kind == AstKind.IndexAccess && NaturalType(node.Children[0])?.ListElement is { } element)
 			return element;
 
-		if (node.Kind == AstKind.MemberAccess &&
-		    node.Value == "Length" &&
+		if (node is { Kind: AstKind.MemberAccess, Value: "Length" } &&
 		    NaturalType(node.Children[0])?.ListElement is not null)
 			return PrimitiveType.U32;
 
-		if (node.Kind == AstKind.MemberAccess &&
-		    node.Value == "Timer" &&
+		if (node is { Kind: AstKind.MemberAccess, Value: "Timer" } &&
 		    NaturalType(node.Children[0])?.Scalar == PrimitiveType.TimerTick)
 			return PrimitiveType.TimerHandle;
 
-		if (node.Kind == AstKind.MemberAccess &&
-		    node.Value == "Tick" &&
+		if (node is { Kind: AstKind.MemberAccess, Value: "Tick" } &&
 		    NaturalType(node.Children[0])?.Scalar == PrimitiveType.TimerHandle)
 			return PrimitiveType.EventHandle;
 

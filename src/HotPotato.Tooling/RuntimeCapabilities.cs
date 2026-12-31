@@ -197,7 +197,7 @@ public sealed record RuntimeCapabilities(
 		parameters.Zip(access).All(pair =>
 			((PrimitiveType)pair.First).IsOwnedHandleSlot()
 				? pair.Second is >= 1 and <= 3 &&
-				  !(pair.Second == 3 && pair.First is (byte)PrimitiveType.StringHandle or (byte)PrimitiveType.OptionalStringHandle)
+				  !(pair is { Second: 3, First: (byte)PrimitiveType.StringHandle or (byte)PrimitiveType.OptionalStringHandle })
 				: pair.Second == 0);
 
 	private static byte[] ReadLayout(BinaryReader reader)

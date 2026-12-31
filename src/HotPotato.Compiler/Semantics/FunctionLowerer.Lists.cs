@@ -238,7 +238,7 @@ internal sealed partial class FunctionLowerer
 	{
 		foreach (var scope in scopes)
 		foreach (var binding in scope.Values.Reverse())
-			if (binding.OwnsValue && !binding.Moved)
+			if (binding is { OwnsValue: true, Moved: false })
 				ReleaseOwnedValue(binding.Value, node, binding.MovedSlots);
 	}
 

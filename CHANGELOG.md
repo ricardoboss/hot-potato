@@ -17,6 +17,8 @@
 
 ### Added
 
+- Boolean `&&` and `||` support chaining, precedence and short-circuit evaluation using existing conditional branches.
+
 - Install a persistent application in a two-slot flash journal with a Release-by-default `hotpotato install` command, automatic boot activation, and `device app status`. RAM uploads remain independent.
 
 - Generate the SDK API reference from documented source declarations, with compile-checked tutorials for timers, events, jobs, HTTP, e-paper and time. Tutorials now use sequential lessons with runnable checkpoints and grouped navigation.

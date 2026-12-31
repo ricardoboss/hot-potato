@@ -44,8 +44,11 @@ internal sealed partial class FunctionLowerer(
 					ExternalContext = function.ExternalContext,
 					ExternalValueAccess = (effects & 8) != 0 &&
 					                      (function.ReturnType.IsOwned || function.Parameters.Any(p => p.Type.IsOwned))
-						? [.. function.Parameters.SelectMany(p => p.Type.Layout.Select(word =>
-							word.IsOwnedHandleSlot() ? (byte)p.Access : (byte)0))]
+						?
+						[
+							.. function.Parameters.SelectMany(p => p.Type.Layout.Select(word =>
+								word.IsOwnedHandleSlot() ? (byte)p.Access : (byte)0))
+						]
 						: null,
 				};
 
@@ -83,10 +86,13 @@ internal sealed partial class FunctionLowerer(
 					.SelectMany(child => child.Children)
 					.Any(attribute => attribute.Value == "NonBlocking"),
 				DebugCallable = function.ConfigurationConstructor is null &&
-				                !function.EntryPoint &&
-				                !function.Initializer &&
-				                !function.ChildDescriptions &&
-				                function.ReturnType.Scalar is { } resultType &&
+				                function is
+				                {
+					                EntryPoint: false,
+					                Initializer: false,
+					                ChildDescriptions: false,
+					                ReturnType.Scalar: { } resultType,
+				                } &&
 				                resultType.AllowsDebugInvocation() &&
 				                function.Parameters.All(parameter =>
 					                parameter.Type.Scalar is { } type && type.AllowsDebugInvocation()) &&
@@ -146,7 +152,7 @@ internal sealed partial class FunctionLowerer(
 	{
 		foreach (var binding in scopes.Pop().Values.Reverse())
 		{
-			if (current is not null && binding.OwnsValue && !binding.Moved)
+			if (current is not null && binding is { OwnsValue: true, Moved: false })
 				ReleaseOwnedValue(binding.Value, binding.Declaration, binding.MovedSlots);
 
 			if (!binding.Read && (!binding.Parameter || binding.Access == ParameterAccess.Move))
@@ -180,16 +186,16 @@ internal sealed partial class FunctionLowerer(
 		if (name is null || function.Component?.Methods.GetValueOrDefault(name) is not { } method)
 			return null;
 
-		if (function.ClassContract is { } source)
-		{
-			if (!source.VisibleMethods.Contains(name))
-				return null;
+		if (function.ClassContract is not { } source)
+			return method;
 
-			if (method.ClassContract is { } target &&
-			    target.DeclaringType != source.DeclaringType &&
-			    !method.Declaration.Children.Any(child => child.Kind == AstKind.Visibility))
-				return null;
-		}
+		if (!source.VisibleMethods.Contains(name))
+			return null;
+
+		if (method.ClassContract is { } target &&
+		    target.DeclaringType != source.DeclaringType &&
+		    method.Declaration.Children.All(child => child.Kind != AstKind.Visibility))
+			return null;
 
 		return method;
 	}
@@ -247,7 +253,7 @@ internal sealed partial class FunctionLowerer(
 
 		if (value.Type.DescriptionClass is not null &&
 		    target is { Scalar: PrimitiveType.ComponentDescription, DescriptionClass: null, })
-			return new(target, value.Slots);
+			return value with { Type = target };
 
 		if (!value.Type.IsOwned && !target.IsOwned && value.Type.Scalar is not null && target.Scalar is { } scalar)
 			return BoundValue.Scalar(Convert(Scalar(value, node), scalar, node));

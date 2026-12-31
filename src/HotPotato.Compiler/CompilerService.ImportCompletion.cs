@@ -16,7 +16,7 @@ public sealed partial class CompilerService
 			    token.Kind == SyntaxTokenKind.LineComment && token.Span.Start + token.Span.Length == offset))
 			return null;
 
-		var tokens = tokenized.Tokens.Where(token => !token.IsTrivia && token.Span.Length > 0).ToArray();
+		var tokens = tokenized.Tokens.Where(token => token is { IsTrivia: false, Span.Length: > 0 }).ToArray();
 		var index = 0;
 		while (index < tokens.Length)
 		{

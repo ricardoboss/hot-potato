@@ -130,6 +130,7 @@ internal sealed partial class FunctionLowerer
 		{
 			if (node.Value != "=")
 				Unsupported(node, $"Assignment operator '{node.Value}'");
+
 			var assigned = Convert(Scalar(LowerExpression(right, field.Field.Type), right), field.Field.Type, right);
 			Emit(new IrInstruction.StoreField(field.Field, assigned, node.Span));
 

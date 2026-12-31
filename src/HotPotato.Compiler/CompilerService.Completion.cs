@@ -115,7 +115,7 @@ public sealed partial class CompilerService
 		// the recovered token stream; never synthesize an identifier or modify the document.
 		var tokens = parser.Tokenize(source.Text[..dot], source.Path)
 			.Tokens
-			.Where(token => !token.IsTrivia && token.Span.Length > 0)
+			.Where(token => token is { IsTrivia: false, Span.Length: > 0 })
 			.ToArray();
 		var lower = Math.Max(0, tokens.Length - 64);
 

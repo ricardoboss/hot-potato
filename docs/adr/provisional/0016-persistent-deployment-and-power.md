@@ -8,7 +8,7 @@
 
 Debug RAM deployment and Release cold replacement are supported. Both configurations may eventually choose flash storage. The resident runtime owns sleep and native resources. No device heartbeat unless a concrete need arises. Hardware reset reasons and opt-in host-side crash diagnostics are the development baseline; persistent crash logs remain deferred.
 
-Decision (2026-12-30): "Yeah, sounds good". The initial 4 MiB ESP32 target uses a fixed 1.5 MiB resident firmware partition from 0x10000 to 0x190000. Keep NVS and PHY at their existing offsets and reserve 0x190000–0x400000 (2,496 KiB) for application storage. The packaged partition table is defined by runtime/esp32/partitions.csv; USB runtime upgrades preserve the application partition and do not resize partitions automatically. Persistent image writing, recovery, and autostart remain open.
+Decision (2026-12-30): "Yeah, sounds good". The initial 4 MiB ESP32 target uses a fixed 1.5 MiB resident firmware partition from 0x10000 to 0x190000. Keep NVS and PHY at their existing offsets and reserve 0x190000–0x400000 (2,496 KiB) for application storage. The packaged partition table is defined by runtime/esp32/partitions.csv; USB runtime upgrades preserve the application partition and do not resize partitions automatically. Persistent image writing, recovery and autostart use the two-slot journal described below.
 
 Decision (2026-12-30): "Let's use RTC if available, then synced with an NTP server as soon as available". Use the hardware-backed clock for continuity, synchronize over the network when available, and keep scheduler deadlines monotonic. The initial ESP32 RTC does not preserve absolute time through a full power loss; unavailable wall time must be distinguishable from a valid clock. Decision (2026-12-30): "Configurable server, public pool by default (recommended)". Persist device-owned NTP server configuration in NVS; use the ESP-IDF SNTP service after Wi-Fi connects. Decision (2026-12-30): "UTC + calendar conversion and explicit offsets first (recommended)". Keep calendar conversion in app-linked SDK code, with explicit offsets instead of a time-zone database.
 
@@ -28,9 +28,10 @@ Decision (2026-12-31): "Yeah, it should start all installed apps at the same tim
 
 Decision (2026-12-31): "let's go with install". Use `hotpotato install` for persistent deployment, with Release as its default configuration. `upload` and `watch` continue to deploy to RAM only.
 
+Hardware verification (2026-12-31): alpha.47 installed a 13,387-byte Release clock image, reported identical installed and running fingerprints, and automatically drew a fresh waiting-for-NTP frame after a full power cycle before acquiring time. Portable tests cover interrupted writes and recovery; physical mid-update interruption remains untested.
+
 ## Decisions needed
 
-- Specify persistent image commit/recovery rules; persist only valid images and define boot/autostart behavior.
 - Define retained state and power/sleep interactions, including timer wakeup, resource cleanup, and runtime recovery.
 - Define future Wi-Fi transport and its discovery/security workflow separately from the logical protocol.
 

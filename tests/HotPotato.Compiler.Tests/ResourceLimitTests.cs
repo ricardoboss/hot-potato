@@ -44,7 +44,7 @@ public sealed class ResourceLimitTests
 			});
 		Assert.That(result.Succeeded, Is.True, string.Join(Environment.NewLine, result.Diagnostics));
 		Assert.That(result.Diagnostics, Has.Count.EqualTo(2));
-		Assert.That(result.Diagnostics.All(diagnostic => diagnostic.Code == "HP2014" && diagnostic.IsWarning), Is.True);
+		Assert.That(result.Diagnostics.All(diagnostic => diagnostic is { Code: "HP2014", IsWarning: true }), Is.True);
 		Assert.That(result.Program!.ResourceLimits[ApplicationResourceLimit.EventHandlers], Is.EqualTo(1));
 	}
 

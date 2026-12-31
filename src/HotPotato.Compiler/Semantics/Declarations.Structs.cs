@@ -65,23 +65,20 @@ internal sealed partial class Declarations
 
 		if (definitions.Length == 0 && name == "Rejected")
 			return [.. valueTypes.Values.Where(definition =>
-				definition.Scope is { Source.Package: "$sdk", Source.Namespace: "Core" } &&
-				definition.Declaration.Value == "Rejected")];
+				definition is { Scope: { Source.Package: "$sdk", Source.Namespace: "Core" }, Declaration.Value: "Rejected" })];
 
 		return definitions;
 	}
 
 	private static bool IsCoreResult(TypeDefinition definition) =>
-		definition.Scope?.Source.Package == "$sdk" &&
-		definition.Scope.Source.Namespace == "Core" &&
+		definition.Scope?.Source is { Package: "$sdk", Namespace: "Core" } &&
 		definition.Declaration.Value == "Result";
 
 	public EnumSymbol? FindEnum(string name, SourceScope? scope, AstNode use)
 	{
 		var definitions = FindValueTypes(name, scope);
 
-		return definitions is [var definition] &&
-		       definition.Declaration.Kind == AstKind.Enum &&
+		return definitions is [{ Declaration.Kind: AstKind.Enum } definition] &&
 		       !definition.Declaration.Children.Any(child => child.Kind == AstKind.GenericParameters)
 			? BindEnum(definition, [], use)
 			: null;

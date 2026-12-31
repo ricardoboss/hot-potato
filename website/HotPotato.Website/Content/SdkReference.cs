@@ -170,7 +170,7 @@ internal static class SdkReference
 			if (importedQualified.Length > 0)
 				return importedQualified.Length == 1 ? importedQualified[0] : null;
 		}
-		if (reference.LastIndexOf('.') is var dot && dot >= 0)
+		if (reference.LastIndexOf('.') is var dot and >= 0)
 		{
 			var type = Resolve(reference[..dot], context, symbols);
 			var members = available.Where(symbol => type is not null && symbol.Owner == type.Declaration &&

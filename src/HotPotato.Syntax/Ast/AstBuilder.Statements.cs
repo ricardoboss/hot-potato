@@ -40,7 +40,7 @@ public sealed partial class AstBuilder
 							"var"),
 					}.Concat(rules.Select(Lower))
 					: rules.Select(Lower)),
-			_ when rules.Length == 1 && rules[0].RuleKind is SyntaxRuleKind.LocalDeclaration or SyntaxRuleKind.Block =>
+			_ when rules is [{ RuleKind: SyntaxRuleKind.LocalDeclaration or SyntaxRuleKind.Block }] =>
 				Lower(rules[0]),
 			_ => Make(node, AstKind.ExpressionStatement, children: rules.Select(Lower)),
 		};

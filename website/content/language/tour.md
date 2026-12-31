@@ -46,6 +46,20 @@ public u32 Sum(u32 count) {
 
 Use braces for blocks and semicolons for statements. Assignment and increment are statements, not values passed to another expression. See [numbers and control flow](/language/numbers/).
 
+### Boolean expressions
+
+```hotpotato-run Check 0 | true
+bool NonZero(i32 value) {
+    return value != 0;
+}
+
+public bool Check(i32 value) {
+    return value == 0 || NonZero(value) && 10 / value > 1;
+}
+```
+
+`&&` and `||` require boolean operands, evaluate left to right, and skip the right operand when the left determines the result. `&&` binds more tightly than `||`. `!` negates a boolean. Parentheses override precedence.
+
 ## Constants
 
 ```hotpotato

@@ -51,7 +51,7 @@ public sealed partial class CompilerService
 
 		var parser = new HotPotatoParserService();
 		var tokens = parser.Tokenize(project.Source.Text[..Math.Clamp(offset, 0, project.Source.Text.Length)], path)
-			.Tokens.Where(token => !token.IsTrivia && token.Span.Length > 0).ToArray();
+			.Tokens.Where(token => token is { IsTrivia: false, Span.Length: > 0 }).ToArray();
 		var calls = new Stack<int>();
 		for (var i = 0; i < tokens.Length; i++)
 			if (tokens[i].Text == "(")
