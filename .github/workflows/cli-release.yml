@@ -185,7 +185,12 @@ jobs:
             -v "$RUNNER_TEMP/hp-linux-cache/nuget:/root/.nuget/packages" \
             -v "$RUNNER_TEMP/hp-linux-cache/registry:/root/.cargo/registry" \
             -v "$RUNNER_TEMP/hp-linux-cache/git:/root/.cargo/git" \
-            hotpotato-linux-build:ci bash -c 'set -e; git -c safe.directory=/source clone --no-hardlinks /source /src; pwsh -NoProfile -File packaging/Build-Host.ps1 -Platform linux-x64 -OutputDirectory /out; chmod -R a+rX /out /root/.nuget/packages /root/.cargo/registry /root/.cargo/git'
+            hotpotato-linux-build:ci bash -c '
+              set -e
+              git config --global --add safe.directory /source/.git
+              git clone --no-hardlinks /source /src
+              pwsh -NoProfile -File packaging/Build-Host.ps1 -Platform linux-x64 -OutputDirectory /out
+              chmod -R a+rX /out /root/.nuget/packages /root/.cargo/registry /root/.cargo/git'
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
