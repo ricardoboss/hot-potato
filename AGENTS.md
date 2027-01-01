@@ -14,7 +14,7 @@ Only the project maintainer authorizes a release. Agents must not create or push
 
 ## CI push discipline (2026-12-31)
 
-Wait for the previous push's CI to finish before pushing again. Fix any failed checks before the next push. Cancel superseded branch/PR runs per ref, but never cancel a release run due to a source push.
+During 0.1.1 development, commit changes locally and use focused local tests. Do not push until CI results are needed and the maintainer authorizes a push. Wait for the previous push's CI to finish before pushing again. Fix any failed checks before the next push. Cancel superseded branch/PR runs per ref, but never cancel a release run due to a source push.
 
 ## Verification cadence (2026-12-31)
 
