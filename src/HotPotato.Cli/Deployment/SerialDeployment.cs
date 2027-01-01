@@ -10,10 +10,9 @@ namespace HotPotato.Cli.Deployment;
 
 internal sealed class SerialDeployment : IDisposable
 {
-	private const int MaxPayload = 32 * 1024;
 	private const int BaudRate = 115200;
-	private static readonly TimeSpan ResponseTimeout = TimeSpan.FromSeconds(5);
-	private static readonly byte[] magic = [.. "HPD1"u8];
+	private static readonly TimeSpan ProgressTimeout = TimeSpan.FromSeconds(15);
+	private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(65);
 	private readonly SerialPort port;
 	private readonly Lock state = new();
 	private readonly CancellationTokenSource stop = new();
@@ -210,8 +209,8 @@ internal sealed class SerialDeployment : IDisposable
 
 	private byte[] RequestBytes(byte command, byte[] payload, Action<string, string, string, long?>? trace)
 	{
-		if (payload.Length > MaxPayload)
-			throw new IOException($"Payload exceeds {MaxPayload} bytes.");
+		if (payload.Length > SerialFrameProtocol.MaxPayload)
+			throw new IOException($"Payload exceeds {SerialFrameProtocol.MaxPayload} bytes.");
 
 		var completion = new TaskCompletionSource<DeploymentFrame>(TaskCreationOptions.RunContinuationsAsynchronously);
 		uint id;
@@ -234,8 +233,8 @@ internal sealed class SerialDeployment : IDisposable
 			pending = completion;
 		}
 
-		var header = new byte[17];
-		magic.CopyTo(header, 0);
+		var header = new byte[SerialFrameProtocol.HeaderSize];
+		SerialFrameProtocol.Magic.CopyTo(header);
 		header[4] = command;
 		BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(5), (uint)payload.Length);
 		BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(9), Checksum(payload));
@@ -250,15 +249,43 @@ internal sealed class SerialDeployment : IDisposable
 		try
 		{
 			port.Write(header, 0, header.Length);
-			phase = "writing the request payload";
-			port.Write(payload, 0, payload.Length);
-			phase = $"waiting for a response ({ResponseTimeout.TotalSeconds:g} s limit)";
-			response = completion.Task.WaitAsync(ResponseTimeout).GetAwaiter().GetResult();
+			response = SerialFrameProtocol.ExchangePayload(payload,
+				(bytes, offset, count) =>
+				{
+					phase = $"writing payload bytes {offset}–{offset + count} of {payload.Length}";
+					port.Write(bytes, offset, count);
+				},
+				offset =>
+				{
+					var remaining = RequestTimeout - stopwatch.Elapsed;
+					var timeout = remaining < ProgressTimeout ? remaining : ProgressTimeout;
+					phase = offset < payload.Length
+						? $"waiting for receive credit after {offset} of {payload.Length} bytes ({timeout.TotalSeconds:0.##} s limit)"
+						: $"waiting for a response after {offset} bytes ({timeout.TotalSeconds:0.##} s limit)";
+					if (timeout <= TimeSpan.Zero)
+						throw new TimeoutException("Request exceeded its total time limit.");
+
+					var frame = completion.Task.WaitAsync(timeout).GetAwaiter().GetResult();
+					if (offset < payload.Length && frame.Kind == SerialFrameProtocol.ReceiveCredit)
+						lock (state)
+						{
+							if (failed)
+								throw new IOException("Device connection is closed.");
+
+							completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
+							pending = completion;
+						}
+
+					return frame;
+				}, trace is null ? null : offset =>
+					trace("←", $"Receive credit: {offset}/{payload.Length} bytes", "aqua", stopwatch.ElapsedMilliseconds));
 		}
 		catch (Exception exception) when (exception is IOException or TimeoutException or InvalidOperationException
 		                                  or UnauthorizedAccessException)
 		{
 			var hint = trace is null ? " Use --trace-protocol for more detail." : "";
+			if (command == 3 && exception is TimeoutException)
+				hint += " Ensure the device firmware matches the CLI (HPD2 protocol).";
 			var failure = new IOException(
 				$"{ProtocolTrace.CommandName(command)} request #{id} failed while {phase} " +
 				$"after {stopwatch.ElapsedMilliseconds} ms: {exception.Message}{hint}", exception);
@@ -295,7 +322,7 @@ internal sealed class SerialDeployment : IDisposable
 	{
 		try
 		{
-			var header = new byte[17];
+			var header = new byte[SerialFrameProtocol.HeaderSize];
 
 			while (!stop.IsCancellationRequested)
 			{
@@ -313,14 +340,14 @@ internal sealed class SerialDeployment : IDisposable
 				if (value < 0)
 					throw new IOException("UART connection closed.");
 
-				if (!unframed.Scan((byte)value, magic))
+				if (!unframed.Scan((byte)value, SerialFrameProtocol.Magic))
 					continue;
 
 				ReadExactly(header, 4);
 				var length = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(5));
 
-				if (length > MaxPayload)
-					throw new IOException($"Invalid response length {length} bytes (maximum {MaxPayload}).");
+				if (length > SerialFrameProtocol.MaxPayload)
+					throw new IOException($"Invalid response length {length} bytes (maximum {SerialFrameProtocol.MaxPayload}).");
 
 				var payload = new byte[length];
 				ReadExactly(payload, 0);

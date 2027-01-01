@@ -11,6 +11,7 @@ mod boot_diagnostics;
 mod capabilities;
 mod deployment_error;
 mod frame_header;
+mod frame_progress;
 mod frame_read_error;
 mod frame_receiver;
 mod patch;
@@ -22,11 +23,13 @@ pub use deployment_error::DeploymentError;
 pub use reset_cause::ResetCause;
 
 pub use frame_header::FrameHeader;
+pub use frame_progress::FrameProgress;
 pub use frame_read_error::FrameReadError;
 pub use frame_receiver::FrameReceiver;
 pub use request_frame::RequestFrame;
 
 pub const MAX_PAYLOAD: usize = 32 * 1024;
+pub const RECEIVE_WINDOW: usize = 2 * 1024;
 pub const UPLOAD: u8 = 1;
 pub const INVOKE: u8 = 2;
 pub const PING: u8 = 3;
@@ -49,6 +52,7 @@ pub const APPLICATION_OUTPUT: u8 = 133;
 pub const RUNTIME_STARTED: u8 = 134;
 pub const RESTART_REQUIRED: u8 = 135;
 pub const DEPLOYMENT_BUSY: u8 = 136;
+pub const RECEIVE_CREDIT: u8 = 137;
 pub const ERROR: u8 = 255;
 
 #[derive(Default)]

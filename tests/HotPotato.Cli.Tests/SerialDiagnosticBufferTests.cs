@@ -9,10 +9,10 @@ public sealed class SerialDiagnosticBufferTests
 	public void CapturesPanicWithoutIncludingProtocolMagic()
 	{
 		var buffer = new SerialDiagnosticBuffer();
-		ReadOnlySpan<byte> raw = "HP not a frame\r\nGuru Meditation: panic\r\nBacktrace: 0x1234\r\nHPD1"u8;
+		ReadOnlySpan<byte> raw = "HP not a frame\r\nGuru Meditation: panic\r\nBacktrace: 0x1234\r\nHPD2"u8;
 		var frames = 0;
 		foreach (var value in raw)
-			if (buffer.Scan(value, "HPD1"u8))
+			if (buffer.Scan(value, "HPD2"u8))
 				frames++;
 
 		Assert.That(frames, Is.EqualTo(1));
@@ -25,9 +25,9 @@ public sealed class SerialDiagnosticBufferTests
 	{
 		var buffer = new SerialDiagnosticBuffer(8);
 		foreach (var value in "long prefix\x1b"u8)
-			buffer.Scan(value, "HPD1"u8);
+			buffer.Scan(value, "HPD2"u8);
 		foreach (var value in "12345678"u8)
-			buffer.Scan(value, "HPD1"u8);
+			buffer.Scan(value, "HPD2"u8);
 
 		Assert.That(buffer.Drain(), Is.EqualTo("12345678"));
 	}

@@ -8,13 +8,15 @@ All multi-byte fields are little-endian. Every message begins with this 17-byte 
 
 | Offset | Width | Field |
 | --- | --- | --- |
-| 0 | 4 | ASCII `HPD1` protocol signature |
+| 0 | 4 | ASCII `HPD2` protocol signature |
 | 4 | 1 | Message kind |
 | 5 | 4 | Payload byte count, at most 32768 |
 | 9 | 4 | IEEE CRC-32 of payload (polynomial `0xedb88320`, initial and final XOR `0xffffffff`) |
 | 13 | 4 | Correlation ID; zero for unsolicited notifications |
 
-Immediately after the header, send exactly the declared number of bytes. CRC-32 detects accidental corruption, not malicious traffic. A receiver scans for the signature after a timeout; it rejects incomplete, oversized, malformed and corrupted requests. The PC owns the request queue and sends one request at a time. The receiver listens continuously, including between requests.
+The host sends the header and at most 2048 payload bytes. For a nonfinal window, the receiver sends a correlated ReceiveCredit message containing the cumulative payload bytes consumed as a u32. The host checks this offset before sending the next window. Empty payloads and the final window receive the normal command response instead of a credit. The device sends response frames in full. This limits outstanding request data to one 2 KiB window plus the header, which fits the ESP32's 4 KiB receive buffer even during synchronous callbacks. The original framing is incompatible; update the CLI and firmware together.
+
+CRC-32 detects accidental corruption, not malicious traffic. The receiver rejects incomplete, oversized, malformed and corrupted requests. The PC owns the request queue and sends one request at a time. A credit or final response has a 15-second progress limit and a 65-second total request limit; these allow legitimate long callbacks without replaying ambiguous requests.
 
 | Command | Payload | Success response |
 | --- | --- | --- |
@@ -41,6 +43,8 @@ Immediately after the header, send exactly the declared number of bytes. CRC-32 
 | 133 | ApplicationOutput | 0 | UTF-8 output (reserved for autonomous application activity) | Active watchers |
 | 134 | RuntimeStarted | 0 | Empty | Active watchers |
 | 135 | Restart required | Request ID | UTF-8 error | Requester |
+| 136 | Deployment busy | Request ID | UTF-8 explanation | Requester |
+| 137 | ReceiveCredit | Request ID | u32 cumulative bytes consumed | Requester |
 | 255 | Error | Request ID | UTF-8 error | Requester |
 
 The shared host session assigns nonzero correlation IDs and routes outcomes to the originating CLI command. ApplicationChanged is both the successful deployment response and the state-change notification. Restart validates the complete candidate and evaluates its entry point before replacing all live component instances, even if the image is unchanged. Emit it only after atomic activation; failed deployments do not broadcast. The host checks the returned fingerprint against its candidate image before caching it. The device does not address individual CLI processes.

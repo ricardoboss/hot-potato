@@ -4,9 +4,10 @@ use esp_idf_hal::{peripherals::Peripherals, reset::ResetReason};
 use esp_idf_sys::{CONFIG_ESP_MAIN_TASK_STACK_SIZE, CONFIG_FREERTOS_HZ};
 use hotpotato_vm::deployment::{
 	APPLICATION_CHANGED, APPLICATION_CRASHED, APPLICATION_OUTPUT, BootDiagnostics, Deployment,
-	ERROR, FrameHeader, FrameReadError, FrameReceiver, INSTALL, MAX_PAYLOAD, PATCH,
-	PERSISTENT_STATUS, RESTART, RUNTIME_FAULT, RUNTIME_STARTED, RequestFrame, ResetCause, SUCCESS,
-	TIME_CONFIGURE, TIME_OFFSET, TIME_STATUS, UPLOAD, WIFI_CONFIGURE, WIFI_FORGET, WIFI_STATUS,
+	ERROR, FrameHeader, FrameProgress, FrameReadError, FrameReceiver, INSTALL, MAX_PAYLOAD, PATCH,
+	PERSISTENT_STATUS, RECEIVE_CREDIT, RESTART, RUNTIME_FAULT, RUNTIME_STARTED, RequestFrame,
+	ResetCause, SUCCESS, TIME_CONFIGURE, TIME_OFFSET, TIME_STATUS, UPLOAD, WIFI_CONFIGURE,
+	WIFI_FORGET, WIFI_STATUS,
 };
 use std::{io::Write, sync::LazyLock, time::Instant};
 
@@ -81,8 +82,20 @@ fn poll_request(
 		}
 		*last_byte = milliseconds();
 		budget -= count;
-		if let Some(frame) = receiver.received(count)? {
-			return Ok(Some(frame));
+		match receiver.received(count)? {
+			FrameProgress::Frame(frame) => return Ok(Some(frame)),
+			FrameProgress::Credit {
+				correlation_id,
+				received,
+			} => {
+				respond(
+					serial,
+					RECEIVE_CREDIT,
+					correlation_id,
+					&received.to_le_bytes(),
+				);
+			},
+			FrameProgress::Pending => {},
 		}
 		ticks = 0;
 	}

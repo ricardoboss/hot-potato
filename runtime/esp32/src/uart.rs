@@ -5,6 +5,7 @@ use esp_idf_hal::{
 	uart::{UartDriver, config::Config},
 };
 use esp_idf_sys::ESP_ERR_TIMEOUT;
+use hotpotato_vm::deployment::RECEIVE_WINDOW;
 use std::io::{self, Write};
 
 pub struct Uart(UartDriver<'static>);
@@ -12,7 +13,7 @@ pub struct Uart(UartDriver<'static>);
 impl Uart {
 	pub fn open(uart: UART0<'static>, tx: Gpio1<'static>, rx: Gpio3<'static>) -> io::Result<Self> {
 		let config = Config::new()
-			.rx_fifo_size(4096)
+			.rx_fifo_size(2 * RECEIVE_WINDOW)
 			.tx_fifo_size(0)
 			.queue_size(0);
 		let driver = UartDriver::new(uart, tx, rx, None::<Gpio3>, None::<Gpio1>, &config)

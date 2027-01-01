@@ -3,7 +3,7 @@ title: USB deployment protocol
 description: Understand framing, activation, faults and performance.
 ---
 
-The CLI and runtime exchange binary frames over USB UART at 115200 baud. Each frame has a 17-byte header: `HPD1`, message kind, little-endian payload length, IEEE CRC-32 and correlation ID. Payloads are limited to 32 KiB.
+The CLI and runtime exchange binary frames over USB UART at 115200 baud. Each frame has a 17-byte header: `HPD2`, message kind, little-endian payload length, IEEE CRC-32 and correlation ID. Payloads are limited to 32 KiB. The host sends up to 2 KiB at a time and waits for receive credit between windows, allowing long callbacks to run without overflowing the 4 KiB UART buffer. Update CLI and firmware together.
 
 | Command | Payload |
 | --- | --- |

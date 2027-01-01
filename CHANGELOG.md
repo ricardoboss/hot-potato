@@ -32,6 +32,8 @@
 
 ### Fixed
 
+- Prevent UART receive overflow during long callbacks using mandatory HPD2 receive-credit framing. Update the CLI and ESP32 firmware together.
+
 - Use compact Unix device-session pipe names within socket path limits. Resolve relative packaging paths against the current shell directory.
 - Include device operation, port, wire request and failure phase in CLI communication errors.
 

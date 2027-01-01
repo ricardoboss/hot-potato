@@ -8,7 +8,7 @@ pub struct FrameHeader {
 }
 
 impl FrameHeader {
-	pub const MAGIC: [u8; 4] = *b"HPD1";
+	pub const MAGIC: [u8; 4] = *b"HPD2";
 	pub const SIZE: usize = 17;
 
 	pub fn new(command: u8, correlation_id: u32, payload: &[u8]) -> Self {

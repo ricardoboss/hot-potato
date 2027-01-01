@@ -1,4 +1,4 @@
-use super::{FrameHeader, FrameReadError, RequestFrame};
+use super::{FrameHeader, FrameProgress, FrameReadError, RECEIVE_WINDOW, RequestFrame};
 use alloc::vec::Vec;
 
 /// Incrementally receives at most one host request, without a device command queue.
@@ -27,10 +27,13 @@ impl FrameReceiver {
 		self.header_len != 0
 	}
 
-	/// Read only the bytes needed for this frame; leave later requests in the transport.
+	/// Read within the next credit window, leaving any later request in the transport.
 	pub fn buffer(&mut self) -> &mut [u8] {
 		if self.parsed.is_some() {
-			let end = (self.payload_len + 512).min(self.payload.len());
+			let window_end = (self.payload_len / RECEIVE_WINDOW + 1) * RECEIVE_WINDOW;
+			let end = (self.payload_len + 512)
+				.min(window_end)
+				.min(self.payload.len());
 			return &mut self.payload[self.payload_len..end];
 		}
 		let end = if self.header_len < FrameHeader::MAGIC.len() {
@@ -41,9 +44,9 @@ impl FrameReceiver {
 		&mut self.header[self.header_len..end]
 	}
 
-	pub fn received(&mut self, count: usize) -> Result<Option<RequestFrame>, FrameReadError> {
+	pub fn received(&mut self, count: usize) -> Result<FrameProgress, FrameReadError> {
 		if count == 0 {
-			return Ok(None);
+			return Ok(FrameProgress::Pending);
 		}
 		if count > self.buffer().len() {
 			return Err(self.fail("invalid received byte count"));
@@ -53,7 +56,19 @@ impl FrameReceiver {
 			if self.payload_len == self.payload.len() {
 				return self.finish();
 			}
-			return Ok(None);
+
+			if self.payload_len.is_multiple_of(RECEIVE_WINDOW) {
+				return Ok(FrameProgress::Credit {
+					correlation_id: self
+						.parsed
+						.as_ref()
+						.expect("complete header")
+						.correlation_id,
+					received: self.payload_len as u32,
+				});
+			}
+
+			return Ok(FrameProgress::Pending);
 		}
 		if self.header_len < FrameHeader::MAGIC.len() {
 			let byte = self.header[self.header_len];
@@ -65,11 +80,11 @@ impl FrameReceiver {
 			} else {
 				self.header_len = 0;
 			}
-			return Ok(None);
+			return Ok(FrameProgress::Pending);
 		}
 		self.header_len += count;
 		if self.header_len != FrameHeader::SIZE {
-			return Ok(None);
+			return Ok(FrameProgress::Pending);
 		}
 		let Some(header) = FrameHeader::decode(&self.header) else {
 			return Err(self.fail("invalid frame header"));
@@ -86,7 +101,7 @@ impl FrameReceiver {
 		if length == 0 {
 			return self.finish();
 		}
-		Ok(None)
+		Ok(FrameProgress::Pending)
 	}
 
 	pub fn expire(&mut self) -> Option<FrameReadError> {
@@ -101,7 +116,7 @@ impl FrameReceiver {
 		Some(self.fail(message))
 	}
 
-	fn finish(&mut self) -> Result<Option<RequestFrame>, FrameReadError> {
+	fn finish(&mut self) -> Result<FrameProgress, FrameReadError> {
 		let header = self.parsed.as_ref().expect("complete header");
 		if !header.verify(&self.payload) {
 			return Err(self.fail("invalid checksum"));
@@ -109,7 +124,7 @@ impl FrameReceiver {
 		let header = self.parsed.take().expect("complete header");
 		let payload = core::mem::take(&mut self.payload);
 		self.reset();
-		Ok(Some(RequestFrame { header, payload }))
+		Ok(FrameProgress::Frame(RequestFrame { header, payload }))
 	}
 
 	fn fail(&mut self, message: &'static str) -> FrameReadError {
