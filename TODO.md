@@ -6,18 +6,18 @@ Work in list order.
 
 ### In progress
 
--
+- [ ] Refine component configuration, state lifecycle and hot reload using Flutter's separation of configuration and state.
 
 ### Developer tooling
 
--
+- [ ] Infer function effects from transitive analysis, expose all proven guarantees in hover, and show inferred `[MayBlock]` inlays where blocking is possible; investigate trusted explicit native contracts and remove redundant nonblocking annotations. Add one documentation page per effect with examples demonstrating its guarantee and violations.
 
-### Features [ ] Refine component configuration, state lifecycle and hot reload using Flutter's separation of configuration and state.
+### Features
+
 - [ ] Support the CLI and local VM on Linux x64, with a usable Linux release package and CI workflows exercising both Linux and Windows.
 - [ ] Tentatively include Debian on Raspberry Pi 2 (ARMv7/armhf) and Raspberry Pi 4 (ARM64/arm64); confirm toolchain, package and hardware acceptance before committing to the release scope.
 - [ ] Generalize `Core.Bits.LeadingZeroCount` to numeric types; investigate inferred generic arguments and the `numeric` constraint. Define floating-point semantics before expanding the API.
 - [ ] Investigate a Markdown discovery convention for namespace and project documentation, shared by generated references and editor tooling.
-- [ ] Infer function effects from transitive analysis, expose all proven guarantees in hover, and show inferred `[MayBlock]` inlays where blocking is possible; investigate trusted explicit native contracts and remove redundant nonblocking annotations. Add one documentation page per effect with examples demonstrating its guarantee and violations.
 
 ## Later work
 
@@ -38,7 +38,7 @@ Work in list order.
 - [ ] Complete remaining effect analysis and enforcement.
 - [ ] Extend floating-point, character, immutable strings, borrowed slices, arrays and collections.
 - [ ] Expand bundled target manifests with additional supported boards and capabilities.
-- [ ] Expand GPIO, SPI, I²C, display drivers, flash, SD, power and sleep APIs through native bindings.
+- [ ] Expand GPIO, SPI, IÂ²C, display drivers, flash, SD, power and sleep APIs through native bindings.
 
 ### Developer tooling and deployment
 
