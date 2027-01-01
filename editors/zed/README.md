@@ -1,6 +1,19 @@
 # Hot Potato for Zed
 
-Syntax highlighting, brackets, syntax-aware indentation, live diagnostics, import and redundant-borrow quick fixes and context-aware completion with automatic imports for `.hp` files. The extension runs the installed `hotpotato lsp` executable through the standard Language Server Protocol. Install the CLI first and ensure it is on PATH. The language server reads existing dependencies and keeps unsaved changes in memory; run `hotpotato restore` for missing dependencies. Go to Definition opens project declarations or generated SDK stubs in namespace-aware declaration projects. Hover renders syntax-highlighted signatures and source Markdown, and active-argument signature help displays the corresponding documentation. Source doc-comment identifier references are highlighted. Enable Zed's `inlay_hints.enabled` setting to see inferred read-only and mutable borrows. Namespace completion and unused-import hints use standard LSP. Debugging remains planned.
+Syntax highlighting, brackets, syntax-aware indentation, live diagnostics, import and redundant-borrow quick fixes and context-aware completion with automatic imports for `.hp` files. The extension runs the installed `hotpotato lsp` executable through the standard Language Server Protocol. Install the CLI first and ensure it is on PATH. The language server reads existing dependencies and keeps unsaved changes in memory; run `hotpotato restore` for missing dependencies. Go to Definition opens project declarations or generated SDK stubs in namespace-aware declaration projects. Hover renders syntax-highlighted signatures and source Markdown, and active-argument signature help displays the corresponding documentation. Source doc-comment identifier references are highlighted. Enable Hot Potato's LSP document symbols for breadcrumbs and the outline, and inlay hints for inferred borrows, with the following Zed language settings:
+
+```json
+{
+    "languages": {
+        "Hot Potato": {
+            "document_symbols": "on",
+            "inlay_hints": { "enabled": true }
+        }
+    }
+}
+```
+
+ Namespace completion and unused-import hints use standard LSP. Debugging remains planned.
 
 The grammar derives its keyword and punctuation vocabulary from the compiler's ANTLR grammar. Its Tree-sitter parser is intentionally lexical: it tolerates incomplete edits without duplicating compiler semantics.
 

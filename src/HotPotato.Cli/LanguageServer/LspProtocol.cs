@@ -19,6 +19,18 @@ internal static class LspProtocol
 	public const int CompletionEnumMember = 20;
 	public const int CompletionConstant = 21;
 
+	public const int SymbolClass = 5;
+	public const int SymbolMethod = 6;
+	public const int SymbolProperty = 7;
+	public const int SymbolField = 8;
+	public const int SymbolConstructor = 9;
+	public const int SymbolEnum = 10;
+	public const int SymbolFunction = 12;
+	public const int SymbolConstant = 14;
+	public const int SymbolEnumMember = 22;
+	public const int SymbolStruct = 23;
+	public const int SymbolEvent = 24;
+
 	public const int InlayHintParameter = 2;
 
 	public const int DiagnosticError = 1;

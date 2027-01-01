@@ -6,6 +6,7 @@
 
 - Offer editor quick fixes for redundant explicit read-only and mutable borrows, preserving comments.
 - Group documentation tutorials under one sidebar branch and generate a complete documentation index.
+- Provide hierarchical document symbols for editor outlines and breadcrumbs, including partially edited declarations.
 
 ### Fixed
 

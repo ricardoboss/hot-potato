@@ -96,6 +96,10 @@ internal sealed partial class Server(Stream input, Stream output, string? stubCa
 						Respond(id, SignatureHelp(Params<LspPositionParams>(message)));
 
 						break;
+					case "textDocument/documentSymbol" when initialized && !shutdown:
+						Respond(id, DocumentSymbols(Params<LspDocumentSymbolParams>(message)));
+
+						break;
 					case "textDocument/inlayHint" when initialized && !shutdown:
 						Respond(id, InlayHints(Params<LspInlayHintParams>(message)));
 
@@ -135,6 +139,7 @@ internal sealed partial class Server(Stream input, Stream output, string? stubCa
 				RenameProvider: true,
 				HoverProvider: true,
 				InlayHintProvider: true,
+				DocumentSymbolProvider: true,
 				SignatureHelpProvider: new(["(", ",", ":"]),
 				CompletionProvider: new(["."])),
 			new("Hot Potato")));

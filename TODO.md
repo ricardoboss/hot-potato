@@ -6,7 +6,6 @@ Work in list order.
 
 ### Developer tooling
 
-- [ ] Provide Zed breadcrumbs and document symbols.
 - [ ] Add actionable context to CLI and device communication errors across commands.
 - [ ] Reduce packaging time with parallel independent builds and reusable dependency caches.
 - [ ] Discover newer CLI releases on GitHub, respecting the configured prerelease policy; never install updates silently.

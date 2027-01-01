@@ -227,6 +227,73 @@ public sealed class EditorNavigationTests
 		Assert.That(new CompilerService().Compile(text).Diagnostics, Is.Empty);
 	}
 
+	[Test]
+	public void ProtocolProvidesHierarchicalDocumentSymbolsWhileEditing()
+	{
+		var uri = new Uri(Path.Combine(Path.GetTempPath(), "hp-document-symbols.hp")).AbsoluteUri;
+		const string text = """
+			import Core.Components;
+			class Clock : StatefulComponent<ClockState> {
+			    public u32 Count { get; init; }
+			}
+			class ClockState : ComponentState<Clock, void> {
+			    public u32 Count { get; private set; } = 0;
+			    [NonBlocking] public u32 Read() {
+			        return Count + ;
+			    }
+			}
+			enum Outcome { Ready, Error }
+			struct Packet { public u32 Value; }
+			u32 Helper() { return 7; }
+			""";
+		using var requests = new MemoryStream();
+		using var responses = new MemoryStream();
+		var transport = new MessageTransport(Stream.Null, requests);
+		Send(transport, new { jsonrpc = "2.0", id = 1, method = "initialize", });
+		Open(transport, uri, text);
+		Send(transport, new
+		{
+			jsonrpc = "2.0",
+			id = 2,
+			method = "textDocument/documentSymbol",
+			@params = new { textDocument = new { uri, }, },
+		});
+		Send(transport, new { jsonrpc = "2.0", id = 3, method = "shutdown", });
+		Send(transport, new { jsonrpc = "2.0", method = "exit", });
+		requests.Position = 0;
+		Assert.That(new Server(requests, responses).Run(), Is.Zero);
+		responses.Position = 0;
+		var reader = new MessageTransport(responses, Stream.Null);
+		var messages = new List<JsonElement>();
+		while (reader.Read() is { } message)
+			using (message)
+				messages.Add(message.RootElement.Clone());
+
+		JsonElement Result(int id) => messages.Single(message =>
+			message.TryGetProperty("id", out var value) && value.GetInt32() == id).GetProperty("result");
+		Assert.That(Result(1).GetProperty("capabilities").GetProperty("documentSymbolProvider").GetBoolean(), Is.True);
+		var symbols = Result(2).EnumerateArray().ToArray();
+		Assert.That(symbols.Select(Name), Is.EqualTo(new[] { "Clock", "ClockState", "Outcome", "Packet", "Helper" }));
+		Assert.That(symbols.Select(Kind), Is.EqualTo(new[] { 5, 5, 10, 23, 12 }));
+		var state = symbols[1].GetProperty("children").EnumerateArray().ToArray();
+		Assert.That(state.Select(Name), Is.EqualTo(new[] { "Count", "Read" }));
+		Assert.That(state.Select(Kind), Is.EqualTo(new[] { 7, 6 }));
+		Assert.That(symbols[2].GetProperty("children").EnumerateArray().Select(Name),
+			Is.EqualTo(new[] { "Ready", "Error" }));
+		Assert.That(symbols[3].GetProperty("children").EnumerateArray().Select(Name), Is.EqualTo(new[] { "Value" }));
+		var selection = state[1].GetProperty("selectionRange");
+		var start = selection.GetProperty("start");
+		var end = selection.GetProperty("end");
+		Assert.That(start.GetProperty("line").GetInt32(), Is.EqualTo(6));
+		Assert.That(start.GetProperty("character").GetInt32(), Is.EqualTo(29));
+		Assert.That(end.GetProperty("character").GetInt32(), Is.EqualTo(33));
+		Assert.That(state[1].GetProperty("range").GetProperty("end").GetProperty("line").GetInt32(),
+			Is.EqualTo(8));
+
+		static string? Name(JsonElement symbol) => symbol.GetProperty("name").GetString();
+		static int Kind(JsonElement symbol) => symbol.GetProperty("kind").GetInt32();
+	}
+
 	private static void Open(MessageTransport transport, string uri, string text) => Send(transport, new
 	{
 		jsonrpc = "2.0",
