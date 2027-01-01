@@ -2,8 +2,9 @@
 param(
 	[Parameter(Mandatory)] [string] $RepositoryRoot,
 	[Parameter(Mandatory)] [string] $Destination,
-	[Parameter(Mandatory)] [object] $FirmwareMetadata,
-	[Parameter(Mandatory)] [string] $EspIdfOutput
+	[Parameter(Mandatory)] [ValidateSet("Host", "Firmware")] [string] $Scope,
+	[object] $FirmwareMetadata,
+	[string] $EspIdfOutput
 )
 
 $ErrorActionPreference = 'Stop'
@@ -18,25 +19,6 @@ function Add-Notice([string] $Title, [string] $Path) {
 	}
 	else {
 		Add-Content -LiteralPath $Destination -Value "=== $Title (license text included above) ===" -Encoding utf8
-	}
-}
-
-foreach ($license in (Get-ChildItem -LiteralPath $licenseDirectory -File | Sort-Object Name)) {
-	Add-Notice $license.Name $license.FullName
-}
-
-$panelLicense = Join-Path $RepositoryRoot 'runtime/esp32/src/epaper/LICENSE-GxEPD2-calibration.txt'
-Add-Notice (Split-Path -Leaf $panelLicense) $panelLicense
-
-# Preserve the license and third-party notice files distributed by NuGet, where provided.
-$assets = Get-Content -LiteralPath (Join-Path $RepositoryRoot 'src/HotPotato.Cli/obj/project.assets.json') -Raw | ConvertFrom-Json -AsHashtable
-foreach ($entry in ($assets.libraries.GetEnumerator() | Sort-Object Key)) {
-	if ($entry.Value.type -ne 'package') { continue }
-	$directory = $assets.packageFolders.Keys | ForEach-Object { Join-Path $_ $entry.Value.path } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
-	foreach ($file in $entry.Value.files) {
-		if ([IO.Path]::GetFileName($file) -match $licenseName) {
-			Add-Notice "$($entry.Key) / $file" (Join-Path $directory $file)
-		}
 	}
 }
 
@@ -58,7 +40,11 @@ function Add-CargoNotices($Metadata) {
 		$licenses = @(Get-ChildItem -LiteralPath $directory -File | Where-Object Name -Match $licenseName)
 		if ($package.license_file) { $licenses += Get-Item -LiteralPath (Join-Path $directory $package.license_file) }
 		if ($licenses.Count -eq 0) {
-			if (Test-Path -LiteralPath (Join-Path $licenseDirectory "$($package.name)-$($package.version).txt")) { continue }
+			$fallback = Join-Path $licenseDirectory "$($package.name)-$($package.version).txt"
+			if (Test-Path -LiteralPath $fallback) {
+				if ($Scope -eq 'Firmware') { Add-Notice "$($package.name) $($package.version)" $fallback }
+				continue
+			}
 			# Proc-macros execute at build time rather than forming part of the installed runtime.
 			if (@($package.targets | Where-Object { $_.kind -contains 'proc-macro' }).Count -gt 0) { continue }
 			throw "Missing license notice for $($package.name) $($package.version) ($($package.license))."
@@ -69,21 +55,46 @@ function Add-CargoNotices($Metadata) {
 	}
 }
 
-foreach ($manifest in 'runtime/flasher/Cargo.toml', 'runtime/Cargo.toml') {
-	$metadata = cargo metadata --manifest-path (Join-Path $RepositoryRoot $manifest) --format-version 1 --filter-platform x86_64-pc-windows-msvc --locked | ConvertFrom-Json
-	if ($LASTEXITCODE -ne 0) { throw "Could not determine dependencies of $manifest." }
-	Add-CargoNotices $metadata
+if ($Scope -eq 'Host') {
+	foreach ($license in (Get-ChildItem -LiteralPath $licenseDirectory -File | Sort-Object Name)) {
+		Add-Notice $license.Name $license.FullName
+	}
+
+	# Preserve the license and third-party notice files distributed by NuGet, where provided.
+	$assets = Get-Content -LiteralPath (Join-Path $RepositoryRoot 'src/HotPotato.Cli/obj/project.assets.json') -Raw | ConvertFrom-Json -AsHashtable
+	foreach ($entry in ($assets.libraries.GetEnumerator() | Sort-Object Key)) {
+		if ($entry.Value.type -ne 'package') { continue }
+		$directory = $assets.packageFolders.Keys | ForEach-Object { Join-Path $_ $entry.Value.path } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+		foreach ($file in $entry.Value.files) {
+			if ([IO.Path]::GetFileName($file) -match $licenseName) {
+				Add-Notice "$($entry.Key) / $file" (Join-Path $directory $file)
+			}
+		}
+	}
+
+	foreach ($manifest in 'runtime/flasher/Cargo.toml', 'runtime/Cargo.toml') {
+		$metadata = cargo metadata --manifest-path (Join-Path $RepositoryRoot $manifest) --format-version 1 --filter-platform x86_64-pc-windows-msvc --locked | ConvertFrom-Json
+		if ($LASTEXITCODE -ne 0) { throw "Could not determine dependencies of $manifest." }
+		Add-CargoNotices $metadata
+	}
+	return
 }
+
+if (!$FirmwareMetadata -or !$EspIdfOutput) { throw 'Firmware notices require the configured ESP-IDF build and Cargo metadata.' }
+$panelLicense = Join-Path $RepositoryRoot 'runtime/esp32/src/epaper/LICENSE-GxEPD2-calibration.txt'
+Add-Notice (Split-Path -Leaf $panelLicense) $panelLicense
+
 Add-CargoNotices $FirmwareMetadata
 
 # ESP-IDF component locations come from the actual configured build, not a local machine path.
 $description = Get-Content -LiteralPath (Join-Path $EspIdfOutput 'build/project_description.json') -Raw | ConvertFrom-Json
 $idfRoot = [IO.Path]::GetFullPath($description.idf_path)
-$prefix = $idfRoot.TrimEnd('\') + '\'
+$prefix = [IO.Path]::TrimEndingDirectorySeparator($idfRoot) + [IO.Path]::DirectorySeparatorChar
+$comparison = if ($PSVersionTable.PSEdition -eq 'Desktop' -or $IsWindows) { [StringComparison]::OrdinalIgnoreCase } else { [StringComparison]::Ordinal }
 Add-Notice 'ESP-IDF' (Join-Path $idfRoot 'LICENSE')
 foreach ($component in ($description.build_component_paths | Where-Object { $_ } | Sort-Object -Unique)) {
 	$path = [IO.Path]::GetFullPath($component)
-	if (!$path.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) { continue }
+	if (!$path.StartsWith($prefix, $comparison)) { continue }
 	foreach ($license in (Get-ChildItem -LiteralPath $path -File -Recurse | Where-Object Name -Match $licenseName | Sort-Object FullName)) {
 		Add-Notice "ESP-IDF / $([IO.Path]::GetRelativePath($idfRoot, $license.FullName))" $license.FullName
 	}

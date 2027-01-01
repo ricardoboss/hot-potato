@@ -13,10 +13,14 @@ inputs:
   lockfile:
     description: Cargo lockfile or glob for the workspace
     required: true
+  cache-toolchain:
+    description: Cache the standard Rust toolchain as well as Cargo dependencies
+    default: 'true'
 runs:
   using: composite
   steps:
     - name: Cache Rust toolchain
+      if: inputs.cache-toolchain == 'true'
       uses: actions/cache@v5
       with:
         path: ~/.rustup/toolchains/${{ inputs.toolchain }}-*

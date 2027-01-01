@@ -35,11 +35,77 @@ jobs:
     with:
       release: true
 
-  package:
-    name: Package
+  firmware:
+    name: Firmware
+    needs: tests
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/cache-rust
+        with:
+          toolchain: '1.100.0.0'
+          profile: esp32
+          scope: esp32-firmware
+          lockfile: runtime/esp32/Cargo.lock
+          cache-toolchain: 'false'
+      - name: Verify Linux prerequisites
+        shell: bash
+        run: |
+          for tool in git pwsh cargo rustup python3 curl unzip sha256sum install cmake ninja; do
+            command -v "$tool" >/dev/null
+          done
+      - name: Cache ESP Rust and flashing build tools
+        id: esp-rust-cache
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.rustup/toolchains/esp
+            ~/.cargo/bin/ldproxy
+            ~/.cargo/bin/espup
+            ~/export-esp.sh
+          key: esp-rust-linux-v1-${{ runner.os }}-${{ runner.arch }}-1.100.0.0-esp32-espup0.19.0-ldproxy0.3.2
+      - name: Cache ESP-IDF tool downloads
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.espressif/dist
+            ~/.espressif/tools
+          key: esp-idf-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('runtime/esp32/.cargo/config.toml', 'runtime/esp32/Cargo.lock') }}
+      - name: Cache compiled ESP32 dependencies
+        uses: actions/cache@v5
+        with:
+          path: ${{ runner.temp }}/hp-esp
+          key: esp32-build-v1-${{ runner.os }}-${{ runner.arch }}-1.100.0.0-${{ hashFiles('runtime/esp32/Cargo.lock', 'runtime/esp32/Cargo.toml', 'runtime/esp32/.cargo/config.toml', 'runtime/esp32/rust-toolchain.toml', 'runtime/esp32/sdkconfig.defaults') }}
+      - name: Install ESP Rust
+        if: steps.esp-rust-cache.outputs.cache-hit != 'true'
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bash ./.github/ci/Install-EspLinux.sh
+      - name: Build firmware
+        shell: bash
+        run: |
+          source "$HOME/export-esp.sh"
+          command -v ldproxy
+          rustup run esp rustc --version
+          test -e "$LIBCLANG_PATH"
+          printf '[build]\ntarget-dir = "%s"\n' "$RUNNER_TEMP/hp-esp" > runtime/esp32/.cargo/local.toml
+          pwsh -NoProfile -File ./packaging/Build-Firmware.ps1 -OutputDirectory dist/esp32-firmware
+      - uses: actions/upload-artifact@v4
+        with:
+          name: esp32-firmware
+          path: dist/esp32-firmware/
+          if-no-files-found: error
+          retention-days: 2
+
+  host:
+    name: Host
     needs: tests
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6
         with:
@@ -49,19 +115,15 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - uses: actions/setup-python@v6
-        with:
-          python-version: '3.12'
       - uses: ./.github/actions/cache-rust
         with:
           toolchain: '1.99.1'
           profile: host
           scope: cli-package
           lockfile: runtime/**/Cargo.lock
-      - name: Verify Windows build prerequisites
+      - name: Verify Windows prerequisites
         shell: pwsh
-        run: |
-          Get-Command git, dotnet, cargo, rustup, python, java, Invoke-WebRequest, Get-FileHash, Expand-Archive, Compress-Archive -ErrorAction Stop
+        run: Get-Command git, dotnet, cargo, rustup, java -ErrorAction Stop
       - name: Install host Rust
         shell: pwsh
         run: |
@@ -69,41 +131,39 @@ jobs:
           rustup toolchain install 1.99.1 --profile minimal
           rustup default 1.99.1
           git config --global core.longpaths true
-      - name: Cache ESP Rust and flashing build tools
-        id: esp-rust-cache
-        uses: actions/cache@v5
+      - name: Build Windows host tools
+        shell: pwsh
+        run: ./packaging/Build-WindowsHost.ps1 -OutputDirectory dist/windows-host
+      - uses: actions/upload-artifact@v4
         with:
-          path: |
-            ~/.rustup/toolchains/esp
-            ~/.cargo/bin/ldproxy.exe
-          key: esp-rust-v2-${{ runner.os }}-${{ runner.arch }}-1.100.0.0-esp32-espup0.19.0-ldproxy0.3.2
-      - name: Cache ESP-IDF tool downloads
-        uses: actions/cache@v5
+          name: windows-host
+          path: dist/windows-host/
+          if-no-files-found: error
+          retention-days: 2
+
+  package:
+    name: Package
+    needs: [host, firmware]
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
         with:
-          path: |
-            ~/.espressif/dist
-            ~/.espressif/tools
-          key: esp-idf-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('runtime/esp32/.cargo/config.toml', 'runtime/esp32/Cargo.lock') }}
-      - name: Install ESP Rust
-        if: steps.esp-rust-cache.outputs.cache-hit != 'true'
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-host
+          path: dist/windows-host
+      - uses: actions/download-artifact@v4
+        with:
+          name: esp32-firmware
+          path: dist/esp32-firmware
+      - name: Verify installer prerequisites
         shell: pwsh
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: ./.github/ci/Install-EspWindows.ps1
-      - name: Verify cached or installed ESP Rust
+        run: Get-Command git, Invoke-WebRequest, Get-FileHash, Compress-Archive -ErrorAction Stop
+      - name: Assemble Windows installer
         shell: pwsh
-        run: |
-          $PSNativeCommandUseErrorActionPreference = $true
-          Get-Command ldproxy -ErrorAction Stop
-          rustup run esp rustc --version
-      - name: Build Windows installer and ESP32 firmware
-        shell: pwsh
-        run: |
-          $PSNativeCommandUseErrorActionPreference = $true
-          $target = (Join-Path $env:RUNNER_TEMP 'hp-esp').Replace('\', '/')
-          "[build]`ntarget-dir = `"$target`"" | Set-Content runtime/esp32/.cargo/local.toml
-          $env:LIBCLANG_PATH = Join-Path ((rustc +esp --print sysroot).Trim()) 'xtensa-esp32-elf-clang/esp-clang/bin'
-          ./packaging/Build-Windows.ps1
+        run: ./packaging/Build-Windows.ps1 -HostArtifacts dist/windows-host -FirmwareArtifacts dist/esp32-firmware
       - uses: actions/upload-artifact@v4
         with:
           name: cli-release

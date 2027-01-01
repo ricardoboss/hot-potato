@@ -19,6 +19,10 @@ The default for a pin is `disable`. Policies `patch`, `minor`, `major`, `latestP
 
 Pass original arguments, current working directory, inherited standard streams and exit code through to the selected CLI, without recursive selection. Source-development executables, version, help, device commands and completion run directly. Source-file commands and LSP use an available explicit CLI pin from the nearest project manifest; otherwise they run directly. Project-required commands enforce the full selection policy. If no compatible installed CLI exists for an unpinned project, offer an exact pin to the newest installed CLI; apply it only after interactive confirmation, then resume the command. Non-interactive commands report the proposed edit without changing the manifest. No releases are downloaded implicitly. Report the launcher, selected version and selection source in `hotpotato --info`.
 
+## Independent package builds (2027-01-01)
+
+Build the Windows host tools and the ESP32 firmware as independent artifacts in parallel, using Windows for Native AOT and Linux for the ESP toolchain. Assemble the existing Windows distribution from both artifacts. Each artifact must identify the same committed revision and product version, and its complete file inventory must pass checksum verification. Preserve the single-command local packaging workflow and separate host/firmware dependency notices.
+
 ## Verification
 
 Run the packaged CLI and VM from a separate disposable installation directory. Verify local compilation, execution, the installed version, and repeat installation/upgrade behavior. Test upload with the existing board runtime; flashing requires a separate explicit device operation.

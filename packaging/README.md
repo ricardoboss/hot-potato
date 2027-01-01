@@ -52,6 +52,16 @@ Set up the compiler, Rust and ESP toolchains as documented in the repository. Ru
 
 The build automatically resolves the ESP toolchain libclang directory and exposes its DLL dependencies in the build process. The release version is read from VERSION, and the same build version is embedded in the CLI and Rust VM. The build requires committed source, appends the short Git revision to the bundle name and Product Version, and includes the full revision in release.json. The bundle ZIP and SHA-256 file are in dist/. After a successful build, only the new bundle and two most recent previous generated bundles with checksums are retained. Other artifacts are untouched. Espressif's standalone image converter is a checksum-pinned build-time dependency only; it is not installed with Hot Potato.
 
+The release workflow builds Windows host tools and ESP32 firmware independently on Windows and Linux, respectively, and assembles their outputs on Windows. To reproduce the separate stages locally:
+
+```powershell
+.\packaging\Build-WindowsHost.ps1 -OutputDirectory dist/host
+.\packaging\Build-Firmware.ps1 -OutputDirectory dist/firmware
+.\packaging\Build-Windows.ps1 -HostArtifacts dist/host -FirmwareArtifacts dist/firmware
+```
+
+Each stage records the complete source revision, product version and file checksums. Assembly rejects mismatched or modified artifacts. On Linux, source the espup export script before the firmware build. Run `pwsh -File packaging/Test-ReleaseArtifacts.ps1` to exercise this integrity contract.
+
 ## Clean-install acceptance (maintainers)
 
 On Windows with Windows Sandbox enabled, run the offline first-user smoke test against a built bundle:
