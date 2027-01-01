@@ -8,13 +8,15 @@ namespace HotPotato.Compiler.Semantics;
 internal static class ComponentEffects
 {
 	public static Dictionary<string, EffectViolation> Infer(IReadOnlyList<IrFunction> functions,
-		Declarations declarations)
+		Declarations declarations,
+		bool inferWithoutRedundantBlockingContracts = false)
 	{
 		var instructions = functions.ToDictionary(function => function.Name,
 			function => function.Blocks.SelectMany(block => block.Instructions).ToList(),
 			StringComparer.Ordinal);
 		var violations = functions.ToDictionary(function => function.Name,
-			function => Direct(function, declarations.Functions[function.Name], instructions[function.Name]),
+			function => Direct(function, declarations.Functions[function.Name], instructions[function.Name],
+				inferWithoutRedundantBlockingContracts),
 			StringComparer.Ordinal);
 		var changed = true;
 
@@ -62,6 +64,103 @@ internal static class ComponentEffects
 					explicitMayBlock, guarantees);
 			})];
 	}
+
+	public static void ReportRedundantAnnotations(IReadOnlyList<IrFunction> functions,
+		Declarations declarations,
+		IReadOnlyDictionary<string, EffectViolation> violations,
+		List<SyntaxDiagnostic> diagnostics)
+	{
+		var candidates = functions.Select(function => declarations.Functions[function.Name])
+			.GroupBy(symbol => symbol.Declaration.Span)
+			.Where(group => group.All(CanSuggestRemoval) &&
+			                group.First().Declaration.Children.Any(child => child.Kind == AstKind.Attributes))
+			.ToArray();
+		if (candidates.Length == 0)
+			return;
+
+		// An explicit MayBlock contributes to inference; prove it independently before suggesting removal.
+		var inferred = candidates.Any(group => group.First().Declaration.Children
+			.Where(child => child.Kind == AstKind.Attributes).SelectMany(child => child.Children)
+			.Any(attribute => attribute.Value == "MayBlock"))
+			? Infer(functions, declarations, inferWithoutRedundantBlockingContracts: true)
+			: violations;
+		foreach (var group in candidates)
+		{
+			var effects = group.Aggregate(EffectViolation.None, (current, member) => current | inferred[member.Name]);
+			var symbol = group.First();
+			if (effects.HasFlag(EffectViolation.Unknown))
+				continue;
+
+			foreach (var list in symbol.Declaration.Children.Where(child => child.Kind == AstKind.Attributes))
+			{
+				var attributes = list.Children;
+				var redundant = attributes.Select(attribute => attribute.Value switch
+				{
+					"Pure" => (effects & (EffectViolation.Mutation | EffectViolation.Impure)) == 0,
+					"ReadOnly" => !effects.HasFlag(EffectViolation.Mutation),
+					"NoAlloc" => !effects.HasFlag(EffectViolation.Allocation),
+					"MayBlock" => effects.HasFlag(EffectViolation.Blocking),
+					_ => false,
+				}).ToArray();
+				if (redundant.Length == 0)
+					continue;
+
+				if (redundant.All(value => value))
+				{
+					Report(list.Span, attributes);
+					continue;
+				}
+
+				// Group adjacent removals so scoped fix-all never offers overlapping edits.
+				for (var index = 0; index < attributes.Count; index++)
+				{
+					if (!redundant[index])
+						continue;
+
+					var first = index;
+					while (index + 1 < attributes.Count && redundant[index + 1])
+						index++;
+
+					var span = attributes[first].Span;
+					if (index + 1 < attributes.Count)
+						span = span with { Length = attributes[index + 1].Span.Start - span.Start, };
+					else
+					{
+						var previous = attributes[first - 1].Span;
+						var start = previous.Start + previous.Length;
+						span = previous with
+						{
+							Start = start,
+							Column = previous.Column + previous.Length,
+							Length = attributes[index].Span.Start + attributes[index].Span.Length - start,
+						};
+					}
+
+					Report(span, attributes.Skip(first).Take(index - first + 1));
+				}
+			}
+		}
+
+		void Report(SourceSpan span, IEnumerable<AstNode> attributes) =>
+			diagnostics.Add(new(EditorDiagnosticCodes.RedundantEffect,
+				$"Effect annotation [{string.Join(", ", attributes.Select(attribute => attribute.Value))}] can be inferred.",
+				span) { IsWarning = true, });
+	}
+
+	private static bool CanSuggestRemoval(FunctionSymbol symbol) =>
+		symbol is
+		{
+			ExternalEffects: null,
+			IsGenericDefinition: false,
+			TypeSubstitutions: null or { Count: 0, },
+			GenericConstants: null or { Count: 0, },
+			Declaration.Kind: AstKind.Function,
+		} &&
+		symbol.Scope?.Source.Package != "$sdk" &&
+		symbol.ClassContract?.Overrideable != true &&
+		!symbol.Declaration.Children.Any(child =>
+			child is { Kind: AstKind.Visibility, Value: "public" or "protected", } or
+			{ Kind: AstKind.Modifier, Value: "abstract" or "virtual" or "override", });
 
 	public static void Apply(List<IrFunction> functions,
 		Declarations declarations,
@@ -126,9 +225,11 @@ internal static class ComponentEffects
 
 	private static EffectViolation Direct(IrFunction function,
 		FunctionSymbol symbol,
-		IReadOnlyList<IrInstruction> instructions)
+		IReadOnlyList<IrInstruction> instructions,
+		bool inferWithoutRedundantBlockingContracts)
 	{
-		var result = symbol.Declaration.Children.Where(child => child.Kind == AstKind.Attributes)
+		var result = (!inferWithoutRedundantBlockingContracts || !CanSuggestRemoval(symbol)) &&
+			symbol.Declaration.Children.Where(child => child.Kind == AstKind.Attributes)
 			.SelectMany(child => child.Children).Any(attribute => attribute.Value == "MayBlock")
 			? EffectViolation.Blocking
 			: EffectViolation.None;

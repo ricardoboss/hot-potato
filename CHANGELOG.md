@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Offer scoped editor fixes for redundant effect annotations while preserving explicit API boundary contracts.
+
 ## 0.2.0-pre.1
 
 ### Upgrade from 0.1.0

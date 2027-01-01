@@ -11,6 +11,8 @@ internal sealed partial class Server
 	[
 		new(EditorDiagnosticCodes.RedundantBorrow, "Remove redundant borrow", "Remove all redundant borrows",
 			RemoveBorrowPrefix),
+		new(EditorDiagnosticCodes.RedundantEffect, "Remove redundant effect annotation",
+			"Remove all redundant effect annotations", RemoveEffectAnnotation),
 	];
 
 	private IEnumerable<LspCodeAction> DiagnosticFixActions(OpenDocument document, IReadOnlyList<SyntaxDiagnostic> diagnostics,
@@ -75,6 +77,42 @@ internal sealed partial class Server
 		}
 
 		return new($"{rule.FixAllTitle} in {scope}", "quickfix", new(changes));
+	}
+
+	private static LspTextEdit[] RemoveEffectAnnotation(SourceText source, SourceSpan span)
+	{
+		var text = source.Text.Substring(span.Start, span.Length);
+		var tokens = new HotPotatoParserService().Tokenize(text).Tokens;
+		// Only remove the compiler-selected attributes and separators, not comments.
+		if (tokens.Any(token => token.IsTrivia && !string.IsNullOrWhiteSpace(token.Text)))
+			return [.. tokens.Where(token => !token.IsTrivia && token.Span.Length > 0)
+				.Select(token => new LspTextEdit(
+					Range(source, source.Span(span.Start + token.Span.Start, token.Span.Length)), ""))];
+
+		var start = span.Start;
+		var end = start + span.Length;
+		if (text.StartsWith('['))
+		{
+			while (end < source.Text.Length && source.Text[end] is ' ' or '\t')
+				end++;
+
+			var lineStart = start;
+			while (lineStart > 0 && source.Text[lineStart - 1] is ' ' or '\t')
+				lineStart--;
+
+			if ((lineStart == 0 || source.Text[lineStart - 1] == '\n') &&
+			    end < source.Text.Length && source.Text[end] is '\r' or '\n')
+			{
+				start = lineStart;
+				if (source.Text[end] == '\r')
+					end++;
+
+				if (end < source.Text.Length && source.Text[end] == '\n')
+					end++;
+			}
+		}
+
+		return [new(Range(source, source.Span(start, end - start)), "")];
 	}
 
 	private static bool PathsEqual(string left, string right) => left.Equals(right,

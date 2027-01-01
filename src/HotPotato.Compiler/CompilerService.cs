@@ -205,14 +205,17 @@ public sealed partial class CompilerService
 		var effects = ComponentEffects.Infer(functions, declarations);
 		ComponentEffects.Apply(functions, declarations, effects, diagnostics);
 		var editorEffects = reportEditorHints ? ComponentEffects.Describe(declarations, effects) : [];
+		List<SyntaxDiagnostic> effectDiagnostics = [];
+		if (reportEditorHints)
+			ComponentEffects.ReportRedundantAnnotations(functions, declarations, effects, effectDiagnostics);
 		if (diagnostics.Count != 0)
-			return new(source, null, diagnostics) { Effects = editorEffects, };
+			return new(source, null, [.. diagnostics, .. effectDiagnostics]) { Effects = editorEffects, };
 
 		var evaluator = new ConstantEvaluator(functions, initializers, configurationDefaults);
 		var evaluated = evaluator.Evaluate(diagnostics).ToDictionary(global => global.Name, StringComparer.Ordinal);
 
 		if (diagnostics.Count != 0)
-			return new(source, null, diagnostics) { Effects = editorEffects, };
+			return new(source, null, [.. diagnostics, .. effectDiagnostics]) { Effects = editorEffects, };
 
 		PruneUnusedSdkFunctions(functions, declarations);
 		var referencedMethods = functions.SelectMany(function => function.Blocks)
@@ -310,7 +313,7 @@ public sealed partial class CompilerService
 			{
 				Components = components,
 			},
-			diagnostics) { Effects = editorEffects, };
+			[.. diagnostics, .. effectDiagnostics]) { Effects = editorEffects, };
 	}
 
 	private static SdkDeclarationSet LoadSdk(SdkSnapshot snapshot, TargetManifest? target)

@@ -12,4 +12,6 @@ The compiler infers effects through function calls. Hover over a function in the
 | [NoAlloc](/language/effects/no-alloc/) | Does not allocate heap storage. |
 | [MayBlock](/language/effects/may-block/) | May wait for an operation; cannot execute in a nonblocking context. |
 
+The editor marks redundant annotations on ordinary implemented functions and offers removal for a single occurrence, file, directory or project. API boundary contracts remain explicit. Inferred guarantees remain visible in the hover after removal.
+
 Explicit guarantees such as `[Pure, NoAlloc]` are checked by the compiler. Native bindings use trusted contracts. Guarantees do not establish termination, constant execution time or freedom from arithmetic faults.

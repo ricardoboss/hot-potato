@@ -374,6 +374,76 @@ public sealed class EditorNavigationTests
 	}
 
 	[Test]
+	public void ProtocolRemovesRedundantEffectAnnotationsAndPreservesCommentsAndContracts()
+	{
+		var uri = new Uri(Path.Combine(Path.GetTempPath(), "hp-effect-fixes.hp")).AbsoluteUri;
+		const string text = """
+			[Pure, NoAlloc]
+			u32 Calculate() { return 42; }
+			[Pure, /* keep */ MayBlock, NoAlloc] void DeclaredBlocking() {}
+			[Pure] public u32 PublicApi() { return Calculate(); }
+			""";
+		using var requests = new MemoryStream();
+		using var responses = new MemoryStream();
+		var transport = new MessageTransport(Stream.Null, requests);
+		Send(transport, new { jsonrpc = "2.0", id = 1, method = "initialize", });
+		Open(transport, uri, text);
+		Send(transport, new
+		{
+			jsonrpc = "2.0",
+			id = 2,
+			method = "textDocument/codeAction",
+			@params = new
+			{
+				textDocument = new { uri, },
+				range = new { start = new { line = 0, character = 0, }, end = new { line = 0, character = 15, }, },
+			},
+		});
+		Send(transport, new { jsonrpc = "2.0", id = 3, method = "shutdown", });
+		Send(transport, new { jsonrpc = "2.0", method = "exit", });
+		requests.Position = 0;
+		Assert.That(new Server(requests, responses).Run(), Is.Zero);
+		responses.Position = 0;
+		var reader = new MessageTransport(responses, Stream.Null);
+		var messages = new List<JsonElement>();
+		while (reader.Read() is { } message)
+			using (message)
+				messages.Add(message.RootElement.Clone());
+
+		var diagnostics = messages.Single(message =>
+			message.TryGetProperty("method", out var method) && method.GetString() == "textDocument/publishDiagnostics")
+			.GetProperty("params").GetProperty("diagnostics").EnumerateArray().ToArray();
+		Assert.That(diagnostics, Has.Length.EqualTo(3));
+		Assert.That(diagnostics.All(diagnostic =>
+			diagnostic.GetProperty("code").GetString() == EditorDiagnosticCodes.RedundantEffect &&
+			diagnostic.GetProperty("severity").GetInt32() == 4 &&
+			diagnostic.GetProperty("tags")[0].GetInt32() == 1), Is.True);
+		var actions = messages.Single(message =>
+			message.TryGetProperty("id", out var id) && id.GetInt32() == 2).GetProperty("result").EnumerateArray()
+			.ToDictionary(action => action.GetProperty("title").GetString()!);
+		Assert.That(actions, Does.ContainKey("Remove redundant effect annotation"));
+		var edits = actions["Remove all redundant effect annotations in file"]
+			.GetProperty("edit").GetProperty("changes").GetProperty(uri).EnumerateArray().Reverse();
+		var source = new SourceText(text);
+		var updated = text;
+		foreach (var edit in edits)
+		{
+			var range = edit.GetProperty("range");
+			var start = Offset(range.GetProperty("start"));
+			var end = Offset(range.GetProperty("end"));
+			updated = updated[..start] + edit.GetProperty("newText").GetString() + updated[end..];
+		}
+
+		Assert.That(updated, Does.StartWith("u32 Calculate()").And.Contain("/* keep */").And.Contain("MayBlock")
+			.And.Contain("[Pure] public u32 PublicApi()").And.Not.Contain("NoAlloc"));
+		Assert.That(new CompilerService().Compile(updated, reportEditorHints: true).Diagnostics, Is.Empty);
+
+		int Offset(JsonElement position) =>
+			source.SpanAt(position.GetProperty("line").GetInt32() + 1,
+				position.GetProperty("character").GetInt32() + 1, 0).Start;
+	}
+
+	[Test]
 	public void ProtocolOffersScopedFixAllAcrossClosedProjectSourcesAndUnsavedOverlays()
 	{
 		var fixture = Directory.CreateTempSubdirectory("hp-fix-all-");
@@ -403,7 +473,7 @@ public sealed class EditorNavigationTests
 				root = "src"
 				""");
 			var dependencyPath = Path.Combine(dependency.CreateSubdirectory("src").FullName, "Library.hp");
-			File.WriteAllText(dependencyPath, "void Insert(borrow mutable List<u32> values) { values.Add(1); } void Use() { var values = new List<u32>(); Insert(borrow mutable values); }");
+			File.WriteAllText(dependencyPath, "void Insert(borrow mutable List<u32> values) { values.Add(1); } void Use() { var values = new List<u32>(); Insert(borrow mutable values); } [Pure] u32 DependencyEffect() { return 1; }");
 			var src = fixture.CreateSubdirectory("src");
 			var folder = src.CreateSubdirectory("Feature");
 			var mainPath = Path.Combine(folder.FullName, "Main.hp");
@@ -416,14 +486,18 @@ public sealed class EditorNavigationTests
 				    Push(borrow /* keep */ mutable values);
 				    Push(borrow mutable values);
 				}
+				[Pure] u32 MainEffect() { return 1; }
+				[NoAlloc] u32 SecondEffect() { return 2; }
 				""";
 			const string other = """
 				void Read(borrow List<u32> values) { _ = values[0]; }
 				void Use() { var values = new List<u32>(); Read(borrow values); }
+				[Pure] u32 OtherEffect() { return 3; }
 				""";
 			const string outside = """
 				void Insert(borrow mutable List<u32> values) { values.Add(1); }
 				void Elsewhere() { var values = new List<u32>(); Insert(borrow mutable values); }
+				[Pure] u32 OutsideEffect() { return 4; }
 				""";
 			File.WriteAllText(mainPath, main.Replace("Push(borrow mutable values);", "Push(values);", StringComparison.Ordinal));
 			File.WriteAllText(otherPath, other);
@@ -446,6 +520,18 @@ public sealed class EditorNavigationTests
 					context = new { only = new[] { "quickfix" }, },
 				},
 			});
+			Send(transport, new
+			{
+				jsonrpc = "2.0",
+				id = 4,
+				method = "textDocument/codeAction",
+				@params = new
+				{
+					textDocument = new { uri, },
+					range = new { start = new { line = 6, character = 0, }, end = new { line = 6, character = 6, }, },
+					context = new { only = new[] { "quickfix" }, },
+				},
+			});
 			Send(transport, new { jsonrpc = "2.0", id = 3, method = "shutdown", });
 			Send(transport, new { jsonrpc = "2.0", method = "exit", });
 			requests.Position = 0;
@@ -455,7 +541,7 @@ public sealed class EditorNavigationTests
 			var actions = new Dictionary<string, JsonElement>();
 			while (reader.Read() is { } message)
 				using (message)
-					if (message.RootElement.TryGetProperty("id", out var id) && id.GetInt32() == 2)
+					if (message.RootElement.TryGetProperty("id", out var id) && id.GetInt32() is 2 or 4)
 						foreach (var action in message.RootElement.GetProperty("result").EnumerateArray())
 							actions.Add(action.GetProperty("title").GetString()!, action.GetProperty("edit").GetProperty("changes").Clone());
 
@@ -467,6 +553,15 @@ public sealed class EditorNavigationTests
 				Is.EquivalentTo(new[] { uri, new Uri(otherPath).AbsoluteUri }));
 			var projectChanges = actions["Remove all redundant borrows in project"];
 			Assert.That(projectChanges.EnumerateObject().Select(property => property.Name),
+				Is.EquivalentTo(new[] { uri, new Uri(otherPath).AbsoluteUri, new Uri(outsidePath).AbsoluteUri }));
+			var effectFileChanges = actions["Remove all redundant effect annotations in file"];
+			Assert.That(effectFileChanges.EnumerateObject().Select(property => property.Name), Is.EqualTo(new[] { uri }));
+			Assert.That(effectFileChanges.GetProperty(uri).GetArrayLength(), Is.EqualTo(2));
+			var effectDirectoryChanges = actions["Remove all redundant effect annotations in directory"];
+			Assert.That(effectDirectoryChanges.EnumerateObject().Select(property => property.Name),
+				Is.EquivalentTo(new[] { uri, new Uri(otherPath).AbsoluteUri }));
+			var effectProjectChanges = actions["Remove all redundant effect annotations in project"];
+			Assert.That(effectProjectChanges.EnumerateObject().Select(property => property.Name),
 				Is.EquivalentTo(new[] { uri, new Uri(otherPath).AbsoluteUri, new Uri(outsidePath).AbsoluteUri }));
 			var comparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 			var overlays = new Dictionary<string, string>(comparer);
@@ -486,6 +581,22 @@ public sealed class EditorNavigationTests
 				overlays.Add(path, text);
 			}
 
+			foreach (var change in effectProjectChanges.EnumerateObject())
+			{
+				var path = new Uri(change.Name).LocalPath;
+				var text = overlays[path];
+				var source = new SourceText(text, path);
+				foreach (var edit in change.Value.EnumerateArray().Reverse())
+				{
+					var range = edit.GetProperty("range");
+					var start = Offset(source, range.GetProperty("start"));
+					var end = Offset(source, range.GetProperty("end"));
+					text = text[..start] + edit.GetProperty("newText").GetString() + text[end..];
+				}
+
+				overlays[path] = text;
+			}
+
 			var graph = new ProjectResolver().ReadSnapshot(fixture.FullName);
 			var service = new CompilerService(graph.ResolveTarget(), graph.Sdk);
 			var sources = graph.ReadSources(overlays);
@@ -494,7 +605,10 @@ public sealed class EditorNavigationTests
 			Assert.That(result.Diagnostics.All(diagnostic => diagnostic.IsWarning), Is.True);
 			Assert.That(result.Diagnostics.Where(diagnostic => diagnostic.Code == EditorDiagnosticCodes.RedundantBorrow)
 				.Select(diagnostic => diagnostic.Span.Path), Is.EqualTo(new[] { dependencyPath }));
-			Assert.That(overlays[mainPath], Does.Contain("Push(/* keep */ values);").And.Contain("Push(values);"));
+			Assert.That(result.Diagnostics.Where(diagnostic => diagnostic.Code == EditorDiagnosticCodes.RedundantEffect)
+				.Select(diagnostic => diagnostic.Span.Path), Is.EqualTo(new[] { dependencyPath }));
+			Assert.That(overlays[mainPath], Does.Contain("Push(/* keep */ values);").And.Contain("Push(values);")
+				.And.Not.Contain("[Pure]").And.Not.Contain("[NoAlloc]"));
 			Assert.That(File.ReadAllText(mainPath), Does.Contain("Push(values);"));
 			Assert.That(File.ReadAllText(otherPath), Is.EqualTo(other));
 			Assert.That(File.ReadAllText(outsidePath), Is.EqualTo(outside));

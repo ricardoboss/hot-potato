@@ -290,6 +290,7 @@ internal sealed partial class Server(Stream input, Stream output, string? stubCa
 		var results = diagnostics.Select(diagnostic =>
 		{
 			var severity = diagnostic.Code is EditorDiagnosticCodes.UnusedImport or EditorDiagnosticCodes.RedundantBorrow
+				or EditorDiagnosticCodes.RedundantEffect
 				? LspProtocol.DiagnosticHint
 				: diagnostic.IsWarning ? LspProtocol.DiagnosticWarning : LspProtocol.DiagnosticError;
 			int[]? tags = severity == LspProtocol.DiagnosticHint ? [LspProtocol.TagUnnecessary] : null;
