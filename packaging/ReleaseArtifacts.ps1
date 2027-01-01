@@ -69,6 +69,17 @@ function Confirm-ArtifactManifest([string] $Directory, [hashtable] $Identity, [s
 	return $directory
 }
 
+function Copy-SdkPayload([string] $RepositoryRoot, [string] $Destination) {
+	$source = Join-Path $RepositoryRoot 'sdk'
+	$null = New-Item -ItemType Directory -Path $Destination
+	Copy-Item -LiteralPath (Join-Path $source 'VERSION') -Destination $Destination
+	Get-ChildItem -LiteralPath $source -File -Filter '*.hp' | Copy-Item -Destination $Destination
+	Copy-Item -LiteralPath (Join-Path $source 'targets') -Destination $Destination -Recurse
+	if (Test-Path -LiteralPath (Join-Path $source 'docs')) {
+		Copy-Item -LiteralPath (Join-Path $source 'docs') -Destination $Destination -Recurse
+	}
+}
+
 function Copy-RustNotice([string] $Sysroot, [string] $Destination) {
 	$copyright = @('share/doc/rust/COPYRIGHT-library.html', 'lib/rustlib/src/rust/COPYRIGHT-library.html') |
 		ForEach-Object { Join-Path $Sysroot $_ } | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1

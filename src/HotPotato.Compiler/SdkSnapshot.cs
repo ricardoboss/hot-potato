@@ -39,6 +39,12 @@ public sealed class SdkSnapshot
 	public string? Location { get; }
 
 	public IEnumerable<string> TargetIds => targets.Keys.Order(StringComparer.Ordinal);
+	public string? ProjectDocumentation => Documentation(DocumentationFiles.ProjectPath);
+
+	public string? NamespaceDocumentation(string name) =>
+		DocumentationFiles.NamespacePath(name) is { } path ? Documentation(path) : null;
+
+	private string? Documentation(string path) => files.TryGetValue(path, out var bytes) ? ReadText(bytes).Trim() : null;
 
 	public TargetManifest Target(string id) =>
 		targets.TryGetValue(id, out var manifest)
@@ -121,7 +127,7 @@ public sealed class SdkSnapshot
 			var path = resource switch
 			{
 				_ when resource.StartsWith("HotPotato.Sdk.", StringComparison.Ordinal) =>
-					resource["HotPotato.Sdk.".Length..],
+					resource["HotPotato.Sdk.".Length..].Replace('\\', '/'),
 				_ when resource.StartsWith(TargetManifest.Prefix, StringComparison.Ordinal) =>
 					"targets/" + resource[TargetManifest.Prefix.Length..],
 				_ when resource.StartsWith(TargetManifest.DeclarationPrefix, StringComparison.Ordinal) =>

@@ -15,6 +15,13 @@ public sealed class EditorNavigationTests
 		try
 		{
 			var src = fixture.CreateSubdirectory("src");
+			var docs = fixture.CreateSubdirectory("docs");
+			var namespaces = docs.CreateSubdirectory("namespaces");
+			File.WriteAllText(Path.Combine(docs.FullName, "project.md"), "Example project overview.");
+			File.WriteAllText(Path.Combine(namespaces.FullName, "Editor.md"), "Root namespace description.");
+			File.WriteAllText(Path.Combine(namespaces.FullName, "Editor.Rendering.md"), "Rendering namespace description.");
+			var rendering = src.CreateSubdirectory("Rendering");
+			File.WriteAllText(Path.Combine(rendering.FullName, "Render.hp"), "public i32 RenderValue() { return 1; }");
 			File.WriteAllText(Path.Combine(fixture.FullName, "hotpotato.toml"),
 				$$"""
 				[project]
@@ -33,6 +40,8 @@ public sealed class EditorNavigationTests
 			const string text = """
 				import Core.Components;
 				import Core.Time;
+				import Editor;
+				import Editor.Rendering;
 				/// Adds two values.
 				///
 				/// The [left] is the first value.
@@ -66,6 +75,8 @@ public sealed class EditorNavigationTests
 			Request(transport, 4, "textDocument/hover", uri, text, "return Add(1", 8);
 			Request(transport, 9, "textDocument/hover", uri, text, "u32 Draw(", 5);
 			Request(transport, 10, "textDocument/hover", uri, text, "return Draw(4", 8);
+			Request(transport, 11, "textDocument/hover", uri, text, "import Editor;", 9);
+			Request(transport, 12, "textDocument/hover", uri, text, "Editor.Rendering", 9);
 			Open(transport, appUri, application);
 			Request(transport, 5, "textDocument/definition", appUri, application, "StatelessComponent", 5);
 			var importsPath = Path.Combine(src.FullName, "Imports.hp");
@@ -100,6 +111,10 @@ public sealed class EditorNavigationTests
 			Assert.That(signature.GetProperty("signatures")[0].GetProperty("parameters")[1]
 				.GetProperty("documentation").GetProperty("value").GetString(), Does.Contain("optional"));
 			Assert.That(Result(4).GetProperty("contents").GetProperty("value").GetString(), Does.Contain("Adds two values"));
+			Assert.That(Result(11).GetProperty("contents").GetProperty("value").GetString(),
+				Does.Contain("Example project overview.").And.Contain("Root namespace description."));
+			Assert.That(Result(12).GetProperty("contents").GetProperty("value").GetString(),
+				Does.Contain("Rendering namespace description.").And.Not.Contain("Example project overview."));
 			var declarationHover = Result(9).GetProperty("contents").GetProperty("value").GetString();
 			Assert.That(declarationHover,
 				Does.StartWith("```hp\n[Pure]\npublic u32 Draw(\n    u32 canvas\n);\n```")

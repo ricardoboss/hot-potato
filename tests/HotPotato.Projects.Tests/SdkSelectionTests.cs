@@ -151,12 +151,35 @@ public sealed class SdkSelectionTests
 		}
 	}
 
+	[Test]
+	public void ReadsNamespaceAndProjectDocsFromTheVerifiedSdkSnapshot()
+	{
+		var fixture = Directory.CreateTempSubdirectory("hp-sdk-docs-");
+		try
+		{
+			var directory = Install(fixture.FullName, "1.2.0", "Answer", documentation: true);
+			var sdk = SdkSnapshot.ReadInstalled(directory)!;
+			Assert.That(sdk.ProjectDocumentation, Is.EqualTo("SDK overview."));
+			Assert.That(sdk.NamespaceDocumentation("TestSdk"), Is.EqualTo("Namespace documentation."));
+			Assert.That(sdk.NamespaceDocumentation("Missing"), Is.Null);
+			Assert.That(DocumentationFiles.NamespacePath("../escape"), Is.Null);
+			File.AppendAllText(Path.Combine(directory, "sdk/docs/namespaces/TestSdk.md"), "changed");
+			Assert.That(() => SdkSnapshot.ReadInstalled(directory),
+				Throws.TypeOf<InvalidDataException>().With.Message.Contains("checksum mismatch"));
+		}
+		finally
+		{
+			ProjectTests.DeleteFixture(fixture);
+		}
+	}
+
 	private static string Install(
 		string versions,
 		string version,
 		string function,
 		string suffix = "",
-		bool target = false)
+		bool target = false,
+		bool documentation = false)
 	{
 		var directory = Directory.CreateDirectory(Path.Combine(versions, version + suffix)).FullName;
 		var sdk = Directory.CreateDirectory(Path.Combine(directory, "sdk")).FullName;
@@ -169,6 +192,13 @@ public sealed class SdkSelectionTests
 				"""{"schema":1,"id":"test-board","declarations":["TestDevice"]}""");
 			File.WriteAllText(Path.Combine(targetDirectory, "TestDevice.hp"),
 				"public i32 TargetValue() { return 7; }");
+		}
+
+		if (documentation)
+		{
+			Directory.CreateDirectory(Path.Combine(sdk, "docs/namespaces"));
+			File.WriteAllText(Path.Combine(sdk, "docs/project.md"), "SDK overview.");
+			File.WriteAllText(Path.Combine(sdk, "docs/namespaces/TestSdk.md"), "Namespace documentation.");
 		}
 
 		var files = Directory.GetFiles(sdk, "*", SearchOption.AllDirectories).Select(path => new

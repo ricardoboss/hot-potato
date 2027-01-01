@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using HotPotato.Compiler;
 using HotPotato.Syntax;
 using HotPotato.Syntax.Ast;
 using HotPotato.Tooling;
@@ -74,8 +75,11 @@ internal static class SdkReference
 			_ = output.AppendLine($"description: {description}");
 			_ = output.AppendLine("---");
 			_ = output.AppendLine();
-			if (name.Length == 0)
-				_ = output.AppendLine("Core declarations are available for every target; device declarations require the corresponding target. Schedule blocking external functions through `Job.Schedule`.");
+			var documentation = name.Length == 0
+				? DocumentationFiles.ReadProject(sdk)
+				: DocumentationFiles.ReadNamespace(sdk, name);
+			if (!string.IsNullOrWhiteSpace(documentation))
+				_ = output.AppendLine(documentation);
 
 			var children = namespaces.Where(child => ParentNamespace(child) == name).ToArray();
 			if (children.Length > 0)

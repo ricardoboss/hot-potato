@@ -24,10 +24,7 @@ if (Test-Path -LiteralPath $destination) { throw "Package already exists: $desti
 $stage = Join-Path $output ('.stage-' + [Guid]::NewGuid().ToString('N'))
 $payload = Join-Path $stage 'payload'
 $sdk = Join-Path $payload 'sdk'
-$null = New-Item -ItemType Directory -Path $sdk
-Copy-Item -LiteralPath (Join-Path $root 'sdk/VERSION') -Destination $sdk
-Get-ChildItem -LiteralPath (Join-Path $root 'sdk') -File -Filter '*.hp' | Copy-Item -Destination $sdk
-Copy-Item -LiteralPath (Join-Path $root 'sdk/targets') -Destination $sdk -Recurse
+Copy-SdkPayload $root $sdk
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Install-Sdk.ps1'), (Join-Path $PSScriptRoot 'Install-Sdk.sh') -Destination $stage
 Copy-Item -LiteralPath (Join-Path $root 'LICENSE') -Destination $stage
 

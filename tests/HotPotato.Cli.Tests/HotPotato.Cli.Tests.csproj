@@ -12,6 +12,7 @@
     <None Include="../../examples/basics/Fibonacci.hp" Link="Examples/basics/Fibonacci.hp" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../sdk/VERSION;../../sdk/*.hp" Link="Sdk/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../sdk/targets/**/*" Link="Sdk/targets/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../sdk/docs/**/*.md" Link="Sdk/docs/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <Target Name="CopyCliArtifacts" AfterTargets="Build">
     <ItemGroup>

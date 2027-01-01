@@ -18,7 +18,7 @@ function Confirm-SdkPayload([string] $SourceRoot) {
 	$paths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
 	$core = $false
 	foreach ($file in $manifest.files) {
-		if ($file.path -notmatch '^sdk/(?:VERSION|[A-Za-z0-9_.-]+\.hp|targets/[A-Za-z0-9_.-]+\.json|targets/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\.hp)$' -or
+		if ($file.path -notmatch '^sdk/(?:VERSION|[A-Za-z0-9_.-]+\.hp|targets/[A-Za-z0-9_.-]+\.json|targets/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\.hp|docs/project\.md|docs/namespaces/[A-Za-z0-9_.-]+\.md)$' -or
 			($file.path.Split('/') -contains '..') -or !$paths.Add($file.path) -or $file.sha256 -notmatch '^[a-f0-9A-F]{64}$') {
 			throw "Invalid or duplicate SDK payload path: $($file.path)"
 		}

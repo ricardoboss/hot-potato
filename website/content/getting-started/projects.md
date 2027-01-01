@@ -206,3 +206,9 @@ objectBytes = 4096
 Omitted limits use the device maxima. Other supported keys are `eventSources`, `eventSubscriptions`, `nativeJobs`, `components`, `componentDepth`, `objects`, `instructions`, `callDepth`, `stackValues` and `localBytes`. Component and execution limits must be positive; other limits can be zero. Changing effective limits requires a hot restart (`hotpotato upload --restart`); an interactive watch session asks before restarting.
 
 The compiler reports errors when a function or call cannot fit its declared local or operand storage. It warns about potential timer, event and job admission failures; recoverable rejection remains legal. Dynamic workloads are checked by the runtime.
+
+## Project and namespace documentation
+
+Write optional Markdown in `docs/project.md` at the project root. For a namespace, use its fully qualified name as the filename, for example `docs/namespaces/MyApp.Rendering.md`. The convention is independent of the source directory layout.
+
+The language server shows namespace documentation when hovering over an import, including the project overview for its root namespace. SDK documentation uses the same convention under `sdk/docs/` and appears above the generated namespace reference tables. Use ordinary Markdown with inline code and standard links.

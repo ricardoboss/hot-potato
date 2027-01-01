@@ -59,9 +59,15 @@ internal sealed partial class Server
 
 	private LspHover? Hover(LspPositionParams parameters)
 	{
-		if (workspace.Find(parameters.TextDocument.Uri) is not { } document ||
-		    workspace.Inspect(document, Offset(document, parameters.Position)).SingleOrDefault()?.Definition
-			    is not { } definition)
+		if (workspace.Find(parameters.TextDocument.Uri) is not { } document)
+			return null;
+
+		var symbol = workspace.Inspect(document, Offset(document, parameters.Position)).SingleOrDefault();
+		if (symbol is { Kind: CompletionKind.Namespace, Detail: { } name, } &&
+		    workspace.NamespaceDocumentation(document, name) is { Length: > 0, } namespaceDocumentation)
+			return new(new($"**Namespace:** `{name}`\n\n{namespaceDocumentation}"));
+
+		if (symbol?.Definition is not { } definition)
 			return null;
 
 		var markdown = RenderDocumentation(document, definition);

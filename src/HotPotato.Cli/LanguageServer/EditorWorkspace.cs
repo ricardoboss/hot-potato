@@ -186,6 +186,45 @@ internal sealed class EditorWorkspace(SdkStub? stubCache = null)
 	private IReadOnlyList<ProjectSource> Sources(ProjectGraph graph) =>
 		graph.ReadSources(documents.ToDictionary(pair => pair.Key, pair => pair.Value.Text, paths));
 
+	public string? NamespaceDocumentation(OpenDocument document, string name)
+	{
+		try
+		{
+			var graph = Graph(document);
+			var sdk = (graph?.Sdk ?? SdkSnapshot.Bundled).NamespaceDocumentation(name);
+			if (graph is null)
+				return sdk;
+
+			var root = graph.Projects.First(project => project.Manifest.Name == graph.Root.Name);
+			var candidates = new List<string>();
+			if (!string.IsNullOrWhiteSpace(sdk))
+				candidates.Add(sdk);
+
+			foreach (var project in graph.Projects.Where(project =>
+				         project == root || root.Dependencies.Contains(project.Manifest.Name)))
+			{
+				var manifest = project.Manifest;
+				var prefix = manifest.Namespace;
+				if (name != prefix && !name.StartsWith(prefix + ".", StringComparison.Ordinal) &&
+				    !prefix.StartsWith(name + ".", StringComparison.Ordinal))
+					continue;
+
+				var projectText = name == prefix ? DocumentationFiles.ReadProject(manifest.Directory) : null;
+				var namespaceText = DocumentationFiles.ReadNamespace(manifest.Directory, name);
+				var text = string.Join("\n\n", new[] { projectText, namespaceText, }
+					.Where(part => !string.IsNullOrWhiteSpace(part)));
+				if (text.Length > 0)
+					candidates.Add(text);
+			}
+
+			return candidates is [var match] ? match : null;
+		}
+		catch (Exception exception) when (exception is ProjectException or IOException or UnauthorizedAccessException)
+		{
+			return null;
+		}
+	}
+
 	public SdkSnapshot Sdk(OpenDocument document) => Graph(document)?.Sdk ?? SdkSnapshot.Bundled;
 
 	private ProjectGraph? Graph(OpenDocument document) =>

@@ -13,6 +13,10 @@ Render the full comment as standard Markdown for LSP hovers and completions, and
 
 Decision (2026-12-30): "Generate SDK reference from documented source (recommended)" and "Generate declaration-only stubs". The website builds its API signatures from the compiler's parsed actual declarations and compiles included device tutorials for their target.
 
+## Project and namespace Markdown (2027-01-01)
+
+Use optional `docs/project.md` for the project overview and `docs/namespaces/<Qualified.Namespace>.md` for namespace-level Markdown, relative to the project root. This works independently of directory-to-namespace inference and the SDK's flat declaration filenames. Include SDK Markdown in the versioned SDK snapshot and checksum it with the source files. Render the overview and namespace Markdown above generated SDK reference tables. On import hover, show the selected SDK's namespace Markdown or the visible project's namespace Markdown; a project's root namespace hover also includes its project overview. Missing files do not affect compilation. Namespace/project prose uses ordinary Markdown without declaration-local identifier resolution.
+
 ## Verification
 
 The generated API reference and device tutorials are checked as part of website generation. Editor navigation, reference association and signature-help coverage are implementation tasks verified through the reusable language server.

@@ -79,9 +79,6 @@ if ($windows) { Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Install.ps1') -
 else { Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Install.sh') -Destination $stage }
 
 $sdk = Join-Path $payload 'sdk'
-$null = New-Item -ItemType Directory -Path $sdk
-Copy-Item -LiteralPath (Join-Path $root 'sdk/VERSION') -Destination $sdk
-Get-ChildItem -LiteralPath (Join-Path $root 'sdk') -File -Filter '*.hp' | Copy-Item -Destination $sdk
-Copy-Item -LiteralPath (Join-Path $root 'sdk/targets') -Destination $sdk -Recurse
+Copy-SdkPayload $root $sdk
 
 Write-ArtifactManifest $stage $identity $(if ($windows) { 'windows-host' } else { "$Platform-host" })

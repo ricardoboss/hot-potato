@@ -3,6 +3,7 @@
     <ProjectReference Include="../HotPotato.Syntax/HotPotato.Syntax.csproj" />
     <EmbeddedResource Include="../../sdk/VERSION" LogicalName="HotPotato.SdkVersion" />
     <EmbeddedResource Include="../../sdk/*.hp" LogicalName="HotPotato.Sdk.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../sdk/docs/**/*.md" LogicalName="HotPotato.Sdk.docs/%(RecursiveDir)%(Filename)%(Extension)" />
     <EmbeddedResource Include="../../sdk/targets/*.json" LogicalName="HotPotato.Targets.%(Filename)%(Extension)" />
     <EmbeddedResource Include="../../sdk/targets/**/*.hp" LogicalName="HotPotato.TargetSdk.%(RecursiveDir)%(Filename)%(Extension)" />
     <EmbeddedResource Include="../../runtime/tests/fixtures/target-sdk/test-board.json" LogicalName="HotPotato.Targets.test-board.json" Condition="'$(HotPotatoTestTarget)' == 'true'" />
