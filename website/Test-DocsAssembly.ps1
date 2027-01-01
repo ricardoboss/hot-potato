@@ -44,8 +44,8 @@ try {
 	if ($search.Count -ne 2 -or 'cli 1.0.0' -notin $search.title -or 'sdk 2.0.1' -notin $search.title) {
 		throw 'Portal search must use the latest stable CLI and SDK snapshots.'
 	}
-	Assert-Redirect 'cli/index.html' '/cli/v1.0.0/getting-started/install/'
-	Assert-Redirect 'docs/index.html' '/cli/v1.0.0/getting-started/install/'
+	Assert-Redirect 'cli/index.html' '/cli/v1.0.0/'
+	Assert-Redirect 'docs/index.html' '/cli/v1.0.0/'
 	Assert-Redirect 'playground/index.html' '/cli/v1.0.0/playground/'
 	Assert-Redirect 'sdk/index.html' '/sdk/v2.0.1/'
 	$versions = Get-Content -LiteralPath (Join-Path $output 'versions.json') -Raw | ConvertFrom-Json

@@ -138,11 +138,11 @@ $search = @(foreach ($area in @('cli', 'sdk')) {
 ConvertTo-Json -InputObject $search -Depth 6 | Set-Content -LiteralPath (Join-Path $destination 'search.json') -Encoding utf8
 $cli = if ($versions.cli.latest) { $versions.cli.latest.url } else { $homeUrl }
 $sdk = if ($versions.sdk.latest) { $versions.sdk.latest.url } else { $homeUrl }
-$docs = if ($versions.cli.latest) { $cli + 'getting-started/install/' } else { $homeUrl }
+$docs = if ($versions.cli.latest) { $cli } else { $homeUrl }
 Write-LatestRedirect (Join-Path $destination 'cli/index.html') $docs 'CLI documentation'
 Write-LatestRedirect (Join-Path $destination 'sdk/index.html') $sdk 'SDK reference'
 if ($versions.cli.latest) {
-	Write-LatestRedirect (Join-Path $destination 'docs/index.html') ($cli + 'getting-started/install/') 'Documentation'
+	Write-LatestRedirect (Join-Path $destination 'docs/index.html') $docs 'Documentation'
 	Write-LatestRedirect (Join-Path $destination 'playground/index.html') ($cli + 'playground/') 'Playground'
 	Write-LatestRedirect (Join-Path $destination 'language/index.html') ($cli + 'language/tour/') 'Language'
 	Write-LatestRedirect (Join-Path $destination 'reference/status/index.html') ($cli + 'reference/status/') 'Feature status'

@@ -9,6 +9,7 @@ public sealed record SiteEdition(string? Area, string Version, string SdkVersion
 	public bool IncludesSdk => Area != "cli";
 	public string Root => Versioned ? $"/{Area}/v{Version}/" : "/";
 	public string? CliVersion => Area == "cli" ? Version : null;
+	public string DocumentationSlug => Versioned ? "" : "docs";
 
 	public IReadOnlyList<string> SdkNamespaces { get; init; } = [];
 	public IReadOnlyDictionary<string, string[]> SdkDeclarations { get; init; } = new Dictionary<string, string[]>();
@@ -39,6 +40,8 @@ public sealed record SiteEdition(string? Area, string Version, string SdkVersion
 		foreach (var declaration in SdkDeclarations.GetValueOrDefault(name) ?? [])
 			yield return SdkReference.DeclarationSlug(name, declaration);
 	}
+
+	public string ArticlePath(string slug) => Link(slug.Length == 0 ? "/" : $"/{slug}/");
 
 	public string Link(string path)
 	{

@@ -5,7 +5,7 @@
 ### Added
 
 - Offer editor quick fixes for redundant explicit read-only and mutable borrows, preserving comments.
-- Group documentation tutorials under one sidebar branch and generate a complete documentation index.
+- Make the CLI documentation root an ordered overview, group tutorials below Tools, and expand only relevant sidebar groups by default.
 - Provide hierarchical document symbols for editor outlines and breadcrumbs, including partially edited declarations.
 
 ### Fixed

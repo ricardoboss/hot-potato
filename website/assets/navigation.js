@@ -8,7 +8,8 @@ export function enableNavigation({ beforeReplace, afterReplace }) {
 	function documentUrl(url) {
 		if (url.origin !== location.origin || !url.pathname.startsWith(basePath)) return false;
 		const relative = url.pathname.slice(basePath.length);
-		return relative.length > 0 && relative.endsWith('/') && relative !== 'playground/';
+		return (relative.length === 0 && basePath !== '/') ||
+			(relative.length > 0 && relative.endsWith('/') && relative !== 'playground/');
 	}
 
 	function rememberScroll() {
@@ -16,6 +17,11 @@ export function enableNavigation({ beforeReplace, afterReplace }) {
 	}
 
 	function updateActive(url) {
+		const overview = sidebar.querySelector('.sidebar-index a');
+		if (overview && new URL(overview.href).pathname === url.pathname)
+			for (const branch of sidebar.querySelectorAll('details')) branch.open = false;
+
+
 		for (const link of sidebar.querySelectorAll('a[href]')) {
 			const active = new URL(link.href).pathname === url.pathname;
 			link.classList.toggle('active', active);

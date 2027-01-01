@@ -6,7 +6,6 @@ internal static class Navigation
 {
 	public static IReadOnlyList<Section> Sections { get; } =
 	[
-		new("Index", ["index"]),
 		new("Getting started",
 		[
 			"getting-started/install",
@@ -14,6 +13,18 @@ internal static class Navigation
 			"getting-started/device",
 			"getting-started/projects"
 		]),
+		new("Language",
+		[
+			"language/tour",
+			"language/numbers",
+			"language/types",
+			"language/ownership",
+			"language/generics-errors",
+			"language/effects",
+			"language/style",
+			"language/documentation",
+		]),
+		new("Tools", ["tools/playground"]),
 		new("Tutorials", [],
 		[
 			new("Fibonacci",
@@ -88,18 +99,6 @@ internal static class Navigation
 				"tutorials/embedded",
 			]),
 		]),
-		new("Language",
-		[
-			"language/tour",
-			"language/numbers",
-			"language/types",
-			"language/ownership",
-			"language/generics-errors",
-			"language/effects",
-			"language/style",
-			"language/documentation",
-		]),
-		new("Tools", ["tools/playground"]),
 		new("CLI reference",
 		[
 			"tools/cli",
@@ -126,13 +125,13 @@ internal static class Navigation
 	{
 		var markdown = new StringBuilder("""
 			---
-			title: Index
+			title: Overview
 			description: Every documentation article, grouped by section.
 			---
 
 			""");
-		foreach (var section in Sections.Where(section => !section.Pages.Contains("index")))
-			AppendSection(section, articles, markdown, 2);
+		foreach (var section in Sections)
+			AppendSection(section, articles, markdown, 0);
 
 		return markdown.ToString();
 	}
@@ -143,11 +142,11 @@ internal static class Navigation
 		StringBuilder markdown,
 		int level)
 	{
-		_ = markdown.Append('#', level).Append(' ').AppendLine(section.Title).AppendLine();
+		_ = markdown.Append(' ', level * 3).Append("1. **").Append(section.Title).AppendLine("**");
 		foreach (var slug in section.Pages)
-			_ = markdown.Append("- [").Append(articles[slug].Title).Append("](/").Append(slug).AppendLine("/)");
+			_ = markdown.Append(' ', (level + 1) * 3).Append("1. [")
+				.Append(articles[slug].Title).Append("](/").Append(slug).AppendLine("/)");
 
-		_ = markdown.AppendLine();
 		foreach (var child in section.Children ?? [])
 			AppendSection(child, articles, markdown, level + 1);
 	}

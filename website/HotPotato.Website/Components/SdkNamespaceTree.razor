@@ -7,7 +7,7 @@
 	var hasChildren = declarations.Length > 0 || Namespaces.Any(child => child.StartsWith(name + ".", StringComparison.Ordinal));
 	@if (hasChildren)
 	{
-		<details class="namespace-branch" open="@(Prefix.Length == 0 || CurrentSlug?.StartsWith(slug, StringComparison.Ordinal) == true)">
+		<details class="namespace-branch" open="@(CurrentSlug == slug || CurrentSlug?.StartsWith(slug + "/", StringComparison.Ordinal) == true)">
 			<summary><a class="@(active ? "active" : "")" aria-current="@(active ? "page" : null)" href="@Edition.Link("/" + slug + "/")">@label</a></summary>
 			<div class="namespace-children">
 				<SdkNamespaceTree Namespaces="Namespaces" Edition="Edition" Prefix="@name" CurrentSlug="@CurrentSlug" />

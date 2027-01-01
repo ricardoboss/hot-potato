@@ -4,10 +4,6 @@
 	<meta charset="utf-8" />
 	<meta name="viewport" content="width=device-width, initial-scale=1" />
 	<base href="@(PortalHome ? "/" : Edition.Root)" />
-	@if (IsHome && Edition.Versioned && !PortalHome)
-	{
-		<meta http-equiv="refresh" content="@("0; url=" + DocsLink)" />
-	}
 	<title>@Title | Hot Potato</title>
 	<meta name="description" content="@Description" />
 	<link rel="icon" href="@AssetLink("/favicon.svg")" />
@@ -15,7 +11,7 @@
 	<script src="@AssetLink("/site.js")" defer></script>
 </head>
 <body data-cli-version="@(!PortalHome && Edition.IncludesCli ? Edition.Version : null)" data-sdk-version="@(PortalHome ? null : Edition.SdkVersion)" data-versioned="@(!PortalHome && Edition.Versioned ? "true" : "false")" data-blazor-script="@(!PortalHome && Edition.IncludesCli ? BlazorScript : null)">
-	<a class="skip" href="@AssetLink(Page is null ? "/#content" : "/" + Page.Slug + "/#content")">Skip to content</a>
+	<a class="skip" href="@(Page is null ? AssetLink("/#content") : Edition.ArticlePath(Page.Slug) + "#content")">Skip to content</a>
 	<header class="topbar">
 		<a class="brand" href="@HomeLink"><img src="@AssetLink("/favicon.svg")" alt="" /> Hot Potato</a>
 		<nav class="primary-nav" aria-label="Main navigation">
@@ -46,7 +42,7 @@
 				<div>
 					<h1>Small programs. Fast feedback.</h1>
 					<p>Write typed embedded code and update your microcontroller without reflashing the runtime.</p>
-					<div class="hero-actions"><a class="button primary" href="@DocsLink">Get started</a><a class="button" href="@PlaygroundLink">Try the playground</a></div>
+					<div class="hero-actions"><a class="button primary" href="@GettingStartedLink">Get started</a><a class="button" href="@PlaygroundLink">Try the playground</a></div>
 				</div>
 				<div class="hero-visual">
 					<img class="hero-mark" src="@AssetLink("/mark.svg")" alt="" />
@@ -56,7 +52,7 @@
 			<section class="start-building">
 				<h2>Start building</h2>
 				<div class="start-links">
-					<a href="@DocsLink"><strong>Getting started</strong><span>Install the CLI and run your first program.</span></a>
+					<a href="@GettingStartedLink"><strong>Getting started</strong><span>Install the CLI and run your first program.</span></a>
 					<a href="@(PortalHome ? "/language/" : Edition.Link("/language/tour/"))"><strong>Language</strong><span>Types, ownership, errors and components.</span></a>
 					<a href="@SdkLink"><strong>SDK reference</strong><span>Core APIs, native bindings and supported hardware.</span></a>
 				</div>
@@ -84,52 +80,52 @@
 						</select>
 					</div>
 				}
+				@if (Edition.IncludesCli)
+				{
+					<div class="sidebar-index">@ArticleLink(Edition.DocumentationSlug)</div>
+				}
 				@foreach (var section in Edition.Sections)
 				{
-					@if (section.Pages is ["index"])
-					{
-						<div class="sidebar-index">@ArticleLink("index")</div>
-					}
-					else
-					{
-						@SectionLink(section)
-					}
+					@SectionLink(section)
 				}
 			</nav>
 			<main id="content" class="article">
 				@if (Page is not null)
 				{
-					<nav class="breadcrumb" aria-label="Breadcrumbs">
-						@if (CurrentNamespace is { } currentNamespace)
-						{
-							<a href="@Edition.Link("/reference/sdk/")">SDK reference</a>
-							@foreach (var name in Edition.SdkNamespaces.Where(name => currentNamespace == name || currentNamespace.StartsWith(name + ".", StringComparison.Ordinal)))
+					@if (!Edition.IncludesCli || Page.Slug != Edition.DocumentationSlug)
+					{
+						<nav class="breadcrumb" aria-label="Breadcrumbs">
+							@if (CurrentNamespace is { } currentNamespace)
 							{
-								<span aria-hidden="true"> / </span>
-								var label = name[(name.LastIndexOf('.') + 1)..];
-								@if (name == currentNamespace && !IsSdkDeclaration)
+								<a href="@Edition.Link("/reference/sdk/")">SDK reference</a>
+								@foreach (var name in Edition.SdkNamespaces.Where(name => currentNamespace == name || currentNamespace.StartsWith(name + ".", StringComparison.Ordinal)))
 								{
-									<span aria-current="page">@label</span>
+									<span aria-hidden="true"> / </span>
+									var label = name[(name.LastIndexOf('.') + 1)..];
+									@if (name == currentNamespace && !IsSdkDeclaration)
+									{
+										<span aria-current="page">@label</span>
+									}
+									else
+									{
+										<a href="@Edition.Link("/" + SdkReference.NamespaceSlug(name) + "/")">@label</a>
+									}
 								}
-								else
+								@if (IsSdkDeclaration)
 								{
-									<a href="@Edition.Link("/" + SdkReference.NamespaceSlug(name) + "/")">@label</a>
+									<span aria-hidden="true"> / </span><span aria-current="page">@Page.Title</span>
 								}
 							}
-							@if (IsSdkDeclaration)
+							else
 							{
-								<span aria-hidden="true"> / </span><span aria-current="page">@Page.Title</span>
+								@foreach (var section in CurrentSections)
+								{
+									<span>@section</span><span aria-hidden="true"> / </span>
+								}
+								<span aria-current="page">@Page.Title</span>
 							}
-						}
-						else
-						{
-							@foreach (var section in CurrentSections)
-							{
-								<span>@section</span><span aria-hidden="true"> / </span>
-							}
-							<span aria-current="page">@Page.Title</span>
-						}
-					</nav>
+						</nav>
+					}
 					<h1>@Page.Title</h1>
 					@((MarkupString)Page.Html)
 				}
@@ -142,16 +138,19 @@
 					<h2><a href="@Edition.Link("/reference/targets/")">Targets</a></h2>
 					<p>Supported hardware and available APIs.</p>
 				}
-				<nav class="page-links" aria-label="Previous and next article">
-					@if (Previous is { } previous)
-					{
-						<a href="@Edition.Link("/" + previous.Slug + "/")">← @previous.Title</a>
-					}
-					@if (Next is { } next)
-					{
-						<a href="@Edition.Link("/" + next.Slug + "/")">@next.Title →</a>
-					}
-				</nav>
+				@if (Previous is not null || Next is not null)
+				{
+					<nav class="page-links" aria-label="Previous and next article">
+						@if (Previous is { } previous)
+						{
+							<a href="@Edition.Link("/" + previous.Slug + "/")">← @previous.Title</a>
+						}
+						@if (Next is { } next)
+						{
+							<a href="@Edition.Link("/" + next.Slug + "/")">@next.Title →</a>
+						}
+					</nav>
+				}
 			</main>
 			@if (Page is not null && Page.Headings.Count > 0)
 			{
@@ -181,7 +180,8 @@
 	private bool IsHome => PortalHome || Page is null && Edition.IncludesCli;
 	private bool IsPlayground => Page?.Slug == "playground";
 	private string HomeLink => Edition.Versioned ? "/" : Edition.Root;
-	private string DocsLink => !PortalHome && Edition.IncludesCli ? Edition.Link("/getting-started/install/") : "/docs/";
+	private string DocsLink => !PortalHome && Edition.IncludesCli ? Edition.ArticlePath(Edition.DocumentationSlug) : "/docs/";
+	private string GettingStartedLink => Edition.IncludesCli ? Edition.Link("/getting-started/install/") : "/docs/";
 	private string SdkLink => PortalHome ? "/sdk/" : Edition.Area == "sdk" ? Edition.Root : Edition.Versioned ? "/sdk/" : Edition.Link("/reference/sdk/");
 	private string PlaygroundLink => !PortalHome && Edition.IncludesCli ? Edition.Link("/playground/") : "/playground/";
 	private bool IsSdkDeclaration => Page?.Slug.Contains("/api/", StringComparison.Ordinal) == true;
@@ -202,11 +202,11 @@
 	}
 
 	private RenderFragment ArticleLink(string slug) => @<a class="@(slug == Page?.Slug ? "active" : "")"
-		aria-current="@(slug == Page?.Slug ? "page" : null)" href="@Edition.Link("/" + slug + "/")">@Articles[slug].Title</a>;
+		aria-current="@(slug == Page?.Slug ? "page" : null)" href="@Edition.ArticlePath(slug)">@Articles[slug].Title</a>;
 
 	private RenderFragment SectionLink(Section section, bool nested = false) => @<details
 		class="@(nested ? "nav-subsection" : null)"
-		open="@((!nested && section.Children is null) || section.Slugs.Contains(Page?.Slug))">
+		open="@section.Slugs.Contains(Page?.Slug)">
 		<summary>@section.Title</summary>
 		@if (Edition.IncludesSdk && section.Pages.Contains("reference/sdk"))
 		{

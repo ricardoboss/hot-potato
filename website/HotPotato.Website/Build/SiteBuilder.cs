@@ -36,7 +36,7 @@ internal static class SiteBuilder
 
 		if (edition.IncludesCli)
 		{
-			var index = await ArticleReader.ReadText("index", Navigation.IndexMarkdown(articles), html, edition);
+			var index = await ArticleReader.ReadText(edition.DocumentationSlug, Navigation.IndexMarkdown(articles), html, edition);
 			articles.Add(index.Slug, index);
 		}
 
@@ -59,7 +59,11 @@ internal static class SiteBuilder
 			articles.Add(targets.Slug, targets);
 		}
 
-		var slugs = edition.Sections.SelectMany(section => section.Slugs).ToHashSet(StringComparer.Ordinal);
+		var orderedSlugs = edition.Sections.SelectMany(section => section.Slugs);
+		if (edition.IncludesCli)
+			orderedSlugs = orderedSlugs.Append(edition.DocumentationSlug);
+
+		var slugs = orderedSlugs.ToHashSet(StringComparer.Ordinal);
 		if (!slugs.SetEquals(articles.Keys.Where(slug => slug != "playground")))
 			throw new InvalidOperationException("Navigation must contain each article exactly once.");
 
@@ -74,7 +78,11 @@ internal static class SiteBuilder
 					article.Samples.Select(sample => (article.Slug, sample))).Concat(heroSamples));
 		}
 
-		foreach (var article in articles.Values.Cast<Article?>().Append(null))
+		var renderPages = articles.Values.Cast<Article?>();
+		if (edition.Area != "cli")
+			renderPages = renderPages.Append(null);
+
+		foreach (var article in renderPages)
 		{
 			var target = article is null ? output : Path.Combine(output, article.Slug);
 			Directory.CreateDirectory(target);
@@ -124,7 +132,7 @@ internal static class SiteBuilder
 				{
 					title = article.Title,
 					description = article.Description,
-					url = edition.Link("/" + article.Slug + "/"),
+					url = edition.ArticlePath(article.Slug),
 					text = article.Markdown,
 				}))));
 
