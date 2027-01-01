@@ -4,6 +4,11 @@
 
 Work in list order.
 
+### Developer tooling
+
+- [ ] Improve SDK upgrade ergonomics: automatically resolve an incompatible lock entry after manifest changes, preserve compatible locks, and report compiler/SDK incompatibility clearly.
+- [ ] Discover newer CLI releases on GitHub, respecting the configured prerelease policy; never install updates silently.
+
 ### Features
 
 - [ ] Verify the ARMv7/armhf and ARM64/arm64 Linux packages on physical Raspberry Pi 2 and 4 hardware. Cross-builds, package checksums, and clean installation, compilation and VM execution under emulated Debian 12 passed.
@@ -32,8 +37,6 @@ Work in list order.
 
 ### Developer tooling and deployment
 
-- [ ] Improve SDK upgrade ergonomics: automatically resolve an incompatible lock entry after manifest changes, preserve compatible locks, and report compiler/SDK incompatibility clearly.
-- [ ] Discover newer CLI releases on GitHub, respecting the configured prerelease policy; never install updates silently.
 - [ ] Submit the Zed extension to the official registry once stable enough for less frequent releases; use GitHub releases meanwhile.
 
 - [ ] Extend editor and IDE manifest-based project/source/dependency presentation.
