@@ -146,7 +146,7 @@ public sealed class ComponentEventTests
 			    }
 			}
 			""");
-		Assert.That(result.Diagnostics.Any(diagnostic => diagnostic.Message.Contains("must be moved or borrowed")),
+		Assert.That(result.Diagnostics.Any(diagnostic => diagnostic.Message.Contains("Use 'move' to transfer ownership")),
 			Is.True, string.Join(Environment.NewLine, result.Diagnostics));
 	}
 

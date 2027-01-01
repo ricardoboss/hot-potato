@@ -55,7 +55,7 @@ Simple numbers and recursively copyable values do not need ownership transfers. 
 
 ## Borrow to access
 
-A read-only borrow permits access without ownership transfer. Mutable borrowing requires exclusive access. Borrow lifetimes end at last use where the compiler can prove it. Do not move an owner while a borrow is live, or allow a borrowed value to outlive its owner.
+A read-only borrow permits access without ownership transfer. A borrow cannot satisfy a return, assignment, or argument that requires ownership; use `move` to transfer an owned value. Mutable borrowing requires exclusive access. Borrow lifetimes end at last use where the compiler can prove it. Do not move an owner while a borrow is live, or allow a borrowed value to outlive its owner.
 
 A returned borrow must be tied to a live owner. Disjoint fields can be borrowed independently when the compiler proves the accesses do not overlap.
 

@@ -55,7 +55,7 @@ public sealed class ListOwnershipTests
 	}
 
 	[TestCase("u32 F() { var a = new List<u32>(); var b = a; return b.Length; }",
-		"must be moved or borrowed")]
+		"Use 'move' to transfer ownership")]
 	[TestCase("u32 F() { var a = new List<u32>(); var b = move a; return a.Length + b.Length; }",
 		"was moved")]
 	[TestCase("void F(borrow List<u32> a) { a.Add(1); }", "Cannot mutate a read-only list")]
@@ -65,7 +65,22 @@ public sealed class ListOwnershipTests
 	[TestCase("u32 F(bool condition) { var a = new List<u32>(); if (condition) { _ = move a; } return a.Length; }",
 		"different ownership states")]
 	[TestCase("void Consume(move List<u32> a) { _ = a.Length; } " +
-		"void F() { var a = new List<u32>(); Consume(a); }", "must be moved or borrowed")]
+		"void F() { var a = new List<u32>(); Consume(a); }", "Use 'move' to transfer ownership")]
+	[TestCase("void Consume(move List<u32> a) { _ = a.Length; } " +
+		"void F() { var a = new List<u32>(); Consume(borrow a); }",
+		"This expression requires ownership, not a borrow. Use 'move' to transfer ownership")]
+	[TestCase("void Consume(move List<u32> a) { _ = a.Length; } " +
+		"void F(borrow List<u32> a) { Consume(a); }", "Borrowed value 'a' cannot transfer ownership")]
+	[TestCase("void Consume(move List<u32> a) { _ = a.Length; } " +
+		"void F(borrow List<u32> a) { Consume(borrow a); }", "Borrowed value 'a' cannot transfer ownership")]
+	[TestCase("enum Choice { Reject(List<u32> value) } " +
+		"Choice F() { var a = new List<u32>(); return Reject(borrow a); }",
+		"This expression requires ownership, not a borrow. Use 'move' to transfer ownership")]
+	[TestCase("struct Packet { public List<u32> Data; } " +
+		"List<u32> F(move Packet packet) { return packet.Data; }", "Owned field 'Data' cannot be copied")]
+	[TestCase("struct Packet { public List<u32> Data; } " +
+		"List<u32> F(borrow Packet packet) { return packet.Data; }", "Borrowed value 'packet' cannot transfer ownership")]
+	[TestCase("u32 F() { var a = new List<u32>(); return a; }", "Cannot convert")]
 	[TestCase("void Push(borrow mutable List<u32> a) {} " +
 		"void F() { var a = new List<u32>(); Push(borrow a); }", "A mutable borrow is required")]
 	[TestCase("void Push(borrow mutable List<u32> a) {} " +

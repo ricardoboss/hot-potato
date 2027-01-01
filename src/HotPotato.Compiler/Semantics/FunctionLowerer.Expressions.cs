@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using HotPotato.Compiler.Ir;
 using HotPotato.Compiler.Types;
@@ -53,7 +54,7 @@ internal sealed partial class FunctionLowerer
 				return LowerCallback(node);
 			case AstKind.Identifier:
 			case AstKind.MemberAccess:
-				return LowerIdentifier(node);
+				return LowerIdentifier(node, context);
 			case AstKind.Binary when NaturalType(node.Children[0])?.Scalar == PrimitiveType.StringHandle ||
 			                         NaturalType(node.Children[1])?.Scalar == PrimitiveType.StringHandle:
 				return LowerStringEquality(node);
@@ -63,6 +64,14 @@ internal sealed partial class FunctionLowerer
 				return LowerMove(node, context);
 			case AstKind.Unary when node.Value == "try":
 				return LowerTry(node);
+			case AstKind.Unary when node.Value is "borrow" or "borrow mutable":
+				if (FindLocalValue(node.Children.Single(), out var owner) is { Type.IsOwned: true, } view &&
+				    owner is not null)
+					RejectOwnershipUse(node, owner, view, context, "This expression requires ownership, not a borrow.");
+
+				Fail(node, "HP2002", "A borrow expression requires a borrowing context.");
+
+				return null!;
 			case AstKind.Unary:
 				return BoundValue.Scalar(LowerUnary(node, context?.Scalar));
 			case AstKind.Match:
@@ -346,7 +355,7 @@ internal sealed partial class FunctionLowerer
 		return BoundValue.Scalar(target);
 	}
 
-	private BoundValue LowerIdentifier(AstNode node)
+	private BoundValue LowerIdentifier(AstNode node, ValueTypeSymbol? context = null)
 	{
 		if (FindConstructorProperty(node) is { } constructorProperty)
 			return ReadConstructorProperty(constructorProperty, node);
@@ -411,7 +420,7 @@ internal sealed partial class FunctionLowerer
 					Fail(node, "HP2002", $"Value '{owner.Name}' is mutably borrowed.");
 
 				if (view.Type.IsOwned)
-					Fail(node, "HP2002", $"Owned field '{node.Value}' must be moved or borrowed.");
+					RejectOwnershipUse(node, owner, view, context, $"Owned field '{node.Value}' cannot be copied.");
 
 				owner.Read = true;
 
@@ -440,10 +449,7 @@ internal sealed partial class FunctionLowerer
 		if (binding is not null)
 		{
 			if (binding.Value.Type.IsOwned)
-			{
-				RequireLive(binding, node);
-				Fail(node, "HP2002", $"Owned value '{binding.Name}' must be moved or borrowed.");
-			}
+				RejectOwnershipUse(node, binding, binding.Value, context, $"Owned value '{binding.Name}' cannot be copied.");
 
 			binding.Read = true;
 
@@ -477,6 +483,27 @@ internal sealed partial class FunctionLowerer
 		Fail(node, "HP2004", $"Unknown identifier '{name}'.");
 
 		return null!;
+	}
+
+	[DoesNotReturn]
+	private void RejectOwnershipUse(
+		AstNode node,
+		LocalBinding binding,
+		BoundValue view,
+		ValueTypeSymbol? context,
+		string message)
+	{
+		RequireLive(binding, node, view);
+		if (!binding.OwnsValue)
+			Fail(node, "HP2002", $"Borrowed value '{binding.Name}' cannot transfer ownership.");
+
+		RequireUnborrowed(binding, node, view);
+		if (context is not null && view.Type != context &&
+		    !(view.Type.DescriptionClass is not null &&
+		      context is { Scalar: PrimitiveType.ComponentDescription, DescriptionClass: null, }))
+			Fail(node, "HP2002", $"Cannot convert {view.Type.Name} to {context.Name}.");
+
+		Fail(node, "HP2002", $"{message} Use 'move' to transfer ownership.");
 	}
 
 	private IrSlot LowerBinary(AstNode node, PrimitiveType? context)

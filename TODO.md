@@ -6,7 +6,6 @@ Work in list order.
 
 ### Bugs
 
-- [ ] Correct misleading ownership diagnostics and suggest only valid fixes.
 - [ ] Preserve distinct component and state member identities, including named debugger invocation.
 
 ### Developer tooling
