@@ -4,10 +4,6 @@
 
 Work in list order.
 
-### Developer tooling
-
-- [ ] Discover newer CLI releases on GitHub, respecting the configured prerelease policy; never install updates silently.
-
 ### Features
 
 - [ ] Refine component configuration, state lifecycle and hot reload using Flutter's separation of configuration and state.
@@ -39,6 +35,8 @@ Work in list order.
 - [ ] Expand GPIO, SPI, I²C, display drivers, flash, SD, power and sleep APIs through native bindings.
 
 ### Developer tooling and deployment
+
+- [ ] Discover newer CLI releases on GitHub, respecting the configured prerelease policy; never install updates silently.
 
 - [ ] Extend editor and IDE manifest-based project/source/dependency presentation.
 - [ ] IDE tooling integration: build/run, discover devices, upload, watch, protocol diagnostics, and debug the running application, runtime and device.
