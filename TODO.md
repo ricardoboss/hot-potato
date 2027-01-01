@@ -1,12 +1,15 @@
 # Open to-dos
 
-## 0.2.0
+## 0.3.0
 
-Work in list order.
+### Verification
+
+- [ ] Verify the experimental ARMv7/armhf and ARM64/arm64 Linux bundles on physical Raspberry Pi 2 and 4 hardware.
 
 ### Features
 
-- [ ] Verify the ARMv7/armhf and ARM64/arm64 Linux packages on physical Raspberry Pi 2 and 4 hardware. Cross-builds, package checksums, and clean installation, compilation and VM execution under emulated Debian 12 passed.
+- [ ] Compose target SDKs from common capability contracts, platform implementations and board/peripheral configuration. First prove portability with the existing HTTP API on ESP32 and Linux; retain compile-time capability checks and deployment signature validation.
+- [ ] Build and distribute independently versioned JSON, TimeZone and Graphics source libraries through Git dependencies. Prove tagged restore, locked commits and ordinary application integration.
 
 ## Later work
 

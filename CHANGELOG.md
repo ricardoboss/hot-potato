@@ -1,14 +1,10 @@
 # Changelog
 
-## Unreleased
-
-- Offer scoped editor fixes for redundant effect annotations while preserving explicit API boundary contracts.
-
-## 0.2.0-pre.1
+## 0.2.0
 
 ### Upgrade from 0.1.0
 
-- Update project CLI and SDK requirements to the 0.2.0 series. Prerelease installations require explicit opt-in.
+- Update project CLI and SDK requirements to the 0.2.0 series.
 - Rebuild bytecode and flash the matching runtime before deploying; the previous transport and bytecode formats are incompatible.
 - Remove former `NonBlocking` attributes from sources; blocking effects are inferred and native contracts use `MayBlock`.
 
@@ -26,6 +22,7 @@
 
 ### Added
 
+- Offer scoped editor fixes for redundant effect annotations while preserving explicit API boundary contracts.
 - Check for newer eligible CLI releases after interactive commands, cache results daily, show one notice per release, and support explicit checks and persistent opt-out.
 
 - Specialize generic functions and component methods on demand, with lossless argument inference, explicit and array-inferred integer const arguments, and editor inlay hints.
@@ -33,7 +30,7 @@
 - Define arithmetic capabilities through SDK interfaces with static abstract readonly operators and methods; user-defined structs and SDK-declared primitive types share the same contracts.
 - Implement fixed-width bitwise operators and checked shift counts, with a matching firmware capability. Generalize leading-zero counting through SDK integer contracts without a native binding.
 - Discover project and namespace README files in editor import hovers, and generate SDK reference overviews from Markdown beside SDK declarations.
-- Install and run the native CLI, SDK and VM on Linux x64 with rootless versioned tar.gz bundles and standalone SDK installation; test both Windows and Linux in CI.
+- Install and run the native CLI, SDK and VM on Linux x64 with rootless versioned tar.gz bundles and standalone SDK installation; test both Windows and Linux in CI. Publish experimental ARMv7 and ARM64 bundles verified under Debian 12 emulation; physical Raspberry Pi verification is deferred.
 - Show inferred function effects in editor hovers and `MayBlock` inlay hints; document each effect with working and rejected examples.
 - Provide an SDK configuration-change override receiving the previous immutable description.
 - Document editor installation in the Tools section and distribute VS Code support as a locally installable VSIX with independent GitHub releases.

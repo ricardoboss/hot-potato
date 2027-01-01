@@ -111,11 +111,15 @@ jobs:
           - os: Windows
             runner: windows-latest
             artifact: windows-host
-          - os: Linux
+          - os: Linux x64
             runner: ubuntu-26.04
             artifact: linux-x64-host
+          - os: Linux ARM
+            runner: ubuntu-26.04
+            artifact: linux-arm-host
+            arm: true
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v6
         with:
@@ -172,24 +176,45 @@ jobs:
         if: runner.os == 'Linux'
         with:
           path: ${{ runner.temp }}/hp-linux-cache
-          key: linux-host-deps-v1-${{ hashFiles('global.json', '**/*.csproj', '**/*.props', 'runtime/**/Cargo.lock') }}
-          restore-keys: linux-host-deps-v1-
+          key: linux-host-deps-v2-${{ matrix.artifact }}-${{ hashFiles('global.json', '**/*.csproj', '**/*.props', 'runtime/**/Cargo.lock') }}
+          restore-keys: |
+            linux-host-deps-v2-${{ matrix.artifact }}-
+            linux-host-deps-v1-
+      - name: Build ARM cross-toolchain
+        if: matrix.arm
+        shell: bash
+        run: docker build --build-arg BASE_IMAGE=hotpotato-linux-build:ci -f packaging/LinuxArmHost.Dockerfile -t hotpotato-linux-arm-build:ci packaging
       - name: Build Linux host tools
         if: runner.os == 'Linux'
         shell: bash
+        env:
+          ARTIFACT: ${{ matrix.artifact }}
+          ARM: ${{ matrix.arm == true }}
         run: |
-          mkdir -p dist/linux-x64-host "$RUNNER_TEMP/hp-linux-cache/nuget" "$RUNNER_TEMP/hp-linux-cache/registry" "$RUNNER_TEMP/hp-linux-cache/git"
+          mkdir -p "dist/$ARTIFACT" "$RUNNER_TEMP/hp-linux-cache/nuget" "$RUNNER_TEMP/hp-linux-cache/registry" "$RUNNER_TEMP/hp-linux-cache/git"
+          image=hotpotato-linux-build:ci
+          platforms=linux-x64
+          if [[ "$ARM" == true ]]; then
+            image=hotpotato-linux-arm-build:ci
+            platforms="linux-arm linux-arm64"
+          fi
           docker run --rm \
+            -e "PLATFORMS=$platforms" \
+            -e "ARM=$ARM" \
             -v "$GITHUB_WORKSPACE:/source:ro" \
-            -v "$GITHUB_WORKSPACE/dist/linux-x64-host:/out" \
+            -v "$GITHUB_WORKSPACE/dist/$ARTIFACT:/out" \
             -v "$RUNNER_TEMP/hp-linux-cache/nuget:/root/.nuget/packages" \
             -v "$RUNNER_TEMP/hp-linux-cache/registry:/root/.cargo/registry" \
             -v "$RUNNER_TEMP/hp-linux-cache/git:/root/.cargo/git" \
-            hotpotato-linux-build:ci bash -c '
+            "$image" bash -c '
               set -e
               git config --global --add safe.directory /source/.git
               git clone --no-hardlinks /source /src
-              pwsh -NoProfile -File packaging/Build-Host.ps1 -Platform linux-x64 -OutputDirectory /out
+              for platform in $PLATFORMS; do
+                output=/out
+                if [[ "$ARM" == true ]]; then output="/out/$platform"; fi
+                pwsh -NoProfile -File packaging/Build-Host.ps1 -Platform "$platform" -OutputDirectory "$output"
+              done
               chmod -R a+rX /out /root/.nuget/packages /root/.cargo/registry /root/.cargo/git'
       - uses: actions/upload-artifact@v4
         with:
@@ -208,11 +233,26 @@ jobs:
           - os: Windows
             runner: windows-latest
             artifact: windows-host
-          - os: Linux
+            platform: win-x64
+          - os: Linux x64
             runner: ubuntu-26.04
             artifact: linux-x64-host
+            platform: linux-x64
+            docker_platform: linux/amd64
+          - os: Linux ARMv7
+            runner: ubuntu-26.04
+            artifact: linux-arm-host
+            platform: linux-arm
+            docker_platform: linux/arm/v7
+            qemu: arm
+          - os: Linux ARM64
+            runner: ubuntu-26.04
+            artifact: linux-arm-host
+            platform: linux-arm64
+            docker_platform: linux/arm64
+            qemu: arm64
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
         with:
@@ -225,6 +265,11 @@ jobs:
         with:
           name: esp32-firmware
           path: dist/esp32-firmware
+      - uses: actions/download-artifact@v4
+        if: matrix.qemu
+        with:
+          name: linux-x64-host
+          path: dist/assembly-host
       - name: Assemble Windows installer
         if: runner.os == 'Windows'
         shell: pwsh
@@ -234,17 +279,35 @@ jobs:
       - name: Assemble Linux installer
         if: runner.os == 'Linux'
         shell: pwsh
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          ARM: ${{ matrix.platform == 'linux-arm' || matrix.platform == 'linux-arm64' }}
         run: |
           Get-Command git, tar, chmod, Invoke-WebRequest, Get-FileHash -ErrorAction Stop
-          ./packaging/Build-Linux.ps1 -HostArtifacts dist/host -FirmwareArtifacts dist/esp32-firmware
+          $parameters = @{
+            Platform = $env:PLATFORM
+            HostArtifacts = 'dist/host'
+            FirmwareArtifacts = 'dist/esp32-firmware'
+          }
+          if ($env:ARM -eq 'true') {
+            $parameters.HostArtifacts = "dist/host/$env:PLATFORM"
+            $parameters.AssemblyHostArtifacts = 'dist/assembly-host'
+          }
+          ./packaging/Build-Linux.ps1 @parameters
+      - uses: docker/setup-qemu-action@v4
+        if: matrix.qemu
+        with:
+          platforms: ${{ matrix.qemu }}
       - name: Verify Linux installation on Debian 12
         if: runner.os == 'Linux'
         shell: bash
+        env:
+          DOCKER_PLATFORM: ${{ matrix.docker_platform }}
         run: |
-          docker run --rm -v "$GITHUB_WORKSPACE/dist:/packages:ro" -v "$GITHUB_WORKSPACE/packaging/Test-LinuxPackage.sh:/test.sh:ro" debian:12 bash /test.sh
+          docker run --rm --platform "$DOCKER_PLATFORM" -v "$GITHUB_WORKSPACE/dist:/packages:ro" -v "$GITHUB_WORKSPACE/packaging/Test-LinuxPackage.sh:/test.sh:ro" debian:12 bash /test.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: cli-release-${{ matrix.os }}
+          name: cli-release-${{ matrix.platform }}
           path: |
             dist/*.zip
             dist/*.zip.sha256

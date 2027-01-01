@@ -4,6 +4,10 @@
 - **Date:** 2026-12-28
 - **Extends:** [Native libraries](../0003-native-libraries.md), [Hardware abstraction](../0005-hardware-abstraction.md).
 
+## 0.3.0 direction (2027-01-02)
+
+Compose shared SDK capability contracts with native platform implementations and board/peripheral profiles. Keep native implementations resident and signature-checked at activation. Start with the existing HTTP contract on ESP32 and Linux; avoid duplicating platform-independent SDK source. Demonstrate ordinary Git source dependencies with JSON, TimeZone and Graphics libraries; do not make Git packages implicit native plugins. Exact manifest composition and library APIs remain to be designed and verified.
+
 ## Settled constraints
 
 Generate SDK declarations and registrations from one versioned binding manifest. Resolve symbolic native imports with typed signatures and effects at activation. Keep native drivers inside the resident runtime, use safe HAL APIs where available, and isolate unavoidable FFI. Target-independent code does not need a selected target.

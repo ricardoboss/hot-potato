@@ -14,7 +14,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install.ps1
 
 The process-only execution-policy override does not change Windows settings. The installer verifies checksums, stores the build under %LOCALAPPDATA%\HotPotato\versions, and keeps the current junction pointed at the newest installed semantic release. It adds the stable current\bin directory to your user PATH and registers the PowerShell completion script in your user profile. Restart any open terminals. Use -NoCompletion to leave your profile unchanged; dot-source hotpotato-completion.ps1 manually from the installed bin directory. For an upgrade, extract and run the installer from a later bundle; previous versions remain installed.
 
-### Linux x64
+### Linux x64, experimental ARMv7 and ARM64
 
 Extract the tar.gz bundle and run `bash Install.sh`. The installer verifies the payload and installs side-by-side versions under `${XDG_DATA_HOME:-$HOME/.local/share}/HotPotato`, with a launcher in `~/.local/bin`. Add that directory to PATH if needed. No administrator access, .NET or PowerShell is required. Debian 12-compatible binaries are built in an Ubuntu 22.04 container. A minimal Debian 12 container needs `libicu72`, `libssl3` and `zlib1g`.
 
@@ -72,7 +72,7 @@ Before the next public release, run the manual release preview to verify the Lin
 
 ## Raspberry Pi package candidates
 
-Both ARM target candidates passed clean installation, project build and VM execution in emulated Debian 12 containers. They remain provisional until verified on actual Raspberry Pi hardware. Build the ARM cross-toolchain image from the Linux x64 build image:
+ARMv7 and ARM64 releases are experimental until verified on physical Raspberry Pi hardware. The release workflow checks both through clean installation, project build and VM execution in emulated Debian 12 containers. Build the ARM cross-toolchain image from the Linux x64 build image:
 
 ```sh
 docker build -f packaging/LinuxHost.Dockerfile --build-arg DOTNET_VERSION=11.0.100 --build-arg RUST_VERSION=1.99.1 -t hotpotato-linux-build:local packaging
@@ -107,4 +107,4 @@ Run the CLI release workflow manually against a branch without publishing a GitH
 gh workflow run cli-release.yml --ref <branch>
 ```
 
-The preview runs the same tests, Windows and Linux packaging, and documentation build as a tag-triggered release and uploads the candidate artifacts. Only a matching `cli/v<version>` tag push enables publication and deployment.
+The preview runs the same tests, Windows and Linux x64/ARM packaging, and documentation build as a tag-triggered release and uploads the candidate artifacts. Only a matching `cli/v<version>` tag push enables publication and deployment.

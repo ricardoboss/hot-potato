@@ -1,12 +1,9 @@
 [project]
 name = "monitor"
 version = "0.1.0"
-sdk = ">=0.2.0-pre.1 <0.3.0"
+sdk = ">=0.2.0 <0.3.0"
 type = "application"
 namespace = "Monitor"
 
 [dependencies]
 monitor_math = { path = "../monitor-math" }
-
-[toolchain]
-allow-prerelease = true

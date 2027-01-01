@@ -30,7 +30,7 @@ Download and extract the CLI bundle for your platform. On Windows x64, run in Po
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install.ps1
 ```
 
-On Linux x64, run:
+On Linux x64 or experimental ARMv7/ARM64, run:
 
 ```sh
 bash Install.sh

@@ -32,10 +32,7 @@ monitor/
 ```toml
 [project]
 version = "0.1.0"
-sdk = ">=0.2.0-pre.1 <0.3.0"
-
-[toolchain]
-allow-prerelease = true
+sdk = ">=0.2.0 <0.3.0"
 ```
 
 The project name defaults to the directory name (`monitor`), the namespace to its PascalCase form (`Monitor`), and the type to application when an included source declares `[EntryPoint]`, or library otherwise. Set `name`, `namespace`, or `type` explicitly to override these defaults.
@@ -82,7 +79,7 @@ Every application and library declares a compatible SDK version range. The resol
 that satisfies every project in the dependency graph and supports the selected compiler, then records its exact version and source hash in
 `hotpotato.lock`. Commit the lockfile with the project.
 
-Use comparison ranges such as `>=0.2.0-pre.1 <0.3.0` or caret ranges such as `^0.2.0`. Prereleases require a
+Use comparison ranges such as `>=0.2.0 <0.3.0` or caret ranges such as `^0.2.0`. Prereleases require a
 range that explicitly includes them. SDK snapshots ship with versioned toolchain bundles and are independently
 versioned. SDK-only releases are also available under `sdk/v<version>` tags. Extract the SDK ZIP and run
 `Install-Sdk.ps1` on Windows or `bash Install-Sdk.sh` on Linux to install it beside the bundled SDKs without replacing your CLI. Use `hotpotato --list-sdks` to list
@@ -111,7 +108,7 @@ To select an exact version:
 
 ```toml
 [toolchain]
-cli = "0.2.0-pre.1"
+cli = "0.2.0"
 ```
 
 An explicit prerelease pin permits that prerelease. A pin requires the exact version by default; set `roll-forward` to permit newer installed versions. Available policies:

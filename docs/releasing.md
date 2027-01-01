@@ -4,7 +4,7 @@ The release streams are independent. Commit the appropriate version file and rel
 
 | Stream | Tag | Version source | Published artifacts |
 | --- | --- | --- | --- |
-| CLI | `cli/v<version>` | `VERSION` | Windows x64 installer, matched VM and firmware, bundled SDK, CLI and bundled SDK documentation |
+| CLI | `cli/v<version>` | `VERSION` | Windows x64 and Linux x64 installers, experimental Linux ARMv7 and ARM64 installers, matched VM and firmware, bundled SDK, CLI and bundled SDK documentation |
 | SDK | `sdk/v<version>` | `sdk/VERSION` | Standalone SDK installer and reference documentation |
 | VS Code | `vscode/v<version>` | `editors/vscode/package.json` | VSIX extension |
 | Zed | `zed/v<version>` | `editors/zed/extension.toml` and `Cargo.toml` | Extension archive, manifest, sources and notices |

@@ -30,7 +30,7 @@ Hot Potato is an experimental toolchain. The syntax baseline is broader than the
 | Generic functions and component methods | Demand-driven specialization, argument-only lossless inference, explicit integer const arguments, readonly SDK interface operator and static method contracts; fixed-array shape inference; class constraints remain planned |
 | Lambdas, device-specific native libraries and general borrowing | Implementation incomplete; list ownership and effect contracts verified |
 | Windows and Linux x64 installers, unified CLI, local VM and ESP32 runtime bundle | Built and tested locally; Debian 12 and 13 clean installation verified |
-| Linux ARMv7 and ARM64 package candidates | Cross-built and tested in emulated Debian 12; physical Raspberry Pi verification pending |
+| Experimental Linux ARMv7 and ARM64 packages | Cross-built and tested in emulated Debian 12; physical Raspberry Pi verification pending |
 | Automatic tool updates, target detection and richer SDK libraries | Planned |
 | Multi-file applications and source libraries, local/Git dependencies, lockfiles, project watch | Implemented |
 | Native binding capability negotiation | Scalar and contextual multi-word signatures implemented; target registry advertisement and activation verified in the host VM |

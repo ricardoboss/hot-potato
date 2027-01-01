@@ -12,7 +12,7 @@ You do not need .NET, Java, Rust, Cargo, ESP-IDF or a connected device to develo
 
 ## Install the toolchain
 
-The [CLI bundle for Windows or Linux x64](https://github.com/ricardoboss/hot-potato/releases) includes:
+The [CLI bundle for Windows or Linux](https://github.com/ricardoboss/hot-potato/releases) includes:
 
 - The Hot Potato CLI and compiler.
 - The Hot Potato SDK, including device runtime images and setup tools.
@@ -30,9 +30,11 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install.ps1
 
 This execution-policy override applies only to the installer process; it does not change Windows settings. The installer makes the CLI available on your user PATH and registers PowerShell tab completion for commands, options, paths and connected ports. If PowerShell blocks profile scripts, completion will become available when your chosen PowerShell policy permits them. Open a new terminal.
 
-### Linux x64
+### Linux x64, experimental ARMv7 and ARM64
 
 Use the tar.gz bundle on Debian 12 or later, or a compatible glibc-based distribution. The CLI needs the usual native system libraries (ICU, OpenSSL and zlib); for a minimal Debian 12 container, install `libicu72`, `libssl3` and `zlib1g`.
+
+For Debian-based Raspberry Pi installations, check `dpkg --print-architecture`: choose `linux-arm` for `armhf` and `linux-arm64` for `arm64`. Both ARM bundles are experimental and tested under emulation, not on physical Raspberry Pi hardware.
 
 Extract the archive and run from its directory:
 
