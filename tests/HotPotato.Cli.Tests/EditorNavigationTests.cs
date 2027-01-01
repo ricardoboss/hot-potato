@@ -14,13 +14,11 @@ public sealed class EditorNavigationTests
 		var fixture = Directory.CreateTempSubdirectory("hp-lsp-navigation-");
 		try
 		{
-			var src = fixture.CreateSubdirectory("src");
-			var docs = fixture.CreateSubdirectory("docs");
-			var namespaces = docs.CreateSubdirectory("namespaces");
-			File.WriteAllText(Path.Combine(docs.FullName, "project.md"), "Example project overview.");
-			File.WriteAllText(Path.Combine(namespaces.FullName, "Editor.md"), "Root namespace description.");
-			File.WriteAllText(Path.Combine(namespaces.FullName, "Editor.Rendering.md"), "Rendering namespace description.");
+			var src = fixture.CreateSubdirectory("code");
+			File.WriteAllText(Path.Combine(fixture.FullName, "README.md"), "Example project overview.");
+			File.WriteAllText(Path.Combine(src.FullName, "README.md"), "Root namespace description.");
 			var rendering = src.CreateSubdirectory("Rendering");
+			File.WriteAllText(Path.Combine(rendering.FullName, "README.md"), "Rendering namespace description.");
 			File.WriteAllText(Path.Combine(rendering.FullName, "Render.hp"), "public i32 RenderValue() { return 1; }");
 			File.WriteAllText(Path.Combine(fixture.FullName, "hotpotato.toml"),
 				$$"""
@@ -30,6 +28,9 @@ public sealed class EditorNavigationTests
 				sdk = "{{SdkSnapshot.Bundled.Version}}"
 				type = "application"
 				namespace = "Editor"
+
+				[sources]
+				root = "code"
 				""");
 			const string application = "import Core.Components; internal class Application : StatelessComponent {}";
 			var appPath = Path.Combine(src.FullName, "Application.hp");

@@ -42,7 +42,7 @@ public sealed class SdkSnapshot
 	public string? ProjectDocumentation => Documentation(DocumentationFiles.ProjectPath);
 
 	public string? NamespaceDocumentation(string name) =>
-		DocumentationFiles.NamespacePath(name) is { } path ? Documentation(path) : null;
+		DocumentationFiles.SdkNamespacePath(name) is { } path ? Documentation(path) : null;
 
 	private string? Documentation(string path) => files.TryGetValue(path, out var bytes) ? ReadText(bytes).Trim() : null;
 

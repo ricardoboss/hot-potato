@@ -210,9 +210,9 @@ internal sealed class EditorWorkspace(SdkStub? stubCache = null)
 					continue;
 
 				var projectText = name == prefix ? DocumentationFiles.ReadProject(manifest.Directory) : null;
-				var namespaceText = DocumentationFiles.ReadNamespace(manifest.Directory, name);
+				var namespaceText = DocumentationFiles.ReadNamespace(manifest.SourceRoot, prefix, name);
 				var text = string.Join("\n\n", new[] { projectText, namespaceText, }
-					.Where(part => !string.IsNullOrWhiteSpace(part)));
+					.Where(part => !string.IsNullOrWhiteSpace(part)).Distinct(StringComparer.Ordinal));
 				if (text.Length > 0)
 					candidates.Add(text);
 			}

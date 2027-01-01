@@ -162,8 +162,8 @@ public sealed class SdkSelectionTests
 			Assert.That(sdk.ProjectDocumentation, Is.EqualTo("SDK overview."));
 			Assert.That(sdk.NamespaceDocumentation("TestSdk"), Is.EqualTo("Namespace documentation."));
 			Assert.That(sdk.NamespaceDocumentation("Missing"), Is.Null);
-			Assert.That(DocumentationFiles.NamespacePath("../escape"), Is.Null);
-			File.AppendAllText(Path.Combine(directory, "sdk/docs/namespaces/TestSdk.md"), "changed");
+			Assert.That(DocumentationFiles.SdkNamespacePath("../escape"), Is.Null);
+			File.AppendAllText(Path.Combine(directory, "sdk/TestSdk.md"), "changed");
 			Assert.That(() => SdkSnapshot.ReadInstalled(directory),
 				Throws.TypeOf<InvalidDataException>().With.Message.Contains("checksum mismatch"));
 		}
@@ -196,9 +196,8 @@ public sealed class SdkSelectionTests
 
 		if (documentation)
 		{
-			Directory.CreateDirectory(Path.Combine(sdk, "docs/namespaces"));
-			File.WriteAllText(Path.Combine(sdk, "docs/project.md"), "SDK overview.");
-			File.WriteAllText(Path.Combine(sdk, "docs/namespaces/TestSdk.md"), "Namespace documentation.");
+			File.WriteAllText(Path.Combine(sdk, "README.md"), "SDK overview.");
+			File.WriteAllText(Path.Combine(sdk, "TestSdk.md"), "Namespace documentation.");
 		}
 
 		var files = Directory.GetFiles(sdk, "*", SearchOption.AllDirectories).Select(path => new

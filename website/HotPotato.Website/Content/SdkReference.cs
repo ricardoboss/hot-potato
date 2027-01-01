@@ -77,7 +77,7 @@ internal static class SdkReference
 			_ = output.AppendLine();
 			var documentation = name.Length == 0
 				? DocumentationFiles.ReadProject(sdk)
-				: DocumentationFiles.ReadNamespace(sdk, name);
+				: DocumentationFiles.ReadSdkNamespace(sdk, name);
 			if (!string.IsNullOrWhiteSpace(documentation))
 				_ = output.AppendLine(documentation);
 

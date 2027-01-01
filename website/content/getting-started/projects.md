@@ -209,6 +209,20 @@ The compiler reports errors when a function or call cannot fit its declared loca
 
 ## Project and namespace documentation
 
-Write optional Markdown in `docs/project.md` at the project root. For a namespace, use its fully qualified name as the filename, for example `docs/namespaces/MyApp.Rendering.md`. The convention is independent of the source directory layout.
+Add a `README.md` at the project root for the project overview and another in each source directory for that namespace. The source root can be configured in `[sources]`.
 
-The language server shows namespace documentation when hovering over an import, including the project overview for its root namespace. SDK documentation uses the same convention under `sdk/docs/` and appears above the generated namespace reference tables. Use ordinary Markdown with inline code and standard links.
+For example, the `monitor` project uses the root namespace `Monitor`:
+
+```text
+monitor/
+  README.md
+  hotpotato.toml
+  src/
+    README.md
+    Main.hp
+    Measurements/
+      README.md
+      Power.hp
+```
+
+Hover over `import Monitor.Measurements;` to read its namespace documentation. The root namespace hover includes both the project and source-root overviews. Use ordinary Markdown with inline code and standard links.
