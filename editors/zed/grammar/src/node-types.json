@@ -597,10 +597,6 @@
     "named": false
   },
   {
-    "type": "floating",
-    "named": false
-  },
-  {
     "type": "for",
     "named": false
   },
@@ -649,10 +645,6 @@
     "named": false
   },
   {
-    "type": "integer",
-    "named": false
-  },
-  {
     "type": "internal",
     "named": false
   },
@@ -691,10 +683,6 @@
   {
     "type": "number",
     "named": true
-  },
-  {
-    "type": "numeric",
-    "named": false
   },
   {
     "type": "override",

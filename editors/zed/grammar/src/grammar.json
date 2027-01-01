@@ -200,10 +200,6 @@
         },
         {
           "type": "STRING",
-          "value": "floating"
-        },
-        {
-          "type": "STRING",
           "value": "for"
         },
         {
@@ -232,10 +228,6 @@
         },
         {
           "type": "STRING",
-          "value": "integer"
-        },
-        {
-          "type": "STRING",
           "value": "internal"
         },
         {
@@ -257,10 +249,6 @@
         {
           "type": "STRING",
           "value": "new"
-        },
-        {
-          "type": "STRING",
-          "value": "numeric"
         },
         {
           "type": "STRING",

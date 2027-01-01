@@ -125,9 +125,6 @@ public sealed partial class CompilerService
 				sdkUnits);
 		var functions = CachedFunctionLowering.Lower(declarations, diagnostics, cache, keys, reportRedundantBorrows);
 
-		var effects = ComponentEffects.Infer(functions, declarations);
-		ComponentEffects.Apply(functions, declarations, effects, diagnostics);
-		var editorEffects = reportEditorHints ? ComponentEffects.Describe(declarations, effects) : [];
 		var initializers = new Dictionary<string, IrFunction>(StringComparer.Ordinal);
 
 		var defaults = declarations.Functions.Values
@@ -200,6 +197,11 @@ public sealed partial class CompilerService
 					initializers.Add(name, initializer);
 			}
 
+		CachedFunctionLowering.LowerPending(declarations, diagnostics, functions, reportRedundantBorrows);
+
+		var effects = ComponentEffects.Infer(functions, declarations);
+		ComponentEffects.Apply(functions, declarations, effects, diagnostics);
+		var editorEffects = reportEditorHints ? ComponentEffects.Describe(declarations, effects) : [];
 		if (diagnostics.Count != 0)
 			return new(source, null, diagnostics) { Effects = editorEffects, };
 
@@ -245,7 +247,8 @@ public sealed partial class CompilerService
 					.ToList();
 				IReadOnlyList<string> methods =
 				[
-					.. component.Methods.Values.Select(method => method.Name).Where(emittedMethods.Contains)
+					.. component.Methods.Values.Concat(component.SpecializedMethods)
+						.Select(method => method.Name).Where(emittedMethods.Contains)
 				];
 				var identity =
 					ComponentFingerprint.Compute(component, fields, methods, functions, evaluated, declarations);

@@ -1,3 +1,4 @@
+using HotPotato.Grammar;
 using HotPotato.Syntax.Ast;
 using NUnit.Framework;
 
@@ -30,6 +31,32 @@ public sealed class GenericConstraintTests
 				.Children.Single(node => node.Kind == AstKind.GenericConstraintClause)
 				.Value,
 			Is.EqualTo("T"));
+	}
+
+	[Test]
+	public void NamedConstraintsPreserveQualifiedNamesAndTypeArguments()
+	{
+		const string source = "T F<T>(T value) where T: copyable, Core.Math.IAddition<T> { return value; }";
+		var parsed = new HotPotatoParserService().Parse(source);
+		Assert.That(parsed.Diagnostics, Is.Empty, string.Join(Environment.NewLine, parsed.Diagnostics));
+
+		var declaration = AstBuilder.Build(parsed)!.Children.Single();
+		var clause = declaration.Children.Single(node => node.Kind == AstKind.GenericConstraintClause);
+		Assert.That(clause.Children.Select(constraint => constraint.Value), Is.EqualTo(["copyable", "Core.Math.IAddition"]));
+		var arguments = clause.Children[1].Children.Single();
+		Assert.That(arguments.Kind, Is.EqualTo(AstKind.GenericArguments));
+		Assert.That(arguments.Children.Select(argument => argument.Value), Is.EqualTo(["T"]));
+	}
+
+	[TestCase("integer")]
+	[TestCase("floating")]
+	[TestCase("numeric")]
+	public void NumericConstraintNamesAreNotReserved(string name)
+	{
+		var parsed = new HotPotatoParserService().Parse($"i32 {name}() {{ return 1; }}");
+		Assert.That(parsed.Succeeded, Is.True);
+		Assert.That(parsed.Tokens.Single(token => token.Text == name).Kind,
+			Is.EqualTo(SyntaxTokenKind.Identifier));
 	}
 
 	[TestCase("struct F<T: copyable> { }")]

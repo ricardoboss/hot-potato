@@ -22,4 +22,5 @@ internal sealed record ComponentSymbol(string Name, AstNode Declaration, SourceS
 	public string StateMemberName(string name) => $"{StateTypeName}.{name}";
 
 	public Dictionary<string, FunctionSymbol> Methods { get; } = new(StringComparer.Ordinal);
+	public List<FunctionSymbol> SpecializedMethods { get; } = [];
 }

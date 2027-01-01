@@ -7,11 +7,12 @@ internal sealed record ValueTypeSymbol(
 	StructSymbol? Structure,
 	EnumSymbol? Enumeration = null,
 	ValueTypeSymbol? ListElement = null,
-	string? DescriptionClass = null)
+	string? DescriptionClass = null,
+	GenericTypeParameter? GenericParameter = null)
 {
-	public string Name => ListElement is { } element
+	public string Name => GenericParameter?.Name ?? (ListElement is { } element
 		? $"List<{element.Name}>"
-		: DescriptionClass ?? (Scalar is { } scalar ? scalar.DisplayName() : Structure?.Name ?? Enumeration!.Name);
+		: DescriptionClass ?? (Scalar is { } scalar ? scalar.DisplayName() : Structure?.Name ?? Enumeration!.Name));
 
 	public bool IsOwned => ListElement is not null ||
 	                       Scalar is PrimitiveType.ComponentDescription or PrimitiveType.StringHandle ||
@@ -20,14 +21,17 @@ internal sealed record ValueTypeSymbol(
 
 	public bool IsVoid => Scalar == PrimitiveType.Void;
 
-	public bool IsDefaultable => Scalar is { } scalar
+	public bool IsDefaultable => GenericParameter is { } parameter
+		? parameter.Constraints.HasFlag(GenericTypeConstraint.Defaultable)
+		: Scalar is { } scalar
 		? scalar is not (PrimitiveType.Void or PrimitiveType.ComponentDescription or PrimitiveType.TimerTick or
 			PrimitiveType.TimerHandle or PrimitiveType.EventHandle or PrimitiveType.TimerCallback or
 			PrimitiveType.ListHandle or PrimitiveType.OptionalListHandle or PrimitiveType.StringHandle
 			or PrimitiveType.OptionalStringHandle)
 		: Structure?.Fields.Values.All(member => member.Type.IsDefaultable) == true;
 
-	public IReadOnlyList<PrimitiveType> Layout => Structure is { } structure
+	// Symbolic parameters are only used during definition checking, never in emitted IR.
+	public IReadOnlyList<PrimitiveType> Layout => GenericParameter is not null ? [] : Structure is { } structure
 		? structure.Layout
 		: Enumeration is { } enumeration
 			? enumeration.Layout

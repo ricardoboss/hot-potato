@@ -4,28 +4,38 @@ description: Reusable typed code, explicit constraints and typed error propagati
 ---
 
 :::note
-Type-generic inline structures, basic tagged enums, Result, try, scoped recovery and flat exhaustive case matching execute. Generic functions, constraints and callable values are not implemented yet.
+Type-generic inline structures, copyable generic functions and component methods, explicit integer const parameters, basic tagged enums, Result, try, scoped recovery and flat exhaustive case matching execute. Generic interfaces, fixed arrays and callable values are not implemented yet.
 :::
 
 ## Generic parameters
 
-Constraints follow the signature, one `where` clause per constrained parameter. Multiple requirements in one clause are comma-separated. A compile-time integer parameter can specify an array length.
+Constraints follow the signature, one `where` clause per constrained parameter. Multiple requirements in one clause are comma-separated. The intrinsic constraints are `copyable`, `defaultable`, `class`, `struct` and `enum`. Copyable type parameters may additionally require `defaultable`, `struct` or `enum`. The `class` constraint and SDK interface conformance are planned. An integer `const` parameter takes an explicit compile-time argument; inferring array lengths is planned.
 
-```hotpotato
-[Pure, NoAlloc]
-public T? TryAt<T, N>(borrow T[N] data, u32 index)
-    where T: copyable
-    where N: const u32
-{
-    if (index >= N) {
-        return null;
-    }
+```hotpotato-run Answer | 42
+T Choose<T>(bool first, T a, T b) where T: copyable {
+    if (first) return a;
 
-    return data[index];
+    return b;
+}
+
+public u16 Answer() {
+    return Choose(true, <u8>42, <u16>13);
 }
 ```
 
-The element can be returned as a copy because of its constraint.
+The compiler selects the smallest common lossless type (`u16`) from the arguments. Generic bodies are checked against their stated constraints even if no call instantiates them. Copyability does not imply arithmetic.
+
+```hotpotato-run Answer | 42
+u32 Add<N>(u32 value) where N: const u32 {
+    return value + N;
+}
+
+public u32 Answer() {
+    return Add<2>(40);
+}
+```
+
+The constant `N` is part of the specialization, not a runtime argument.
 
 ## Callable types
 

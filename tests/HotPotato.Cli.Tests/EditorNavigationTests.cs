@@ -155,6 +155,59 @@ public sealed class EditorNavigationTests
 	}
 
 	[Test]
+	public void ProtocolShowsInferredGenericArgumentsButNotExplicitOnes()
+	{
+		var uri = new Uri(Path.Combine(Path.GetTempPath(), "hp-generic-hints.hp")).AbsoluteUri;
+		const string text = """
+			T Choose<T>(T a, T b) where T: copyable { return a; }
+			u16 Answer() {
+			    var inferred = Choose(<u8>42, <u16>1);
+			    return Choose<u16>(inferred, 2);
+			}
+			""";
+		using var requests = new MemoryStream();
+		using var responses = new MemoryStream();
+		var transport = new MessageTransport(Stream.Null, requests);
+		Send(transport, new { jsonrpc = "2.0", id = 1, method = "initialize", });
+		Open(transport, uri, text);
+		Send(transport, new
+		{
+			jsonrpc = "2.0",
+			id = 2,
+			method = "textDocument/inlayHint",
+			@params = new
+			{
+				textDocument = new { uri, },
+				range = new { start = new { line = 0, character = 0, }, end = new { line = 4, character = 1, }, },
+			},
+		});
+		Send(transport, new { jsonrpc = "2.0", id = 3, method = "shutdown", });
+		Send(transport, new { jsonrpc = "2.0", method = "exit", });
+		requests.Position = 0;
+		Assert.That(new Server(requests, responses).Run(), Is.Zero);
+		responses.Position = 0;
+		var reader = new MessageTransport(responses, Stream.Null);
+		while (reader.Read() is { } message)
+		{
+			using (message)
+			{
+				if (!message.RootElement.TryGetProperty("id", out var id) || id.GetInt32() != 2)
+					continue;
+
+				var hint = message.RootElement.GetProperty("result").EnumerateArray().Single();
+				Assert.That(hint.GetProperty("label").GetString(), Is.EqualTo("<u16>"));
+				Assert.That(hint.GetProperty("kind").GetInt32(), Is.EqualTo(1));
+				Assert.That(hint.GetProperty("position").GetProperty("line").GetInt32(), Is.EqualTo(2));
+				Assert.That(hint.GetProperty("position").GetProperty("character").GetInt32(), Is.EqualTo(25));
+
+				return;
+			}
+		}
+
+		Assert.Fail("No inlay hint response.");
+	}
+
+	[Test]
 	public void ProtocolShowsBothInferredBorrowModesAndFixesRedundantBorrows()
 	{
 		var uri = new Uri(Path.Combine(Path.GetTempPath(), "hp-borrow-hints.hp")).AbsoluteUri;

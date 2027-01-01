@@ -174,6 +174,27 @@ public sealed class IncrementalCompilationTests
 		}
 	}
 
+	[Test]
+	public void RebuildsGenericDemandsWithoutDiscardingUnrelatedCachedFunctions()
+	{
+		var template = Source("Generic.hp", "public T Identity<T>(T value) where T: copyable { return value; }");
+		var caller = Source("Caller.hp", "public u8 Caller() { return Identity(<u8>42); }");
+		var unrelated = Source("Other.hp", "public i32 Other() { return 7; }");
+		var cache = new CompilationCache();
+		var initial = Emit([template, caller, unrelated], cache);
+		Assert.That(cache.LoweredFiles, Is.EqualTo(2));
+
+		AssertSameImage(initial, Emit([template, caller, unrelated], cache));
+		Assert.That(cache.ReusedFiles, Is.EqualTo(1));
+		Assert.That(cache.LoweredFiles, Is.EqualTo(3));
+
+		caller = Source("Caller.hp", "public u16 Caller() { return Identity(<u16>42); }");
+		var changed = Emit([template, caller, unrelated], cache);
+		Assert.That(cache.LoweredFiles, Is.EqualTo(5));
+		Assert.That(changed.Bytes, Is.Not.EqualTo(initial.Bytes));
+		AssertSameImage(Emit([template, caller, unrelated]), changed);
+	}
+
 	private static ProjectSource Source(string path,
 		string text,
 		string package = "app",

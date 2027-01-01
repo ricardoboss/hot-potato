@@ -11,7 +11,8 @@ internal sealed partial class FunctionLowerer(
 	Declarations declarations,
 	List<SyntaxDiagnostic> diagnostics,
 	List<EditorBorrowHint>? inferredBorrows = null,
-	bool reportRedundantBorrows = false)
+	bool reportRedundantBorrows = false,
+	List<EditorGenericHint>? inferredGenerics = null)
 {
 	private readonly List<IrSlot> slots = [];
 	private readonly List<BlockBuilder> blocks = [];
@@ -73,6 +74,9 @@ internal sealed partial class FunctionLowerer(
 			}
 
 			LeaveScope();
+			if (function.IsGenericDefinition)
+				return null;
+
 			var debugResultType = function is
 			{
 				ConfigurationConstructor: null,
@@ -209,7 +213,7 @@ internal sealed partial class FunctionLowerer(
 
 	private void Declare(LocalBinding binding, AstNode node)
 	{
-		if (Find(binding.Name) is not null)
+		if (Find(binding.Name) is not null || function.GenericConstants?.ContainsKey(binding.Name) == true)
 			Fail(node, "HP2003", $"Duplicate or shadowing local '{binding.Name}'.");
 
 		scopes.Peek().Add(binding.Name, binding);
@@ -226,7 +230,7 @@ internal sealed partial class FunctionLowerer(
 			    out var type,
 			    function.Scope,
 			    allowDescription: true,
-			    substitutions: function.ClassContract?.ValueArguments))
+			    substitutions: function.TypeSubstitutions))
 			throw new LoweringException();
 
 		return type;

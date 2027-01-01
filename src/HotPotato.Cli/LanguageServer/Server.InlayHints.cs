@@ -14,13 +14,13 @@ internal sealed partial class Server
 
 		return
 		[
-			.. workspace.InferredBorrows(document)
+			.. workspace.InlayHints(document)
 				.Where(hint => hint.Span.Start >= start && hint.Span.Start < end)
 				.Select(hint => new LspInlayHint(
 					Position(hint.Span),
-					hint.Mutable ? "borrow mutable" : "borrow",
-					LspProtocol.InlayHintParameter,
-					PaddingRight: true)),
+					hint.Label,
+					hint.ParameterHint ? LspProtocol.InlayHintParameter : LspProtocol.InlayHintType,
+					hint.PaddingRight)),
 			.. workspace.FunctionEffects(document)
 				.Where(effect => effect.Span.Path == document.Path && effect.MayBlock && !effect.ExplicitMayBlock &&
 				                 effect.Span.Start >= start && effect.Span.Start < end)

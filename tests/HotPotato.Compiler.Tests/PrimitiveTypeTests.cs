@@ -15,6 +15,24 @@ public sealed class PrimitiveTypeTests
 	public void ImplicitConversionsRequireLosslessRange(PrimitiveType from, PrimitiveType to, bool expected) =>
 		Assert.That(from.CanConvertImplicitlyTo(to), Is.EqualTo(expected));
 
+	[TestCase(PrimitiveType.U8, PrimitiveType.U16, PrimitiveType.U16)]
+	[TestCase(PrimitiveType.I8, PrimitiveType.U8, PrimitiveType.I16)]
+	[TestCase(PrimitiveType.I8, PrimitiveType.U16, PrimitiveType.I32)]
+	[TestCase(PrimitiveType.I32, PrimitiveType.U32, PrimitiveType.I64)]
+	[TestCase(PrimitiveType.I64, PrimitiveType.U64, null)]
+	[TestCase(PrimitiveType.U64, PrimitiveType.I8, null)]
+	[TestCase(PrimitiveType.Bool, PrimitiveType.U8, null)]
+	[TestCase(PrimitiveType.Bool, PrimitiveType.Bool, PrimitiveType.Bool)]
+	[TestCase(PrimitiveType.StringHandle, PrimitiveType.StringHandle, PrimitiveType.StringHandle)]
+	public void FindsTheSmallestLosslessCommonType(
+		PrimitiveType left,
+		PrimitiveType right,
+		PrimitiveType? expected)
+	{
+		Assert.That(PrimitiveTypes.CommonLosslessType(left, right), Is.EqualTo(expected));
+		Assert.That(PrimitiveTypes.CommonLosslessType(right, left), Is.EqualTo(expected));
+	}
+
 	[Test]
 	public void FitsEntireU64RangeWithoutHostOverflow()
 	{

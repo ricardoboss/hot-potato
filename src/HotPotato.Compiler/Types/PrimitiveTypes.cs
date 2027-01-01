@@ -25,6 +25,25 @@ public static class PrimitiveTypes
 		return (int)type >= 0;
 	}
 
+	public static PrimitiveType? CommonLosslessType(PrimitiveType left, PrimitiveType right)
+	{
+		if (left.CanConvertImplicitlyTo(right))
+			return right;
+
+		if (right.CanConvertImplicitlyTo(left))
+			return left;
+
+		if (!left.IsInteger() || !right.IsInteger())
+			return null;
+
+		// If neither input widens to the other, only a wider signed integer can contain both.
+		for (var candidate = PrimitiveType.I8; candidate <= PrimitiveType.I64; candidate++)
+			if (left.CanConvertImplicitlyTo(candidate) && right.CanConvertImplicitlyTo(candidate))
+				return candidate;
+
+		return null;
+	}
+
 	extension(PrimitiveType type)
 	{
 		public bool IsInteger() => type is >= PrimitiveType.I8 and <= PrimitiveType.U64;

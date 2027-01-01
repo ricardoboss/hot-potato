@@ -32,7 +32,9 @@ internal sealed partial class FunctionLowerer
 			var namedLabels = string.Join(", ", parameters.Where(parameter => parameter.Named).Select(p => p.Label));
 			var arguments = positional + (namedLabels.Length == 0 ? "" : (positional.Length == 0 ? "" : ", ") +
 				"{" + namedLabels + "}");
-			var label = $"{target.ReturnType.Name} {target.Declaration.Value}({arguments})";
+			var genericParameters = target.Declaration.Children.FirstOrDefault(child => child.Kind == AstKind.GenericParameters);
+			var genericLabel = genericParameters is null ? "" : $"<{string.Join(", ", genericParameters.Children.Select(child => child.Value))}>";
+			var label = $"{target.ReturnType.Name} {target.Declaration.Value}{genericLabel}({arguments})";
 
 			return new(label, parameters, active >= 0 ? active : null,
 				Declarations.EditorDefinition(target.Declaration, target.Scope));

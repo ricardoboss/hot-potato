@@ -40,13 +40,18 @@ public sealed class CompilationCache(string? directory = null)
 			_ = memory.Remove(identity);
 	}
 
-	internal IrFunction[]? Read(string identity, byte[] key, IReadOnlyList<string> functionNames)
+	internal IrFunction[]? Read(
+		string identity,
+		byte[] key,
+		IReadOnlyList<string> functionNames,
+		Func<IrFunction[], bool>? canReuse = null)
 	{
 		var functions = memory.TryGetValue(identity, out var previous) && previous.Key.SequenceEqual(key)
 			? previous.Functions
 			: ReadArtifact(identity, key);
 
-		if (functions is not null && functions.Select(function => function.Name).SequenceEqual(functionNames))
+		if (functions is not null && functions.Select(function => function.Name).SequenceEqual(functionNames) &&
+		    (canReuse?.Invoke(functions) ?? true))
 		{
 			memory[identity] = (key, functions);
 			ReusedFiles++;

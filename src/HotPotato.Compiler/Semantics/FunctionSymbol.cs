@@ -12,6 +12,11 @@ internal sealed record FunctionSymbol(
 	SourceScope? Scope = null,
 	ComponentSymbol? Component = null)
 {
+	public IReadOnlyDictionary<string, ValueTypeSymbol>? GenericArguments { get; init; }
+	public IReadOnlyDictionary<string, ValueTypeSymbol>? TypeSubstitutions { get; init; }
+	public IReadOnlyDictionary<string, GenericConstantArgument>? GenericConstants { get; init; }
+	public bool IsGenericDefinition { get; init; }
+
 	public NativeEffect? ExternalEffects { get; init; }
 
 	public bool ExternalContext { get; init; }

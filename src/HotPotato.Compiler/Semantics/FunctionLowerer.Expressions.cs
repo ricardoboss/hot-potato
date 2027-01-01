@@ -468,6 +468,11 @@ internal sealed partial class FunctionLowerer
 		}
 
 		var name = QualifiedName(node);
+		if (name is not null && function.GenericConstants?.TryGetValue(name, out var genericConstant) == true)
+			return BoundValue.Scalar(genericConstant.Value is { } value
+				? EmitConstant(genericConstant.Type, value, node)
+				: NewSlot(genericConstant.Type));
+
 		var binding = Find(name);
 
 		if (binding is not null)
@@ -643,10 +648,10 @@ internal sealed partial class FunctionLowerer
 			return WithTemporaryGuard(true, () => LowerListCall(node));
 
 		if (targetOverride is null &&
-		    (QualifiedName(callee) is null || node.Children.Any(child => child.Kind == AstKind.GenericArguments)))
+		    QualifiedName(callee) is null)
 			Unsupported(node, "Indirect, member or generic calls");
 
-		var target = targetOverride ?? ResolveFunction(callee);
+		var target = targetOverride ?? ResolveCall(node);
 		if (target is null)
 			Fail(callee, "HP2004", $"Unknown function '{QualifiedName(callee)}'.");
 
@@ -847,6 +852,9 @@ internal sealed partial class FunctionLowerer
 
 		if (node.Kind is AstKind.Identifier or AstKind.MemberAccess)
 		{
+			if (QualifiedName(node) is { } name && function.GenericConstants?.TryGetValue(name, out var constant) == true)
+				return constant.Type;
+
 			if (Find(QualifiedName(node)) is { } binding)
 				return binding.Value.Type;
 			if (FindField(QualifiedName(node)) is { } field)
@@ -865,7 +873,7 @@ internal sealed partial class FunctionLowerer
 		if (IsJobSchedule(node))
 			return declarations.JobResult(JobRequest(JobTarget(node)), node);
 
-		if (node.Kind == AstKind.Call && ResolveFunction(node.Children[0]) is { } called)
+		if (node.Kind == AstKind.Call && ResolveCall(node) is { } called)
 			return called.ReturnType;
 
 		return null;

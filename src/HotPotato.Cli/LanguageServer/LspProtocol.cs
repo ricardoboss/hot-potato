@@ -31,6 +31,7 @@ internal static class LspProtocol
 	public const int SymbolStruct = 23;
 	public const int SymbolEvent = 24;
 
+	public const int InlayHintType = 1;
 	public const int InlayHintParameter = 2;
 
 	public const int DiagnosticError = 1;

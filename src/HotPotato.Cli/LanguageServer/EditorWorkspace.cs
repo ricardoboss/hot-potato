@@ -127,8 +127,8 @@ internal sealed class EditorWorkspace(SdkStub? stubCache = null)
 	public IReadOnlyList<EditorFunctionEffect> FunctionEffects(OpenDocument document) =>
 		effects.GetValueOrDefault(ProjectDirectory(document) ?? document.Path) ?? [];
 
-	public IReadOnlyList<EditorBorrowHint> InferredBorrows(OpenDocument document) =>
-		Analyze(document, (service, sources, path) => service.InferredBorrows(sources, path));
+	public IReadOnlyList<EditorInlayHint> InlayHints(OpenDocument document) =>
+		Analyze(document, (service, sources, path) => service.InlayHints(sources, path));
 
 	public IReadOnlyList<EditorSignature> Signatures(OpenDocument document, int offset) =>
 		Analyze(document, (service, sources, path) => service.SignatureHelp(sources, path, offset));

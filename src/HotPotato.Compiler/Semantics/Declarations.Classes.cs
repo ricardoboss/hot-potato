@@ -251,13 +251,32 @@ internal sealed partial class Declarations
 		SourceScope? scope,
 		IReadOnlyDictionary<string, string> substitutions)
 	{
+		var genericParameters = method.Children.FirstOrDefault(child => child.Kind == AstKind.GenericParameters);
+		var methodSubstitutions = new Dictionary<string, string>(substitutions, StringComparer.Ordinal);
+		var genericContract = "";
+		if (genericParameters is not null)
+		{
+			var index = 0;
+			foreach (var parameter in genericParameters.Children)
+				if (!methodSubstitutions.TryAdd(parameter.Value!, $"!method:{index++}"))
+					Report(parameter, "HP2003", "A method generic parameter cannot shadow a class generic parameter.");
+
+			var clauses = method.Children.Where(child => child.Kind == AstKind.GenericConstraintClause)
+				.ToDictionary(child => child.Value!, StringComparer.Ordinal);
+			genericContract = "<" + string.Join(";", genericParameters.Children.Select(parameter =>
+				clauses.TryGetValue(parameter.Value!, out var clause)
+					? string.Join(",", clause.Children.Select(child => TypeIdentity(child, scope, methodSubstitutions))
+						.Order(StringComparer.Ordinal))
+					: "")) + ">";
+		}
+
 		var result = method.Children.Where(child => child.Kind is AstKind.Type or AstKind.NullableType or
 				AstKind.ArrayType or AstKind.CallableType or AstKind.AccessMode)
-			.Select(child => TypeIdentity(child, scope, substitutions));
+			.Select(child => TypeIdentity(child, scope, methodSubstitutions));
 		var parameters = method.Children.FirstOrDefault(child => child.Kind == AstKind.ParameterList);
 		var arguments = parameters?.Children.Select(ParameterIdentity) ?? [];
 
-		return string.Join(";", result) + "(" + string.Join(";", arguments) + ")";
+		return genericContract + string.Join(";", result) + "(" + string.Join(";", arguments) + ")";
 
 		string ParameterIdentity(AstNode parameter) => parameter.Kind == AstKind.NamedParameters
 			? "{" +
@@ -266,12 +285,14 @@ internal sealed partial class Declarations
 			: string.Join(":",
 				parameter.Children.Where(child => child.Kind is AstKind.Type or AstKind.NullableType or
 						AstKind.ArrayType or AstKind.CallableType or AstKind.AccessMode)
-					.Select(child => TypeIdentity(child, scope, substitutions)));
+					.Select(child => TypeIdentity(child, scope, methodSubstitutions)));
 	}
 
 	private string TypeIdentity(AstNode node, SourceScope? scope, IReadOnlyDictionary<string, string> substitutions)
 	{
 		var name = node.Value ?? "";
+		if (node.Kind == AstKind.Identifier && substitutions.TryGetValue(name, out var constant))
+			return constant;
 
 		if (node.Kind == AstKind.Type)
 		{

@@ -30,6 +30,15 @@ public sealed partial class AstBuilder
 		}
 	}
 
+	private AstNode TypeConstraint(SyntaxNode node)
+	{
+		var rules = Rules(node).ToArray();
+
+		return rules.Length == 0
+			? Make(node, AstKind.TypeConstraint, Text(node))
+			: Make(node, AstKind.TypeConstraint, Text(rules[0]), rules.Skip(1).Select(Lower));
+	}
+
 	private AstNode LowerCore(SyntaxNode node) => node.RuleKind switch
 	{
 		SyntaxRuleKind.CompilationUnit => Children(node, AstKind.Program),
@@ -74,7 +83,7 @@ public sealed partial class AstBuilder
 		SyntaxRuleKind.ObjectInitializer => Children(node, AstKind.ObjectInitializer),
 		SyntaxRuleKind.NumericType => Make(node, AstKind.NumericType, Text(node)),
 		SyntaxRuleKind.IntegerType => Make(node, AstKind.IntegerType, Text(node)),
-		SyntaxRuleKind.TypeConstraint => Make(node, AstKind.TypeConstraint, Text(node)),
+		SyntaxRuleKind.TypeConstraint => TypeConstraint(node),
 		SyntaxRuleKind.AccessMode => Make(node, AstKind.AccessMode, Text(node)),
 		SyntaxRuleKind.Visibility => Make(node, AstKind.Visibility, Text(node)),
 		SyntaxRuleKind.QualifiedName => Make(node, AstKind.Name, Text(node)),

@@ -112,12 +112,33 @@ internal sealed partial class Declarations(
 		ClassMethodContract? contract = null,
 		ComponentSymbol? configurationConstructor = null)
 	{
+		if (BindFunction(node, scope, component, trustedSdk, contract, configurationConstructor) is not { } symbol)
+			return;
+
+		Functions.Add(symbol.Name, symbol);
+		if (configurationConstructor is not null)
+			configurationConstructor.Constructor = symbol;
+		else
+			component?.Methods.Add(node.Value!, symbol);
+	}
+
+	private FunctionSymbol? BindFunction(
+		AstNode node,
+		SourceScope? scope,
+		ComponentSymbol? component = null,
+		bool trustedSdk = false,
+		ClassMethodContract? contract = null,
+		ComponentSymbol? configurationConstructor = null,
+		string? specializationName = null,
+		IReadOnlyDictionary<string, ValueTypeSymbol>? typeArguments = null,
+		IReadOnlyDictionary<string, GenericConstantArgument>? constantArguments = null)
+	{
 		if (HasModifier(node, "abstract") ||
 		    (component is null && (HasModifier(node, "override") || HasModifier(node, "virtual"))))
 		{
 			Report(node, "HP2002", "Abstract, virtual and override methods must be declared in a class.");
 
-			return;
+			return null;
 		}
 
 		var external = node.Children.Any(child => child is { Kind: AstKind.Modifier, Value: "external", });
@@ -126,15 +147,44 @@ internal sealed partial class Declarations(
 		{
 			Report(node, "HP2002", "External functions must be declared in a native binding manifest.");
 
-			return;
+			return null;
 		}
 
-		if (node.Children.Any(n =>
-			    n.Kind is AstKind.GenericParameters or AstKind.GenericConstraintClause or AstKind.AccessMode))
+		if (node.Children.Any(child => child.Kind == AstKind.AccessMode))
 		{
-			Unsupported(node, "Generic functions and ownership-qualified returns");
+			Unsupported(node, "Ownership-qualified returns");
+			return null;
+		}
 
-			return;
+		var genericDefinition = specializationName is null &&
+		                        node.Children.Any(child => child.Kind == AstKind.GenericParameters);
+		if (genericDefinition)
+		{
+			if (external || configurationConstructor is not null)
+			{
+				Unsupported(node, "Generic native functions and constructors");
+				return null;
+			}
+
+			if (GenericParameters(node) is not { } parametersByKind)
+				return null;
+
+			(typeArguments, constantArguments) = parametersByKind;
+		}
+
+		var substitutions = contract?.ValueArguments;
+		if (typeArguments is not null)
+		{
+			if (substitutions?.Keys.Any(typeArguments.ContainsKey) == true)
+			{
+				Report(node, "HP2003", "A method generic parameter cannot shadow a class generic parameter.");
+
+				return null;
+			}
+
+			substitutions = substitutions is null
+				? typeArguments
+				: substitutions.Concat(typeArguments).ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
 		}
 
 		ValueTypeSymbol returnType;
@@ -150,8 +200,8 @@ internal sealed partial class Declarations(
 			         out returnType,
 			         scope,
 			         allowDescription: true,
-			         substitutions: contract?.ValueArguments))
-			return;
+			         substitutions: substitutions))
+			return null;
 
 		var parameters = new List<ParameterSymbol>();
 		var parameterList = node.Children.FirstOrDefault(n => n.Kind == AstKind.ParameterList);
@@ -174,7 +224,7 @@ internal sealed partial class Declarations(
 				{
 					Unsupported(parameter, "Ownership-qualified parameters");
 
-					return;
+					return null;
 				}
 
 				if (!TryValueType(parameter.Children[typeIndex],
@@ -182,21 +232,21 @@ internal sealed partial class Declarations(
 					    out var type,
 					    scope,
 					    allowDescription: true,
-					    substitutions: contract?.ValueArguments))
-					return;
+					    substitutions: substitutions))
+					return null;
 
 				if (type.IsVoid)
 				{
 					Report(parameter, "HP2002", "A parameter cannot have type void.");
 
-					return;
+					return null;
 				}
 
 				if (parameters.Any(p => p.Name == parameter.Value))
 				{
 					Report(parameter, "HP2003", $"Duplicate parameter '{parameter.Value}'.");
 
-					return;
+					return null;
 				}
 
 				var access = accessNode?.Value switch
@@ -212,37 +262,43 @@ internal sealed partial class Declarations(
 				{
 					Report(parameter, "HP2002", "Strings are immutable and cannot be borrowed mutably.");
 
-					return;
+					return null;
 				}
 
 				if (type.IsOwned && access == ParameterAccess.Copy)
 				{
 					Report(parameter, "HP2002", "Owned parameters require move or borrow.");
 
-					return;
+					return null;
 				}
 
 				if (!type.IsOwned && accessNode is not null)
 				{
 					Unsupported(parameter, "Ownership-qualified non-list parameters");
 
-					return;
+					return null;
 				}
 
 				var defaultValue = parameter.Children.Count == typeIndex + 2 ? parameter.Children[^1] : null;
+				if (defaultValue is not null && typeArguments is not null)
+				{
+					Unsupported(parameter, "Default arguments on generic functions");
+					return null;
+				}
+
 
 				if (defaultValue is not null && (type.Scalar is null || type.IsOwned))
 				{
 					Unsupported(parameter, "Composite parameter defaults");
 
-					return;
+					return null;
 				}
 
 				if (!named && defaultValue is null && positionalDefault)
 				{
 					Report(parameter, "HP2002", "A required positional parameter cannot follow an optional one.");
 
-					return;
+					return null;
 				}
 
 				positionalDefault |= !named && defaultValue is not null;
@@ -250,30 +306,31 @@ internal sealed partial class Declarations(
 			}
 		}
 
-		var name = configurationConstructor is { } configured
+		var name = specializationName ?? (configurationConstructor is { } configured
 			? $"$constructor:{configured.Name}"
 			: (component, external, scope) switch
 			{
 				(null, true, { Source.Package: "$sdk", } sdkScope) => Qualified(node, sdkScope),
 				(null, _, _) => Key(node, scope),
 				_ => component.StateMemberName(node.Value!),
-			};
+			});
 
-		if (configurationConstructor is null && component is null && scope is not null && !CheckDuplicate(node, scope))
-			return;
+		if (specializationName is null && configurationConstructor is null && component is null &&
+		    scope is not null && !CheckDuplicate(node, scope))
+			return null;
 
-		if (Functions.ContainsKey(name))
+		if (specializationName is null && Functions.ContainsKey(name))
 		{
 			Unsupported(node, "Function overloads");
 
-			return;
+			return null;
 		}
 
 		if (Globals.ContainsKey(name))
 		{
 			Report(node, "HP2003", $"Duplicate declaration '{name}'.");
 
-			return;
+			return null;
 		}
 
 		foreach (var attribute in node.Children.Where(n => n.Kind == AstKind.Attributes).SelectMany(n => n.Children))
@@ -283,7 +340,7 @@ internal sealed partial class Declarations(
 			{
 				Unsupported(attribute, $"Attribute '{attribute.Value}'");
 
-				return;
+				return null;
 			}
 
 		var entryPoint = node.Children.Where(child => child.Kind == AstKind.Attributes)
@@ -301,14 +358,14 @@ internal sealed partial class Declarations(
 				"An entry point must be a nonblocking global function " +
 				"returning ComponentDescription without parameters.");
 
-			return;
+			return null;
 		}
 
 		if (entryPoint && Functions.Values.Any(function => function.EntryPoint))
 		{
 			Report(node, "HP2003", "An application can declare only one entry point.");
 
-			return;
+			return null;
 		}
 
 		var childDescriptions = node.Children.Where(child => child.Kind == AstKind.Attributes)
@@ -323,7 +380,7 @@ internal sealed partial class Declarations(
 		{
 			Report(node, "HP2002", "DescribeChildren must return List<ComponentDescription> without parameters.");
 
-			return;
+			return null;
 		}
 
 		var initialize = node.Children.Where(child => child.Kind == AstKind.Attributes)
@@ -345,7 +402,7 @@ internal sealed partial class Declarations(
 					"An initializer must be a nonblocking component method without parameters " +
 					"returning Result<void, E> where E is an enum or void.");
 
-				return;
+				return null;
 			}
 
 			if (result.Cases.TryGetValue("Error", out var errorCase))
@@ -354,7 +411,7 @@ internal sealed partial class Declarations(
 				{
 					Report(node, "HP2002", "Initializer errors must be an enum or void.");
 
-					return;
+					return null;
 				}
 
 				initializationError = error;
@@ -364,7 +421,7 @@ internal sealed partial class Declarations(
 			{
 				Report(node, "HP2003", "A component can declare only one initializer.");
 
-				return;
+				return null;
 			}
 		}
 
@@ -377,10 +434,10 @@ internal sealed partial class Declarations(
 		     previous.Type.DescriptionClass != component.Name))
 		{
 			Report(node, "HP2002", "A configuration-change callback must borrow the previous description and return void.");
-			return;
+			return null;
 		}
 
-		var symbol = new FunctionSymbol(name,
+		return new FunctionSymbol(name,
 			returnType,
 			parameters,
 			node,
@@ -400,12 +457,11 @@ internal sealed partial class Declarations(
 			Initializer = initialize,
 			ConfigurationChanged = configurationChanged,
 			InitializationError = initializationError,
+			GenericArguments = typeArguments,
+			TypeSubstitutions = substitutions,
+			GenericConstants = constantArguments,
+			IsGenericDefinition = genericDefinition,
 		};
-		Functions.Add(name, symbol);
-		if (configurationConstructor is not null)
-			configurationConstructor.Constructor = symbol;
-		else
-			component?.Methods.Add(node.Value!, symbol);
 	}
 
 	private void CollectGlobal(AstNode node, SourceScope? scope)
@@ -470,7 +526,8 @@ internal sealed partial class Declarations(
 	}
 
 	public FunctionSymbol[] FindFunctions(string name, SourceScope? scope) =>
-		Find(Functions.Values.Where(symbol => symbol.Component is null && symbol.ConfigurationConstructor is null),
+		Find(Functions.Values.Where(symbol => symbol.Component is null && symbol.ConfigurationConstructor is null &&
+		                                  (symbol.GenericArguments is null || symbol.IsGenericDefinition)),
 			name,
 			scope,
 			symbol => (symbol.Declaration, symbol.Scope));
@@ -654,7 +711,8 @@ internal sealed partial class Declarations(
 
 	private bool CheckDuplicate(AstNode node, SourceScope scope)
 	{
-		var declarations = Functions.Values.Where(symbol => symbol.Component is null)
+		var declarations = Functions.Values.Where(symbol => symbol.Component is null &&
+		                                                   (symbol.GenericArguments is null || symbol.IsGenericDefinition))
 			.Select(symbol => (symbol.Declaration, symbol.Scope))
 			.Concat(Globals.Values.Select(symbol => (symbol.Declaration, symbol.Scope)));
 

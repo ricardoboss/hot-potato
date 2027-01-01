@@ -32,7 +32,7 @@ enumCase : attributeList? Identifier ('(' parameterList? ')' | '=' expression)? 
 genericParameters : '<' genericParameter (',' genericParameter)* ','? '>' ;
 genericParameter : Identifier ;
 genericConstraintClause : 'where' Identifier ':' ('const' integerType | typeConstraint (',' typeConstraint)* ','?) ;
-typeConstraint : 'copyable' | 'defaultable' | 'class' | 'struct' | 'enum' | 'integer' | 'floating' | 'numeric' ;
+typeConstraint : 'copyable' | 'defaultable' | 'class' | 'struct' | 'enum' | qualifiedName genericArguments? ;
 genericArguments : '<' genericArgument (',' genericArgument)* ','? '>' ;
 genericArgument : typeRef | typedNumericLiteral | Number ;
 typeRef : callableType | ordinaryType ;
