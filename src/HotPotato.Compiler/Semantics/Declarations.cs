@@ -203,12 +203,12 @@ internal sealed partial class Declarations(
 			layout.Layout.AddRange(constructor.Configuration.Values.SelectMany(property => property.Type.Layout));
 			returnType = layout.Layout.Count == 0 ? PrimitiveType.Void : new ValueTypeSymbol(null, layout);
 		}
-		else if (!TryValueType(node.Children.FirstOrDefault(n => n.Kind == AstKind.Type),
+		else if (!TryValueType(node.Children.FirstOrDefault(n => n.Kind is AstKind.Type or AstKind.ArrayType),
 			         node,
 			         out returnType,
 			         scope,
 			         allowDescription: true,
-			         substitutions: substitutions))
+			         substitutions: substitutions, constants: constantArguments))
 			return null;
 
 		var parameters = new List<ParameterSymbol>();
@@ -228,7 +228,7 @@ internal sealed partial class Declarations(
 				if (parameter.Kind != AstKind.Parameter ||
 				    parameter.Children.Count < typeIndex + 1 ||
 				    parameter.Children.Count > typeIndex + 2 ||
-				    parameter.Children[typeIndex].Kind is not (AstKind.Type or AstKind.CallableType))
+				    parameter.Children[typeIndex].Kind is not (AstKind.Type or AstKind.ArrayType or AstKind.CallableType))
 				{
 					Unsupported(parameter, "Ownership-qualified parameters");
 
@@ -240,7 +240,7 @@ internal sealed partial class Declarations(
 					    out var type,
 					    scope,
 					    allowDescription: true,
-					    substitutions: substitutions))
+					    substitutions: substitutions, constants: constantArguments))
 					return null;
 
 				if (type.IsVoid)

@@ -29,6 +29,7 @@ public sealed record RuntimeCapabilities(
 	private const byte ReloadLayouts = 16;
 	private const byte ConfigurationUpdates = 17;
 	private const byte BitwiseOperations = 18;
+	private const byte IndexedInlineStorage = 19;
 
 	public IReadOnlyList<NativeBindingSignature> NativeBindings { get; init; } = [];
 
@@ -555,6 +556,17 @@ public sealed record RuntimeCapabilities(
 		{
 			if (!BytecodeFeatures.Contains(BitwiseOperations))
 				throw new IOException($"Runtime {ProductVersion} does not support bitwise operations.");
+
+			if (reader.BaseStream.Position == reader.BaseStream.Length)
+				return;
+
+			marker = ReadExactly(reader, 4);
+		}
+
+		if (marker.AsSpan().SequenceEqual("INDX"u8))
+		{
+			if (!BytecodeFeatures.Contains(IndexedInlineStorage))
+				throw new IOException($"Runtime {ProductVersion} does not support indexed inline storage.");
 
 			if (reader.BaseStream.Position == reader.BaseStream.Length)
 				return;

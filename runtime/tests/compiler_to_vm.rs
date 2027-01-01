@@ -367,6 +367,10 @@ fn structured_named_invocation_formats_live_owned_results() {
 		("ReadEmpty", "Wrapper { Nested: Empty {}, Value: 7 }"),
 		("ReadVoid\x001", "Ok"),
 		("ReadVoid\x000", "Error(Unavailable)"),
+		("ReadArray", "[1, 42, 3]"),
+		("ReadOwnedArray", r#"["one", "two"]"#),
+		("ReadNestedArray", "[[1, 2], [3, 4]]"),
+		("ReadEmptyArray", "[]"),
 	];
 
 	let mut deployment = Deployment::default();
@@ -866,6 +870,94 @@ public u32 OwnedAddition() {
 	expect(&image, &["Mask", "240"], "15");
 	expect(&image, &["OwnedAddition"], "42");
 	expect_fault(&image, &["Shift", "1", "8"], "shift count out of range");
+}
+
+#[test]
+fn fixed_arrays_specialize_const_lengths_and_index_inline_storage() {
+	let runtime = Path::new(env!("CARGO_MANIFEST_DIR"));
+	let repository = runtime.parent().unwrap();
+	let directory = FixtureDirectory::new();
+	let source = directory.0.join("Arrays.hp");
+	let image = directory.0.join("Arrays.hpbc");
+	fs::write(
+		&source,
+		r#"
+struct Pair { public u16 Value; public u8 Tag; }
+
+T At<T, N>(borrow T[N] values, u32 index) where T: copyable where N: const u32 {
+	return values[index];
+}
+
+public u32 Answer(u32 index) {
+	Pair[3] values;
+	values[index].Value = 42;
+	values[index].Tag = 7;
+	var selected = At(values, index);
+	if (selected.Tag != 7) return 0;
+	return selected.Value;
+}
+
+public u32 Nested(u32 index) {
+	u32[2][2] matrix = [[1, 2], [3, 4]];
+	matrix[index][1] = 42;
+	return matrix[index][1];
+}
+
+u32 Edit(u32 index) {
+	u32[3] values = [1, 2, 3];
+	values[index] = 42;
+	return values[index];
+}
+
+const u32 Constant = Edit(1);
+public u32 ConstantAnswer() { return Constant; }
+
+T Take<T, N>(move T[N] values) where N: const u32 { return move values[0]; }
+
+public u32 GenericTake() {
+	string[2] data = ["one", "two"];
+	var first = Take(move data);
+	return first.ByteLength;
+}
+
+public u32 MoveReplace() {
+	string[2] values = ["one", "two"];
+	var first = move values[0];
+	values[0] = "new";
+	var both = move values;
+	return first.ByteLength + both[0].ByteLength + both[1].ByteLength;
+}
+
+public u32 BorrowText(u32 index) {
+	string[2] values = ["one", "longer"];
+	return values[index].ByteLength;
+}
+
+public u32 BorrowList(u32 index) {
+	List<u8>[2] lists = [new List<u8>(), new List<u8>()];
+	lists[index].Add(42);
+	return lists[index].Length;
+}
+"#,
+	)
+	.unwrap();
+	compile(repository, &source, &image);
+
+	for index in ["0", "1", "2"] {
+		expect(&image, &["Answer", index], "42");
+	}
+	expect(&image, &["Nested", "1"], "42");
+	expect(&image, &["ConstantAnswer"], "42");
+	expect(&image, &["MoveReplace"], "9");
+	expect(&image, &["GenericTake"], "3");
+	expect(&image, &["BorrowText", "1"], "6");
+	expect(&image, &["BorrowList", "1"], "1");
+	expect_fault(
+		&image,
+		&["BorrowText", "2"],
+		"fixed array index out of bounds",
+	);
+	expect_fault(&image, &["Answer", "3"], "fixed array index out of bounds");
 }
 
 #[test]

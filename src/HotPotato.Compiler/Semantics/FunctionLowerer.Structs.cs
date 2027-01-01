@@ -88,10 +88,22 @@ internal sealed partial class FunctionLowerer
 		    FindLocalValue(node.Children[0], out binding, write) is { Type.Structure: not null, } receiver)
 			return SelectStructField(receiver, node, write);
 
+		if (node.Kind == AstKind.IndexAccess &&
+		    FindLocalValue(node.Children[0], out binding, write) is { Type.FixedArray: { } array, } storage &&
+		    TryStaticIndex(node.Children[1], out var index))
+		{
+			if (index >= ushort.MaxValue || array.Length is { } length && index >= length)
+				Fail(node.Children[1], "HP2010", "Fixed array index is out of bounds.");
+
+			return ArrayElement(storage, array, index);
+		}
+
 		binding = null;
 		return null;
 	}
 
 	private static BoundValue FieldValue(BoundValue receiver, StructField field) =>
-		new(field.Type, [.. receiver.Slots.Skip(field.Offset).Take(field.Type.Layout.Count)]);
+		receiver.Slots.Count == 0
+			? new(field.Type, [], $"{receiver.SymbolicProjection}f:{field.Name}/")
+			: new(field.Type, [.. receiver.Slots.Skip(field.Offset).Take(field.Type.Layout.Count)]);
 }

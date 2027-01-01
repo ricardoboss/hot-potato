@@ -84,6 +84,54 @@ fn rejects_malformed_bytecode() {
 }
 
 #[test]
+fn indexed_copy_validates_shape_type_and_access() {
+	fn image(
+		types: &[u8],
+		array: u16,
+		element: u16,
+		index: u16,
+		length: u16,
+		width: u16,
+		access: u8,
+	) -> Vec<u8> {
+		let mut code = vec![47];
+		for value in [array, element, index, length, width] {
+			code.extend_from_slice(&value.to_le_bytes());
+		}
+		code.push(access);
+		code.extend_from_slice(&[2, element as u8, 0, 9]);
+		let mut image = b"HPBC".to_vec();
+		image.extend_from_slice(&[2, 0, 1, 0, 1, 0, b'F', 8, 0, 0]);
+		image.extend_from_slice(&(types.len() as u16).to_le_bytes());
+		image.extend_from_slice(types);
+		image.extend_from_slice(&(code.len() as u32).to_le_bytes());
+		image.extend_from_slice(&code);
+		image.extend_from_slice(&[0, 0]);
+
+		image
+	}
+
+	let valid = image(&[8, 8, 8, 8], 0, 2, 3, 2, 1, 0);
+	let program = Program::load(&valid).unwrap();
+	assert_eq!(
+		execute(&program, 0, &[], ExecutionLimits::default()),
+		Ok(Some(0))
+	);
+
+	for invalid in [
+		image(&[8, 6, 8, 8], 0, 2, 3, 2, 1, 0),
+		image(&[8, 8, 8, 6], 0, 2, 3, 2, 1, 0),
+		image(&[8, 8, 8, 8], 0, 2, 3, 5, 1, 0),
+		image(&[8, 8, 8, 8], 0, 2, 3, 2, 0, 0),
+		image(&[8, 8, 8, 8], 0, 2, 3, 2, 1, 3),
+		image(&[17, 17, 17, 8], 0, 2, 3, 2, 1, 0),
+		image(&[17, 17, 17, 8], 0, 1, 3, 2, 1, 2),
+	] {
+		assert!(Program::load(&invalid).is_err());
+	}
+}
+
+#[test]
 fn instruction_budget() {
 	let program = Program::load(&IMAGE).unwrap();
 
@@ -163,8 +211,8 @@ fn runtime_exposes_boot_diagnostics() {
 			&[
 				boot.encode().as_slice(),
 				&[
-					9, 1, 0, 5, 10, 18, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16,
-					17, 18
+					9, 1, 0, 5, 10, 19, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16,
+					17, 18, 19
 				],
 				&encoded_resource_limits(),
 			]
@@ -248,8 +296,8 @@ fn runtime_advertises_product_and_bytecode_versions() {
 		&value_bindings[3 + value_length..],
 		&[
 			&[
-				9, 1, 0, 5, 10, 18, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17,
-				18
+				9, 1, 0, 5, 10, 19, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17,
+				18, 19
 			][..],
 			&encoded_resource_limits(),
 		]

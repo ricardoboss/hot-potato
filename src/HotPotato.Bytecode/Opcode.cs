@@ -48,4 +48,5 @@ public enum Opcode : byte
 	ScheduleOwnedJobAt = 44,
 	ConfigurationChanged = 45,
 	ReadDescriptionConfiguration = 46,
+	IndexedCopy = 47,
 }

@@ -208,6 +208,58 @@ public sealed class EditorNavigationTests
 	}
 
 	[Test]
+	public void ProtocolShowsInferredArrayConstLength()
+	{
+		var uri = new Uri(Path.Combine(Path.GetTempPath(), "hp-array-hints.hp")).AbsoluteUri;
+		const string text = """
+			u32 Size<T, N>(borrow T[N] values) where T: copyable where N: const u32 { return N; }
+			u32 Answer() {
+			    return Size([<u8>7, <u8>8, <u8>9]);
+			}
+			""";
+		using var requests = new MemoryStream();
+		using var responses = new MemoryStream();
+		var transport = new MessageTransport(Stream.Null, requests);
+		Send(transport, new { jsonrpc = "2.0", id = 1, method = "initialize", });
+		Open(transport, uri, text);
+		Send(transport, new
+		{
+			jsonrpc = "2.0",
+			id = 2,
+			method = "textDocument/inlayHint",
+			@params = new
+			{
+				textDocument = new { uri, },
+				range = new { start = new { line = 0, character = 0, }, end = new { line = 3, character = 1, }, },
+			},
+		});
+		Send(transport, new { jsonrpc = "2.0", id = 3, method = "shutdown", });
+		Send(transport, new { jsonrpc = "2.0", method = "exit", });
+		requests.Position = 0;
+		Assert.That(new Server(requests, responses).Run(), Is.Zero);
+		responses.Position = 0;
+		var reader = new MessageTransport(responses, Stream.Null);
+		while (reader.Read() is { } message)
+		{
+			using (message)
+			{
+				if (!message.RootElement.TryGetProperty("id", out var id) || id.GetInt32() != 2)
+					continue;
+
+				var hint = message.RootElement.GetProperty("result").EnumerateArray()
+					.Single(item => item.GetProperty("kind").GetInt32() == 1);
+				Assert.That(hint.GetProperty("label").GetString(), Is.EqualTo("<u8, 3>"));
+				Assert.That(hint.GetProperty("position").GetProperty("line").GetInt32(), Is.EqualTo(2));
+				Assert.That(hint.GetProperty("position").GetProperty("character").GetInt32(), Is.EqualTo(15));
+
+				return;
+			}
+		}
+
+		Assert.Fail("No array inlay hint response.");
+	}
+
+	[Test]
 	public void ProtocolShowsBothInferredBorrowModesAndFixesRedundantBorrows()
 	{
 		var uri = new Uri(Path.Combine(Path.GetTempPath(), "hp-borrow-hints.hp")).AbsoluteUri;

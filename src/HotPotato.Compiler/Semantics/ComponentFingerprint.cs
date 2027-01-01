@@ -420,6 +420,16 @@ internal static class ComponentFingerprint
 				writer.Write(copy.ByteCount);
 
 				break;
+			case IrInstruction.IndexedCopy indexed:
+				writer.Write((byte)31);
+				writer.Write(indexed.Array.Index);
+				writer.Write(indexed.Element.Index);
+				writer.Write(indexed.Index.Index);
+				writer.Write(indexed.Length);
+				writer.Write(indexed.ElementSlots);
+				writer.Write((byte)indexed.Access);
+
+				break;
 			case IrInstruction.Convert convert:
 				writer.Write((byte)4);
 				writer.Write(convert.Target.Index);

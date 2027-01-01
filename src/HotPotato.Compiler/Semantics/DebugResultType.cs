@@ -9,6 +9,7 @@ internal static class DebugResultType
 	private const byte Structure = 1;
 	private const byte Enumeration = 2;
 	private const byte List = 3;
+	private const byte Array = 4;
 	private const int MaxDepth = 8;
 
 	public static byte[]? Describe(ValueTypeSymbol type)
@@ -26,10 +27,23 @@ internal static class DebugResultType
 		return stream.ToArray();
 	}
 
+	public static bool ContainsInlineArray(ValueTypeSymbol type) => type switch
+	{
+		{ FixedArray: not null, } => true,
+		{ ListElement: { } element, } => ContainsInlineArray(element),
+		{ Structure: { } structure, } => structure.Fields.Values.Any(field => ContainsInlineArray(field.Type)),
+		{ Enumeration: { } enumeration, } => enumeration.Cases.Values
+			.Any(member => member.Payload.Any(ContainsInlineArray)),
+		_ => false,
+	};
+
 	private static bool Supported(ValueTypeSymbol type, int depth)
 	{
 		if (depth >= MaxDepth)
 			return false;
+
+		if (type.FixedArray is { Length: not null, } array)
+			return Supported(array.Element, depth + 1);
 
 		if (type.ListElement is { } element)
 			return element.Layout.Count != 0 &&
@@ -51,6 +65,14 @@ internal static class DebugResultType
 		foreach (var word in type.Layout)
 			writer.Write((byte)word);
 
+		if (type.FixedArray is { Length: { } length, } array)
+		{
+			writer.Write(Array);
+			writer.Write(checked((ushort)length));
+			Write(writer, array.Element);
+
+			return;
+		}
 		if (type.ListElement is { } element)
 		{
 			writer.Write(List);

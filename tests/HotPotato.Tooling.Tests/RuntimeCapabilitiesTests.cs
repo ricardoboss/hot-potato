@@ -187,6 +187,32 @@ public sealed class RuntimeCapabilitiesTests
 	}
 
 	[Test]
+	public void RequiresIndexedInlineStorageFeature()
+	{
+		var result = new CompilerService().Compile("public u8 At(u32 index) { u8[2] values = [1, 2]; return values[index]; }");
+		Assert.That(result.Diagnostics, Is.Empty, string.Join(Environment.NewLine, result.Diagnostics));
+		var image = BytecodeEmitter.Emit(result.Program!, debug: false).Bytes;
+		var older = RuntimeCapabilities.Decode(Payload("older", [2], 1, 32768));
+		Assert.That(() => older.ValidateImage(image),
+			Throws.TypeOf<IOException>().With.Message.Contains("indexed inline storage"));
+
+		Assert.DoesNotThrow(() => (older with { BytecodeFeatures = [19], }).ValidateImage(image));
+	}
+
+	[Test]
+	public void ArrayDebugResultsRequireTheIndexedStorageCapability()
+	{
+		var result = new CompilerService().Compile("public u8[2] Values() { return [1, 2]; }");
+		Assert.That(result.Diagnostics, Is.Empty, string.Join(Environment.NewLine, result.Diagnostics));
+		var image = BytecodeEmitter.Emit(result.Program!).Bytes;
+		var older = RuntimeCapabilities.Decode(Payload("older", [2], 1, 32768)) with { BytecodeFeatures = [15], };
+		Assert.That(() => older.ValidateImage(image),
+			Throws.TypeOf<IOException>().With.Message.Contains("indexed inline storage"));
+
+		Assert.DoesNotThrow(() => (older with { BytecodeFeatures = [15, 19], }).ValidateImage(image));
+	}
+
+	[Test]
 	public void RequiresBitwiseOperationsFeature()
 	{
 		var result = new CompilerService().Compile("public u8 Shift(u8 value, u32 count) { return value << count; }");

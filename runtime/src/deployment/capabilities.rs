@@ -21,6 +21,7 @@ const STRUCTURED_DEBUG_RESULTS: u8 = 15;
 const RELOAD_LAYOUTS: u8 = 16;
 const CONFIGURATION_UPDATES: u8 = 17;
 const BITWISE_OPERATIONS: u8 = 18;
+const INDEXED_INLINE_STORAGE: u8 = 19;
 
 pub(crate) fn encode(
 	boot: Option<super::BootDiagnostics>,
@@ -137,6 +138,7 @@ pub(crate) fn encode(
 			RELOAD_LAYOUTS,
 			CONFIGURATION_UPDATES,
 			BITWISE_OPERATIONS,
+			INDEXED_INLINE_STORAGE,
 		],
 	)?;
 

@@ -33,7 +33,7 @@ internal sealed partial class Declarations
 			    clause.Children is [{ Value: "const", }, { Kind: AstKind.IntegerType, Value: var integerName, }] &&
 			    PrimitiveTypes.TryParse(integerName, out var integerType) && integerType.IsInteger())
 			{
-				constants.Add(name, new(integerType, null));
+				constants.Add(name, new(integerType, null, name));
 
 				continue;
 			}

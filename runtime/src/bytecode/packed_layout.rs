@@ -46,6 +46,20 @@ impl PackedLayout<'_> {
 		ty.write_packed(storage.get_mut(range).ok_or("invalid slot storage")?, bits)
 	}
 
+	pub(super) fn slot_span(
+		self,
+		start: usize,
+		count: usize,
+	) -> Result<core::ops::Range<usize>, &'static str> {
+		let (_, first) = self.range(start)?;
+		let last_index = start
+			.checked_add(count.checked_sub(1).ok_or("empty slot range")?)
+			.ok_or("invalid slot range")?;
+		let (_, last) = self.range(last_index)?;
+
+		Ok(first.start..last.end)
+	}
+
 	pub(super) fn byte_range(
 		self,
 		slot: usize,

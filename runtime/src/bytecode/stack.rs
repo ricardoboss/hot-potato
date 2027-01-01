@@ -184,7 +184,8 @@ pub(super) fn validate(
 				| Instruction::Initialize
 				| Instruction::ConfigurationChanged
 				| Instruction::ChildDescriptions
-				| Instruction::CopyPacked { .. } => {},
+				| Instruction::CopyPacked { .. }
+				| Instruction::IndexedCopy { .. } => {},
 				Instruction::LoadLocal(slot) => push(
 					&mut stack,
 					function.slot_type(slot).ok_or("invalid local index")?,

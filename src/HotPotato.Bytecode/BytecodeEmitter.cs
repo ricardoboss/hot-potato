@@ -242,6 +242,12 @@ public static class BytecodeEmitter
 		    .Any(operation => operation.Operator is >= BinaryOperator.BitAnd and <= BinaryOperator.ShiftRight))
 			output.Write("BITS"u8);
 
+		if (program.Functions.SelectMany(function => function.Blocks)
+		    .SelectMany(block => block.Instructions)
+		    .Any(instruction => instruction is IrInstruction.IndexedCopy) ||
+		    debug && program.Functions.Any(function => function.DebugResultUsesInlineArray))
+			output.Write("INDX"u8);
+
 		if (debug)
 		{
 			var results = program.Functions.Select((function, index) => (function.DebugResultType, index))

@@ -101,9 +101,12 @@ internal sealed partial class Declarations
 		out ValueTypeSymbol type,
 		SourceScope? scope = null,
 		bool allowDescription = false,
-		IReadOnlyDictionary<string, ValueTypeSymbol>? substitutions = null)
+		IReadOnlyDictionary<string, ValueTypeSymbol>? substitutions = null,
+		IReadOnlyDictionary<string, GenericConstantArgument>? constants = null)
 	{
 		type = PrimitiveType.Void;
+		if (node is { Kind: AstKind.ArrayType, })
+			return TryArrayType(node, scope, substitutions, constants, out type);
 
 		if (IsListType(node, scope))
 			return TryListType(node!, scope, substitutions, out type);
@@ -185,7 +188,7 @@ internal sealed partial class Declarations
 				{
 					foreach (var argument in genericArguments.Children)
 					{
-						if (!TryValueType(argument, node, out var resolved, scope, substitutions: substitutions))
+						if (!TryValueType(argument, node, out var resolved, scope, substitutions: substitutions, constants: constants))
 							return false;
 
 						arguments.Add(resolved);
@@ -288,7 +291,7 @@ internal sealed partial class Declarations
 					return null;
 				}
 
-				var typeNode = member.Children.FirstOrDefault(child => child.Kind == AstKind.Type);
+				var typeNode = member.Children.FirstOrDefault(child => child.Kind is AstKind.Type or AstKind.ArrayType);
 
 				if (!TryValueType(typeNode, member, out var fieldType, definition.Scope, substitutions: substitutions))
 					return null;
@@ -319,7 +322,7 @@ internal sealed partial class Declarations
 				var accessors = member.Children.Where(child => child.Kind == AstKind.Accessor).ToList();
 
 				if (member.Children.Any(child =>
-					    child.Kind is not (AstKind.Visibility or AstKind.Type or AstKind.Accessor)) ||
+					    child.Kind is not (AstKind.Visibility or AstKind.Type or AstKind.ArrayType or AstKind.Accessor)) ||
 				    accessors.Any(accessor => accessor.Children.Count != 0 ||
 				                              accessor.Value is not ("get" or "set" or "init")) ||
 				    (!field && !accessors.Any(accessor => accessor.Value == "get")))

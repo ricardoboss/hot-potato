@@ -74,7 +74,7 @@ Combine compiler contracts in one attribute list, such as `[Pure, NoAlloc]`. The
 
 ## Structured values, generics and errors
 
-Classes, structs, enums, borrowed references, fixed arrays, generics and typed results are part of the accepted grammar. The parser and formatter can process their examples, but these semantics are not yet executable. Read [structured types](/language/types/), [ownership](/language/ownership/), and [generics and errors](/language/generics-errors/) for the design.
+Structs, enums, fixed arrays, generic functions and typed results are executable. General class instances and some borrowed-reference forms remain planned. Read [structured types](/language/types/), [ownership](/language/ownership/), and [generics and errors](/language/generics-errors/) for the design.
 
 ## Next steps
 

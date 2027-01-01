@@ -1290,6 +1290,23 @@ impl Machine<'_, '_, '_, '_> {
 			| Instruction::Initialize
 			| Instruction::ConfigurationChanged
 			| Instruction::ChildDescriptions => {},
+			Instruction::IndexedCopy {
+				array,
+				element,
+				index,
+				length,
+				width,
+				access,
+			} => {
+				function.indexed_copy(
+					&mut self.locals[frame.local_base..],
+					(array, length),
+					(element, width),
+					index,
+					access,
+				)?;
+			},
+
 			Instruction::CopyPacked {
 				target,
 				target_offset,

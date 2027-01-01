@@ -31,6 +31,7 @@ namespace HotPotato.Compiler.Ir;
 [JsonDerivedType(typeof(StoreField), nameof(StoreField))]
 [JsonDerivedType(typeof(Copy), nameof(Copy))]
 [JsonDerivedType(typeof(CopyPacked), nameof(CopyPacked))]
+[JsonDerivedType(typeof(IndexedCopy), nameof(IndexedCopy))]
 [JsonDerivedType(typeof(Convert), nameof(Convert))]
 [JsonDerivedType(typeof(Binary), nameof(Binary))]
 [JsonDerivedType(typeof(Call), nameof(Call))]
@@ -163,6 +164,15 @@ public abstract record IrInstruction(SourceSpan Span)
 		IrSlot Source,
 		int SourceOffset,
 		int ByteCount,
+		SourceSpan Span) : IrInstruction(Span);
+
+	public sealed record IndexedCopy(
+		IrSlot Array,
+		IrSlot Element,
+		IrSlot Index,
+		int Length,
+		int ElementSlots,
+		IndexedAccess Access,
 		SourceSpan Span) : IrInstruction(Span);
 
 	public sealed record Convert(IrSlot Target, IrSlot Source, SourceSpan Span) : IrInstruction(Span);

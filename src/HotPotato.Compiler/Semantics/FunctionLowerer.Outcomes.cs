@@ -67,7 +67,8 @@ internal sealed partial class FunctionLowerer
 			.SelectMany(scope => scope.Values)
 			.Where(binding => binding.OwnsValue)
 			.ToDictionary(binding => binding,
-				binding => new OwnershipState(binding.Moved, new HashSet<int>(binding.MovedSlots)));
+				binding => new OwnershipState(binding.Moved, new HashSet<int>(binding.MovedSlots),
+					new HashSet<string>(binding.MovedProjections, StringComparer.Ordinal)));
 		if (target.Ownership is null)
 			target.Ownership = ownership;
 		else

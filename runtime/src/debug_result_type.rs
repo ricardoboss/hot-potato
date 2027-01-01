@@ -13,6 +13,7 @@ const SCALAR: u8 = 0;
 const STRUCTURE: u8 = 1;
 const ENUMERATION: u8 = 2;
 const LIST: u8 = 3;
+const ARRAY: u8 = 4;
 const MAX_DEPTH: usize = 8;
 const INVALID: &str = "invalid debug result type";
 const INVALID_VALUE: &str = "invalid debug result value";
@@ -184,6 +185,23 @@ impl<'a> DebugResultType<'a> {
 
 				DebugResultKind::List(Box::new(element))
 			},
+			ARRAY => {
+				let length = usize::from(reader.u16()?);
+				let element = Self::read(reader, depth + 1)?;
+				let width = element.layout.len();
+
+				if length.checked_mul(width) != Some(layout.len())
+					|| (width != 0
+						&& !layout
+							.chunks_exact(width)
+							.all(|words| words == element.layout))
+				{
+					return Err(INVALID);
+				}
+
+				DebugResultKind::Array(length, Box::new(element))
+			},
+
 			_ => return Err(INVALID),
 		};
 
@@ -323,6 +341,20 @@ impl<'a> DebugResultType<'a> {
 
 				output.write_str(")").map_err(write_error)?;
 			},
+			DebugResultKind::Array(length, element) => {
+				let width = element.layout.len();
+				output.write_str("[").map_err(write_error)?;
+				for index in 0..*length {
+					if index != 0 {
+						output.write_str(", ").map_err(write_error)?;
+					}
+
+					let start = index * width;
+					element.write(&words[start..start + width], store, output)?;
+				}
+				output.write_str("]").map_err(write_error)?;
+			},
+
 			DebugResultKind::List(element) => {
 				let handle = ObjectHandle::from_bits(words[0]);
 				let count = PackedList::len(store, handle, TEMP_OWNER, &element.layout)

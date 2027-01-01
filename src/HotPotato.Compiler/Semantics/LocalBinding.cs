@@ -26,6 +26,7 @@ internal sealed class LocalBinding(
 
 	public bool Moved { get; set; }
 	public HashSet<int> MovedSlots { get; } = [];
+	public HashSet<string> MovedProjections { get; } = new(StringComparer.Ordinal);
 
 	public bool Read
 	{

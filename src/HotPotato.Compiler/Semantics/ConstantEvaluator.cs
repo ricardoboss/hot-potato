@@ -138,6 +138,16 @@ internal sealed class ConstantEvaluator(
 					CopyPacked(copy, frame, slots);
 
 					break;
+				case IrInstruction.IndexedCopy indexed:
+					var position = frame[indexed.Index.Index];
+					if (position >= (ulong)indexed.Length)
+						throw new ConstantEvaluationException("Fixed array index is out of bounds.", indexed.Span);
+
+					var selected = indexed.Array.Index + (int)position * indexed.ElementSlots;
+					Array.Copy(frame, indexed.Access == IndexedAccess.Store ? indexed.Element.Index : selected,
+						frame, indexed.Access == IndexedAccess.Store ? selected : indexed.Element.Index, indexed.ElementSlots);
+
+					break;
 				case IrInstruction.Convert conversion:
 					frame[conversion.Target.Index] = IntegerValue.Encode(conversion.Target.Type,
 						IntegerValue.Decode(conversion.Source.Type, frame[conversion.Source.Index]));

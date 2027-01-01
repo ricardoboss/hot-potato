@@ -99,6 +99,7 @@ internal sealed partial class FunctionLowerer(
 				ChildDescriptions = function.ChildDescriptions,
 				ConfigurationChanged = function.ConfigurationChanged,
 				DebugResultType = debugResultType,
+				DebugResultUsesInlineArray = debugResultType is not null && DebugResultType.ContainsInlineArray(function.ReturnType),
 				DebugCallable = function.ConfigurationConstructor is null &&
 				                function is
 				                {
@@ -134,6 +135,9 @@ internal sealed partial class FunctionLowerer(
 
 	private IrSlot NewSlot(PrimitiveType type, string? name = null)
 	{
+		if (slots.Count >= ushort.MaxValue)
+			Fail(function.Declaration, "HP2002", "Function exceeds the bytecode slot limit.");
+
 		var slot = new IrSlot(slots.Count, type, name);
 		slots.Add(slot);
 
@@ -230,7 +234,7 @@ internal sealed partial class FunctionLowerer(
 			    out var type,
 			    function.Scope,
 			    allowDescription: true,
-			    substitutions: function.TypeSubstitutions))
+			    substitutions: function.TypeSubstitutions, constants: function.GenericConstants))
 			throw new LoweringException();
 
 		return type;

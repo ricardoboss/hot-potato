@@ -396,6 +396,13 @@ impl<'a> Program<'a> {
 			reader.take(4)?;
 		}
 
+		if image
+			.get(reader.offset()..)
+			.is_some_and(|tail| tail.starts_with(b"INDX"))
+		{
+			reader.take(4)?;
+		}
+
 		let mut debug_results = Vec::new();
 		if image
 			.get(reader.offset()..)

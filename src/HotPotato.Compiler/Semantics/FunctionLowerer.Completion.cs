@@ -133,6 +133,9 @@ internal sealed partial class FunctionLowerer
 				foreach (var field in structure.Fields.Values.Where(field => field.Accessible(function.Scope?.Source.Package)))
 					result.Add(new(field.Name, CompletionKind.Field, field.Type.Name));
 
+			if (type?.FixedArray is not null)
+				result.Add(new("Length", CompletionKind.Property, "u32"));
+
 			if (type?.ListElement is not null)
 			{
 				result.Add(new("Length", CompletionKind.Property, "u32"));

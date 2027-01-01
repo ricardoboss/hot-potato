@@ -6,7 +6,7 @@ namespace HotPotato.Compiler.Semantics;
 
 internal sealed partial class FunctionLowerer
 {
-	private readonly List<(LocalBinding Binding, BoundValue Value, bool Mutable)> activeBorrows = [];
+	private readonly List<(LocalBinding Binding, BoundValue Value, BoundValue Region, bool Mutable)> activeBorrows = [];
 
 	private BoundValue LowerListConstruction(AstNode node)
 	{
@@ -53,22 +53,23 @@ internal sealed partial class FunctionLowerer
 		bool mutable,
 		ValueTypeSymbol? context = null)
 	{
-		if (FindLocalValue(node, out var binding, mutable) is { } view && binding is not null)
+		if (FindBorrowProjection(node, out var binding, out var region, mutable) is { } view &&
+		    binding is not null && region is not null)
 		{
 			if (!view.Type.IsOwned)
 				Fail(node, "HP2002", "An owned value is required.");
 
-			RequireLive(binding, node, view);
+			RequireLive(binding, node, region);
 			if (mutable && (binding.Immutable || binding.Access == ParameterAccess.Borrow))
 				Fail(node,
 					"HP2009",
 					$"Cannot mutate a read-only {(view.Type.ListElement is null ? "value" : "list")} '{node.Value}'.");
 
 			if (activeBorrows.Any(active =>
-				    active.Binding == binding && RegionsOverlap(active.Value, view) && (mutable || active.Mutable)))
+				    active.Binding == binding && RegionsOverlap(active.Region, region) && (mutable || active.Mutable)))
 				Fail(node, "HP2002", $"Conflicting borrow of '{binding.Name}'.");
 
-			activeBorrows.Add((binding, view, mutable));
+			activeBorrows.Add((binding, view, region, mutable));
 			binding.Read = true;
 
 			return (view, binding);
@@ -95,9 +96,15 @@ internal sealed partial class FunctionLowerer
 		activeBorrows.RemoveAt(index);
 	}
 
+	private static bool SymbolicOverlap(string? left, string? right) =>
+		left is null || right is null || left.StartsWith(right, StringComparison.Ordinal) ||
+		right.StartsWith(left, StringComparison.Ordinal);
+
 	private static bool RegionsOverlap(BoundValue left, BoundValue right) =>
-		left.Type.GenericParameter is not null && right.Type.GenericParameter is not null ||
-		left.Slots.Any(slot => right.Slots.Contains(slot));
+		(left.SymbolicProjection is not null || right.SymbolicProjection is not null ||
+		 left.Slots.Count == 0 && left.Type.IsOwned || right.Slots.Count == 0 && right.Type.IsOwned)
+			? SymbolicOverlap(left.SymbolicProjection, right.SymbolicProjection)
+			: left.Slots.Any(slot => right.Slots.Contains(slot));
 
 	private BoundValue LowerListLength(AstNode node)
 	{
@@ -156,14 +163,16 @@ internal sealed partial class FunctionLowerer
 
 	private void RequireLive(LocalBinding binding, AstNode node, BoundValue? view = null)
 	{
-		if (binding.Moved || binding.MovedSlots.Overlaps((view ?? binding.Value).Slots.Select(slot => slot.Index)))
+		var selected = view ?? binding.Value;
+		if (binding.Moved || binding.MovedSlots.Overlaps(selected.Slots.Select(slot => slot.Index)) ||
+		    binding.MovedProjections.Any(path => SymbolicOverlap(path, selected.SymbolicProjection)))
 			Fail(node, "HP2002", $"Value '{binding.Name}' was moved.");
 	}
 
 	private void RequireUnborrowed(LocalBinding binding, AstNode node, BoundValue? view = null)
 	{
 		if (activeBorrows.Any(active => active.Binding == binding &&
-		                                RegionsOverlap(active.Value, view ?? binding.Value)))
+		                                RegionsOverlap(active.Region, view ?? binding.Value)))
 			Fail(node, "HP2002", $"Value '{binding.Name}' is borrowed.");
 	}
 
@@ -180,6 +189,8 @@ internal sealed partial class FunctionLowerer
 			RequireUnborrowed(binding, node, view);
 			if (expression.Kind == AstKind.Identifier)
 				binding.Moved = true;
+			else if (view.SymbolicProjection is { } projection)
+				binding.MovedProjections.Add(projection);
 			else
 				binding.MovedSlots.UnionWith(view.Slots.Select(slot => slot.Index));
 
@@ -187,6 +198,9 @@ internal sealed partial class FunctionLowerer
 
 			return view;
 		}
+
+		if (expression.Kind == AstKind.IndexAccess && NaturalType(expression.Children[0])?.FixedArray is not null)
+			Fail(expression, "HP2002", "Moving an array element requires a statically known index.");
 
 		var value = LowerExpression(expression, context);
 		if (!value.Type.IsOwned)
@@ -206,6 +220,11 @@ internal sealed partial class FunctionLowerer
 			Emit(new IrInstruction.ReleaseString(value.Slots.Single(), node.Span));
 		else if (value.Type.Scalar == PrimitiveType.ComponentDescription)
 			Emit(new IrInstruction.ReleaseDescription(value.Slots.Single(), node.Span));
+		else if (value.Type.FixedArray is { Element.IsOwned: true, Length: { } length, } array)
+		{
+			for (var index = length - 1; index >= 0; index--)
+				ReleaseOwnedValue(ArrayElement(value, array, index), node, movedSlots);
+		}
 		else if (value.Type.Structure is { } structure)
 			foreach (var field in structure.Fields.Values.Reverse().Where(field => field.Type.IsOwned))
 				ReleaseOwnedValue(FieldValue(value, field), node, movedSlots);
@@ -250,7 +269,8 @@ internal sealed partial class FunctionLowerer
 		scopes.SelectMany(scope => scope.Values)
 			.Where(binding => binding.OwnsValue)
 			.ToDictionary(binding => binding,
-				binding => new OwnershipState(binding.Moved, new HashSet<int>(binding.MovedSlots)));
+				binding => new OwnershipState(binding.Moved, new HashSet<int>(binding.MovedSlots),
+					new HashSet<string>(binding.MovedProjections, StringComparer.Ordinal)));
 
 	private static void RestoreOwnership(IReadOnlyDictionary<LocalBinding, OwnershipState> snapshot)
 	{
@@ -259,13 +279,16 @@ internal sealed partial class FunctionLowerer
 			binding.Moved = state.Moved;
 			binding.MovedSlots.Clear();
 			binding.MovedSlots.UnionWith(state.MovedSlots);
+			binding.MovedProjections.Clear();
+			binding.MovedProjections.UnionWith(state.MovedProjections);
 		}
 	}
 
 	private void RequireEquivalentOwnership(IReadOnlyDictionary<LocalBinding, OwnershipState> expected, AstNode node)
 	{
 		foreach (var (binding, state) in expected)
-			if (binding.Moved != state.Moved || !binding.MovedSlots.SetEquals(state.MovedSlots))
+			if (binding.Moved != state.Moved || !binding.MovedSlots.SetEquals(state.MovedSlots) ||
+			    !binding.MovedProjections.SetEquals(state.MovedProjections))
 				Fail(node, "HP2002", $"Control-flow paths leave different ownership states for '{binding.Name}'.");
 	}
 }

@@ -4,12 +4,12 @@ description: Reusable typed code, explicit constraints and typed error propagati
 ---
 
 :::note
-Type-generic inline structures, copyable generic functions and component methods, explicit integer const parameters, basic tagged enums, Result, try, scoped recovery and flat exhaustive case matching execute. SDK arithmetic interfaces, static abstract methods and user-defined struct operator implementations execute. Fixed arrays and callable values are not implemented yet.
+Type-generic inline structures, generic functions and component methods, explicit and array-inferred integer const parameters, basic tagged enums, Result, try, scoped recovery and flat exhaustive case matching execute. SDK arithmetic interfaces, static abstract methods and user-defined struct operator implementations execute. Fixed arrays execute; callable values are not implemented yet.
 :::
 
 ## Generic parameters
 
-Constraints follow the signature, one `where` clause per constrained parameter. Multiple requirements in one clause are comma-separated. The intrinsic constraints are `copyable`, `defaultable`, `class`, `struct` and `enum`. Copyable type parameters may additionally require `defaultable`, `struct` or `enum`. The `class` constraint is planned. An integer `const` parameter takes an explicit compile-time argument; inferring array lengths is planned.
+Constraints follow the signature, one `where` clause per constrained parameter. Multiple requirements in one clause are comma-separated. The intrinsic constraints are `copyable`, `defaultable`, `class`, `struct` and `enum`. Copyable type parameters may additionally require `defaultable`, `struct` or `enum`. The `class` constraint is planned. An integer `const` parameter takes an explicit compile-time argument or is inferred from a fixed-array argument shape.
 
 ```hotpotato-run Answer | 42
 T Choose<T>(bool first, T a, T b) where T: copyable {
@@ -36,6 +36,24 @@ public u32 Answer() {
 ```
 
 The constant `N` is part of the specialization, not a runtime argument.
+
+Array shape inference fixes the element type and the const length directly from the argument.
+
+```hotpotato-run Answer | 42
+T At<T, N>(borrow T[N] values, u32 index)
+    where T: copyable
+    where N: const u32
+{
+    return values[index];
+}
+
+public u32 Answer() {
+    var values = [<u32>7, <u32>42, <u32>13];
+    return At(values, 1);
+}
+```
+
+Here the compiler infers `T = u32` and `N = 3`. Repeated occurrences of a length must agree. Array element types match exactly rather than undergoing implicit element-by-element widening.
 
 ## Interface constraints
 

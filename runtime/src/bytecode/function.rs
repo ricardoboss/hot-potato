@@ -1,6 +1,10 @@
 use alloc::vec::Vec;
 
-use crate::{NativeBinding, ScalarType, instruction::Instruction, native_registry::NativeRegistry};
+use crate::{
+	NativeBinding, ScalarType,
+	instruction::{IndexedAccess, Instruction},
+	native_registry::NativeRegistry,
+};
 
 #[derive(Debug)]
 pub struct Function<'a> {
@@ -66,6 +70,112 @@ impl<'a> Function<'a> {
 		}
 
 		storage.copy_within(source, target.start);
+
+		Ok(())
+	}
+
+	fn verify_indexed_copy(
+		&self,
+		array: usize,
+		element: usize,
+		index: usize,
+		length: usize,
+		width: usize,
+		access: IndexedAccess,
+	) -> Result<(), &'static str> {
+		if self.slot_type(index) != Some(ScalarType::U32) || length == 0 || width == 0 {
+			return Err("invalid indexed copy shape");
+		}
+
+		let count = length
+			.checked_mul(width)
+			.ok_or("invalid indexed copy shape")?;
+		let array_end = array
+			.checked_add(count)
+			.ok_or("invalid indexed copy shape")?;
+		let element_end = element
+			.checked_add(width)
+			.ok_or("invalid indexed copy shape")?;
+		let array_types = self
+			.slots
+			.types
+			.get(array..array_end)
+			.ok_or("invalid indexed array range")?;
+		let element_types = self
+			.slots
+			.types
+			.get(element..element_end)
+			.ok_or("invalid indexed element range")?;
+
+		if !array_types
+			.chunks_exact(width)
+			.all(|types| types == element_types)
+		{
+			return Err("incompatible indexed copy layout");
+		}
+
+		if access == IndexedAccess::Borrow {
+			if array < element_end && element < array_end {
+				return Err("indexed borrow requires a separate destination");
+			}
+			if element_types.iter().any(|&ty| {
+				matches!(
+					ScalarType::try_from(ty),
+					Ok(ScalarType::ComponentDescription
+						| ScalarType::TimerTick
+						| ScalarType::TimerCallback)
+				)
+			}) {
+				return Err("invalid indexed borrow layout");
+			}
+
+			return Ok(());
+		}
+
+		self.slots
+			.verify_copy_range(self.slots.slot_span(array, count)?)?;
+		self.slots
+			.verify_copy_range(self.slots.slot_span(element, width)?)
+	}
+
+	pub(crate) fn indexed_copy(
+		&self,
+		storage: &mut [u8],
+		array_range: (usize, usize),
+		element_range: (usize, usize),
+		index: usize,
+		access: IndexedAccess,
+	) -> Result<(), &'static str> {
+		let (array, length) = array_range;
+		let (element, width) = element_range;
+		let position = self.read_slot(storage, index)? as usize;
+
+		if position >= length {
+			return Err("fixed array index out of bounds");
+		}
+
+		let selected = array + position * width;
+		if access == IndexedAccess::Borrow {
+			for offset in 0..width {
+				let bits = self.read_slot(storage, selected + offset)?;
+				self.write_slot(storage, element + offset, bits)?;
+			}
+
+			return Ok(());
+		}
+
+		let (source, target) = if access == IndexedAccess::Store {
+			(element, selected)
+		} else {
+			(selected, element)
+		};
+		let from = self.slots.slot_span(source, width)?;
+		let to = self.slots.slot_span(target, width)?;
+		if from.len() != to.len() || from.end > storage.len() || to.end > storage.len() {
+			return Err("invalid indexed copy storage");
+		}
+
+		storage.copy_within(from, to.start);
 
 		Ok(())
 	}
@@ -226,6 +336,16 @@ impl<'a> Function<'a> {
 			offset = next;
 
 			match instruction {
+				Instruction::IndexedCopy {
+					array,
+					element,
+					index,
+					length,
+					width,
+					access,
+				} => {
+					self.verify_indexed_copy(array, element, index, length, width, access)?;
+				},
 				Instruction::CopyPacked {
 					target,
 					target_offset,

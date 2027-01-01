@@ -23,10 +23,11 @@ Hot Potato is an experimental toolchain. The syntax baseline is broader than the
 | Inline structs and type-generic struct specialization | Executable: field initialization, access, value copying, parameters and returns |
 | Basic tagged enums, Result and try | Executable: typed payloads, payload-free success, propagation, scoped do-match, yield and block-bodied matching |
 | Abstract and virtual method contracts, explicit overrides | Generic base binding, inherited default implementations and inherited effect checks; concrete base storage and ordinary class instances are not implemented yet |
+| Fixed-size arrays | Inline copyable and owned values, safe default/literal construction, checked indexing, fixed-index moves and conservative variable-index borrows |
 | Owned lists of copyable inline values | Executable: allocation, append, length, indexing, explicit moves, call-scoped borrows and scope cleanup |
-| Ordinary classes, arrays, nested owned values, optional value semantics | Inline structs and tagged enums can own strings and lists with partial moves, disjoint borrows and active-variant cleanup; general classes, nested collections and optional value semantics remain in development |
+| Ordinary classes, nested owned values, optional value semantics | Inline structs and tagged enums can own strings and lists with partial moves, disjoint borrows and active-variant cleanup; general classes, nested collections and optional value semantics remain in development |
 | Generated native SDK declarations, symbolic native bindings | Implemented for typed target and portable resource bindings |
-| Generic functions and component methods | Demand-driven specialization, argument-only lossless inference, explicit integer const arguments, readonly SDK interface operator and static method contracts; class constraints and fixed-array length inference remain planned |
+| Generic functions and component methods | Demand-driven specialization, argument-only lossless inference, explicit integer const arguments, readonly SDK interface operator and static method contracts; fixed-array shape inference; class constraints remain planned |
 | Lambdas, device-specific native libraries and general borrowing | Implementation incomplete; list ownership and effect contracts verified |
 | Windows and Linux x64 installers, unified CLI, local VM and ESP32 runtime bundle | Built and tested locally; Debian 12 and 13 clean installation verified |
 | Linux ARMv7 and ARM64 package candidates | Cross-built and tested in emulated Debian 12; physical Raspberry Pi verification pending |

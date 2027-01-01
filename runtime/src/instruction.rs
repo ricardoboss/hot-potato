@@ -1,8 +1,10 @@
 use crate::{ScalarType, bytecode::Reader, scheduler::PayloadAccess};
 
 mod binary_operator;
+mod indexed_access;
 
 pub(crate) use binary_operator::BinaryOperator;
+pub(crate) use indexed_access::IndexedAccess;
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Instruction {
@@ -66,6 +68,14 @@ pub(crate) enum Instruction {
 		event: usize,
 		handler: usize,
 		access: PayloadAccess,
+	},
+	IndexedCopy {
+		array: usize,
+		element: usize,
+		index: usize,
+		length: usize,
+		width: usize,
+		access: IndexedAccess,
 	},
 	CopyPacked {
 		target: usize,
@@ -184,6 +194,14 @@ impl Instruction {
 			46 => Self::ReadDescriptionConfiguration {
 				component: usize::from(reader.u16()?),
 				field: usize::from(reader.u16()?),
+			},
+			47 => Self::IndexedCopy {
+				array: usize::from(reader.u16()?),
+				element: usize::from(reader.u16()?),
+				index: usize::from(reader.u16()?),
+				length: usize::from(reader.u16()?),
+				width: usize::from(reader.u16()?),
+				access: IndexedAccess::try_from(reader.u8()?)?,
 			},
 			_ => return Err("unknown opcode"),
 		};

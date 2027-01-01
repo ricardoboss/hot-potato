@@ -23,6 +23,8 @@ public sealed record IrFunction(
 
 	public byte[]? DebugResultType { get; init; }
 
+	public bool DebugResultUsesInlineArray { get; init; }
+
 	public bool MayBlock { get; init; }
 
 	public IrInitializer? Initializer { get; init; }

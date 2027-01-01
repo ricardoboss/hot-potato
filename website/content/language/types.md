@@ -4,7 +4,7 @@ description: The design of structs, classes, collections, characters and strings
 ---
 
 :::note
-Inline structs and tagged enums, including owned list fields and concrete generic specializations, execute with compact storage and typed handle slots. Copyable enum payloads remain packed. General classes, arrays, additional collections and optional value semantics are not implemented yet. Owned immutable UTF-8 strings execute in the VM.
+Inline structs and tagged enums, including owned list fields and concrete generic specializations, execute with compact storage and typed handle slots. Copyable enum payloads remain packed. Fixed-size arrays execute with inline storage. General classes, additional collections and optional value semantics are not implemented yet. Owned immutable UTF-8 strings execute in the VM.
 :::
 
 ## Structs and classes
@@ -33,7 +33,19 @@ Properties can have getters, setters and initialization-only access. Required fi
 
 ## Arrays and lists
 
-A fixed array such as `u8[4]` has a compile-time length and inline storage. An explicitly allocated `List<u8>` has a runtime length. Borrowed elements must not survive list resizing. A removed owned value transfers ownership to the remover.
+A fixed array such as `u8[4]` has a compile-time length and inline storage. Lengths use integer literals or const parameters. Array literals initialize every element; a defaultable element type allows safe default initialization instead. Indexing uses a checked `u32` index, and `Length` exposes the declared length.
+
+```hotpotato-run Answer | 42
+public u32 Answer() {
+    u32[3] values;
+    values[1] = 42;
+    return values[1];
+}
+```
+
+Nested fixed arrays and structs use the same inline layout. A named array with owned elements can move an element at a statically known index; reinitialize the element before moving or borrowing the entire array. A variable index can borrow an owned element, conservatively borrowing the whole array. Dynamic moves of owned elements are not permitted.
+
+An explicitly allocated `List<u8>` has a runtime length. Borrowed elements must not survive list resizing. A removed owned value transfers ownership to the remover.
 
 ## Characters and strings
 

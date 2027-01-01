@@ -39,6 +39,10 @@ internal sealed partial class FunctionLowerer
 				return LowerListConstruction(node);
 			case AstKind.Array when context?.ListElement is not null:
 				return LowerListLiteral(node, context);
+			case AstKind.Array:
+				return LowerArrayLiteral(node, context);
+			case AstKind.IndexAccess when NaturalType(node.Children[0])?.FixedArray is not null:
+				return LowerArrayIndex(node);
 			case AstKind.IndexAccess when NaturalType(node.Children[0])?.ListElement is not null:
 				return LowerListIndex(node);
 			case AstKind.New
@@ -406,6 +410,10 @@ internal sealed partial class FunctionLowerer
 			return LowerStringLength(node);
 
 		if (node is { Kind: AstKind.MemberAccess, Value: "Length" } &&
+		    NaturalType(node.Children[0])?.FixedArray is not null)
+			return LowerArrayLength(node);
+
+		if (node is { Kind: AstKind.MemberAccess, Value: "Length" } &&
 		    NaturalType(node.Children[0])?.ListElement is not null)
 			return LowerListLength(node);
 
@@ -444,11 +452,12 @@ internal sealed partial class FunctionLowerer
 
 		if (node.Kind == AstKind.MemberAccess && NaturalType(node.Children[0])?.Structure is { })
 		{
-			if (FindLocalValue(node, out var owner) is { } view && owner is not null)
+			if (FindBorrowProjection(node, out var owner, out var region) is { } view &&
+			    owner is not null && region is not null)
 			{
-				RequireLive(owner, node, view);
+				RequireLive(owner, node, region);
 				if (activeBorrows.Any(active =>
-					    active.Binding == owner && active.Mutable && RegionsOverlap(active.Value, view)))
+					    active.Binding == owner && active.Mutable && RegionsOverlap(active.Region, region)))
 					Fail(node, "HP2002", $"Value '{owner.Name}' is mutably borrowed.");
 
 				if (view.Type.IsOwned)
@@ -868,6 +877,16 @@ internal sealed partial class FunctionLowerer
 
 		if (node.Kind == AstKind.New && declarations.IsListType(node.Children[0], function.Scope))
 			return TypeOf(node.Children[0]);
+
+		if (node.Kind == AstKind.Array)
+			return InferArrayLiteral(node);
+
+		if (node.Kind == AstKind.IndexAccess && NaturalType(node.Children[0])?.FixedArray is { } array)
+			return array.Element;
+
+		if (node is { Kind: AstKind.MemberAccess, Value: "Length" } &&
+		    NaturalType(node.Children[0])?.FixedArray is not null)
+			return PrimitiveType.U32;
 
 		if (node.Kind == AstKind.IndexAccess && NaturalType(node.Children[0])?.ListElement is { } element)
 			return element;

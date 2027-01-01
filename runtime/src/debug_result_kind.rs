@@ -7,4 +7,5 @@ pub(crate) enum DebugResultKind<'a> {
 	Structure(&'a str, Vec<(&'a str, DebugResultType<'a>)>),
 	Enumeration(Vec<(u32, &'a str, Vec<DebugResultType<'a>>)>),
 	List(Box<DebugResultType<'a>>),
+	Array(usize, Box<DebugResultType<'a>>),
 }

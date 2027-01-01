@@ -304,6 +304,16 @@ internal sealed class FunctionEmitter(
 				writer.Write(checked((ushort)copy.ByteCount));
 
 				break;
+			case IrInstruction.IndexedCopy indexed:
+				Write(Opcode.IndexedCopy);
+				writer.Write(checked((ushort)indexed.Array.Index));
+				writer.Write(checked((ushort)indexed.Element.Index));
+				writer.Write(checked((ushort)indexed.Index.Index));
+				writer.Write(checked((ushort)indexed.Length));
+				writer.Write(checked((ushort)indexed.ElementSlots));
+				writer.Write((byte)indexed.Access);
+
+				break;
 			case IrInstruction.Convert convert:
 				Load(convert.Source);
 				Write(Opcode.Convert);

@@ -81,19 +81,26 @@ internal sealed partial class FunctionLowerer
 
 	private void LowerVariable(AstNode node)
 	{
-		var typeNode = node.Children.FirstOrDefault(child => child.Kind == AstKind.Type);
+		var typeNode = node.Children.FirstOrDefault(child => child.Kind is AstKind.Type or AstKind.ArrayType);
 		if (typeNode is null)
 			Unsupported(node, "Local type");
 
 		var initializer = node.Children.Last();
-		if (initializer == typeNode || initializer.Kind == AstKind.Modifier)
-			Unsupported(node, "Local variables without an initializer");
-
 		var declared = typeNode.Value == "var" ? null : TypeOf(typeNode);
 		if (declared?.IsVoid == true)
 			Fail(typeNode, "HP2002", "A local cannot have type void.");
 
-		var value = LowerExpression(initializer, declared);
+		BoundValue value;
+		if (initializer == typeNode || initializer.Kind == AstKind.Modifier)
+		{
+			if (declared is not { FixedArray: not null, IsDefaultable: true, })
+				Unsupported(node, "Local variables without an initializer");
+
+			value = new(declared, [.. declared.Layout.Select(word => EmitConstant(word, 0, node))]);
+		}
+		else
+			value = LowerExpression(initializer, declared);
+
 		if (value.Type.IsVoid)
 			Fail(initializer, "HP2002", "A local cannot have type void.");
 
@@ -146,17 +153,25 @@ internal sealed partial class FunctionLowerer
 			return;
 		}
 
-		var local = MutableTarget(left);
+		List<IrInstruction.IndexedCopy> writebacks = [];
+		var local = MutableTarget(left, writebacks);
 		if (node.Value != "=")
 			Unsupported(node, $"Assignment operator '{node.Value}'");
 
-		var binding = Find(left.Value);
-		if (local.Type.IsOwned)
-		{
-			if (binding is not { OwnsValue: true, })
-				Fail(left, "HP2002", "A borrowed value cannot be reassigned.");
+		_ = FindLocalValue(left, out var binding, write: true);
+		if (local.Type.IsOwned && binding is not { OwnsValue: true, })
+			Fail(left, "HP2002", "A borrowed value cannot be reassigned.");
 
-			RequireUnborrowed(binding, left);
+		if (binding?.Value.Type.IsOwned == true)
+		{
+			if (binding.Moved && left.Kind != AstKind.Identifier)
+				Fail(left, "HP2002", "A moved owner must be reinitialized before its members can be assigned.");
+
+			if (local.SymbolicProjection is { } projection &&
+			    binding.MovedProjections.Any(path => projection != path && projection.StartsWith(path, StringComparison.Ordinal)))
+				Fail(left, "HP2002", "A moved element must be reinitialized before assigning its members.");
+
+			RequireUnborrowed(binding, left, local);
 		}
 
 		var value = ConvertValue(LowerExpression(right, local.Type), local.Type, right);
@@ -165,11 +180,21 @@ internal sealed partial class FunctionLowerer
 			if (!binding!.Moved)
 				ReleaseOwnedValue(local, left, binding.MovedSlots);
 
-			binding.Moved = false;
-			binding.MovedSlots.Clear();
+			if (left.Kind == AstKind.Identifier)
+			{
+				binding.Moved = false;
+				binding.MovedSlots.Clear();
+				binding.MovedProjections.Clear();
+			}
+			else if (local.SymbolicProjection is { } projection)
+				binding.MovedProjections.RemoveWhere(path => path.StartsWith(projection, StringComparison.Ordinal));
+			else
+				binding.MovedSlots.ExceptWith(local.Slots.Select(slot => slot.Index));
 		}
 
 		CopyValue(local, value, node);
+		foreach (var writeback in writebacks.AsEnumerable().Reverse())
+			Emit(writeback);
 	}
 
 	private void LowerIncrement(AstNode node)
@@ -194,7 +219,14 @@ internal sealed partial class FunctionLowerer
 			return;
 		}
 
-		var local = Scalar(MutableTarget(target, read: true), target);
+		List<IrInstruction.IndexedCopy> writebacks = [];
+		var localValue = MutableTarget(target, writebacks, read: true);
+		if (FindLocalValue(target, out var owner, write: true) is { } view && owner?.Value.Type.IsOwned == true)
+		{
+			RequireLive(owner, target, view);
+			RequireUnborrowed(owner, target, view);
+		}
+		var local = Scalar(localValue, target);
 		if (!local.Type.IsInteger())
 			Fail(node, "HP2002", "Increment and decrement require integer storage.");
 
@@ -203,6 +235,8 @@ internal sealed partial class FunctionLowerer
 		var value = NewSlot(local.Type);
 		Emit(new IrInstruction.Binary(value, op, local, one, node.Span));
 		Emit(new IrInstruction.Copy(local, value, node.Span));
+		foreach (var writeback in writebacks.AsEnumerable().Reverse())
+			Emit(writeback);
 	}
 
 	private void RequireWritableStateField(ComponentFieldSymbol field, AstNode node)
@@ -211,10 +245,14 @@ internal sealed partial class FunctionLowerer
 			Fail(node, "HP2002", $"Property '{field.Field.Name}' is read-only.");
 	}
 
-	private BoundValue MutableTarget(AstNode node, bool read = false)
+	private BoundValue MutableTarget(AstNode node, List<IrInstruction.IndexedCopy> writebacks, bool read = false)
 	{
 		if (node.Kind == AstKind.MemberAccess)
-			return SelectStructField(MutableTarget(node.Children[0], read), node, write: true);
+			return SelectStructField(MutableTarget(node.Children[0], writebacks, read), node, write: true);
+
+		if (node.Kind == AstKind.IndexAccess && NaturalType(node.Children[0])?.FixedArray is not null)
+			return LowerArrayIndex(node, MutableTarget(node.Children[0], writebacks, read: true), writebacks);
+
 
 		if (node.Kind != AstKind.Identifier)
 			Unsupported(node, "Assignment target");
