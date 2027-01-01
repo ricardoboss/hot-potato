@@ -1,8 +1,10 @@
-# Hot Potato for Windows x64
+# Hot Potato distribution
 
 The distribution contains the native Hot Potato compiler and CLI, the local VM, standalone Rust flashing backend, resident classic ESP32 runtime, completion script, integrity manifest and required third-party notices. The build collects notices from the exact NuGet, Rust and ESP-IDF component inventory, includes the standard-library notices, and verifies the dependency license files. The docs and examples live in the source repository and website, not in the installed payload.
 
 ## Install
+
+### Windows x64
 
 Extract the ZIP and open PowerShell in its directory. Run:
 
@@ -11,6 +13,10 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install.ps1
 ```
 
 The process-only execution-policy override does not change Windows settings. The installer verifies checksums, stores the build under %LOCALAPPDATA%\HotPotato\versions, and keeps the current junction pointed at the newest installed semantic release. It adds the stable current\bin directory to your user PATH and registers the PowerShell completion script in your user profile. Restart any open terminals. Use -NoCompletion to leave your profile unchanged; dot-source hotpotato-completion.ps1 manually from the installed bin directory. For an upgrade, extract and run the installer from a later bundle; previous versions remain installed.
+
+### Linux x64
+
+Extract the tar.gz bundle and run `bash Install.sh`. The installer verifies the payload and installs side-by-side versions under `${XDG_DATA_HOME:-$HOME/.local/share}/HotPotato`, with a launcher in `~/.local/bin`. Add that directory to PATH if needed. No administrator access, .NET or PowerShell is required. Debian 12-compatible binaries are built in an Ubuntu 22.04 container. A minimal Debian 12 container needs `libicu72`, `libssl3` and `zlib1g`.
 
 ## Run locally
 
@@ -52,7 +58,7 @@ Set up the compiler, Rust and ESP toolchains as documented in the repository. Ru
 
 The build automatically resolves the ESP toolchain libclang directory and exposes its DLL dependencies in the build process. The release version is read from VERSION, and the same build version is embedded in the CLI and Rust VM. The build requires committed source, appends the short Git revision to the bundle name and Product Version, and includes the full revision in release.json. The bundle ZIP and SHA-256 file are in dist/. After a successful build, only the new bundle and two most recent previous generated bundles with checksums are retained. Other artifacts are untouched. Espressif's standalone image converter is a checksum-pinned build-time dependency only; it is not installed with Hot Potato.
 
-The release workflow builds Windows host tools and ESP32 firmware independently on Windows and Linux, respectively, and assembles their outputs on Windows. To reproduce the separate stages locally:
+The release workflow builds Windows and Linux host tools independently of the ESP32 firmware, then assembles platform-specific bundles from the matching artifacts. The Linux host build runs in an Ubuntu 22.04 container to retain Debian 12 compatibility. To reproduce the separate stages locally:
 
 ```powershell
 .\packaging\Build-WindowsHost.ps1 -OutputDirectory dist/host
@@ -82,4 +88,4 @@ Run the CLI release workflow manually against a branch without publishing a GitH
 gh workflow run cli-release.yml --ref <branch>
 ```
 
-The preview runs the same tests, Windows packaging and documentation build as a tag-triggered release and uploads the candidate artifacts. Only a matching `cli/v<version>` tag push enables publication and deployment.
+The preview runs the same tests, Windows and Linux packaging, and documentation build as a tag-triggered release and uploads the candidate artifacts. Only a matching `cli/v<version>` tag push enables publication and deployment.

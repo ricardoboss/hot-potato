@@ -102,49 +102,111 @@ jobs:
           retention-days: 2
 
   host:
-    name: Host
+    name: Host (${{ matrix.os }})
     needs: tests
-    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: Windows
+            runner: windows-latest
+            artifact: windows-host
+          - os: Linux
+            runner: ubuntu-26.04
+            artifact: linux-x64-host
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-dotnet
+        if: runner.os == 'Windows'
       - uses: actions/setup-java@v5
+        if: runner.os == 'Windows'
         with:
           distribution: temurin
           java-version: '21'
       - uses: ./.github/actions/cache-rust
+        if: runner.os == 'Windows'
         with:
           toolchain: '1.99.1'
           profile: host
           scope: cli-package
           lockfile: runtime/**/Cargo.lock
-      - name: Verify Windows prerequisites
-        shell: pwsh
-        run: Get-Command git, dotnet, cargo, rustup, java -ErrorAction Stop
       - name: Install host Rust
+        if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
+          Get-Command git, dotnet, cargo, rustup, java -ErrorAction Stop
           rustup toolchain install 1.99.1 --profile minimal
           rustup default 1.99.1
           git config --global core.longpaths true
       - name: Build Windows host tools
+        if: runner.os == 'Windows'
         shell: pwsh
         run: ./packaging/Build-WindowsHost.ps1 -OutputDirectory dist/windows-host
+      - name: Build configuration
+        if: runner.os == 'Linux'
+        id: linux
+        shell: bash
+        run: |
+          command -v docker jq git
+          echo "sdk=$(jq -r .sdk.version global.json)" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+        if: runner.os == 'Linux'
+      - uses: docker/build-push-action@v6
+        if: runner.os == 'Linux'
+        with:
+          context: packaging
+          file: packaging/LinuxHost.Dockerfile
+          build-args: |
+            DOTNET_VERSION=${{ steps.linux.outputs.sdk }}
+            RUST_VERSION=1.99.1
+          tags: hotpotato-linux-build:ci
+          load: true
+          cache-from: type=gha,scope=linux-host-build
+          cache-to: type=gha,scope=linux-host-build,mode=max
+      - uses: actions/cache@v5
+        if: runner.os == 'Linux'
+        with:
+          path: ${{ runner.temp }}/hp-linux-cache
+          key: linux-host-deps-v1-${{ hashFiles('global.json', '**/*.csproj', '**/*.props', 'runtime/**/Cargo.lock') }}
+          restore-keys: linux-host-deps-v1-
+      - name: Build Linux host tools
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          mkdir -p dist/linux-x64-host "$RUNNER_TEMP/hp-linux-cache/nuget" "$RUNNER_TEMP/hp-linux-cache/registry" "$RUNNER_TEMP/hp-linux-cache/git"
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/source:ro" \
+            -v "$GITHUB_WORKSPACE/dist/linux-x64-host:/out" \
+            -v "$RUNNER_TEMP/hp-linux-cache/nuget:/root/.nuget/packages" \
+            -v "$RUNNER_TEMP/hp-linux-cache/registry:/root/.cargo/registry" \
+            -v "$RUNNER_TEMP/hp-linux-cache/git:/root/.cargo/git" \
+            hotpotato-linux-build:ci bash -c 'set -e; git -c safe.directory=/source clone --no-hardlinks /source /src; pwsh -NoProfile -File packaging/Build-Host.ps1 -Platform linux-x64 -OutputDirectory /out; chmod -R a+rX /out /root/.nuget/packages /root/.cargo/registry /root/.cargo/git'
       - uses: actions/upload-artifact@v4
         with:
-          name: windows-host
-          path: dist/windows-host/
+          name: ${{ matrix.artifact }}
+          path: dist/${{ matrix.artifact }}/
           if-no-files-found: error
           retention-days: 2
 
   package:
-    name: Package
+    name: Package (${{ matrix.os }})
     needs: [host, firmware]
-    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: Windows
+            runner: windows-latest
+            artifact: windows-host
+          - os: Linux
+            runner: ubuntu-26.04
+            artifact: linux-x64-host
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
@@ -152,24 +214,37 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          name: windows-host
-          path: dist/windows-host
+          name: ${{ matrix.artifact }}
+          path: dist/host
       - uses: actions/download-artifact@v4
         with:
           name: esp32-firmware
           path: dist/esp32-firmware
-      - name: Verify installer prerequisites
-        shell: pwsh
-        run: Get-Command git, Invoke-WebRequest, Get-FileHash, Compress-Archive -ErrorAction Stop
       - name: Assemble Windows installer
+        if: runner.os == 'Windows'
         shell: pwsh
-        run: ./packaging/Build-Windows.ps1 -HostArtifacts dist/windows-host -FirmwareArtifacts dist/esp32-firmware
+        run: |
+          Get-Command git, Invoke-WebRequest, Get-FileHash, Compress-Archive -ErrorAction Stop
+          ./packaging/Build-Windows.ps1 -HostArtifacts dist/host -FirmwareArtifacts dist/esp32-firmware
+      - name: Assemble Linux installer
+        if: runner.os == 'Linux'
+        shell: pwsh
+        run: |
+          Get-Command git, tar, chmod, Invoke-WebRequest, Get-FileHash -ErrorAction Stop
+          ./packaging/Build-Linux.ps1 -HostArtifacts dist/host -FirmwareArtifacts dist/esp32-firmware
+      - name: Verify Linux installation on Debian 12
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE/dist:/packages:ro" -v "$GITHUB_WORKSPACE/packaging/Test-LinuxPackage.sh:/test.sh:ro" debian:12 bash /test.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: cli-release
+          name: cli-release-${{ matrix.os }}
           path: |
             dist/*.zip
             dist/*.zip.sha256
+            dist/*.tar.gz
+            dist/*.tar.gz.sha256
           if-no-files-found: error
 
   documentation:
@@ -193,8 +268,9 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          name: cli-release
+          pattern: cli-release-*
           path: artifacts/cli
+          merge-multiple: true
       - uses: actions/download-artifact@v4
         with:
           name: cli-docs
@@ -220,7 +296,7 @@ jobs:
                       sys.exit(0)
           sys.exit('CHANGELOG.md needs release notes')
           PY
-          assets=(artifacts/cli/*.zip artifacts/cli/*.zip.sha256 artifacts/docs/*.zip)
+          assets=(artifacts/cli/*.zip artifacts/cli/*.zip.sha256 artifacts/cli/*.tar.gz artifacts/cli/*.tar.gz.sha256 artifacts/docs/*.zip)
           for asset in "${assets[@]}"; do test -f "$asset"; done
           if gh release view "$tag" --json assets > existing-release.json 2>/dev/null; then
             for asset in "${assets[@]}"; do

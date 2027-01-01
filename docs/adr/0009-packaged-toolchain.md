@@ -23,6 +23,12 @@ Pass original arguments, current working directory, inherited standard streams a
 
 Build the Windows host tools and the ESP32 firmware as independent artifacts in parallel, using Windows for Native AOT and Linux for the ESP toolchain. Assemble the existing Windows distribution from both artifacts. Each artifact must identify the same committed revision and product version, and its complete file inventory must pass checksum verification. Preserve the single-command local packaging workflow and separate host/firmware dependency notices.
 
+## Linux distribution (2027-01-01)
+
+Ricardo approved self-contained tar.gz bundles with a shell installer on 2027-01-01. Use the same versioned layout as Windows under `${XDG_DATA_HOME:-$HOME/.local/share}/HotPotato`; expose the current version through `$HOME/.local/bin/hotpotato`. No administrator access, .NET SDK, or PowerShell is required to install. Validate checksums before activation and retain older versions. Do not edit shell startup files automatically.
+
+Use Ubuntu 26.04 CI runners to test the compiler, VM and flasher on Linux as well as Windows. Build Linux release binaries in an Ubuntu 22.04 container (glibc 2.35) and exercise clean installation and execution under Debian 12, the agreed minimum compatibility target. Debian 13 is also a target; Raspberry Pi ARM32 and ARM64 support is provisional until architecture-specific builds and hardware acceptance. The Linux and Windows bundles independently share the verified firmware artifact and their matching SDK snapshot.
+
 ## Verification
 
 Run the packaged CLI and VM from a separate disposable installation directory. Verify local compilation, execution, the installed version, and repeat installation/upgrade behavior. Test upload with the existing board runtime; flashing requires a separate explicit device operation.

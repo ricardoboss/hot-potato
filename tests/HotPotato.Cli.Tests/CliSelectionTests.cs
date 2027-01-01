@@ -68,9 +68,6 @@ public sealed class CliSelectionTests
 	[Test]
 	public async Task RoutesRealProjectCommandAndReportsPolicy()
 	{
-		if (!OperatingSystem.IsWindows())
-			Assert.Ignore("Packaged toolchain currently uses the Windows launcher.");
-
 		var fixture = Directory.CreateTempSubdirectory("hp-cli-selection-");
 		try
 		{
@@ -205,7 +202,11 @@ public sealed class CliSelectionTests
 
 		File.WriteAllText(Path.Combine(release.FullName, "release.json"), JsonSerializer.Serialize(new { files, }));
 
-		return Path.Combine(bin.FullName, "hotpotato.exe");
+		var executable = Path.Combine(bin.FullName, OperatingSystem.IsWindows() ? "hotpotato.exe" : "hotpotato");
+		if (!OperatingSystem.IsWindows())
+			File.SetUnixFileMode(executable, File.GetUnixFileMode(Path.Combine(source.FullName, "hotpotato")));
+
+		return executable;
 	}
 
 	private static async Task<CliProcess.CommandResult> Run(string executable, string directory, params string[] args)

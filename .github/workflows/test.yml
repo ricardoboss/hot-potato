@@ -46,10 +46,18 @@ jobs:
           python3 .github/ci/classify_changes.py "${args[@]}"
 
   compiler-vm:
-    name: Compiler & VM
+    name: Compiler & VM (${{ matrix.os }})
     needs: changes
     if: needs.changes.outputs.compiler_vm == 'true'
-    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: Windows
+            runner: windows-latest
+          - os: Linux
+            runner: ubuntu-26.04
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6
@@ -77,8 +85,13 @@ jobs:
       - name: Test compiler and CLI
         run: dotnet test .github/ci/Tests.slnf -c Release
       - name: Test Windows installer upgrade
+        if: runner.os == 'Windows'
         shell: pwsh
         run: ./packaging/Test-InstallerUpgrade.ps1
+      - name: Test Linux installer upgrade
+        if: runner.os == 'Linux'
+        shell: bash
+        run: bash ./packaging/Test-LinuxInstaller.sh
       - name: Check VM formatting and lint
         shell: pwsh
         run: |
@@ -87,10 +100,18 @@ jobs:
           cargo clippy --manifest-path runtime/Cargo.toml --locked --release --all-targets -- -D warnings
 
   flasher:
-    name: Flasher
+    name: Flasher (${{ matrix.os }})
     needs: changes
     if: needs.changes.outputs.flasher == 'true'
-    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: Windows
+            runner: windows-latest
+          - os: Linux
+            runner: ubuntu-26.04
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6

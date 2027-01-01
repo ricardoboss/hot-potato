@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Run inside a fresh Debian 12 container. Install only the documented native runtime libraries.
+apt-get update -qq
+apt-get install -y --no-install-recommends libicu72 libssl3 zlib1g >/dev/null
+cd /packages
+bundles=(*-linux-x64.tar.gz)
+[[ ${#bundles[@]} == 1 && -f ${bundles[0]} ]]
+bundle=${bundles[0]}
+sha256sum --check "$bundle.sha256"
+expected=${bundle#hotpotato-}
+expected=${expected%-linux-x64.tar.gz}
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+chmod 755 "$work"
+mkdir "$work/bundle"
+tar -xzf "$bundle" -C "$work/bundle"
+install -d -o nobody -g nogroup "$work/home"
+runuser -u nobody -- env HOME="$work/home" XDG_DATA_HOME="$work/home/.local/share" PATH="$work/home/.local/bin:$PATH" \
+	bash -euo pipefail -c '
+		cd "$HOME"
+		! command -v hotpotato
+		bash "$1/Install.sh"
+		bash "$1/Install.sh"
+		[[ $(hotpotato --version) == "$2" ]]
+		[[ $("$XDG_DATA_HOME/HotPotato/current/libexec/hotpotato-vm" --version) == "$2" ]]
+		[[ $("$XDG_DATA_HOME/HotPotato/current/libexec/hotpotato-flasher" --version) == "$2" ]]
+		hotpotato --list-sdks
+		hotpotato new sandbox-app
+		cd sandbox-app
+		hotpotato --info
+		hotpotato build
+		hotpotato build --configuration Release
+		[[ $(hotpotato run SandboxApp.Answer) == 42 ]]
+	' bash "$work/bundle" "$expected"
+printf 'Debian 12 clean installation, project build and VM execution passed.\n'

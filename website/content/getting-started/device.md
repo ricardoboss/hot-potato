@@ -64,7 +64,7 @@ The GPIO39 user button cycles through four patterns. The example's exported Sele
 
 ## Install the runtime
 
-The Windows bundle includes the prebuilt classic ESP32 image and its flashing backend. Use hotpotato device list to discover connected USB serial candidates. Use device setup when installing or updating the resident runtime:
+The Windows and Linux bundles include the prebuilt classic ESP32 image and its flashing backend. Use hotpotato device list to discover connected USB serial candidates. Use device setup when installing or updating the resident runtime:
 
 ```powershell
 hotpotato device list
@@ -74,7 +74,7 @@ hotpotato device setup
 Setup prompts before replacing firmware.
 
 :::note
-One recognized USB serial candidate is selected automatically; multiple candidates prompt you to choose. Use --port COM3 to select a specific port, including an unrecognized adapter. [Firmware build and installation instructions](/reference/build-from-source/#esp32-firmware) (contributors).
+One recognized USB serial candidate is selected automatically; multiple candidates prompt you to choose. Use --port COM3 to select a specific port, including an unrecognized adapter (for Linux, use a path such as `/dev/ttyUSB0`). On Linux, your user needs permission to open the serial device. [Firmware build and installation instructions](/reference/build-from-source/#esp32-firmware) (contributors).
 :::
 
 ## Upload an application

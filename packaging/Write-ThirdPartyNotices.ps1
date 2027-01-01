@@ -3,6 +3,7 @@ param(
 	[Parameter(Mandatory)] [string] $RepositoryRoot,
 	[Parameter(Mandatory)] [string] $Destination,
 	[Parameter(Mandatory)] [ValidateSet("Host", "Firmware")] [string] $Scope,
+	[string] $HostTarget = 'x86_64-pc-windows-msvc',
 	[object] $FirmwareMetadata,
 	[string] $EspIdfOutput
 )
@@ -73,7 +74,7 @@ if ($Scope -eq 'Host') {
 	}
 
 	foreach ($manifest in 'runtime/flasher/Cargo.toml', 'runtime/Cargo.toml') {
-		$metadata = cargo metadata --manifest-path (Join-Path $RepositoryRoot $manifest) --format-version 1 --filter-platform x86_64-pc-windows-msvc --locked | ConvertFrom-Json
+		$metadata = cargo metadata --manifest-path (Join-Path $RepositoryRoot $manifest) --format-version 1 --filter-platform $HostTarget --locked | ConvertFrom-Json
 		if ($LASTEXITCODE -ne 0) { throw "Could not determine dependencies of $manifest." }
 		Add-CargoNotices $metadata
 	}
