@@ -18,7 +18,7 @@ public sealed class ComponentEventTests
 			    public u64 Period { get; init; } = 1000;
 			    protected override List<ComponentDescription> DescribeChildren() { return []; }
 			}
-			[EntryPoint, NonBlocking]
+			[EntryPoint]
 			public ComponentDescription Start() { return new Sensor(); }
 			""");
 		Assert.That(result.Diagnostics, Is.Empty, string.Join(Environment.NewLine, result.Diagnostics));
@@ -38,8 +38,8 @@ public sealed class ComponentEventTests
 			import Core.Events;
 			class Sensor : StatelessComponent { public event u32 Changed; }
 			class Root : StatelessComponent {
-			    [NonBlocking] void First(u32 value) {}
-			    [NonBlocking] void Second(u32 value) {}
+			    void First(u32 value) {}
+			    void Second(u32 value) {}
 			    protected override List<ComponentDescription> DescribeChildren() {
 			        return [new Sensor { Changed = Event<u32>.Connect(First, rank: 10).Connect(Second) }];
 			    }
@@ -69,9 +69,9 @@ public sealed class ComponentEventTests
 			import Core.Events;
 			class Sensor : StatelessComponent { public event u32 Changed; }
 			class Root : StatelessComponent {
-			    [NonBlocking] void First(u32 value) {}
-			    [NonBlocking] void Second(u32 value) {}
-			    [NonBlocking] void Wrong() {}
+			    void First(u32 value) {}
+			    void Second(u32 value) {}
+			    void Wrong() {}
 			    protected override List<ComponentDescription> DescribeChildren() {
 			        return [new Sensor { Changed = {{initializer}} }];
 			    }
@@ -89,15 +89,15 @@ public sealed class ComponentEventTests
 			import Core.Events;
 			class Sensor : StatelessComponent { public event List<u8> Changed; }
 			class Root : StatelessComponent {
-			    [NonBlocking] void Read(borrow List<u8> value) {}
-			    [NonBlocking] void Change(borrow mutable List<u8> value) { value.Add(7); }
-			    [NonBlocking] void Consume(move List<u8> value) { _ = move value; }
+			    void Read(borrow List<u8> value) {}
+			    void Change(borrow mutable List<u8> value) { value.Add(7); }
+			    void Consume(move List<u8> value) { _ = move value; }
 			    protected override List<ComponentDescription> DescribeChildren() {
 			        return [new Sensor {
 			            Changed = Event<List<u8>>.Connect(Consume).Connect(Read).Connect(Change),
 			        }];
 			    }
-			    [NonBlocking] void Recover(move Rejected<List<u8>, EventError> error) {
+			    void Recover(move Rejected<List<u8>, EventError> error) {
 			        _ = move error.Payload;
 			    }
 			}
@@ -122,8 +122,8 @@ public sealed class ComponentEventTests
 			import Core.Events;
 			class Sensor : StatelessComponent { public event List<u8> Changed; }
 			class Root : StatelessComponent {
-			    [NonBlocking] void First(move List<u8> value) { _ = move value; }
-			    [NonBlocking] void Second(move List<u8> value) { _ = move value; }
+			    void First(move List<u8> value) { _ = move value; }
+			    void Second(move List<u8> value) { _ = move value; }
 			    protected override List<ComponentDescription> DescribeChildren() {
 			        return [new Sensor { Changed = Event<List<u8>>.Connect(First).Connect(Second) }];
 			    }
@@ -140,7 +140,7 @@ public sealed class ComponentEventTests
 			import Core.Components;
 			class Sensor : StatelessComponent {
 			    public event List<u8> Changed;
-			    [NonBlocking] void Send() {
+			    void Send() {
 			        var data = new List<u8>();
 			        _ = Changed.Emit(data);
 			    }

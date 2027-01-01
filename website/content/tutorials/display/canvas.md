@@ -20,12 +20,11 @@ import Device.Display.Canvas;
 
 class Application : StatelessComponent {}
 
-[EntryPoint, NonBlocking]
+[EntryPoint]
 public ComponentDescription Start() {
     return new Application();
 }
 
-[NonBlocking]
 public bool Allocate() {
     return match move Create() {
         Ok(canvas) => Inspect(move canvas),
@@ -33,7 +32,6 @@ public bool Allocate() {
     };
 }
 
-[NonBlocking]
 bool Inspect(move Canvas canvas) {
     _ = move canvas;
     return true;

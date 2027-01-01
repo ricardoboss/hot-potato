@@ -291,7 +291,7 @@ Break the dependency cycle.
 
 ## HP2012 — Effect contract violation {#hp2012}
 
-A function violates its Pure, ReadOnly, NoAlloc or NonBlocking contract directly or through another function.
+A function violates its Pure, ReadOnly or NoAlloc contract, or a context requires nonblocking execution but the function may block, directly or indirectly.
 
 ```hotpotato-error HP2012
 import Core.Components;

@@ -23,12 +23,10 @@ class CounterState : ComponentState<Counter, TimerError> {
         return [];
     }
 
-    [NonBlocking]
     void OnTick(TimerTick tick) {
         ticks++;
     }
 
-    [NonBlocking]
     public u64 Ticks() {
         return ticks;
     }
@@ -39,13 +37,12 @@ class Label : StatelessComponent {
         return [];
     }
 
-    [NonBlocking]
     public u32 Read() {
         return 42;
     }
 }
 
-[EntryPoint, NonBlocking]
+[EntryPoint]
 public ComponentDescription Start() {
     return new Application();
 }

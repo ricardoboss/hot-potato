@@ -22,7 +22,6 @@ class State : ComponentState<Application, TimerError> {
         return Ok();
     }
 
-    [NonBlocking]
     void Tick(TimerTick tick) {
         ticks++;
         if (started) { return; }
@@ -46,19 +45,15 @@ class State : ComponentState<Application, TimerError> {
         }
     }
 
-    [NonBlocking]
     u32 Recover(move Rejected<List<u8>, JobError> rejection) {
         var request = move rejection.Payload;
         return request[0];
     }
 
-    [NonBlocking]
     void Mark(borrow mutable List<u8> result) { result.Add(7); }
 
-    [NonBlocking]
     void Observe(borrow List<u8> result) { length = result.Length; }
 
-    [NonBlocking]
     void Complete(move List<u8> result) {
         latest = result[0];
         completed++;
@@ -66,12 +61,12 @@ class State : ComponentState<Application, TimerError> {
         started = false;
     }
 
-    [NonBlocking] public u32 Ticks() { return ticks; }
-    [NonBlocking] public u32 Completed() { return completed; }
-    [NonBlocking] public u32 Rejected() { return rejected; }
-    [NonBlocking] public u32 Latest() { return latest; }
-    [NonBlocking] public u32 Length() { return length; }
+    public u32 Ticks() { return ticks; }
+    public u32 Completed() { return completed; }
+    public u32 Rejected() { return rejected; }
+    public u32 Latest() { return latest; }
+    public u32 Length() { return length; }
 }
 
-[EntryPoint, NonBlocking]
+[EntryPoint]
 public ComponentDescription Start() { return new Application(); }

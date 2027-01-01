@@ -16,6 +16,7 @@ internal sealed class EditorWorkspace(SdkStub? stubCache = null)
 	private readonly ProjectResolver resolver = new();
 	private readonly CompilerService compiler = new();
 	private readonly Dictionary<string, CompilationCache> caches = new(paths);
+	private readonly Dictionary<string, IReadOnlyList<EditorFunctionEffect>> effects = new(paths);
 
 	public IReadOnlyCollection<OpenDocument> Documents => documents.Values;
 
@@ -42,6 +43,7 @@ internal sealed class EditorWorkspace(SdkStub? stubCache = null)
 
 	public IEnumerable<(OpenDocument Document, IReadOnlyList<SyntaxDiagnostic> Diagnostics)> Diagnostics()
 	{
+		effects.Clear();
 		foreach (var stub in documents.Values.Where(document => stubs.IsStub(document.Path)))
 			yield return (stub, []);
 
@@ -53,9 +55,11 @@ internal sealed class EditorWorkspace(SdkStub? stubCache = null)
 			if (group.Key is null)
 			{
 				foreach (var document in group)
-					yield return (document,
-						[.. compiler.Compile(document.Text, document.Path, reportEditorHints: true).Diagnostics,
-							.. DocumentationDiagnostics(document)]);
+				{
+					var result = compiler.Compile(document.Text, document.Path, reportEditorHints: true);
+					effects[document.Path] = result.Effects;
+					yield return (document, [.. result.Diagnostics, .. DocumentationDiagnostics(document)]);
+				}
 
 				continue;
 			}
@@ -82,9 +86,10 @@ internal sealed class EditorWorkspace(SdkStub? stubCache = null)
 			if (!caches.TryGetValue(directory, out var cache))
 				caches.Add(directory, cache = new());
 
-			var diagnostics = new CompilerService(graph.ResolveTarget(), graph.Sdk)
-				.Compile(sources, graph.Root.ResourceLimits, cache, reportEditorHints: true)
-				.Diagnostics.ToList();
+			var result = new CompilerService(graph.ResolveTarget(), graph.Sdk)
+				.Compile(sources, graph.Root.ResourceLimits, cache, reportEditorHints: true);
+			effects[directory] = result.Effects;
+			var diagnostics = result.Diagnostics.ToList();
 			foreach (var document in open)
 				if (!sources.Any(source => paths.Equals(source.Source.Path, document.Path)))
 					diagnostics.Add(new("HPProject",
@@ -118,6 +123,9 @@ internal sealed class EditorWorkspace(SdkStub? stubCache = null)
 
 	public IReadOnlyList<EditorReference> Rename(OpenDocument document, int offset, string newName) =>
 		Analyze(document, (service, sources, path) => service.RenameReferences(sources, path, offset, newName));
+
+	public IReadOnlyList<EditorFunctionEffect> FunctionEffects(OpenDocument document) =>
+		effects.GetValueOrDefault(ProjectDirectory(document) ?? document.Path) ?? [];
 
 	public IReadOnlyList<EditorBorrowHint> InferredBorrows(OpenDocument document) =>
 		Analyze(document, (service, sources, path) => service.InferredBorrows(sources, path));

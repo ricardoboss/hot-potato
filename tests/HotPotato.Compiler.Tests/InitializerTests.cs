@@ -51,13 +51,13 @@ public sealed class InitializerTests
 		Assert.That(result.Diagnostics.Any(diagnostic => diagnostic.Message.Contains("Function overloads")), Is.True);
 	}
 
-	[TestCase("E", "E", "[NonBlocking]", "InitializationFailed = Failed", true)]
-	[TestCase("E", "Other", "[NonBlocking]", "InitializationFailed = Failed", false)]
-	[TestCase("void", "E", "[NonBlocking]", "InitializationFailed = Failed", false)]
-	[TestCase("Payload", "Payload", "[NonBlocking]", "InitializationFailed = Failed", false)]
-	[TestCase("E", "E", "", "InitializationFailed = Failed", false)]
-	[TestCase("E", "E", "[NonBlocking]", "InitializationFailed = Missing", false)]
-	[TestCase("E", "E", "[NonBlocking]", "InitializationFailed = Failed, InitializationFailed = Failed", false)]
+	[TestCase("E", "E", "", "InitializationFailed = Failed", true)]
+	[TestCase("E", "Other", "", "InitializationFailed = Failed", false)]
+	[TestCase("void", "E", "", "InitializationFailed = Failed", false)]
+	[TestCase("Payload", "Payload", "", "InitializationFailed = Failed", false)]
+	[TestCase("E", "E", "[MayBlock]", "InitializationFailed = Failed", false)]
+	[TestCase("E", "E", "", "InitializationFailed = Missing", false)]
+	[TestCase("E", "E", "", "InitializationFailed = Failed, InitializationFailed = Failed", false)]
 	public void ValidatesInferredChildFailureCallback(
 		string errorType,
 		string parameterType,
@@ -80,7 +80,7 @@ public sealed class InitializerTests
 			}
 			class Child : StatefulComponent<ChildState> {}
 			class ChildState : ComponentState<Child, {{errorType}}> {}
-			[EntryPoint, NonBlocking]
+			[EntryPoint]
 			public ComponentDescription Start() { return new Root(); }
 			""");
 		Assert.That(result.Succeeded, Is.EqualTo(valid), string.Join("\n", result.Diagnostics));

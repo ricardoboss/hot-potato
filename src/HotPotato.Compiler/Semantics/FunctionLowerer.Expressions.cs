@@ -256,10 +256,7 @@ internal sealed partial class FunctionLowerer
 		if (handler is null ||
 		    !handler.ReturnType.IsVoid ||
 		    handler.Parameters is not [{ Type.Enumeration: var parameter, Access: ParameterAccess.Copy }] ||
-		    parameter != error ||
-		    !handler.Declaration.Children.Where(child => child.Kind == AstKind.Attributes)
-			    .SelectMany(child => child.Children)
-			    .Any(attribute => attribute.Value == "NonBlocking"))
+		    parameter != error)
 			Fail(expression,
 				"HP2002",
 				"An initialization failure callback must be a nonblocking parent method with the child's error type.");
@@ -354,10 +351,7 @@ internal sealed partial class FunctionLowerer
 		var method = FindComponentMethod(node.Value);
 		if (method is null ||
 		    !method.ReturnType.IsVoid ||
-		    method.Parameters is not [{ Type.Scalar: PrimitiveType.TimerTick, }] ||
-		    method.Declaration.Children.Where(child => child.Kind == AstKind.Attributes)
-			    .SelectMany(child => child.Children)
-			    .All(attribute => attribute.Value != "NonBlocking"))
+		    method.Parameters is not [{ Type.Scalar: PrimitiveType.TimerTick, }])
 			Fail(node,
 				"HP2002",
 				"A timer callback must be a nonblocking instance method accepting one TimerTick " +

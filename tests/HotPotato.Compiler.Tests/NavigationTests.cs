@@ -9,7 +9,7 @@ public sealed class NavigationTests
 	[Test]
 	public void FindsTheActualCrossFileTypeAndEmbeddedSdkDefinition()
 	{
-		const string main = "import Core.Components; [EntryPoint, NonBlocking] public ComponentDescription Start() { return new Application(); }";
+		const string main = "import Core.Components; [EntryPoint] public ComponentDescription Start() { return new Application(); }";
 		const string app = "import Core.Components; internal class Application : StatelessComponent {}";
 		ProjectSource[] sources = [Source("Main.hp", main), Source("Application.hp", app)];
 		var compiler = new CompilerService();

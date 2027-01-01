@@ -10,9 +10,9 @@ One active application lives on the chip in V1. The resident runtime owns event 
 
 ### Component composition and state
 
-- Exactly one static or global function marked `[EntryPoint, NonBlocking]` returns one root component description. The runtime initializes and owns the resulting tree.
+- Exactly one static or global function marked `[EntryPoint]` and proven nonblocking returns one root component description. The runtime initializes and owns the resulting tree.
 - Distinguish stateful and stateless component descriptions through SDK base class inheritance, not application-level marker attributes. The inherited lifecycle contract is described in ADR 0011. Mutable application state is owned independently by each stateful instance; there is no mutable global application state. Stateless components cannot have persistent state; the compiler may inline their behavior when safe.
-- Composition is declarative and dynamic during both ordinary execution and Debug hot reload. The SDK base class's abstract child-description method carries `[Pure, NonBlocking]`, which concrete overrides must satisfy: it may read state and configuration and construct descriptions, but cannot mutate state, perform I/O or schedule jobs. It need not be allocation-free.
+- Composition is declarative and dynamic during both ordinary execution and Debug hot reload. The SDK base class's abstract child-description method carries `[Pure]` and requires proven nonblocking execution, which concrete overrides must satisfy: it may read state and configuration and construct descriptions, but cannot mutate state, perform I/O or schedule jobs. It need not be allocation-free.
 - The runtime reconciles descriptions at initialization, on reload, and after explicit rebuild requests. Requests coalesce until the current event handler finishes; ordinary state mutations do not implicitly schedule a rebuild.
 - Match child instances by type and position within their parent unless an explicit stable key is provided. Keys allow identity to survive reordering. Preserve instances when identity and typed state, configuration and event layouts remain compatible.
 - Replace components when identity changes. Preserve compatible children independently. Configuration changes on retained state invoke an optional nonblocking virtual `OnConfigurationChanged` callback with a borrowed previous description and the new `Description` before child reconciliation. Incompatible live layouts require an explicit restart; no state migration hooks.
@@ -23,7 +23,7 @@ One active application lives on the chip in V1. The resident runtime owns event 
 
 ### Dispatch and native jobs
 
-- All application event handlers run sequentially and must satisfy `[NonBlocking]`. Dispatch never preempts a running handler. Native drivers may operate independently but must not execute Hot Potato handlers concurrently.
+- All application event handlers run sequentially and must be proven nonblocking. Dispatch never preempts a running handler. Native drivers may operate independently but must not execute Hot Potato handlers concurrently.
 - Events and native jobs have a numeric `rank`: lower values run first, equal ranks retain FIFO order (registration order for handlers scheduled together). Native job rank provides the default rank for its completion handlers; each handler may override it. Rank orders work eligible to run, not work already running.
 - V1 has exactly one worker for blocking native functions. Nonblocking handlers can schedule these jobs rather than call blocking functions directly. Only native functions run on the worker; copied or moved input values cross the boundary, with no retained borrow into application state.
 - Persistent event subscriptions and one-shot job completion notifications use the same application dispatcher. A job can have multiple completion handlers. Read-only and mutable borrows of its result are sequential; later handlers observe earlier mutations. At most one handler can consume the payload with `move`; it becomes eligible only after all borrowed handlers finish, regardless of its rank. The runtime owns the result until transfer or final cleanup.

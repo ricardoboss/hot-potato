@@ -88,12 +88,11 @@ class Application : StatelessComponent {
     protected override List<ComponentDescription> DescribeChildren() { return []; }
 }
 
-[EntryPoint, NonBlocking]
+[EntryPoint]
 public ComponentDescription Start() {
     return new Application();
 }
 
-[NonBlocking]
 public u32 Answer() {
     return 42;
 }

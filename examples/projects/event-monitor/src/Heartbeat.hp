@@ -13,9 +13,7 @@ class HeartbeatState : ComponentState<Heartbeat, TimerError> {
         return Ok();
     }
 
-    [NonBlocking]
     void Tick(TimerTick tick) { ticks++; }
 
-    [NonBlocking]
     public u32 Ticks() { return ticks; }
 }

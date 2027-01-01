@@ -16,14 +16,13 @@ class CounterState : ComponentState<Counter, TimerError> {
         return Ok();
     }
 
-    [NonBlocking]
     void OnTick(TimerTick tick) {
         Ticks++;
         Deadline = tick.Deadline;
     }
 }
 
-[EntryPoint, NonBlocking]
+[EntryPoint]
 public ComponentDescription Start() {
     return new Counter();
 }

@@ -32,4 +32,4 @@
     (#match? @type "^[A-Z]"))
 
 (bracketed (identifier) @attribute
-    (#any-of? @attribute "EntryPoint" "NonBlocking" "Pure" "ReadOnly" "NoAlloc" "RuntimeContext" "Children" "Initialize" "Coalescing"))
+    (#any-of? @attribute "EntryPoint" "MayBlock" "Pure" "ReadOnly" "NoAlloc" "RuntimeContext" "Children" "Initialize" "Coalescing"))

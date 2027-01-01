@@ -8,7 +8,7 @@ public sealed class ExternalFunctionTests
 	[Test]
 	public void ExternalFunctionRetainsModifierWithoutBody()
 	{
-		var result = new HotPotatoParserService().Parse("[NonBlocking] public external u64 Now();");
+		var result = new HotPotatoParserService().Parse("[MayBlock] public external u64 Now();");
 		Assert.That(result.Succeeded, Is.True, string.Join(Environment.NewLine, result.Diagnostics));
 		var function = AstBuilder.Build(result)!.Children.Single();
 		Assert.That(function.Kind, Is.EqualTo(AstKind.Function));

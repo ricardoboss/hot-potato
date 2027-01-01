@@ -64,6 +64,12 @@ internal sealed partial class Server
 			return null;
 
 		var markdown = RenderDocumentation(document, definition);
+		var effect = workspace.FunctionEffects(document).FirstOrDefault(candidate => candidate.Span == definition.Span);
+		if (effect is not null)
+		{
+			var guarantees = string.Join(", ", effect.Guarantees.Append(effect.MayBlock ? "May block" : "Nonblocking"));
+			markdown += "\n\n**Effects:** " + guarantees;
+		}
 
 		return new(new("```hp\n" + definition.Signature + "\n```\n\n" + markdown));
 	}

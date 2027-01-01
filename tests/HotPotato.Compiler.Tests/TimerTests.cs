@@ -24,8 +24,8 @@ public sealed class TimerTests
 			"Examples",
 			"device",
 			"Timer.hp"));
-		source = source.Replace("[NonBlocking]\n    void OnTick", "void OnTick");
+		source = source.Replace("void OnTick", "[MayBlock] void OnTick");
 		var result = new CompilerService().Compile(source);
-		Assert.That(result.Diagnostics.Select(diagnostic => diagnostic.Code), Does.Contain("HP2002"));
+		Assert.That(result.Diagnostics.Select(diagnostic => diagnostic.Code), Does.Contain("HP2012"));
 	}
 }

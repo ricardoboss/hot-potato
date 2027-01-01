@@ -11,7 +11,6 @@ class RootState : ComponentState<Root, void> {
             Changed = Event<u32>.Connect(Changed)
         }, new Good()];
     }
-    [NonBlocking]
     void Failed(TimerError error) {
         failures++;
         last = match error {
@@ -20,11 +19,8 @@ class RootState : ComponentState<Root, void> {
             SubscriptionLimit => 99, DuplicateSubscription => 99, MissingSubscription => 99
         };
     }
-    [NonBlocking]
     void Changed(u32 value) {}
-    [NonBlocking]
     public u32 Failures() { return failures; }
-    [NonBlocking]
     public u32 Last() { return last; }
 }
 class Child : StatefulComponent<ChildState> { public event u32 Changed; }
@@ -40,8 +36,7 @@ class GoodState : ComponentState<Good, TimerError> {
         _ = try Timer.Create();
         return Ok();
     }
-    [NonBlocking]
     public u32 Alive() { return 7; }
 }
-[EntryPoint, NonBlocking]
+[EntryPoint]
 public ComponentDescription Start() { return new Root(); }

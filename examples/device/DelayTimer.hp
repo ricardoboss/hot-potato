@@ -15,7 +15,6 @@ class DelayCounterState : ComponentState<DelayCounter, TimerError> {
         return Ok();
     }
 
-    [NonBlocking]
     void OnTick(TimerTick tick) {
         var rearmed = match tick.Timer.StartOnce(100) {
             Ok => true,
@@ -28,7 +27,7 @@ class DelayCounterState : ComponentState<DelayCounter, TimerError> {
 
 }
 
-[EntryPoint, NonBlocking]
+[EntryPoint]
 public ComponentDescription Start() {
     return new DelayCounter();
 }

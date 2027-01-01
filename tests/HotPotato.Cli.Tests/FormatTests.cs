@@ -1,3 +1,4 @@
+using HotPotato.Compiler;
 using NUnit.Framework;
 
 namespace HotPotato.Cli.Tests;
@@ -14,11 +15,11 @@ public sealed class FormatTests
 			var nested = src.CreateSubdirectory("Nested");
 			var ignored = src.CreateSubdirectory("Generated");
 			File.WriteAllText(Path.Combine(fixture.FullName, "hotpotato.toml"),
-				"""
+				$$"""
 				[project]
 				name = "example"
 				version = "0.1.0"
-				sdk = ">=0.1.0-alpha.1 <0.2.0"
+				sdk = "{{SdkSnapshot.Bundled.Version}}"
 				type = "library"
 				namespace = "Example"
 				[sources]

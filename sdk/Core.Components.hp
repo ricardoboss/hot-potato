@@ -20,13 +20,13 @@ public abstract class ComponentDescription {
 /// only for composite components.
 public abstract class StatelessComponent : ComponentDescription {
     /// Request reconciliation of this component’s subtree at the next event boundary.
-    [NoAlloc, NonBlocking]
+    [NoAlloc]
     protected void RequestRebuild() {
         Core.Components.Internal.RequestRebuild();
     }
 
     /// Describe the desired child configurations. The default is an empty list; unchanged children retain their state.
-    [Children, Pure, NonBlocking]
+    [Children, Pure]
     protected virtual List<ComponentDescription> DescribeChildren() { return []; }
 }
 
@@ -41,24 +41,24 @@ public abstract class ComponentState<TDescription, E> {
     public TDescription Description { get; }
 
     /// Request reconciliation of this component’s subtree at the next event boundary.
-    [NoAlloc, NonBlocking]
+    [NoAlloc]
     protected void RequestRebuild() {
         Core.Components.Internal.RequestRebuild();
     }
 
     /// Called when state is created; default is success. Override to initialize resources. A typed error rejects
     /// initialization and cleans up the component.
-    [Initialize, NonBlocking]
+    [Initialize]
     public virtual Result<void, E> Initialize() {
         return Ok();
     }
 
     /// Called after immutable configuration changes on retained state, before children are reconciled.
     /// [previous] contains the prior configuration; [Description] contains the new values.
-    [ConfigurationChanged, NonBlocking]
+    [ConfigurationChanged]
     protected virtual void OnConfigurationChanged(borrow TDescription previous) {}
 
     /// Describe the desired child configurations. The default is an empty list; unchanged children retain their state.
-    [Children, Pure, NonBlocking]
+    [Children, Pure]
     protected virtual List<ComponentDescription> DescribeChildren() { return []; }
 }

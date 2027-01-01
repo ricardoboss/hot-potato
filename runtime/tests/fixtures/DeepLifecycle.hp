@@ -30,7 +30,6 @@ class BranchState : ComponentState<Branch, TimerError> {
         return [new Branch { Remaining = Description.Remaining - 1 }];
     }
 
-    [NonBlocking]
     void Tick(TimerTick tick) {
         if (rebuilt) { return; }
 
@@ -54,12 +53,10 @@ class LeafState : ComponentState<Leaf, TimerError> {
         return Ok();
     }
 
-    [NonBlocking]
     void Tick(TimerTick tick) { count++; }
 
-    [NonBlocking]
     public u32 Count() { return count; }
 }
 
-[EntryPoint, NonBlocking]
+[EntryPoint]
 public ComponentDescription Start() { return new Root(); }

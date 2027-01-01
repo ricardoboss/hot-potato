@@ -23,7 +23,6 @@ class JobState : ComponentState<JobDemo, void> {
     u32 completed = 0;
     bool succeeded = false;
 
-    [NonBlocking]
     public bool Submit() {
         var request = new GetRequest {
             Url = "http://127.0.0.1:1/",
@@ -36,13 +35,11 @@ class JobState : ComponentState<JobDemo, void> {
         };
     }
 
-    [NonBlocking]
     bool Reject(move Rejected<GetRequest, JobError> rejected) {
         _ = move rejected;
         return false;
     }
 
-    [NonBlocking]
     void Complete(move Result<HttpResponse, HttpError> response) {
         succeeded = match move response {
             Ok(value) => Success(move value),
@@ -51,20 +48,17 @@ class JobState : ComponentState<JobDemo, void> {
         completed++;
     }
 
-    [NonBlocking]
     bool Success(move HttpResponse response) {
         _ = move response;
         return true;
     }
 
-    [NonBlocking]
     public u32 Completed() { return completed; }
 
-    [NonBlocking]
     public bool Succeeded() { return succeeded; }
 }
 
-[EntryPoint, NonBlocking]
+[EntryPoint]
 public ComponentDescription Start() { return new JobDemo(); }
 ```
 

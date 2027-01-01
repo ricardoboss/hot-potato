@@ -57,12 +57,11 @@ class Application : StatelessComponent {
     protected override List<ComponentDescription> DescribeChildren() { return []; }
 }
 
-[EntryPoint, NonBlocking]
+[EntryPoint]
 public ComponentDescription Start() {
     return new Application();
 }
 
-[NonBlocking]
 public i32 Answer() { return F0000(1) + $value; }
 "@)
 }

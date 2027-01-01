@@ -2,5 +2,5 @@
 
 /// Report whether the device has a Wi-Fi connection. Configure credentials separately using
 /// `hotpotato device wifi configure --wait`.
-[ReadOnly, NoAlloc, NonBlocking]
+[ReadOnly, NoAlloc]
 public external bool IsConnected();

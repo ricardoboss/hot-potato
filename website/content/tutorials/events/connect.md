@@ -30,13 +30,11 @@ class SensorState : ComponentState<Sensor, TimerError> {
         return Ok();
     }
 
-    [NonBlocking]
     void Tick(TimerTick tick) {
         count++;
         _ = Description.Changed.Emit(count);
     }
 
-    [NonBlocking]
     public u32 Count() { return count; }
 }
 
@@ -49,17 +47,15 @@ class ApplicationState : ComponentState<Application, void> {
         return [new Sensor { Changed = Event<u32>.Connect(OnReading) }];
     }
 
-    [NonBlocking]
     void OnReading(u32 reading) {
         latest = reading;
     }
 
-    [NonBlocking]
     public u32 Latest() { return latest; }
 
 }
 
-[EntryPoint, NonBlocking]
+[EntryPoint]
 public ComponentDescription Start() {
     return new Application();
 }

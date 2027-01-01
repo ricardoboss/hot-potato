@@ -3,9 +3,9 @@
 /// Subscribe a nonblocking timer [handler] to [source] while its timer is disarmed.
 ///
 /// Lower numeric [rank] values dispatch first; equal ranks retain registration order.
-[RuntimeContext, NonBlocking]
+[RuntimeContext]
 public external Result<void, Core.Timers.TimerError> Subscribe(Core.Events.Event<Core.Timers.TimerTick> source, void Function(Core.Timers.TimerTick) handler, {i32 rank = 0});
 
 /// Remove a previously registered timer [handler] from [source] while the timer is disarmed.
-[RuntimeContext, NonBlocking]
+[RuntimeContext]
 public external Result<void, Core.Timers.TimerError> Unsubscribe(Core.Events.Event<Core.Timers.TimerTick> source, void Function(Core.Timers.TimerTick) handler);

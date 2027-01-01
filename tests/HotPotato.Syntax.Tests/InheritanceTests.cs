@@ -10,7 +10,7 @@ public sealed class InheritanceTests
 	{
 		var source = """
 			public abstract class ComponentState<T> {
-				[Pure, NonBlocking]
+				[Pure]
 				protected abstract List<ComponentDescription> DescribeChildren();
 			}
 			""";

@@ -28,13 +28,13 @@ public sealed class ResourceLimitTests
 			import Core.Events;
 			class Sensor : StatelessComponent { public event u32 Changed; }
 			class Root : StatelessComponent {
-			    [NonBlocking] void First(u32 value) {}
-			    [NonBlocking] void Second(u32 value) {}
+			    void First(u32 value) {}
+			    void Second(u32 value) {}
 			    protected override List<ComponentDescription> DescribeChildren() {
 			        return [new Sensor { Changed = Event<u32>.Connect(First).Connect(Second) }];
 			    }
 			}
-			[EntryPoint, NonBlocking] public ComponentDescription Start() { return new Root(); }
+			[EntryPoint] public ComponentDescription Start() { return new Root(); }
 			""",
 			new Dictionary<ApplicationResourceLimit, uint>
 			{

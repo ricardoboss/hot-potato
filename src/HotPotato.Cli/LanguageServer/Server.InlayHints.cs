@@ -21,6 +21,10 @@ internal sealed partial class Server
 					hint.Mutable ? "borrow mutable" : "borrow",
 					LspProtocol.InlayHintParameter,
 					PaddingRight: true)),
+			.. workspace.FunctionEffects(document)
+				.Where(effect => effect.Span.Path == document.Path && effect.MayBlock && !effect.ExplicitMayBlock &&
+				                 effect.Span.Start >= start && effect.Span.Start < end)
+				.Select(effect => new LspInlayHint(Position(effect.Span), "[MayBlock]", null, PaddingRight: true)),
 		];
 	}
 }

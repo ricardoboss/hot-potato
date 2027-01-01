@@ -25,7 +25,6 @@ class ClockState : ComponentState<ClockDisplay, TimerError> {
         return Ok();
     }
 
-    [NonBlocking]
     void Tick(TimerTick tick) {
         if (pending) { return; }
         var now = match UtcNowMilliseconds() {
@@ -54,7 +53,6 @@ class ClockState : ComponentState<ClockDisplay, TimerError> {
         }
     }
 
-    [NonBlocking]
     bool Submit(move Canvas canvas, u64 now, i32 offset) {
         Clear(borrow mutable canvas, PixelColor.White);
         _ = DrawClock(borrow mutable canvas, now, offset);
@@ -74,7 +72,6 @@ class ClockState : ComponentState<ClockDisplay, TimerError> {
         };
     }
 
-    [NonBlocking]
     bool DrawClock(borrow mutable Canvas canvas, u64 now, i32 offset) {
         if (now == 0) { return Waiting(borrow mutable canvas); }
         return match FromUnixMillisecondsWithOffset(now, offset) {
@@ -83,14 +80,12 @@ class ClockState : ComponentState<ClockDisplay, TimerError> {
         };
     }
 
-    [NonBlocking]
     bool Waiting(borrow mutable Canvas canvas) {
         var text = "Waiting for NTP";
         _ = DrawText(borrow mutable canvas, 12, 24, borrow text, 2, PixelColor.Black);
         return false;
     }
 
-    [NonBlocking]
     bool DrawDate(borrow mutable Canvas canvas, DateTimeOffset date) {
         var dot = ".";
         var zone = "UTC";
@@ -109,7 +104,6 @@ class ClockState : ComponentState<ClockDisplay, TimerError> {
         return true;
     }
 
-    [NonBlocking]
     void DrawOffset(borrow mutable Canvas canvas, i32 offset) {
         var sign = "+";
         if (offset < 0) {
@@ -123,7 +117,6 @@ class ClockState : ComponentState<ClockDisplay, TimerError> {
         DrawPair(borrow mutable canvas, 197, 74, (u16)(offset % 60), 1);
     }
 
-    [NonBlocking]
     void DrawPair(borrow mutable Canvas canvas, u16 x, u16 y, u16 value, u8 scale) {
         var tens = Digit((u8)(value / 10));
         var units = Digit((u8)(value % 10));
@@ -131,7 +124,6 @@ class ClockState : ComponentState<ClockDisplay, TimerError> {
         _ = DrawText(borrow mutable canvas, (u16)(x + (u16)scale * 6), y, borrow units, scale, PixelColor.Black);
     }
 
-    [NonBlocking]
     string Digit(u8 value) {
         if (value == 0) { return "0"; }
         if (value == 1) { return "1"; }
@@ -146,20 +138,17 @@ class ClockState : ComponentState<ClockDisplay, TimerError> {
         return "?";
     }
 
-    [NonBlocking]
     bool Reject(move Rejected<PresentRequest, JobError> rejected) {
         _ = move rejected;
         return Failed();
     }
 
-    [NonBlocking]
     bool Failed() {
         Errors++;
         drawn = false;
         return false;
     }
 
-    [NonBlocking]
     void Complete(move PresentResult result) {
         pending = false;
         _ = move result.Frame;
@@ -169,16 +158,15 @@ class ClockState : ComponentState<ClockDisplay, TimerError> {
         };
     }
 
-    [NonBlocking]
     bool Presented() {
         Completed++;
         return true;
     }
 
-    [NonBlocking] public i32 DisplayedOffset() { return displayedOffset; }
+    public i32 DisplayedOffset() { return displayedOffset; }
 }
 
-[EntryPoint, NonBlocking]
+[EntryPoint]
 public ComponentDescription Start() {
     return new ClockDisplay();
 }

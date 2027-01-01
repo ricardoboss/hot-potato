@@ -24,7 +24,6 @@ class HttpState : ComponentState<HttpDemo, void> {
     u32 status = 0;
     u32 bytes = 0;
 
-    [NonBlocking]
     public bool Submit() {
         var request = new GetRequest {
             Url = "http://192.168.1.10:8000/message.txt",
@@ -37,13 +36,11 @@ class HttpState : ComponentState<HttpDemo, void> {
         };
     }
 
-    [NonBlocking]
     bool Reject(move Rejected<GetRequest, JobError> rejected) {
         _ = move rejected;
         return false;
     }
 
-    [NonBlocking]
     void Complete(move Result<HttpResponse, HttpError> response) {
         status = match move response {
             Ok(value) => Observe(move value),
@@ -52,23 +49,19 @@ class HttpState : ComponentState<HttpDemo, void> {
         completed++;
     }
 
-    [NonBlocking]
     u32 Observe(move HttpResponse response) {
         bytes = response.Body.Length;
         return response.Status;
     }
 
-    [NonBlocking]
     public u32 Completed() { return completed; }
 
-    [NonBlocking]
     public u32 Status() { return status; }
 
-    [NonBlocking]
     public u32 Bytes() { return bytes; }
 }
 
-[EntryPoint, NonBlocking]
+[EntryPoint]
 public ComponentDescription Start() { return new HttpDemo(); }
 ```
 

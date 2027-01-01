@@ -33,7 +33,7 @@ Support C#-inspired function attributes instead of adding reserved words for eve
 | `[ReadOnly]` | No mutation of the receiver or its owned contents, including indirect calls. Other effects are allowed. |
 | `[Pure]` | No observable application-state mutations, I/O or reads of changing external state; behavior depends on explicit inputs, including the receiver, and immutable constants. Implies read-only receiver. |
 | `[NoAlloc]` | No heap allocation, directly or indirectly, including through native calls. |
-| `[NonBlocking]` | No blocking calls or waits, directly or indirectly. Does not itself guarantee termination, responsiveness or bounded execution time. |
+| `[MayBlock]` | Explicitly declares that execution may block. Nonblocking execution is inferred, not asserted with an attribute. |
 
 A pure function can allocate temporary values or return newly owned objects. Internal VM state (evaluation stack, local temporaries) is not observable application state. Purity alone does not establish termination or freedom from traps.
 
@@ -43,7 +43,7 @@ Callable types can require the same effect guarantees as function declarations, 
 
 ### Inferred effect presentation (2027-01-01)
 
-For the next implementation, infer and expose proven effects rather than requiring users to write redundant guarantees. Show an inferred `[MayBlock]` inlay on functions that can block; expose the complete inferred guarantee set in hover. Unproven effects remain unknown, and native functions require trusted contracts. The exact native declaration syntax and migration of explicit assertions remain to be settled. Each effect has a dedicated documentation page with examples demonstrating its contract and violations.
+For the next implementation, infer and expose proven effects rather than requiring users to write redundant guarantees. Show an inferred `[MayBlock]` inlay on functions that can block; expose the complete inferred guarantee set in hover. Unproven effects remain unknown, and native functions require trusted contracts. Native declarations are nonblocking unless they explicitly carry `[MayBlock]`. The SDK manifest supplies the trusted contract; the native ABI remains unchanged. The former `[NonBlocking]` source attribute is removed without a compatibility alias in 0.1.1. Each effect has a dedicated documentation page with examples demonstrating its contract and violations.
 
 ## Enforcement
 

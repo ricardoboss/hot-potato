@@ -3,14 +3,21 @@ public struct Request {
     public u32 Increment;
 }
 
+[MayBlock]
 public external u32 Add(Request request);
+[MayBlock]
 public external void Notify();
+[MayBlock]
 public external u32 Invalid(u32 first, u32 second);
+[MayBlock]
 public external List<u8> Transform(move List<u8> request);
+[MayBlock]
 public external List<u8> Fetch();
 public enum ReadResult {
     Buffer(List<u8> data),
     Failure(u8 code),
 }
+[MayBlock]
 public external ReadResult Echo(move ReadResult request);
+[MayBlock]
 public external string EchoText(move string request);

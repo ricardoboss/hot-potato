@@ -28,7 +28,6 @@ class DisplayState : ComponentState<DisplayDemo, void> {
     bool pending = false;
     bool displayed = false;
 
-    [NonBlocking]
     public bool Draw() {
         if (pending) { return false; }
         return match move Create() {
@@ -37,7 +36,6 @@ class DisplayState : ComponentState<DisplayDemo, void> {
         };
     }
 
-    [NonBlocking]
     bool Submit(move Canvas canvas) {
         FillRectangle(canvas, 10, 10, 40, 25, PixelColor.Black);
         var request = new PresentRequest {
@@ -51,13 +49,11 @@ class DisplayState : ComponentState<DisplayDemo, void> {
         return pending;
     }
 
-    [NonBlocking]
     bool Reject(move Rejected<PresentRequest, JobError> rejected) {
         _ = move rejected;
         return false;
     }
 
-    [NonBlocking]
     void Complete(move PresentResult result) {
         displayed = match result.Outcome {
             Ok(_) => true,
@@ -67,11 +63,10 @@ class DisplayState : ComponentState<DisplayDemo, void> {
         pending = false;
     }
 
-    [NonBlocking]
     public bool Displayed() { return displayed; }
 }
 
-[EntryPoint, NonBlocking]
+[EntryPoint]
 public ComponentDescription Start() {
     return new DisplayDemo();
 }

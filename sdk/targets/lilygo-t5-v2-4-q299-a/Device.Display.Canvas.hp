@@ -2,7 +2,6 @@ import Core.Bytes;
 import Device.Display;
 
 /// Allocate a white canvas. Returns `OutOfMemory` if the application has insufficient allocation capacity.
-[NonBlocking]
 public Result<Canvas, DisplayError> Create() {
     return match move Core.Bytes.Create(4000, <u8>255) {
         Ok(data) => Ok(new Canvas { Data = move data }),
@@ -11,7 +10,7 @@ public Result<Canvas, DisplayError> Create() {
 }
 
 /// Fill the entire drawable [canvas] with the given [color], preserving the panel's padding bits.
-[NoAlloc, NonBlocking]
+[NoAlloc]
 public void Clear(borrow mutable Canvas canvas, PixelColor color) {
     var value = ColorByte(color);
     Fill(borrow mutable canvas.Data, 0, 4000, value);
@@ -24,7 +23,7 @@ public void Clear(borrow mutable Canvas canvas, PixelColor color) {
 
 /// Set one pixel of [canvas] to [color] at zero-based [x] and [y] in landscape coordinates. Out-of-bounds positions are
 /// ignored.
-[NoAlloc, NonBlocking]
+[NoAlloc]
 public void SetPixel(borrow mutable Canvas canvas, u16 x, u16 y, PixelColor color) {
     if (x >= 250) { return; }
     if (y >= 122) { return; }
@@ -35,7 +34,7 @@ public void SetPixel(borrow mutable Canvas canvas, u16 x, u16 y, PixelColor colo
 
 /// Fill a rectangle of [width] × [height] in [canvas] with [color] from its top-left coordinate ([x], [y]). The
 /// drawable region is clipped to 250 × 122 pixels.
-[NoAlloc, NonBlocking]
+[NoAlloc]
 public void FillRectangle(borrow mutable Canvas canvas, u16 x, u16 y, u16 width, u16 height, PixelColor color) {
     if (x >= 250) { return; }
     if (y >= 122) { return; }
@@ -68,7 +67,6 @@ public void FillRectangle(borrow mutable Canvas canvas, u16 x, u16 y, u16 width,
 ///
 /// The integer [scale] is 1–8. Characters outside printable ASCII use a replacement glyph. The [canvas] is modified in
 /// place at [x], [y]; text is borrowed.
-[NonBlocking]
 public Result<void, DisplayError> DrawText(borrow mutable Canvas canvas, u16 x, u16 y, borrow string text, u8 scale, PixelColor color) {
     if (scale == 0) { return Error(DisplayError.InvalidScale); }
     if (scale > 8) { return Error(DisplayError.InvalidScale); }
@@ -105,12 +103,12 @@ public Result<void, DisplayError> DrawText(borrow mutable Canvas canvas, u16 x, 
     return Ok();
 }
 
-[Pure, NoAlloc, NonBlocking]
+[Pure, NoAlloc]
 u8 ColorByte(PixelColor color) {
     return match color { Black => <u8>0, White => <u8>255 };
 }
 
-[Pure, NoAlloc, NonBlocking]
+[Pure, NoAlloc]
 u32 PowerOfTwo(u32 exponent) {
     u32 value = 1;
     for (u32 bit = 0; bit < exponent; bit++) { value = value * 2; }

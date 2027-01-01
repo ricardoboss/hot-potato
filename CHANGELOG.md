@@ -4,12 +4,14 @@
 
 ### Changed
 
+- Infer nonblocking execution from transitive calls; remove the `NonBlocking` source attribute and use `MayBlock` for explicitly blocking native contracts.
 - Preserve compatible component state and timers across Debug reloads; require explicit restart for incompatible live layouts.
 - Build ESP32 firmware and Windows host tools in parallel and verify artifact versions and checksums before assembly.
 - Standardize CLI reference pages with usage, options tables and examples.
 
 ### Added
 
+- Show inferred function effects in editor hovers and `MayBlock` inlay hints; document each effect with working and rejected examples.
 - Provide an SDK configuration-change override receiving the previous immutable description.
 - Document Zed extension installation in the Tools section.
 - Offer editor quick fixes for redundant explicit read-only and mutable borrows, preserving comments.

@@ -20,12 +20,10 @@ class SensorState : ComponentState<Sensor, TimerError> {
         return Ok();
     }
 
-    [NonBlocking]
     void Tick(TimerTick tick) {
         count = count + Description.Step;
         _ = Description.Changed.Emit(count);
     }
 
-    [NonBlocking]
     public u32 Count() { return count; }
 }

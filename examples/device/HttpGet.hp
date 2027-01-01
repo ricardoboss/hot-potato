@@ -21,7 +21,6 @@ class HttpMonitorState : ComponentState<HttpMonitor, TimerError> {
         return Ok();
     }
 
-    [NonBlocking]
     void Tick(TimerTick tick) {
         if (pending) {
             return;
@@ -43,7 +42,6 @@ class HttpMonitorState : ComponentState<HttpMonitor, TimerError> {
         };
     }
 
-    [NonBlocking]
     bool Reject(move Rejected<GetRequest, JobError> rejected) {
         failures++;
         _ = move rejected;
@@ -51,7 +49,6 @@ class HttpMonitorState : ComponentState<HttpMonitor, TimerError> {
         return false;
     }
 
-    [NonBlocking]
     void Complete(move Result<HttpResponse, HttpError> response) {
         status = match move response {
             Ok(value) => Observe(move value),
@@ -60,28 +57,23 @@ class HttpMonitorState : ComponentState<HttpMonitor, TimerError> {
         pending = false;
     }
 
-    [NonBlocking]
     u32 Observe(move HttpResponse response) {
         bytes = response.Body.Length;
         return response.Status;
     }
 
-    [NonBlocking]
     u32 Failed(HttpError error) {
         bytes = 0;
         failures++;
         return 0;
     }
 
-    [NonBlocking]
     public u32 Status() { return status; }
 
-    [NonBlocking]
     public u32 Bytes() { return bytes; }
 
-    [NonBlocking]
     public u32 Failures() { return failures; }
 }
 
-[EntryPoint, NonBlocking]
+[EntryPoint]
 public ComponentDescription Start() { return new HttpMonitor(); }

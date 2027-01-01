@@ -198,14 +198,17 @@ fn state_auto_properties_use_existing_state_and_debug_only_getters() {
 	fs::create_dir_all(project.join("src")).unwrap();
 	fs::write(
 		project.join("hotpotato.toml"),
-		r#"
+		format!(
+			r#"
 [project]
 name = "properties"
 version = "0.1.0"
-sdk = ">=0.1.0-alpha.14 <0.2.0"
+sdk = "{}"
 type = "application"
 namespace = "Properties"
 "#,
+			include_str!("../../sdk/VERSION").trim()
+		),
 	)
 	.unwrap();
 	fs::copy(source, project.join("src/main.hp")).unwrap();
@@ -266,14 +269,17 @@ fn ambiguous_private_state_names_are_not_invocable_by_an_unqualified_identity() 
 	fs::create_dir(project.join("src")).unwrap();
 	fs::write(
 		project.join("hotpotato.toml"),
-		r#"
+		format!(
+			r#"
 [project]
 name = "ambiguous"
 version = "0.1.0"
-sdk = ">=0.1.0-alpha.14 <0.2.0"
+sdk = "{}"
 type = "application"
 namespace = "Shared"
 "#,
+			include_str!("../../sdk/VERSION").trim()
+		),
 	)
 	.unwrap();
 	fs::write(
@@ -285,7 +291,7 @@ class Root : StatelessComponent {
         return [new First(), new Second()];
     }
 }
-[EntryPoint, NonBlocking]
+[EntryPoint]
 public ComponentDescription Start() { return new Root(); }
 "#,
 	)
@@ -402,14 +408,17 @@ fn structured_named_invocation_formats_live_owned_results() {
 	fs::create_dir_all(project.join("src")).unwrap();
 	fs::write(
 		project.join("hotpotato.toml"),
-		r#"
+		format!(
+			r#"
 [project]
 name = "debugresults"
 version = "0.1.0"
-sdk = ">=0.1.0-alpha.14 <0.2.0"
+sdk = "{}"
 type = "application"
 namespace = "DebugResults"
 "#,
+			include_str!("../../sdk/VERSION").trim()
+		),
 	)
 	.unwrap();
 	fs::copy(&source, project.join("src/main.hp")).unwrap();
@@ -488,13 +497,11 @@ class CounterState : ComponentState<Counter, void> {
 	i32 count = 10;
 	i32 step = 2;
 
-	[NonBlocking]
 	public i32 Tick() {
 		AddStep();
 		return count;
 	}
 
-	[NonBlocking]
 	void AddStep() {
 		count = count + step;
 	}
@@ -652,7 +659,7 @@ fn generated_sdk_native_call() {
 	let source = directory.0.join("Native.hp");
 	fs::write(
 		&source,
-		"import Core.Bits; import Core.Components; class Root : StatelessComponent { protected override List<ComponentDescription> DescribeChildren() { return []; } } [EntryPoint, NonBlocking] public ComponentDescription Start() { return new Root(); } [NonBlocking] public u32 Count(u32 value) { return LeadingZeroCount(value); }",
+		"import Core.Bits; import Core.Components; class Root : StatelessComponent { protected override List<ComponentDescription> DescribeChildren() { return []; } } [EntryPoint] public ComponentDescription Start() { return new Root(); } public u32 Count(u32 value) { return LeadingZeroCount(value); }",
 	)
 	.unwrap();
 	let image = directory.0.join("Native.hpbc");
@@ -801,24 +808,22 @@ class RootState : ComponentState<Root, void> {
 	protected override List<ComponentDescription> DescribeChildren() { return []; }
 	i32 count = 10;
 
-	[NonBlocking]
 	public i32 Tick() {
 		count++;
 		return count;
 	}
 
-	[NonBlocking]
 	i32 Internal() {
 		return count;
 	}
 }
 
-[EntryPoint, NonBlocking]
+[EntryPoint]
 public ComponentDescription Start() {
 	return Create(true);
 }
 
-[Pure, NonBlocking]
+[Pure]
 ComponentDescription Create(bool choose) {
 	if (choose) {
 		return new Root();
@@ -925,14 +930,17 @@ ComponentDescription Create(bool choose) {
 	fs::create_dir_all(project.join("src")).unwrap();
 	fs::write(
 		project.join("hotpotato.toml"),
-		r#"
+		format!(
+			r#"
 [project]
 name = "rootapp"
 version = "0.1.0"
-sdk = ">=0.1.0-alpha.14 <0.2.0"
+sdk = "{}"
 type = "application"
 namespace = "RootApp"
 "#,
+			include_str!("../../sdk/VERSION").trim()
+		),
 	)
 	.unwrap();
 	fs::write(
@@ -991,19 +999,17 @@ class RootState : ComponentState<Root, void> {
 	u64 ticks = 0;
 	u64 last = 0;
 
-	[NonBlocking]
 	void OnTick(TimerTick tick) {
 		ticks++;
 		last = tick.Deadline;
 	}
 
-	[NonBlocking]
 	public u64 Read() {
 		return ticks * 1000 + last;
 	}
 }
 
-[EntryPoint, NonBlocking]
+[EntryPoint]
 public ComponentDescription Start() {
 	return new Root();
 }
@@ -1140,14 +1146,13 @@ class RootState : ComponentState<Root, InitError> {
 		return Ok();
 	}
 
-	[NonBlocking]
 	public u32 Tick() {
 		count++;
 		return count;
 	}
 }
 
-[EntryPoint, NonBlocking]
+[EntryPoint]
 public ComponentDescription Start() {
 	return new Root();
 }
@@ -1244,14 +1249,13 @@ import Core.Components;
 abstract class Base<E> : ComponentState<Root, E> {
     protected override List<ComponentDescription> DescribeChildren() { return []; }
     public virtual u32 Value() { return 1; }
-    [NonBlocking]
     public u32 Double() { return Value() * 2; }
 }
 class Root : StatefulComponent<RootState> {}
 class RootState : Base<void> {
     public override u32 Value() { return 21; }
 }
-[EntryPoint, NonBlocking]
+[EntryPoint]
 public ComponentDescription Start() { return new Root(); }
 "#;
 	assert!(upload(&mut deployment, inherited).is_err());
@@ -1285,11 +1289,11 @@ class State : ComponentState<Root, void> {
         changes++;
         count = count + Description.Step;
     }
-    [NonBlocking] public u32 Count() { return count; }
-    [NonBlocking] public u32 OldStep() { return oldStep; }
-    [NonBlocking] public u32 Changes() { return changes; }
+    public u32 Count() { return count; }
+    public u32 OldStep() { return oldStep; }
+    public u32 Changes() { return changes; }
 }
-[EntryPoint, NonBlocking]
+[EntryPoint]
 public ComponentDescription Start() { return new Root { Step = 2 }; }
 "#;
 	let build = |text: &str| {
@@ -1573,7 +1577,6 @@ class RootState : ComponentState<Root, void> {
         return [new Child(), new Leaf()];
     }
 
-    [NonBlocking]
     public u32 Value() { return 7; }
 }
 
@@ -1590,21 +1593,18 @@ class ChildState : ComponentState<Child, TimerError> {
 
     protected override List<ComponentDescription> DescribeChildren() { return []; }
 
-    [NonBlocking]
     void OnTick(TimerTick tick) { ticks++; }
 
-    [NonBlocking]
     public u32 Ticks() { return ticks; }
 }
 
 class Leaf : StatelessComponent {
     protected override List<ComponentDescription> DescribeChildren() { return []; }
 
-    [NonBlocking]
     public u32 Read() { return 42; }
 }
 
-[EntryPoint, NonBlocking]
+[EntryPoint]
 public ComponentDescription Start() { return new Root(); }
 "#;
 	let mut deployment = Deployment::default();
@@ -1721,10 +1721,8 @@ class RootState : ComponentState<Root, void> {
         return [];
     }
 
-    [NonBlocking]
     public void Hide() { showing = false; }
 
-    [NonBlocking]
     public void Rebuild() {
         RequestRebuild();
         RequestRebuild();
@@ -1733,13 +1731,11 @@ class RootState : ComponentState<Root, void> {
 
 class Child : StatelessComponent {
     protected override List<ComponentDescription> DescribeChildren() { return []; }
-    [NonBlocking]
     public u32 Read() { return 42; }
-    [NonBlocking]
     public void Rebuild() { RequestRebuild(); }
 }
 
-[EntryPoint, NonBlocking]
+[EntryPoint]
 public ComponentDescription Start() { return new Root(); }
 "#,
 	)
@@ -1821,12 +1817,10 @@ class Root : StatefulComponent<State> {}
 class State : ComponentState<Root, void> {
     u32 value = 0;
     protected override List<ComponentDescription> DescribeChildren() { return []; }
-    [NonBlocking]
     void Complete(u32 result) { value = result; }
-    [NonBlocking]
     public u32 Read() { return value; }
 }
-[EntryPoint, NonBlocking]
+[EntryPoint]
 public ComponentDescription Start() { return new Root(); }
 "#;
 	fs::write(&source, original).unwrap();
@@ -1992,7 +1986,6 @@ class RootState : ComponentState<Root, void> {
     protected override List<ComponentDescription> DescribeChildren() {
         return [new Child { Value = Description.StartValue }];
     }
-    [NonBlocking]
     public u32 Tick() { count++; return count; }
 }
 class Child : StatefulComponent<ChildState> {
@@ -2005,10 +1998,9 @@ class ChildState : ComponentState<Child, void> {
         return Ok();
     }
     protected override List<ComponentDescription> DescribeChildren() { return []; }
-    [NonBlocking]
     public u32 Tick() { count++; return count; }
 }
-[EntryPoint, NonBlocking]
+[EntryPoint]
 public ComponentDescription Start() { return new Root { StartValue = 7 }; }
 "#;
 	let mut deployment = Deployment::default();
@@ -2099,10 +2091,9 @@ class Root : StatefulComponent<RootState> {
 }
 class RootState : ComponentState<Root, void> {
     protected override List<ComponentDescription> DescribeChildren() { return []; }
-    [NonBlocking]
     public u32 Total() { return Description.StartValue + Description.Extra; }
 }
-[EntryPoint, NonBlocking]
+[EntryPoint]
 public ComponentDescription Start() { return new Root(5, offset: 2) { Extra = 9 }; }
 "#;
 	let mut deployment = Deployment::default();
@@ -2209,10 +2200,9 @@ class State : ComponentState<Child, void> {
         return Ok();
     }
     protected override List<ComponentDescription> DescribeChildren() { return []; }
-    [NonBlocking]
     public u32 Tick() { count++; return count; }
 }
-[EntryPoint, NonBlocking]
+[EntryPoint]
 public ComponentDescription Start() { return new Root(); }
 "#;
 	let mut deployment = Deployment::default();
@@ -2270,7 +2260,6 @@ class RootState : ComponentState<Root, void> {
         }
         return [new Counter { Key = first, Initial = 10 }, new Counter { Key = second, Initial = 20 }];
     }
-    [NonBlocking]
     public void Reverse() { reversed = true; RequestRebuild(); }
 }
 class Counter : StatefulComponent<CounterState> {
@@ -2286,10 +2275,9 @@ class CounterState : ComponentState<Counter, TimerError> {
         return Ok();
     }
     protected override List<ComponentDescription> DescribeChildren() { return []; }
-    [NonBlocking]
     void Tick(TimerTick tick) { count++; }
 }
-[EntryPoint, NonBlocking]
+[EntryPoint]
 public ComponentDescription Start() { return new Root(); }
 "#;
 	fs::write(&source, original).unwrap();
@@ -2368,14 +2356,11 @@ class State : ComponentState<Root, void> {
     u16 last = 0;
     bool alert = false;
     protected override List<ComponentDescription> DescribeChildren() { return [new Sensor()]; }
-    [NonBlocking]
     void OnSample(Sample sample) { last = sample.Value; alert = sample.Alert; }
-    [NonBlocking]
     public u16 Read() { return last; }
-    [NonBlocking]
     public bool Alert() { return alert; }
 }
-[EntryPoint, NonBlocking]
+[EntryPoint]
 public ComponentDescription Start() { return new Root(); }
 "#,
 	)
@@ -2486,7 +2471,7 @@ class Sensor : StatelessComponent {
     public event u32 Fault;
     protected override List<ComponentDescription> DescribeChildren() { return []; }
 }
-[EntryPoint, NonBlocking]
+[EntryPoint]
 public ComponentDescription Start() { return new Sensor(); }
 "#,
 	)
@@ -2549,7 +2534,6 @@ class Sensor : StatefulComponent<SensorState> {
 class SensorState : ComponentState<Sensor, void> {
     u32 count = 0;
     protected override List<ComponentDescription> DescribeChildren() { return []; }
-    [NonBlocking]
     public u32 Send(u32 value) {
         count++;
         return match Description.Changed.Emit(new Sample { Value = value, Alert = true }) {
@@ -2557,9 +2541,7 @@ class SensorState : ComponentState<Sensor, void> {
             Error(rejected) => rejected.Payload.Value,
         };
     }
-    [NonBlocking]
     public u32 Count() { return count; }
-    [NonBlocking]
     public u32 SendUnconnected(u32 value) {
         return match Description.Latest.Emit(value) {
             Ok => 0,
@@ -2577,16 +2559,12 @@ class RootState : ComponentState<Root, void> {
         }
         return [new Sensor { Changed = Event<Sample>.Connect(OnSample) }];
     }
-    [NonBlocking]
     void OnSample(Sample sample) { observed = sample.Value; }
-    [NonBlocking]
     void OnAlarm(Sample sample) { if (sample.Alert) { observed = sample.Value + 1000; } }
-    [NonBlocking]
     public void EnableAlarm() { alarmMode = true; RequestRebuild(); }
-    [NonBlocking]
     public u32 Read() { return observed; }
 }
-[EntryPoint, NonBlocking]
+[EntryPoint]
 public ComponentDescription Start() { return new Root(); }
 "#,
 	)
@@ -2815,7 +2793,6 @@ class Signal : StatefulComponent<SignalState> {
     public event void Completed;
 }
 class SignalState : ComponentState<Signal, void> {
-    [NonBlocking]
     public u32 Send() {
         return match Description.Completed.Emit() {
             Ok => 0,
@@ -2832,12 +2809,10 @@ class RootState : ComponentState<Root, void> {
     protected override List<ComponentDescription> DescribeChildren() {
         return [new Signal { Completed = Event<void>.Connect(OnSignal) }, new Leaf()];
     }
-    [NonBlocking]
     void OnSignal() { count++; }
-    [NonBlocking]
     public u32 Count() { return count; }
 }
-[EntryPoint, NonBlocking]
+[EntryPoint]
 public ComponentDescription Start() { return new Root(); }
 "#,
 	)
@@ -2901,13 +2876,13 @@ class Sensor : StatefulComponent<SensorState> {
     public event u32 Other;
 }
 class SensorState : ComponentState<Sensor, void> {
-    [NonBlocking] public u32 Send(u32 value) {
+    public u32 Send(u32 value) {
         return match Description.Changed.Emit(value) {
             Ok => 0,
             Error(rejected) => rejected.Payload,
         };
     }
-    [NonBlocking] public u32 SendOther(u32 value) {
+    public u32 SendOther(u32 value) {
         return match Description.Other.Emit(value) {
             Ok => 0,
             Error(rejected) => rejected.Payload,
@@ -2930,13 +2905,13 @@ class State : ComponentState<Root, void> {
             Other = Event<u32>.Connect(OnC, rank: 5),
         }];
     }
-    [NonBlocking] void OnA(u32 value) { observed = value * 10 + 1; }
-    [NonBlocking] void OnB(u32 value) { observed = value * 10 + 2; }
-    [NonBlocking] void OnC(u32 value) { observed = value * 10 + 3; }
-    [NonBlocking] public void Toggle() { alternate = !alternate; RequestRebuild(); }
-    [NonBlocking] public u32 Read() { return observed; }
+    void OnA(u32 value) { observed = value * 10 + 1; }
+    void OnB(u32 value) { observed = value * 10 + 2; }
+    void OnC(u32 value) { observed = value * 10 + 3; }
+    public void Toggle() { alternate = !alternate; RequestRebuild(); }
+    public u32 Read() { return observed; }
 }
-[EntryPoint, NonBlocking] public ComponentDescription Start() { return new Root(); }
+[EntryPoint] public ComponentDescription Start() { return new Root(); }
 "#,
 	)
 	.unwrap();
@@ -3162,23 +3137,23 @@ class Sensor : StatefulComponent<SensorState> {
     public event u32 Other;
 }
 class SensorState : ComponentState<Sensor, void> {
-    [NonBlocking] Result<void, Rejected<List<u8>, EventError>> Emit(u8 value) {
+    Result<void, Rejected<List<u8>, EventError>> Emit(u8 value) {
         var data = new List<u8>();
         data.Add(value);
         try Description.Changed.Emit(move data);
         return Ok();
     }
-    [NonBlocking] public u32 Send(u8 value) {
+    public u32 Send(u8 value) {
         return match Emit(value) {
             Ok => 0,
             Error(rejected) => Recover(move rejected),
         };
     }
-    [NonBlocking] u32 Recover(move Rejected<List<u8>, EventError> rejected) {
+    u32 Recover(move Rejected<List<u8>, EventError> rejected) {
         var data = move rejected.Payload;
         return data[0];
     }
-    [NonBlocking] public u32 SendOther(u32 value) {
+    public u32 SendOther(u32 value) {
         return match Description.Other.Emit(value) {
             Ok => 0,
             Error(rejected) => rejected.Payload,
@@ -3196,22 +3171,22 @@ class State : ComponentState<Root, void> {
             Other = Event<u32>.Connect(OnOther, rank: 5),
         }];
     }
-    [NonBlocking] void Mutate(borrow mutable List<u8> data) {
+    void Mutate(borrow mutable List<u8> data) {
         data.Add(99);
         observed = data[0] * <u32>100 + 10;
     }
-    [NonBlocking] void Observe(borrow List<u8> data) {
+    void Observe(borrow List<u8> data) {
         observed = data[0] * <u32>100 + data.Length + 9;
     }
-    [NonBlocking] void Consume(move List<u8> data) {
+    void Consume(move List<u8> data) {
         observed = data[0] * <u32>100 + data[1];
         _ = move data;
     }
-    [NonBlocking] void OnOther(u32 value) { observed = 900 + value; }
-    [NonBlocking] public void Disconnect() { connected = false; RequestRebuild(); }
-    [NonBlocking] public u32 Read() { return observed; }
+    void OnOther(u32 value) { observed = 900 + value; }
+    public void Disconnect() { connected = false; RequestRebuild(); }
+    public u32 Read() { return observed; }
 }
-[EntryPoint, NonBlocking] public ComponentDescription Start() { return new Root(); }
+[EntryPoint] public ComponentDescription Start() { return new Root(); }
 "#,
 	)
 	.unwrap();
@@ -3319,7 +3294,7 @@ struct Packet { public List<u8> Data; public u32 Code; }
 enum Sample { Batch(Packet packet), Number(u32 value) }
 class Sensor : StatelessComponent {
     public event Sample Changed;
-    [NonBlocking] Sample Make(bool batch) {
+    Sample Make(bool batch) {
         if (batch) {
             var data = new List<u8>();
             data.Add(1);
@@ -3327,14 +3302,14 @@ class Sensor : StatelessComponent {
         }
         return Sample.Number(99);
     }
-    [NonBlocking] public u32 Send(bool batch) {
+    public u32 Send(bool batch) {
         var sample = Make(batch);
         return match Changed.Emit(move sample) {
             Ok => 0,
             Error(rejected) => Recover(move rejected),
         };
     }
-    [NonBlocking] u32 Recover(move Rejected<Sample, EventError> rejected) {
+    u32 Recover(move Rejected<Sample, EventError> rejected) {
         var sample = move rejected.Payload;
         return match move sample { Batch(packet) => packet.Code, Number(value) => value };
     }
@@ -3347,19 +3322,19 @@ class State : ComponentState<Root, void> {
             Changed = Event<Sample>.Connect(Consume).Connect(Read, rank: 10),
         }];
     }
-    [NonBlocking] void Read(borrow Sample sample) {
+    void Read(borrow Sample sample) {
         observed = match sample {
             Batch(packet) => packet.Data.Length + packet.Code, Number(value) => value,
         };
     }
-    [NonBlocking] void Consume(move Sample sample) {
+    void Consume(move Sample sample) {
         observed = match move sample {
             Batch(packet) => packet.Code, Number(value) => value + 1,
         };
     }
-    [NonBlocking] public u32 Observed() { return observed; }
+    public u32 Observed() { return observed; }
 }
-[EntryPoint, NonBlocking] public ComponentDescription Start() { return new Root(); }
+[EntryPoint] public ComponentDescription Start() { return new Root(); }
 "#,
 	)
 	.unwrap();
@@ -3456,25 +3431,25 @@ import Test.Native;
 class Root : StatefulComponent<State> {}
 class State : ComponentState<Root, void> {
     u32 value = 0;
-    [NonBlocking] public u32 Submit(u32 value) {
+    public u32 Submit(u32 value) {
         var request = new Request { Value = value, Increment = 2 };
         return match Job.Schedule(Add, request, completion: Event<u32>.Connect(Complete, rank: 10).Connect(First), rank: -1) {
             Ok => 0,
             Error(rejected) => rejected.Payload.Value + rejected.Payload.Increment,
         };
     }
-    [NonBlocking] public u32 Signal() {
+    public u32 Signal() {
         return match Job.Schedule(Notify, completion: Notified) {
             Ok => 0,
             Error(_) => 1,
         };
     }
-    [NonBlocking] void First(u32 result) { value = result * 2; }
-    [NonBlocking] void Complete(u32 result) { value = value + result; }
-    [NonBlocking] void Notified() { value++; }
-    [NonBlocking] public u32 Read() { return value; }
+    void First(u32 result) { value = result * 2; }
+    void Complete(u32 result) { value = value + result; }
+    void Notified() { value++; }
+    public u32 Read() { return value; }
 }
-[EntryPoint, NonBlocking] public ComponentDescription Start() { return new Root(); }
+[EntryPoint] public ComponentDescription Start() { return new Root(); }
 "#;
 	fs::write(&source, original).unwrap();
 	compile(repository, &source, &image);
@@ -3626,35 +3601,35 @@ class Root : StatefulComponent<State> {}
 class State : ComponentState<Root, void> {
     u32 value = 0;
     u32 length = 0;
-    [NonBlocking] Result<void, Rejected<List<u8>, JobError>> Submit(u8 input) {
+    Result<void, Rejected<List<u8>, JobError>> Submit(u8 input) {
         var request = new List<u8>();
         request.Add(input);
         try Job.Schedule(Transform, move request, completion: Event<List<u8>>.Connect(Consume).Connect(Mutate, rank: 10).Connect(Observe, rank: 11));
         return Ok();
     }
-    [NonBlocking] public u32 Run(u8 input) {
+    public u32 Run(u8 input) {
         return match Submit(input) {
             Ok => 0,
             Error(rejected) => Recover(move rejected),
         };
     }
-    [NonBlocking] u32 Recover(move Rejected<List<u8>, JobError> rejected) {
+    u32 Recover(move Rejected<List<u8>, JobError> rejected) {
         var request = move rejected.Payload;
         return request[0];
     }
-    [NonBlocking] public u32 FetchResult() {
+    public u32 FetchResult() {
         return match Job.Schedule(Fetch, completion: Consume) {
             Ok => 0,
             Error(_) => 1,
         };
     }
-    [NonBlocking] void Mutate(borrow mutable List<u8> result) { result.Add(7); }
-    [NonBlocking] void Observe(borrow List<u8> result) { length = result.Length; }
-    [NonBlocking] void Consume(move List<u8> result) { value = result[0]; _ = move result; }
-    [NonBlocking] public u32 Read() { return value; }
-    [NonBlocking] public u32 Length() { return length; }
+    void Mutate(borrow mutable List<u8> result) { result.Add(7); }
+    void Observe(borrow List<u8> result) { length = result.Length; }
+    void Consume(move List<u8> result) { value = result[0]; _ = move result; }
+    public u32 Read() { return value; }
+    public u32 Length() { return length; }
 }
-[EntryPoint, NonBlocking] public ComponentDescription Start() { return new Root(); }
+[EntryPoint] public ComponentDescription Start() { return new Root(); }
 "#;
 	fs::write(&source, original).unwrap();
 	compile(repository, &source, &image);
@@ -3665,14 +3640,17 @@ class State : ComponentState<Root, void> {
 	fs::create_dir_all(project.join("src")).unwrap();
 	fs::write(
 		project.join("hotpotato.toml"),
-		r#"
+		format!(
+			r#"
 [project]
 name = "cached-job"
 version = "0.1.0"
-sdk = ">=0.1.0-alpha.14 <0.2.0"
+sdk = "{}"
 type = "application"
 namespace = "CachedJob"
 "#,
+			include_str!("../../sdk/VERSION").trim()
+		),
 	)
 	.unwrap();
 	fs::write(project.join("src/Main.hp"), original).unwrap();
@@ -3812,8 +3790,10 @@ namespace = "CachedJob"
 			"var request = new List<u8>(); _ = Transform(move request);",
 		),
 	] {
-		let changed = original.replace(needle, replacement)
-			.replace("[NonBlocking] void Consume(move", "[NonBlocking] void ConsumeOther(move List<u8> result) { _ = move result; } [NonBlocking] void Consume(move");
+		let changed = original.replace(needle, replacement).replace(
+			"void Consume(move",
+			"void ConsumeOther(move List<u8> result) { _ = move result; } void Consume(move",
+		);
 		fs::write(&source, changed).unwrap();
 		let output = compiler(repository)
 			.arg("compile")
@@ -3877,23 +3857,23 @@ class State : ComponentState<Root, void> {
         }
         return ReadResult.Failure(9);
     }
-    [NonBlocking] public u32 Submit(bool data) {
+    public u32 Submit(bool data) {
         var request = Make(data);
         return match Job.Schedule(Echo, move request, completion: Complete) {
             Ok => 0,
             Error(rejected) => Recover(move rejected),
         };
     }
-    [NonBlocking] u32 Recover(move Rejected<ReadResult, JobError> rejected) {
+    u32 Recover(move Rejected<ReadResult, JobError> rejected) {
         return Read(move rejected.Payload);
     }
-    [NonBlocking] u32 Read(move ReadResult result) {
+    u32 Read(move ReadResult result) {
         return match move result { Buffer(bytes) => bytes[0], Failure(code) => code };
     }
-    [NonBlocking] void Complete(move ReadResult result) { value = Read(move result); }
-    [NonBlocking] public u32 Current() { return value; }
+    void Complete(move ReadResult result) { value = Read(move result); }
+    public u32 Current() { return value; }
 }
-[EntryPoint, NonBlocking] public ComponentDescription Start() { return new Root(); }
+[EntryPoint] public ComponentDescription Start() { return new Root(); }
 "#,
 	)
 	.unwrap();
@@ -4110,14 +4090,17 @@ fn full_depth_timer_initialization_and_rebuild_survive_release_replacement() {
 	fs::write(&source, original).unwrap();
 	fs::write(
 		project.join("hotpotato.toml"),
-		r#"
+		format!(
+			r#"
 [project]
 name = "deep-lifecycle"
 version = "0.1.0"
-sdk = ">=0.1.0-alpha.14 <0.2.0"
+sdk = "{}"
 type = "application"
 namespace = "DeepLifecycle"
 "#,
+			include_str!("../../sdk/VERSION").trim()
+		),
 	)
 	.unwrap();
 	let build = |configuration: &str| {
@@ -4288,23 +4271,23 @@ import Test.Native;
 class Root : StatefulComponent<State> {}
 class State : ComponentState<Root, void> {
     u32 count = 0;
-    [NonBlocking] Result<void, Rejected<string, JobError>> Submit() {
+    Result<void, Rejected<string, JobError>> Submit() {
         var request = "\u00e9";
         try Job.Schedule(EchoText, move request, completion: Event<string>.Connect(Consume).Connect(Observe, rank: 1));
         return Ok();
     }
-    [NonBlocking] public u32 Run() {
+    public u32 Run() {
         return match Submit() { Ok => 0, Error(rejected) => Recover(move rejected) };
     }
-    [NonBlocking] u32 Recover(move Rejected<string, JobError> rejected) {
+    u32 Recover(move Rejected<string, JobError> rejected) {
         var text = move rejected.Payload;
         return text.ByteLength;
     }
-    [NonBlocking] void Observe(borrow string text) { count = count + text.ByteLength; }
-    [NonBlocking] void Consume(move string text) { count = count + text.ByteLength; }
-    [NonBlocking] public u32 Count() { return count; }
+    void Observe(borrow string text) { count = count + text.ByteLength; }
+    void Consume(move string text) { count = count + text.ByteLength; }
+    public u32 Count() { return count; }
 }
-[EntryPoint, NonBlocking] public ComponentDescription Start() { return new Root(); }
+[EntryPoint] public ComponentDescription Start() { return new Root(); }
 "#).unwrap();
 	compile(repository, &source, &image);
 	let bytes = fs::read(image).unwrap();
@@ -4415,7 +4398,7 @@ fn target_sdk_declarations_require_selection_and_execute_on_matching_runtime() {
 	let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
 	let directory = FixtureDirectory::new();
 	let source = directory.0.join("Target.hp");
-	let code = "import Core.Components; import Test.Target; class Root : StatelessComponent {} [EntryPoint, NonBlocking] public ComponentDescription Start() { return new Root(); } [NonBlocking] public u32 Answer() { return Probe(<u32>41); }";
+	let code = "import Core.Components; import Test.Target; class Root : StatelessComponent {} [EntryPoint] public ComponentDescription Start() { return new Root(); } public u32 Answer() { return Probe(<u32>41); }";
 	fs::write(&source, code).unwrap();
 	let image = directory.0.join("out.hpbc");
 
@@ -4459,8 +4442,11 @@ fn target_sdk_declarations_require_selection_and_execute_on_matching_runtime() {
 	fs::create_dir_all(project.join("src")).unwrap();
 	fs::write(project.join("src/Main.hp"), code).unwrap();
 	let manifest = project.join("hotpotato.toml");
-	let base = "[project]\nname = \"targetapp\"\nversion = \"0.1.0\"\nsdk = \">=0.1.0-alpha.14 <0.2.0\"\ntype = \"application\"\nnamespace = \"TargetApp\"\n";
-	fs::write(&manifest, base).unwrap();
+	let base = format!(
+		"[project]\nname = \"targetapp\"\nversion = \"0.1.0\"\nsdk = \"{}\"\ntype = \"application\"\nnamespace = \"TargetApp\"\n",
+		include_str!("../../sdk/VERSION").trim()
+	);
+	fs::write(&manifest, &base).unwrap();
 	let build = compiler(repository)
 		.arg("build")
 		.arg(&project)
@@ -4578,7 +4564,7 @@ import Device.Http.HttpClient;
 public class Root : StatefulComponent<State> {}
 class State : ComponentState<Root, void> {
     u32 value = 0;
-    [NonBlocking] public u32 Submit(bool valid, u32 maximum) {
+    public u32 Submit(bool valid, u32 maximum) {
         var url = "http://example.invalid/";
         if (!valid) { url = "invalid"; }
         var request = new GetRequest {
@@ -4591,10 +4577,10 @@ class State : ComponentState<Root, void> {
             Error(rejected) => Recover(move rejected),
         };
     }
-    [NonBlocking] u32 Recover(move Rejected<GetRequest, JobError> rejected) {
+    u32 Recover(move Rejected<GetRequest, JobError> rejected) {
         return rejected.Payload.Url.ByteLength;
     }
-    [NonBlocking] void Complete(move Result<HttpResponse, HttpError> response) {
+    void Complete(move Result<HttpResponse, HttpError> response) {
         value = match move response {
             Ok(result) => result.Status + result.Body.Length,
             Error(error) => match error {
@@ -4606,9 +4592,9 @@ class State : ComponentState<Root, void> {
             },
         };
     }
-    [NonBlocking] public u32 Current() { return value; }
+    public u32 Current() { return value; }
 }
-[EntryPoint, NonBlocking] public ComponentDescription Start() { return new Root(); }
+[EntryPoint] public ComponentDescription Start() { return new Root(); }
 "#,
 	)
 	.unwrap();
@@ -4857,7 +4843,7 @@ import Device.Http.HttpHeaders;
 public class Root : StatefulComponent<State> {}
 class State : ComponentState<Root, void> {
     u32 value = 0;
-    [NonBlocking] Result<HttpRequest, HttpHeaderError> Build(bool extension) {
+    Result<HttpRequest, HttpHeaderError> Build(bool extension) {
         var headers = try Create();
         try Add(borrow mutable headers, "X-Test", "first");
         try Add(borrow mutable headers, "X-Test", "second");
@@ -4881,43 +4867,43 @@ class State : ComponentState<Root, void> {
             MaximumResponseBytes = 256,
         });
     }
-    [NonBlocking] public u32 Submit(bool extension) {
+    public u32 Submit(bool extension) {
         return match move Build(extension) {
             Ok(request) => Schedule(move request),
             Error(_) => 1000,
         };
     }
-    [NonBlocking] u32 Schedule(move HttpRequest request) {
+    u32 Schedule(move HttpRequest request) {
         return match Job.Schedule(Send, move request, completion: Complete) {
             Ok => 0,
             Error(rejected) => Reject(move rejected),
         };
     }
-    [NonBlocking] u32 Reject(move Rejected<HttpRequest, JobError> rejected) {
+    u32 Reject(move Rejected<HttpRequest, JobError> rejected) {
         _ = move rejected;
         return 2000;
     }
-    [NonBlocking] void Complete(move Result<HttpResponseMessage, HttpError> response) {
+    void Complete(move Result<HttpResponseMessage, HttpError> response) {
         value = match move response {
             Ok(message) => Observe(move message),
             Error(_) => 3000,
         };
     }
-    [NonBlocking] u32 Observe(move HttpResponseMessage response) {
+    u32 Observe(move HttpResponseMessage response) {
         var name = "x-reply";
         return response.Status + response.Body.Length + Count(borrow response.Headers)
             + HeaderByte(Find(borrow response.Headers, borrow name))
             + HeaderByte(At(borrow response.Headers, 2));
     }
-    [NonBlocking] u32 HeaderByte(move Result<HttpHeader, HttpHeaderError> header) {
+    u32 HeaderByte(move Result<HttpHeader, HttpHeaderError> header) {
         return match move header {
             Ok(entry) => entry.Value[0],
             Error(_) => 4000,
         };
     }
-    [NonBlocking] public u32 Current() { return value; }
+    public u32 Current() { return value; }
 }
-[EntryPoint, NonBlocking] public ComponentDescription Start() { return new Root(); }
+[EntryPoint] public ComponentDescription Start() { return new Root(); }
 "#;
 	fs::write(&source, program.replace("FIXTURE_URL", &url)).unwrap();
 	let output = compiler(repository)
@@ -5013,14 +4999,14 @@ class State : ComponentState<Root, void> {
     u32 count = 0;
     u32 last = 0;
 
-    [NonBlocking] public u32 StartFrames() {
+    public u32 StartFrames() {
         return match move Create() {
             Ok(canvas) => Send(move canvas),
             Error(_) => 100,
         };
     }
 
-    [NonBlocking] u32 Send(move Canvas canvas) {
+    u32 Send(move Canvas canvas) {
         Clear(borrow mutable canvas, PixelColor.White);
         FillRectangle(borrow mutable canvas, <u16>4, <u16>4, <u16>8, <u16>8, PixelColor.Black);
         SetPixel(borrow mutable canvas, <u16>200, <u16>100, PixelColor.Black);
@@ -5038,12 +5024,12 @@ class State : ComponentState<Root, void> {
         };
     }
 
-    [NonBlocking] u32 Reject(move Rejected<PresentRequest, JobError> rejected) {
+    u32 Reject(move Rejected<PresentRequest, JobError> rejected) {
         _ = move rejected;
         return 200;
     }
 
-    [NonBlocking] void Complete(move PresentResult result) {
+    void Complete(move PresentResult result) {
         last = match result.Outcome {
             Ok(info) => match info.Kind { Unchanged => 1, Full => 2, Partial => 3 },
             Error(_) => 100,
@@ -5056,10 +5042,10 @@ class State : ComponentState<Root, void> {
         }
     }
 
-    [NonBlocking] public u32 Last() { return last; }
-    [NonBlocking] public u32 Count() { return count; }
+    public u32 Last() { return last; }
+    public u32 Count() { return count; }
 }
-[EntryPoint, NonBlocking] public ComponentDescription Start() { return new Root(); }
+[EntryPoint] public ComponentDescription Start() { return new Root(); }
 "#).unwrap();
 	let output = compiler(repository)
 		.arg("compile")
@@ -5145,13 +5131,13 @@ import Device.Display.Canvas;
 import Device.Display.Epaper;
 public class Root : StatefulComponent<State> {}
 class State : ComponentState<Root, void> {
-    [NonBlocking] public bool Draw() {
+    public bool Draw() {
         return match move Create() {
             Ok(canvas) => PresentFrame(move canvas),
             Error(_) => false,
         };
     }
-    [NonBlocking] bool PresentFrame(move Canvas canvas) {
+    bool PresentFrame(move Canvas canvas) {
         FillRectangle(borrow mutable canvas, 121, 22, SIZE, SIZE, PixelColor.Black);
         var label = "UTC";
         _ = DrawText(borrow mutable canvas, 140, 72, borrow label, 2, PixelColor.Black);
@@ -5161,13 +5147,13 @@ class State : ComponentState<Root, void> {
             Error(rejected) => Reject(move rejected),
         };
     }
-    [NonBlocking] bool Reject(move Rejected<PresentRequest, JobError> rejected) {
+    bool Reject(move Rejected<PresentRequest, JobError> rejected) {
         _ = move rejected;
         return false;
     }
-    [NonBlocking] void Complete(move PresentResult result) { _ = move result; }
+    void Complete(move PresentResult result) { _ = move result; }
 }
-[EntryPoint, NonBlocking] public ComponentDescription Start() { return new Root(); }
+[EntryPoint] public ComponentDescription Start() { return new Root(); }
 "#;
 	let compile = |size| {
 		fs::write(&source, program.replace("SIZE", size)).unwrap();
@@ -5226,15 +5212,15 @@ import Core.Time;
 import Device.Time;
 
 class Application : StatelessComponent {}
-[EntryPoint, NonBlocking] public ComponentDescription Start() { return new Application(); }
+[EntryPoint] public ComponentDescription Start() { return new Application(); }
 
-[NonBlocking] public u64 Now() {
+public u64 Now() {
     return match UtcNowMilliseconds() {
         Ok(value) => value,
         Error(_) => <u64>0,
     };
 }
-[NonBlocking] public u64 Calendar(u64 milliseconds, i32 offset) {
+public u64 Calendar(u64 milliseconds, i32 offset) {
     return match FromUnixMillisecondsWithOffset(milliseconds, offset) {
         Ok(date) => (u64)date.Year * 10000000000 + (u64)date.Month * 100000000
             + (u64)date.Day * 1000000 + (u64)date.Hour * 10000
@@ -5242,39 +5228,39 @@ class Application : StatelessComponent {}
         Error(_) => <u64>0,
     };
 }
-[NonBlocking] public u64 RoundTrip(u64 milliseconds, i32 offset) {
+public u64 RoundTrip(u64 milliseconds, i32 offset) {
     return match FromUnixMillisecondsWithOffset(milliseconds, offset) {
         Ok(date) => RoundTripOffset(date),
         Error(_) => <u64>0,
     };
 }
-[NonBlocking] u64 RoundTripOffset(DateTimeOffset date) {
+u64 RoundTripOffset(DateTimeOffset date) {
     return match OffsetToUnixMilliseconds(date) {
         Ok(value) => value,
         Error(_) => <u64>0,
     };
 }
-[NonBlocking] public u64 UtcRoundTrip(u64 milliseconds) {
+public u64 UtcRoundTrip(u64 milliseconds) {
     return match FromUnixMilliseconds(milliseconds) {
         Ok(date) => UtcConvert(date),
         Error(_) => <u64>0,
     };
 }
-[NonBlocking] u64 UtcConvert(DateTime date) {
+u64 UtcConvert(DateTime date) {
     return match ToUnixMilliseconds(date) {
         Ok(value) => value,
         Error(_) => <u64>0,
     };
 }
-[NonBlocking] public u32 ServerNameLength() {
+public u32 ServerNameLength() {
     return match move NtpServerName() {
         Ok(name) => name.ByteLength,
         Error(_) => 0,
     };
 }
-[NonBlocking] public u32 ServerRevision() { return NtpConfigurationRevision(); }
-[NonBlocking] public i32 LocalOffset() { return LocalOffsetMinutes(); }
-[NonBlocking] public u16 Millisecond() {
+public u32 ServerRevision() { return NtpConfigurationRevision(); }
+public i32 LocalOffset() { return LocalOffsetMinutes(); }
+public u16 Millisecond() {
     return match FromUnixMilliseconds(951868799999) {
         Ok(date) => date.Millisecond,
         Error(_) => <u16>0,
@@ -5380,14 +5366,14 @@ import Test.Native;
 class Root : StatefulComponent<State> {}
 class State : ComponentState<Root, void> {
     u32 value = 0;
-    [NonBlocking] public u32 SubmitUtc(u64 deadline) {
+    public u32 SubmitUtc(u64 deadline) {
         var request = new Request { Value = 20, Increment = 2 };
         return match Job.Schedule(Add, request, at: deadline, completion: Complete) {
             Ok => 0,
             Error(rejected) => RejectedRequest(rejected),
         };
     }
-    [NonBlocking] public u32 SubmitDate(u16 year, u8 month, u8 day) {
+    public u32 SubmitDate(u16 year, u8 month, u8 day) {
         var date = new DateTime { Year = year, Month = month, Day = day, Hour = 0, Minute = 0, Second = 0, Millisecond = 0 };
         var request = new Request { Value = 4, Increment = 2 };
         return match Job.Schedule(Add, request, at: date, completion: Complete) {
@@ -5395,7 +5381,7 @@ class State : ComponentState<Root, void> {
             Error(rejected) => RejectedRequest(rejected),
         };
     }
-    [NonBlocking] public u32 SubmitOffset() {
+    public u32 SubmitOffset() {
         var date = new DateTimeOffset {
             Year = 1970, Month = 1, Day = 1, Hour = 1, Minute = 0, Second = 0, Millisecond = 500, OffsetMinutes = 60,
         };
@@ -5405,7 +5391,7 @@ class State : ComponentState<Root, void> {
             Error(rejected) => RejectedRequest(rejected),
         };
     }
-    [NonBlocking] u32 RejectedRequest(Rejected<Request, JobError> rejected) {
+    u32 RejectedRequest(Rejected<Request, JobError> rejected) {
         return match rejected.Error {
             InvalidDeadline => rejected.Payload.Value,
             QueueFull => 999,
@@ -5413,23 +5399,23 @@ class State : ComponentState<Root, void> {
             OutOfMemory => 999,
         };
     }
-    [NonBlocking] public u32 SubmitOwned(u64 deadline) {
+    public u32 SubmitOwned(u64 deadline) {
         var request = "abc";
         return match move Job.Schedule(EchoText, move request, at: deadline, completion: TextComplete) {
             Ok => 0,
             Error(rejected) => RejectedText(move rejected),
         };
     }
-    [NonBlocking] u32 RejectedText(move Rejected<string, JobError> rejected) {
+    u32 RejectedText(move Rejected<string, JobError> rejected) {
         u32 reason = match rejected.Error { InvalidDeadline => 0, QueueFull => 999, JobQueueFull => 999, OutOfMemory => 999 };
         var text = move rejected.Payload;
         return text.ByteLength + reason;
     }
-    [NonBlocking] void Complete(u32 result) { value = result; }
-    [NonBlocking] void TextComplete(move string text) { value = text.ByteLength; }
-    [NonBlocking] public u32 Read() { return value; }
+    void Complete(u32 result) { value = result; }
+    void TextComplete(move string text) { value = text.ByteLength; }
+    public u32 Read() { return value; }
 }
-[EntryPoint, NonBlocking] public ComponentDescription Start() { return new Root(); }
+[EntryPoint] public ComponentDescription Start() { return new Root(); }
 "#).unwrap();
 	compile(repository, &source, &image);
 	let bytes = fs::read(image).unwrap();

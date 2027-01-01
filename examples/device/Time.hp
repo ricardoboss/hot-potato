@@ -4,12 +4,11 @@ import Device.Time;
 
 class Application : StatelessComponent {}
 
-[EntryPoint, NonBlocking]
+[EntryPoint]
 public ComponentDescription Start() {
     return new Application();
 }
 
-[NonBlocking]
 public bool HasTime() {
     return match UtcNowMilliseconds() {
         Ok(_) => true,
@@ -17,7 +16,6 @@ public bool HasTime() {
     };
 }
 
-[NonBlocking]
 public u64 UtcMilliseconds() {
     return match UtcNowMilliseconds() {
         Ok(value) => value,
@@ -25,7 +23,6 @@ public u64 UtcMilliseconds() {
     };
 }
 
-[NonBlocking]
 public u32 LocalHour(i32 offsetMinutes) {
     return match UtcNowMilliseconds() {
         Ok(value) => Hour(value, offsetMinutes),
@@ -33,7 +30,7 @@ public u32 LocalHour(i32 offsetMinutes) {
     };
 }
 
-[Pure, NoAlloc, NonBlocking]
+[Pure, NoAlloc]
 u32 Hour(u64 value, i32 offsetMinutes) {
     return match FromUnixMillisecondsWithOffset(value, offsetMinutes) {
         Ok(date) => (u32)date.Hour,

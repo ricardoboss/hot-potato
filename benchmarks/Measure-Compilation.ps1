@@ -62,9 +62,8 @@ namespace = "BenchMath"
         $anchor = @'
 import Core.Components;
 class Application : StatelessComponent {}
-[EntryPoint, NonBlocking]
+[EntryPoint]
 public ComponentDescription Start() { return new Application(); }
-[NonBlocking]
 public i32 Answer() { return F0000(1) + 100; }
 '@
         [IO.File]::WriteAllText($main, $anchor)

@@ -4,4 +4,5 @@
 ///
 /// It consumes the [request] and returns the original canvas with a typed [Device.Display.PresentResult].
 /// [Device.Display.RefreshMode.Auto] chooses an unchanged, partial or full refresh.
+[MayBlock]
 public external Device.Display.PresentResult Present(move Device.Display.PresentRequest request);

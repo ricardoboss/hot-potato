@@ -15,7 +15,6 @@ class TextSourceState : ComponentState<TextSource, TimerError> {
         return Ok();
     }
 
-    [NonBlocking]
     void Tick(TimerTick tick) {
         var text = "\u00e4\U0001f600";
         _ = Description.Changed.Emit(move text);
@@ -34,12 +33,10 @@ class TextState : ComponentState<TextCounter, void> {
         }];
     }
 
-    [NonBlocking]
     void Observe(borrow string text) {
         bytes = text.ByteLength;
     }
 
-    [NonBlocking]
     void Consume(move string text) {
         var copy = text.Clone();
         if (text == copy) {
@@ -47,12 +44,10 @@ class TextState : ComponentState<TextCounter, void> {
         }
     }
 
-    [NonBlocking]
     public u32 ByteLength() { return bytes; }
 
-    [NonBlocking]
     public u32 Count() { return count; }
 }
 
-[EntryPoint, NonBlocking]
+[EntryPoint]
 public ComponentDescription Start() { return new TextCounter(); }

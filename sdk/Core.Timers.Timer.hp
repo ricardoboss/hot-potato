@@ -3,26 +3,26 @@
 /// Allocate a timer owned by the current component.
 ///
 /// Set [coalesce] to `true` to retain the latest pending tick instead of admitting every overdue tick.
-[RuntimeContext, NonBlocking]
+[RuntimeContext]
 public external Result<Core.Timers.Timer, Core.Timers.TimerError> Create({bool coalesce = false});
 
 /// Return the [timer]'s event source; use `timer.Tick.Subscribe(handler, rank: 0)` before arming.
-[Pure, NoAlloc, NonBlocking]
+[Pure, NoAlloc]
 public external Core.Events.Event<Core.Timers.TimerTick> Tick(Core.Timers.Timer timer);
 
 /// Arm one tick on the [timer].
 ///
 /// The [delay] is nonzero and measured in milliseconds. Admission reserves its delivery capacity.
-[RuntimeContext, NonBlocking]
+[RuntimeContext]
 public external Result<void, Core.Timers.TimerError> StartOnce(Core.Timers.Timer timer, u64 delay);
 
 /// Arm fixed-cadence ticks on the [timer].
 ///
 /// The [period] is nonzero and measured in milliseconds. The runtime bounds overdue deliveries rather than sleeping in
 /// the component.
-[RuntimeContext, NonBlocking]
+[RuntimeContext]
 public external Result<void, Core.Timers.TimerError> StartPeriodic(Core.Timers.Timer timer, u64 period);
 
 /// Disarm the [timer] and cancel pending ticks. Modify subscriptions only after it is disarmed.
-[RuntimeContext, NonBlocking]
+[RuntimeContext]
 public external Result<void, Core.Timers.TimerError> Cancel(Core.Timers.Timer timer);

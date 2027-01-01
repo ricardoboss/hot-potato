@@ -43,12 +43,12 @@ public static class ProjectScaffolder
 
 			class Application : StatelessComponent {}
 
-			[EntryPoint, NonBlocking]
+			[EntryPoint]
 			public ComponentDescription Start() {
 			    return new Application();
 			}
 
-			[Pure, NoAlloc, NonBlocking]
+			[Pure, NoAlloc]
 			public i32 Answer() {
 			    return 42;
 			}

@@ -10,19 +10,16 @@ class CounterState : ComponentState<Counter, void> {
     public u32 Secret { private get; set; } = 8;
     u32 Hidden { get; set; } = 3;
 
-    [NonBlocking]
     public void Increment() {
         Count++;
         Secret = Count;
         Hidden = Secret;
     }
 
-    [NonBlocking]
     public u32 InternalValue() { return Hidden; }
 
-    [NonBlocking]
     public u32 ConfigurationCount() { return Description.Count; }
 }
 
-[EntryPoint, NonBlocking]
+[EntryPoint]
 public ComponentDescription Start() { return new Counter(); }

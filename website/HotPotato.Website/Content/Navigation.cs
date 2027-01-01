@@ -20,9 +20,18 @@ internal static class Navigation
 			"language/types",
 			"language/ownership",
 			"language/generics-errors",
-			"language/effects",
 			"language/style",
 			"language/documentation",
+		],
+		[
+			new("Function effects",
+			[
+				"language/effects",
+				"language/effects/pure",
+				"language/effects/read-only",
+				"language/effects/no-alloc",
+				"language/effects/may-block",
+			]),
 		]),
 		new("Tools", ["tools/playground"],
 		[

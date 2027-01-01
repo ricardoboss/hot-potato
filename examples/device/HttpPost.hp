@@ -25,7 +25,6 @@ class HttpPostState : ComponentState<HttpPostMonitor, TimerError> {
         return Ok();
     }
 
-    [NonBlocking]
     Result<HttpRequest, HttpHeaderError> BuildRequest() {
         var headers = try Create();
         try Add(borrow mutable headers, "Content-Type", "application/octet-stream");
@@ -46,7 +45,6 @@ class HttpPostState : ComponentState<HttpPostMonitor, TimerError> {
         });
     }
 
-    [NonBlocking]
     void Tick(TimerTick tick) {
         if (pending) {
             return;
@@ -62,14 +60,12 @@ class HttpPostState : ComponentState<HttpPostMonitor, TimerError> {
         };
     }
 
-    [NonBlocking]
     bool HeaderFailed(HttpHeaderError error) {
         failures++;
 
         return false;
     }
 
-    [NonBlocking]
     bool Submit(move HttpRequest request) {
         return match Job.Schedule(Send, move request, completion: Complete) {
             Ok => true,
@@ -77,7 +73,6 @@ class HttpPostState : ComponentState<HttpPostMonitor, TimerError> {
         };
     }
 
-    [NonBlocking]
     bool Reject(move Rejected<HttpRequest, JobError> rejected) {
         failures++;
         _ = move rejected;
@@ -85,7 +80,6 @@ class HttpPostState : ComponentState<HttpPostMonitor, TimerError> {
         return false;
     }
 
-    [NonBlocking]
     bool Failed(HttpError error) {
         status = 0;
         bytes = 0;
@@ -96,7 +90,6 @@ class HttpPostState : ComponentState<HttpPostMonitor, TimerError> {
         return false;
     }
 
-    [NonBlocking]
     void Complete(move Result<HttpResponseMessage, HttpError> response) {
         pending = match move response {
             Ok(value) => Observe(move value),
@@ -104,7 +97,6 @@ class HttpPostState : ComponentState<HttpPostMonitor, TimerError> {
         };
     }
 
-    [NonBlocking]
     bool Observe(move HttpResponseMessage response) {
         status = response.Status;
         bytes = response.Body.Length;
@@ -116,7 +108,6 @@ class HttpPostState : ComponentState<HttpPostMonitor, TimerError> {
         return false;
     }
 
-    [NonBlocking]
     u32 MeasureHeader(move Result<HttpHeader, HttpHeaderError> header) {
         return match move header {
             Ok(field) => field.Value.Length,
@@ -124,24 +115,18 @@ class HttpPostState : ComponentState<HttpPostMonitor, TimerError> {
         };
     }
 
-    [NonBlocking]
     public u32 Completed() { return completed; }
 
-    [NonBlocking]
     public u32 HeaderValueBytes() { return headerValueBytes; }
 
-    [NonBlocking]
     public u32 Status() { return status; }
 
-    [NonBlocking]
     public u32 Bytes() { return bytes; }
 
-    [NonBlocking]
     public u32 Headers() { return headers; }
 
-    [NonBlocking]
     public u32 Failures() { return failures; }
 }
 
-[EntryPoint, NonBlocking]
+[EntryPoint]
 public ComponentDescription Start() { return new HttpPostMonitor(); }

@@ -4,10 +4,6 @@
 
 Work in list order.
 
-### Developer tooling
-
-- [ ] Infer function effects from transitive analysis, expose all proven guarantees in hover, and show inferred `[MayBlock]` inlays where blocking is possible; investigate trusted explicit native contracts and remove redundant nonblocking annotations. Add one documentation page per effect with examples demonstrating its guarantee and violations.
-
 ### Features
 
 - [ ] Support the CLI and local VM on Linux x64, with a usable Linux release package and CI workflows exercising both Linux and Windows.

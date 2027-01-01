@@ -18,7 +18,6 @@ class SensorState : ComponentState<Sensor, TimerError> {
         return Ok();
     }
 
-    [NonBlocking]
     void Tick(TimerTick tick) {
         count++;
         var reading = new List<u32>();
@@ -26,7 +25,6 @@ class SensorState : ComponentState<Sensor, TimerError> {
         _ = Description.Changed.Emit(move reading);
     }
 
-    [NonBlocking]
     public u32 Count() { return count; }
 }
 
@@ -45,34 +43,28 @@ class ApplicationState : ComponentState<Application, void> {
         }];
     }
 
-    [NonBlocking]
     void AddMarker(borrow mutable List<u32> reading) {
         reading.Add(1000);
     }
 
-    [NonBlocking]
     void Observe(borrow List<u32> reading) {
         latest = reading[0];
         length = reading.Length;
     }
 
-    [NonBlocking]
     void Consume(move List<u32> reading) {
         sum = reading[0] + reading[1];
         _ = move reading;
     }
 
-    [NonBlocking]
     public u32 Latest() { return latest; }
 
-    [NonBlocking]
     public u32 Length() { return length; }
 
-    [NonBlocking]
     public u32 Sum() { return sum; }
 }
 
-[EntryPoint, NonBlocking]
+[EntryPoint]
 public ComponentDescription Start() {
     return new Application();
 }

@@ -4,12 +4,12 @@ class Application : StatelessComponent {
     protected override List<ComponentDescription> DescribeChildren() { return []; }
 }
 
-[EntryPoint, NonBlocking]
+[EntryPoint]
 public ComponentDescription Start() {
     return new Application();
 }
 
-[Pure, NoAlloc, NonBlocking]
+[Pure, NoAlloc]
 public u64 Fibonacci(u32 index) {
     if (index == 0) {
         return 0;

@@ -22,22 +22,18 @@ class Root : StatefulComponent<RootState> {}
 class RootState : ComponentState<Root, void> {
     protected override List<ComponentDescription> DescribeChildren() { return []; }
 
-    [NonBlocking]
     public Result<Packet, Failure> Read(bool ok) {
         return ReadPacket(ok);
     }
 }
 
-[EntryPoint, NonBlocking]
+[EntryPoint]
 public ComponentDescription Start() { return new Root(); }
 
-[NonBlocking]
 public Sample ReadSample() { return new Sample { Number = -7, Active = true }; }
 
-[NonBlocking]
 public string ReadText() { return "Hello\n\"world\" \u00e4"; }
 
-[NonBlocking]
 public List<Sample> ReadList() {
     var values = new List<Sample>();
     values.Add(ReadSample());
@@ -45,7 +41,6 @@ public List<Sample> ReadList() {
     return move values;
 }
 
-[NonBlocking]
 public Result<Packet, Failure> ReadPacket(bool ok) {
     if (!ok) { return Error(Failure.Unavailable); }
     var data = new List<u8>();
@@ -54,7 +49,6 @@ public Result<Packet, Failure> ReadPacket(bool ok) {
     return Ok(new Packet { Name = "hello", Data = move data, Value = ReadSample() });
 }
 
-[NonBlocking]
 public Choice ReadChoice(bool both) {
     if (!both) { return Choice.Empty; }
     var data = new List<u8>();
@@ -62,10 +56,8 @@ public Choice ReadChoice(bool both) {
     return Choice.Both(move data, "text", -3);
 }
 
-[NonBlocking]
 public Wrapper ReadEmpty() { return new Wrapper { Nested = new Empty(), Value = 7 }; }
 
-[NonBlocking]
 public Result<void, Failure> ReadVoid(bool ok) {
     if (!ok) { return Error(Failure.Unavailable); }
     return Ok();

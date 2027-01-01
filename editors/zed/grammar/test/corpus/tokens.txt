@@ -3,7 +3,7 @@ Hot Potato lexical syntax
 ==================
 import Core.Timers;
 public class Clock : StatefulComponent<ClockState> {
-    [NonBlocking]
+    [MayBlock]
     public void Tick(TimerTick tick) {
         var count = <u32>0x2a + 0b01;
         var text = $"tick {count}";

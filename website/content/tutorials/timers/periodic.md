@@ -27,16 +27,14 @@ class CounterState : ComponentState<Counter, TimerError> {
         return Ok();
     }
 
-    [NonBlocking]
     void OnTick(TimerTick tick) {
         count++;
     }
 
-    [NonBlocking]
     public u32 Count() { return count; }
 }
 
-[EntryPoint, NonBlocking]
+[EntryPoint]
 public ComponentDescription Start() {
     return new Counter();
 }

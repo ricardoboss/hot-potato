@@ -17,7 +17,7 @@ public sealed class ComponentKeyTests
 			"struct Point { public u16 X; public u8 Y; } " +
 			"class Label : StatelessComponent { " +
 			"protected override List<ComponentDescription> DescribeChildren() { return []; } } " +
-			$"[EntryPoint, NonBlocking] public ComponentDescription Start() {{ return new Label {{ Key = {expression} }}; }}");
+			$"[EntryPoint] public ComponentDescription Start() {{ return new Label {{ Key = {expression} }}; }}");
 		Assert.That(result.Succeeded, Is.EqualTo(valid), string.Join(Environment.NewLine, result.Diagnostics));
 	}
 

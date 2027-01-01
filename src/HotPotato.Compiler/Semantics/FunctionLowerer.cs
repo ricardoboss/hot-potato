@@ -94,9 +94,6 @@ internal sealed partial class FunctionLowerer(
 				Initializer = Initializer(function),
 				ChildDescriptions = function.ChildDescriptions,
 				ConfigurationChanged = function.ConfigurationChanged,
-				NonBlocking = function.Declaration.Children.Where(child => child.Kind == AstKind.Attributes)
-					.SelectMany(child => child.Children)
-					.Any(attribute => attribute.Value == "NonBlocking"),
 				DebugResultType = debugResultType,
 				DebugCallable = function.ConfigurationConstructor is null &&
 				                function is
@@ -110,10 +107,7 @@ internal sealed partial class FunctionLowerer(
 				                function.Parameters.All(parameter =>
 					                parameter.Type.Scalar is { } type && type.AllowsDebugInvocation()) &&
 				                function.Declaration.Children.Any(child =>
-					                child is { Kind: AstKind.Visibility, Value: "public", }) &&
-				                function.Declaration.Children.Where(child => child.Kind == AstKind.Attributes)
-					                .SelectMany(child => child.Children)
-					                .Any(attribute => attribute.Value == "NonBlocking"),
+					                child is { Kind: AstKind.Visibility, Value: "public", }),
 			};
 		}
 		catch (LoweringException)

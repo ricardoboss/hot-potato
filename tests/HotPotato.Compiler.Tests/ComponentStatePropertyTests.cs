@@ -17,10 +17,8 @@ public sealed class ComponentStatePropertyTests
 				public u32 Secret { private get; set; } = 8;
 				u32 Hidden { get; set; } = 3;
 
-				[NonBlocking]
 				public void Increment() { Count++; Secret = Count; Hidden = Secret; }
 
-				[NonBlocking]
 				public u32 ConfigurationCount() { return Description.Count; }
 			}
 			""");
@@ -56,7 +54,6 @@ public sealed class ComponentStatePropertyTests
 			class Root : StatefulComponent<RootState> {}
 			class RootState : ComponentState<Root, void> {
 				{{declaration}}
-				[NonBlocking]
 				public void Change() { {{body}} }
 			}
 			""");

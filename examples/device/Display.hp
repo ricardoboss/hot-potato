@@ -30,7 +30,6 @@ class DisplayState : ComponentState<DisplayDemo, TimerError> {
         return Ok();
     }
 
-    [NonBlocking]
     void Tick(TimerTick tick) {
         ticks++;
         var down = IsPressed();
@@ -59,7 +58,6 @@ class DisplayState : ComponentState<DisplayDemo, TimerError> {
         };
     }
 
-    [NonBlocking]
     void Draw(borrow mutable Canvas canvas) {
         Clear(borrow mutable canvas, PixelColor.White);
         if (pattern == 0) {
@@ -85,7 +83,6 @@ class DisplayState : ComponentState<DisplayDemo, TimerError> {
         }
     }
 
-    [NonBlocking]
     bool Submit(move Canvas canvas) {
         Draw(borrow mutable canvas);
         var mode = RefreshMode.Auto;
@@ -102,19 +99,16 @@ class DisplayState : ComponentState<DisplayDemo, TimerError> {
         return accepted;
     }
 
-    [NonBlocking]
     bool Reject(move Rejected<PresentRequest, JobError> rejected) {
         _ = move rejected;
         return Failed();
     }
 
-    [NonBlocking]
     bool Failed() {
         errors++;
         return false;
     }
 
-    [NonBlocking]
     void Complete(move PresentResult result) {
         pending = false;
         lastMode = match result.Outcome {
@@ -128,26 +122,22 @@ class DisplayState : ComponentState<DisplayDemo, TimerError> {
         }
     }
 
-    [NonBlocking]
     u32 Record(RefreshInfo info) {
         completed++;
         lastRefreshMs = info.Milliseconds;
         return match info.Kind { Unchanged => 0, Full => 1, Partial => 2 };
     }
 
-    [NonBlocking]
     u32 ErrorOccurred() {
         errors++;
         return 0;
     }
 
-    [NonBlocking]
     public void Advance() {
         pattern = (u8)((pattern + 1) % 4);
         queued = true;
     }
 
-    [NonBlocking]
     public u32 Select(u8 requested) {
         if (requested <= 3) {
             pattern = requested;
@@ -157,20 +147,19 @@ class DisplayState : ComponentState<DisplayDemo, TimerError> {
         return pattern;
     }
 
-    [NonBlocking]
     public void ForceFull() {
         forceFull = true;
         queued = true;
     }
 
-    [NonBlocking] public u32 Pattern() { return pattern; }
-    [NonBlocking] public u32 Completed() { return completed; }
-    [NonBlocking] public u32 LastRefreshMs() { return lastRefreshMs; }
-    [NonBlocking] public u32 LastMode() { return lastMode; }
-    [NonBlocking] public u32 Errors() { return errors; }
-    [NonBlocking] public u32 ButtonCount() { return buttonCount; }
-    [NonBlocking] public u32 Ticks() { return ticks; }
+    public u32 Pattern() { return pattern; }
+    public u32 Completed() { return completed; }
+    public u32 LastRefreshMs() { return lastRefreshMs; }
+    public u32 LastMode() { return lastMode; }
+    public u32 Errors() { return errors; }
+    public u32 ButtonCount() { return buttonCount; }
+    public u32 Ticks() { return ticks; }
 }
 
-[EntryPoint, NonBlocking]
+[EntryPoint]
 public ComponentDescription Start() { return new DisplayDemo(); }

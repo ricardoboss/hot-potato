@@ -277,7 +277,7 @@ internal sealed partial class Declarations(
 		}
 
 		foreach (var attribute in node.Children.Where(n => n.Kind == AstKind.Attributes).SelectMany(n => n.Children))
-			if (attribute.Value is not ("Pure" or "NoAlloc" or "NonBlocking" or "ReadOnly" or "EntryPoint") &&
+			if (attribute.Value is not ("Pure" or "NoAlloc" or "MayBlock" or "ReadOnly" or "EntryPoint") &&
 			    !(external && attribute.Value == "RuntimeContext") &&
 			    !(contract is not null && attribute.Value is "Children" or "Initialize" or "ConfigurationChanged"))
 			{
@@ -294,10 +294,7 @@ internal sealed partial class Declarations(
 		    (component is not null ||
 		     external ||
 		     parameters.Count != 0 ||
-		     returnType.Scalar != PrimitiveType.ComponentDescription ||
-		     !node.Children.Where(child => child.Kind == AstKind.Attributes)
-			     .SelectMany(child => child.Children)
-			     .Any(attribute => attribute.Value == "NonBlocking")))
+		     returnType.Scalar != PrimitiveType.ComponentDescription))
 		{
 			Report(node,
 				"HP2002",
@@ -340,9 +337,6 @@ internal sealed partial class Declarations(
 			    external ||
 			    entryPoint ||
 			    parameters.Count != 0 ||
-			    !node.Children.Where(child => child.Kind == AstKind.Attributes)
-				    .SelectMany(child => child.Children)
-				    .Any(attribute => attribute.Value == "NonBlocking") ||
 			    returnType.Enumeration is not { IsResult: true, } result ||
 			    result.Cases["Ok"].Payload.Count != 0)
 			{
@@ -459,16 +453,16 @@ internal sealed partial class Declarations(
 
 	private static byte ExternalEffects(AstNode node)
 	{
-		var effects = 0;
+		var effects = 8;
 		foreach (var attribute in node.Children.Where(child => child.Kind == AstKind.Attributes)
 			         .SelectMany(child => child.Children))
-			effects |= attribute.Value switch
+			effects = attribute.Value switch
 			{
-				"Pure" => 1,
-				"ReadOnly" => 2,
-				"NoAlloc" => 4,
-				"NonBlocking" => 8,
-				"RuntimeContext" => 0,
+				"Pure" => effects | 1,
+				"ReadOnly" => effects | 2,
+				"NoAlloc" => effects | 4,
+				"MayBlock" => effects & ~8,
+				"RuntimeContext" => effects,
 				_ => throw new InvalidOperationException("Unknown native effect."),
 			};
 

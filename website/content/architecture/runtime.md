@@ -61,14 +61,13 @@ class CounterState : ComponentState<Counter, InitializationError> {
         return Ok();
     }
 
-    [NonBlocking]
     public i32 Tick() {
         count++;
         return count;
     }
 }
 
-[EntryPoint, NonBlocking]
+[EntryPoint]
 public ComponentDescription Start() {
     return new Counter();
 }

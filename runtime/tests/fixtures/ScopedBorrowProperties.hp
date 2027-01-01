@@ -8,7 +8,6 @@ public class Root : StatefulComponent<RootState> {}
 class RootState : ComponentState<Root, void> {
     public u32 Last { get; private set; }
 
-    [NonBlocking]
     public u32 Run(bool first, bool second) {
         var values = new List<u32>();
         Push(values);
@@ -25,23 +24,20 @@ class RootState : ComponentState<Root, void> {
     }
 }
 
-[NonBlocking]
 void Push(borrow mutable List<u32> values) { values.Add(7); }
 
-[ReadOnly, NonBlocking]
+[ReadOnly]
 u32 Size(borrow List<u32> values) { return values.Length; }
 
-[NonBlocking]
 Result<u32, FooError> Foo(bool ok) {
     if (ok) { return Ok(41); }
     return Error(FooError.Bad);
 }
 
-[NonBlocking]
 Result<void, BarError> Bar(bool ok) {
     if (ok) { return Ok(); }
     return Error(BarError.Bad);
 }
 
-[EntryPoint, NonBlocking]
+[EntryPoint]
 public ComponentDescription Start() { return new Root(); }

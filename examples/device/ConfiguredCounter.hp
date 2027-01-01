@@ -22,16 +22,14 @@ class CounterState : ComponentState<Counter, TimerError> {
 
     protected override List<ComponentDescription> DescribeChildren() { return []; }
 
-    [NonBlocking]
     void OnTick(TimerTick tick) {
         count = count + Description.Step;
     }
 
-    [NonBlocking]
     public u32 Count() { return count; }
 }
 
-[EntryPoint, NonBlocking]
+[EntryPoint]
 public ComponentDescription Start() {
     return new Counter(1000) { Step = 2 };
 }

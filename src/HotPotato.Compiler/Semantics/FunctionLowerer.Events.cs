@@ -69,10 +69,7 @@ internal sealed partial class FunctionLowerer
 				    ? handler.Parameters.Count != 0
 				    : handler.Parameters is not [{ Type: var parameter, Access: var access }] ||
 				      parameter != member.Payload ||
-				      (access == ParameterAccess.Copy) == member.Payload.IsOwned) ||
-			    handler.Declaration.Children.Where(child => child.Kind == AstKind.Attributes)
-				    .SelectMany(child => child.Children)
-				    .All(attribute => attribute.Value != "NonBlocking"))
+				      (access == ParameterAccess.Copy) == member.Payload.IsOwned))
 				Fail(callback,
 					"HP2002",
 					"An event callback must be a nonblocking instance method with the event payload.");

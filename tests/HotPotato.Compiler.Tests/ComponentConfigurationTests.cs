@@ -12,7 +12,7 @@ public sealed class ComponentConfigurationTests
 	{
 		var result = new CompilerService().Compile("import Core.Components; class Root : StatelessComponent { " +
 			property + " protected override List<ComponentDescription> DescribeChildren() { return []; } } " +
-			$"[EntryPoint, NonBlocking] public ComponentDescription Start() {{ return {construction}; }}");
+			$"[EntryPoint] public ComponentDescription Start() {{ return {construction}; }}");
 		Assert.That(result.Succeeded, Is.False);
 	}
 

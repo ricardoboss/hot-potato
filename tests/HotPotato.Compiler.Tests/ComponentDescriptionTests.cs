@@ -18,11 +18,10 @@ public sealed class ComponentDescriptionTests
 			class Clock : StatefulComponent<ClockState> {}
 			class ClockState : CommonState<Clock, void> {
 			    i32 ticks = 1;
-			    [NonBlocking]
 			    public i32 Ticks() { return ticks; }
 			}
 
-			[EntryPoint, NonBlocking]
+			[EntryPoint]
 			public ComponentDescription Start() { return new Clock(); }
 			""");
 		Assert.That(result.Diagnostics, Is.Empty, string.Join(Environment.NewLine, result.Diagnostics));
@@ -98,7 +97,7 @@ public sealed class ComponentDescriptionTests
 			class Root : StatefulComponent<State> {}
 			class State : ComponentState<Root, void> {
 			    protected override List<ComponentDescription> DescribeChildren() { return []; }
-			    [Initialize, NonBlocking]
+			    [Initialize]
 			    Result<void, void> Prepare() { return Ok(); }
 			}
 			""");

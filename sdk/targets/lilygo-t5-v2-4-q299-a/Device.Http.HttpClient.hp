@@ -4,10 +4,12 @@
 ///
 /// Move the [request] into `Job.Schedule`; completion receives an owned [Device.Http.HttpResponse] or
 /// [Device.Http.HttpError].
+[MayBlock]
 public external Result<Device.Http.HttpResponse, Device.Http.HttpError> Get(move Device.Http.GetRequest request);
 
 /// Perform a bounded buffered plain HTTP/1.1 request on the blocking native worker.
 ///
 /// Move the [request] into a job. Completion contains [Device.Http.HttpResponseMessage] or [Device.Http.HttpError].
 /// Redirects, HTTPS, tunnels and upgrades are not followed or supported.
+[MayBlock]
 public external Result<Device.Http.HttpResponseMessage, Device.Http.HttpError> Send(move Device.Http.HttpRequest request);

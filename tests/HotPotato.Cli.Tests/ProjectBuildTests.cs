@@ -27,8 +27,8 @@ public sealed class ProjectBuildTests
 			File.WriteAllText(main,
 				"import Core.Components; class Root : StatelessComponent { " +
 				"protected override List<ComponentDescription> DescribeChildren() { return []; } } " +
-				"[EntryPoint, NonBlocking] public ComponentDescription Start() { return new Root(); } " +
-				"[NonBlocking] public i32 Answer() { return Value(); }");
+				"[EntryPoint] public ComponentDescription Start() { return new Root(); } " +
+				"public i32 Answer() { return Value(); }");
 			var value = Path.Combine(source.FullName, "Value.hp");
 			File.WriteAllText(value, "internal i32 Value() { return 42; }");
 			var result = await CliProcess.RunInDirectory(fixture.FullName, "build");
@@ -72,7 +72,7 @@ public sealed class ProjectBuildTests
 				        return Ok();
 				    }
 				}
-				[EntryPoint, NonBlocking] public ComponentDescription Start() { return new Root(); }
+				[EntryPoint] public ComponentDescription Start() { return new Root(); }
 				""");
 			var project = $"[project]\nname = \"example\"\nversion = \"0.1.0\"\nsdk = \"{sdk}\"\n" +
 			              "type = \"application\"\nnamespace = \"Example\"\n[limits]\n";

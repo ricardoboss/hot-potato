@@ -92,7 +92,7 @@ public sealed class ReferenceTests
 					try timer.Tick.Subscribe(Tick);
 					return Ok();
 				}
-				[NonBlocking] void Tick(TimerTick tick) { Add(); }
+				void Tick(TimerTick tick) { Add(); }
 				void Add() {}
 			}
 			""";

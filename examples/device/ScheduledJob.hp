@@ -11,7 +11,6 @@ class ScheduledState : ComponentState<ScheduledJob, void> {
     u32 completed = 0;
     u64 completedAt = 0;
 
-    [NonBlocking]
     GetRequest Request() {
         return new GetRequest {
             Url = "http://127.0.0.1:1/",
@@ -20,7 +19,6 @@ class ScheduledState : ComponentState<ScheduledJob, void> {
         };
     }
 
-    [NonBlocking]
     public bool SubmitUtc(u64 deadline) {
         var request = Request();
         return match Job.Schedule(Get, move request, at: deadline, completion: Complete) {
@@ -29,7 +27,6 @@ class ScheduledState : ComponentState<ScheduledJob, void> {
         };
     }
 
-    [NonBlocking]
     public bool SubmitDate(u16 year, u8 month, u8 day, u8 hour, u8 minute, u8 second) {
         var date = new DateTime {
             Year = year, Month = month, Day = day, Hour = hour,
@@ -42,13 +39,11 @@ class ScheduledState : ComponentState<ScheduledJob, void> {
         };
     }
 
-    [NonBlocking]
     bool Reject(move Rejected<GetRequest, JobError> rejected) {
         _ = move rejected;
         return false;
     }
 
-    [NonBlocking]
     void Complete(move Result<HttpResponse, HttpError> response) {
         _ = move response;
         completedAt = match UtcNowMilliseconds() {
@@ -58,11 +53,11 @@ class ScheduledState : ComponentState<ScheduledJob, void> {
         completed++;
     }
 
-    [NonBlocking] public u32 Completed() { return completed; }
-    [NonBlocking] public u64 CompletedAt() { return completedAt; }
+    public u32 Completed() { return completed; }
+    public u64 CompletedAt() { return completedAt; }
 }
 
-[EntryPoint, NonBlocking]
+[EntryPoint]
 public ComponentDescription Start() {
     return new ScheduledJob();
 }

@@ -325,7 +325,7 @@ internal sealed partial class Declarations
 			.ToList();
 		foreach (var attribute in inherited.Children.Where(child => child.Kind == AstKind.Attributes)
 			         .SelectMany(child => child.Children))
-			if (!own.Any(child => child.Value == attribute.Value))
+			if (attribute.Value != "MayBlock" && !own.Any(child => child.Value == attribute.Value))
 				own.Add(attribute with
 				{
 					Span = method.Span,

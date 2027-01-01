@@ -25,7 +25,7 @@ public sealed class InheritanceTests
 			import Core.Components;
 			abstract class Base<T> : ComponentState<Clock, void> {
 			    protected override List<ComponentDescription> DescribeChildren() { return []; }
-			    [Pure, NonBlocking]
+			    [Pure]
 			    public abstract T Read();
 			}
 			class Clock : StatefulComponent<ClockState> {}
@@ -71,7 +71,6 @@ public sealed class InheritanceTests
 			abstract class Base : StatelessComponent {
 			    protected override List<ComponentDescription> DescribeChildren() { return []; }
 			    public virtual i32 Read() { return 1; }
-			    [NonBlocking]
 			    public i32 Double() { return Read() * 2; }
 			}
 			class Derived : Base {
@@ -92,7 +91,7 @@ public sealed class InheritanceTests
 			import Core.Components;
 			abstract class Base : ComponentState<Clock, void> {
 			    protected override List<ComponentDescription> DescribeChildren() { return []; }
-			    [Pure, NonBlocking]
+			    [Pure]
 			    public abstract i32 Read();
 			}
 			class Clock : StatefulComponent<ClockState> {}
@@ -113,15 +112,15 @@ public sealed class InheritanceTests
 		var result = new CompilerService().Compile("""
 			import Core.Components;
 			abstract class Base : StatelessComponent {
-			    [NonBlocking] protected virtual i32 Read() { return 1; }
+			    protected virtual i32 Read() { return 1; }
 			}
 			class Leaf : Base {
-			    [NonBlocking] protected override i32 Read() { return 2; }
-			    [NonBlocking] public i32 Refresh() { RequestRebuild(); return Read(); }
+			    protected override i32 Read() { return 2; }
+			    public i32 Refresh() { RequestRebuild(); return Read(); }
 			}
 			class Sensor : StatefulComponent<SensorState> {}
 			class SensorState : ComponentState<Sensor, void> {
-			    [NonBlocking] public void Refresh() { RequestRebuild(); }
+			    public void Refresh() { RequestRebuild(); }
 			}
 			""");
 		Assert.That(result.Diagnostics, Is.Empty, string.Join(Environment.NewLine, result.Diagnostics));
@@ -159,7 +158,7 @@ public sealed class InheritanceTests
 		var result = new CompilerService().Compile($$"""
 			import Core.Components;
 			class Leaf : StatelessComponent {
-			    [NonBlocking] protected void Read() {}
+			    protected void Read() {}
 			}
 			void Global() { {{call}} }
 			""");

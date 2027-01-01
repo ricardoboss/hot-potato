@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json;
 using HotPotato.Cli.LanguageServer;
+using HotPotato.Compiler;
 using NUnit.Framework;
 
 namespace HotPotato.Cli.Tests;
@@ -16,11 +17,11 @@ public sealed class LanguageServerTests
 		{
 			var src = fixture.CreateSubdirectory("src");
 			File.WriteAllText(Path.Combine(fixture.FullName, "hotpotato.toml"),
-				"""
+				$$"""
 				[project]
 				name = "editor"
 				version = "0.1.0"
-				sdk = ">=0.1.0-alpha.1 <0.2.0"
+				sdk = "{{SdkSnapshot.Bundled.Version}}"
 				type = "library"
 				namespace = "Editor"
 				""");
@@ -193,11 +194,11 @@ public sealed class LanguageServerTests
 		{
 			var src = fixture.CreateSubdirectory("src");
 			File.WriteAllText(Path.Combine(fixture.FullName, "hotpotato.toml"),
-				"""
+				$$"""
 				[project]
 				name = "editor"
 				version = "0.1.0"
-				sdk = ">=0.1.0-alpha.1 <0.2.0"
+				sdk = "{{SdkSnapshot.Bundled.Version}}"
 				type = "library"
 				namespace = "Editor"
 				""");
@@ -320,11 +321,11 @@ public sealed class LanguageServerTests
 		{
 			var src = fixture.CreateSubdirectory("src");
 			File.WriteAllText(Path.Combine(fixture.FullName, "hotpotato.toml"),
-				"""
+				$$"""
 				[project]
 				name = "editor"
 				version = "0.1.0"
-				sdk = ">=0.1.0-alpha.1 <0.2.0"
+				sdk = "{{SdkSnapshot.Bundled.Version}}"
 				type = "library"
 				namespace = "Editor"
 				""");

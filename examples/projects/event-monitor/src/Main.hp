@@ -27,29 +27,24 @@ class ApplicationState : ComponentState<Application, void> {
         ];
     }
 
-    [NonBlocking]
     void OnReading(u32 reading) { latest = reading; }
 
-    [NonBlocking]
     void OnAlarm(u32 reading) { latest = reading + 1000; }
 
-    [NonBlocking]
     public void EnableAlarm() {
         alarmMode = true;
         RequestRebuild();
     }
 
-    [NonBlocking]
     public void DisableAlarm() {
         alarmMode = false;
         RequestRebuild();
     }
 
-    [NonBlocking]
     public u32 Latest() { return latest; }
 }
 
-[EntryPoint, NonBlocking]
+[EntryPoint]
 public ComponentDescription Start() {
     return new Application();
 }

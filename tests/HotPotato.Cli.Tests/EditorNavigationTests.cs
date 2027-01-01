@@ -16,11 +16,11 @@ public sealed class EditorNavigationTests
 		{
 			var src = fixture.CreateSubdirectory("src");
 			File.WriteAllText(Path.Combine(fixture.FullName, "hotpotato.toml"),
-				"""
+				$$"""
 				[project]
 				name = "editor"
 				version = "0.1.0"
-				sdk = ">=0.1.0-alpha.1 <0.2.0"
+				sdk = "{{SdkSnapshot.Bundled.Version}}"
 				type = "application"
 				namespace = "Editor"
 				""");
@@ -39,7 +39,7 @@ public sealed class EditorNavigationTests
 				///
 				/// The [right] is optional.
 				public i32 Add(i32 left, {i32 right = 0}) { return left + right; }
-				[EntryPoint, NonBlocking]
+				[EntryPoint]
 				public ComponentDescription Start() { return new Application(); }
 				public i32 Answer() { return Add(1, right: 2); }
 
@@ -48,7 +48,7 @@ public sealed class EditorNavigationTests
 				    protected override List<ComponentDescription> DescribeChildren() { return []; }
 
 				    /// Draws the [canvas].
-				    [NonBlocking]
+				    [Pure]
 				    public u32 Draw(
 				        u32 canvas
 				    ) { return canvas; }
@@ -102,7 +102,7 @@ public sealed class EditorNavigationTests
 			Assert.That(Result(4).GetProperty("contents").GetProperty("value").GetString(), Does.Contain("Adds two values"));
 			var declarationHover = Result(9).GetProperty("contents").GetProperty("value").GetString();
 			Assert.That(declarationHover,
-				Does.StartWith("```hp\n[NonBlocking]\npublic u32 Draw(\n    u32 canvas\n);\n```")
+				Does.StartWith("```hp\n[Pure]\npublic u32 Draw(\n    u32 canvas\n);\n```")
 					.And.Contain("Draws the").And.Contain("canvas"));
 			Assert.That(Result(10).GetProperty("contents").GetProperty("value").GetString(),
 				Is.EqualTo(declarationHover));
@@ -128,6 +128,8 @@ public sealed class EditorNavigationTests
 	{
 		var uri = new Uri(Path.Combine(Path.GetTempPath(), "hp-borrow-hints.hp")).AbsoluteUri;
 		const string text = """
+			[MayBlock] void Wait() {}
+			void Indirect() { Wait(); }
 			void Push(borrow mutable List<u32> values) { values.Add(1); }
 			u32 Read(borrow List<u32> values) { return values[0]; }
 			void Run() {
@@ -152,10 +154,10 @@ public sealed class EditorNavigationTests
 			@params = new
 			{
 				textDocument = new { uri, },
-				range = new { start = new { line = 4, character = 0, }, end = new { line = 8, character = 0, }, },
+				range = new { start = new { line = 0, character = 0, }, end = new { line = 10, character = 0, }, },
 			},
 		});
-		foreach (var (id, line) in new[] { (4, 5), (5, 7), })
+		foreach (var (id, line) in new[] { (4, 7), (5, 9), })
 			Send(transport, new
 			{
 				jsonrpc = "2.0",
@@ -183,13 +185,16 @@ public sealed class EditorNavigationTests
 			message.TryGetProperty("id", out var value) && value.GetInt32() == id).GetProperty("result");
 		Assert.That(Result(1).GetProperty("capabilities").GetProperty("inlayHintProvider").GetBoolean(), Is.True);
 		var hints = Result(2).EnumerateArray().ToArray();
-		Assert.That(hints, Has.Length.EqualTo(2));
+		Assert.That(hints, Has.Length.EqualTo(3));
+		var effect = hints.Single(hint => hint.GetProperty("label").GetString() == "[MayBlock]");
+		Assert.That(effect.GetProperty("position").GetProperty("line").GetInt32(), Is.EqualTo(1));
+		hints = [.. hints.Where(hint => hint.GetProperty("label").GetString() != "[MayBlock]")];
 		Assert.That(hints.Select(hint => hint.GetProperty("kind").GetInt32()), Is.All.EqualTo(2));
 		Assert.That(hints[0].GetProperty("label").GetString(), Is.EqualTo("borrow mutable"));
-		Assert.That(hints[0].GetProperty("position").GetProperty("line").GetInt32(), Is.EqualTo(4));
+		Assert.That(hints[0].GetProperty("position").GetProperty("line").GetInt32(), Is.EqualTo(6));
 		Assert.That(hints[0].GetProperty("position").GetProperty("character").GetInt32(), Is.EqualTo(9));
 		Assert.That(hints[1].GetProperty("label").GetString(), Is.EqualTo("borrow"));
-		Assert.That(hints[1].GetProperty("position").GetProperty("line").GetInt32(), Is.EqualTo(6));
+		Assert.That(hints[1].GetProperty("position").GetProperty("line").GetInt32(), Is.EqualTo(8));
 		Assert.That(hints[1].GetProperty("position").GetProperty("character").GetInt32(), Is.EqualTo(13));
 
 		var diagnostics = messages.Single(message =>
@@ -220,8 +225,8 @@ public sealed class EditorNavigationTests
 			}
 		}
 
-		Assert.That(lines[5], Is.EqualTo("    Push(/* keep */ values);"));
-		Assert.That(lines[7], Is.EqualTo("    _ = Read(values);"));
+		Assert.That(lines[7], Is.EqualTo("    Push(/* keep */ values);"));
+		Assert.That(lines[9], Is.EqualTo("    _ = Read(values);"));
 		Assert.That(new CompilerService().Compile(string.Join("\n", lines), reportEditorHints: true).Diagnostics,
 			Is.Empty);
 		Assert.That(new CompilerService().Compile(text).Diagnostics, Is.Empty);
@@ -238,7 +243,7 @@ public sealed class EditorNavigationTests
 			}
 			class ClockState : ComponentState<Clock, void> {
 			    public u32 Count { get; private set; } = 0;
-			    [NonBlocking] public u32 Read() {
+			    public u32 Read() {
 			        return Count + ;
 			    }
 			    public override Result<void, void> Initialize() { return Ok(); }
@@ -287,8 +292,8 @@ public sealed class EditorNavigationTests
 		var start = selection.GetProperty("start");
 		var end = selection.GetProperty("end");
 		Assert.That(start.GetProperty("line").GetInt32(), Is.EqualTo(6));
-		Assert.That(start.GetProperty("character").GetInt32(), Is.EqualTo(29));
-		Assert.That(end.GetProperty("character").GetInt32(), Is.EqualTo(33));
+		Assert.That(start.GetProperty("character").GetInt32(), Is.EqualTo(15));
+		Assert.That(end.GetProperty("character").GetInt32(), Is.EqualTo(19));
 		Assert.That(state[1].GetProperty("range").GetProperty("end").GetProperty("line").GetInt32(),
 			Is.EqualTo(8));
 

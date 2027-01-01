@@ -50,12 +50,11 @@ class MonitorApp : StatelessComponent {
     protected override List<ComponentDescription> DescribeChildren() { return []; }
 }
 
-[EntryPoint, NonBlocking]
+[EntryPoint]
 public ComponentDescription Start() {
     return new MonitorApp();
 }
 
-[NonBlocking]
 public i32 Sample() {
     return Temperature();
 }

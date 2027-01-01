@@ -243,10 +243,7 @@ internal sealed partial class FunctionLowerer
 			    ? completion.Parameters.Count != 0
 			    : completion.Parameters is not [{ Type: var parameter, Access: var access }] ||
 			      parameter != result ||
-			      (access == ParameterAccess.Copy) == result.IsOwned) ||
-		    completion.Declaration.Children.Where(child => child.Kind == AstKind.Attributes)
-			    .SelectMany(child => child.Children)
-			    .All(attribute => attribute.Value != "NonBlocking"))
+			      (access == ParameterAccess.Copy) == result.IsOwned))
 			Fail(expression, "HP2002", "Completion must be a nonblocking instance method with the job result.");
 
 		return completion;

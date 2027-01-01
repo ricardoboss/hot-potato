@@ -20,12 +20,11 @@ import Device.Display.Canvas;
 
 class Application : StatelessComponent {}
 
-[EntryPoint, NonBlocking]
+[EntryPoint]
 public ComponentDescription Start() {
     return new Application();
 }
 
-[NonBlocking]
 public bool Draw() {
     return match move Create() {
         Ok(canvas) => Paint(move canvas),
@@ -33,7 +32,6 @@ public bool Draw() {
     };
 }
 
-[NonBlocking]
 bool Paint(move Canvas canvas) {
     Clear(canvas, PixelColor.White);
     FillRectangle(canvas, 10, 10, 40, 25, PixelColor.Black);

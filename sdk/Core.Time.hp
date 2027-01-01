@@ -42,7 +42,7 @@ public struct DateTimeOffset {
 }
 
 /// Convert a nonnegative UTC Unix timestamp [milliseconds] to UTC Gregorian calendar fields ([DateTime]).
-[Pure, NoAlloc, NonBlocking]
+[Pure, NoAlloc]
 public Result<DateTime, CalendarError> FromUnixMilliseconds(u64 milliseconds) {
     var date = try FromUnixMillisecondsWithOffset(milliseconds, 0);
     return Ok(new DateTime {
@@ -57,7 +57,7 @@ public Result<DateTime, CalendarError> FromUnixMilliseconds(u64 milliseconds) {
 }
 
 /// Convert UTC Unix [milliseconds] to calendar fields at the supplied [offsetMinutes] (-1439 through +1439).
-[Pure, NoAlloc, NonBlocking]
+[Pure, NoAlloc]
 public Result<DateTimeOffset, CalendarError> FromUnixMillisecondsWithOffset(u64 milliseconds, i32 offsetMinutes) {
     if (offsetMinutes < -1439) { return Error(CalendarError.InvalidOffset); }
     if (offsetMinutes > 1439) { return Error(CalendarError.InvalidOffset); }
@@ -97,20 +97,20 @@ public Result<DateTimeOffset, CalendarError> FromUnixMillisecondsWithOffset(u64 
 }
 
 /// Validate a UTC [date] and convert it to Unix milliseconds.
-[Pure, NoAlloc, NonBlocking]
+[Pure, NoAlloc]
 public Result<u64, CalendarError> ToUnixMilliseconds(DateTime date) {
     return CalendarMilliseconds(date.Year, date.Month, date.Day, date.Hour,
         date.Minute, date.Second, date.Millisecond, 0);
 }
 
 /// Validate an offset calendar [date] and recover its absolute UTC Unix timestamp.
-[Pure, NoAlloc, NonBlocking]
+[Pure, NoAlloc]
 public Result<u64, CalendarError> OffsetToUnixMilliseconds(DateTimeOffset date) {
     return CalendarMilliseconds(date.Year, date.Month, date.Day, date.Hour,
         date.Minute, date.Second, date.Millisecond, date.OffsetMinutes);
 }
 
-[Pure, NoAlloc, NonBlocking]
+[Pure, NoAlloc]
 Result<u64, CalendarError> CalendarMilliseconds(u16 year, u8 month, u8 day, u8 hour, u8 minute, u8 second, u16 millisecond, i32 offsetMinutes) {
     if (offsetMinutes < -1439) { return Error(CalendarError.InvalidOffset); }
     if (offsetMinutes > 1439) { return Error(CalendarError.InvalidOffset); }
@@ -145,7 +145,7 @@ Result<u64, CalendarError> CalendarMilliseconds(u16 year, u8 month, u8 day, u8 h
     return Ok(value);
 }
 
-[Pure, NoAlloc, NonBlocking]
+[Pure, NoAlloc]
 u8 DaysInMonth(u16 year, u8 month) {
     if (month == 2) {
         if (year % 400 == 0) { return 29; }
@@ -160,7 +160,7 @@ u8 DaysInMonth(u16 year, u8 month) {
     return 31;
 }
 
-[Pure, NoAlloc, NonBlocking]
+[Pure, NoAlloc]
 internal u64 JobDeadline(DateTime date) {
     return match ToUnixMilliseconds(date) {
         Ok(value) => value,
@@ -168,7 +168,7 @@ internal u64 JobDeadline(DateTime date) {
     };
 }
 
-[Pure, NoAlloc, NonBlocking]
+[Pure, NoAlloc]
 internal u64 OffsetJobDeadline(DateTimeOffset date) {
     return match OffsetToUnixMilliseconds(date) {
         Ok(value) => value,

@@ -15,7 +15,7 @@
       "target": "lilygo-t5-v2-4-q299-a",
       "return": "i32",
       "parameters": [],
-      "effects": ["ReadOnly", "NoAlloc", "NonBlocking"],
+      "effects": ["ReadOnly", "NoAlloc"],
       "implementation": "local_offset_minutes"
     },
     {
@@ -26,7 +26,7 @@
       "return": "Result<string, Core.Time.NtpServerError>",
       "returnLayout": ["u8", "u8", "OptionalStringHandle"],
       "parameters": [],
-      "effects": ["ReadOnly", "NonBlocking"],
+      "effects": ["ReadOnly"],
       "implementation": "ntp_server_name"
     },
     {
@@ -36,7 +36,7 @@
       "target": "lilygo-t5-v2-4-q299-a",
       "return": "u32",
       "parameters": [],
-      "effects": ["ReadOnly", "NoAlloc", "NonBlocking"],
+      "effects": ["ReadOnly", "NoAlloc"],
       "implementation": "ntp_configuration_revision"
     },
     {
@@ -47,7 +47,7 @@
       "return": "Result<u64, Core.Time.ClockError>",
       "returnLayout": ["u8", "u64"],
       "parameters": [],
-      "effects": ["ReadOnly", "NoAlloc", "NonBlocking"],
+      "effects": ["ReadOnly", "NoAlloc"],
       "implementation": "utc_now_milliseconds"
     },
     {
@@ -57,7 +57,7 @@
       "target": "lilygo-t5-v2-4-q299-a",
       "return": "bool",
       "parameters": [],
-      "effects": ["ReadOnly", "NoAlloc", "NonBlocking"],
+      "effects": ["ReadOnly", "NoAlloc"],
       "implementation": "wifi_is_connected"
     },
     {
@@ -75,7 +75,7 @@
           "layout": ["StringHandle", "u8", "u32"]
         }
       ],
-      "effects": [],
+      "effects": ["MayBlock"],
       "implementation": "http_get"
     },
     {
@@ -89,9 +89,7 @@
         "OptionalListHandle"
       ],
       "parameters": [],
-      "effects": [
-        "NonBlocking"
-      ],
+      "effects": [],
       "implementation": "http_headers_create",
       "return": "Result<Device.Http.HttpHeaders, Device.Http.HttpHeaderError>"
     },
@@ -130,9 +128,7 @@
           ]
         }
       ],
-      "effects": [
-        "NonBlocking"
-      ],
+      "effects": [],
       "implementation": "http_headers_add",
       "return": "Result<void, Device.Http.HttpHeaderError>"
     },
@@ -171,9 +167,7 @@
           ]
         }
       ],
-      "effects": [
-        "NonBlocking"
-      ],
+      "effects": [],
       "implementation": "http_headers_add_bytes",
       "return": "Result<void, Device.Http.HttpHeaderError>"
     },
@@ -197,8 +191,7 @@
       ],
       "effects": [
         "ReadOnly",
-        "NoAlloc",
-        "NonBlocking"
+        "NoAlloc"
       ],
       "implementation": "http_headers_count",
       "return": "u32"
@@ -229,8 +222,7 @@
         }
       ],
       "effects": [
-        "ReadOnly",
-        "NonBlocking"
+        "ReadOnly"
       ],
       "implementation": "http_headers_at",
       "return": "Result<Device.Http.HttpHeader, Device.Http.HttpHeaderError>"
@@ -265,8 +257,7 @@
         }
       ],
       "effects": [
-        "ReadOnly",
-        "NonBlocking"
+        "ReadOnly"
       ],
       "implementation": "http_headers_find",
       "return": "Result<Device.Http.HttpHeader, Device.Http.HttpHeaderError>"
@@ -300,7 +291,7 @@
           ]
         }
       ],
-      "effects": [],
+      "effects": ["MayBlock"],
       "implementation": "http_send",
       "return": "Result<Device.Http.HttpResponseMessage, Device.Http.HttpError>"
     },
@@ -327,7 +318,7 @@
           ]
         }
       ],
-      "effects": [],
+      "effects": ["MayBlock"],
       "implementation": "display_present"
     },
     {
@@ -342,8 +333,7 @@
       "parameters": [],
       "effects": [
         "ReadOnly",
-        "NoAlloc",
-        "NonBlocking"
+        "NoAlloc"
       ],
       "implementation": "display_button_pressed"
     },
@@ -367,9 +357,7 @@
           "type": "u8"
         }
       ],
-      "effects": [
-        "NonBlocking"
-      ],
+      "effects": [],
       "implementation": "bytes_create"
     },
     {
@@ -401,8 +389,7 @@
         }
       ],
       "effects": [
-        "NoAlloc",
-        "NonBlocking"
+        "NoAlloc"
       ],
       "implementation": "bytes_fill"
     },
@@ -435,8 +422,7 @@
         }
       ],
       "effects": [
-        "NoAlloc",
-        "NonBlocking"
+        "NoAlloc"
       ],
       "implementation": "bytes_set_masked"
     },
@@ -464,8 +450,7 @@
       ],
       "effects": [
         "ReadOnly",
-        "NoAlloc",
-        "NonBlocking"
+        "NoAlloc"
       ],
       "implementation": "string_byte_at"
     },
@@ -482,8 +467,7 @@
       ],
       "effects": [
         "Pure",
-        "NoAlloc",
-        "NonBlocking"
+        "NoAlloc"
       ],
       "implementation": "leading_zero_count"
     },
@@ -504,9 +488,7 @@
           "default": "false"
         }
       ],
-      "effects": [
-        "NonBlocking"
-      ],
+      "effects": [],
       "context": true,
       "implementation": "timer_create"
     },
@@ -523,8 +505,7 @@
       ],
       "effects": [
         "Pure",
-        "NoAlloc",
-        "NonBlocking"
+        "NoAlloc"
       ],
       "context": false,
       "implementation": "timer_tick_event"
@@ -548,9 +529,7 @@
           "type": "u64"
         }
       ],
-      "effects": [
-        "NonBlocking"
-      ],
+      "effects": [],
       "context": true,
       "implementation": "timer_start_once"
     },
@@ -573,9 +552,7 @@
           "type": "u64"
         }
       ],
-      "effects": [
-        "NonBlocking"
-      ],
+      "effects": [],
       "context": true,
       "implementation": "timer_start_periodic"
     },
@@ -594,9 +571,7 @@
           "type": "Core.Timers.Timer"
         }
       ],
-      "effects": [
-        "NonBlocking"
-      ],
+      "effects": [],
       "context": true,
       "implementation": "timer_cancel"
     },
@@ -625,9 +600,7 @@
           "default": "0"
         }
       ],
-      "effects": [
-        "NonBlocking"
-      ],
+      "effects": [],
       "context": true,
       "implementation": "timer_subscribe"
     },
@@ -650,9 +623,7 @@
           "type": "void Function(Core.Timers.TimerTick)"
         }
       ],
-      "effects": [
-        "NonBlocking"
-      ],
+      "effects": [],
       "context": true,
       "implementation": "timer_unsubscribe"
     },
@@ -669,8 +640,7 @@
       ],
       "effects": [
         "Pure",
-        "NoAlloc",
-        "NonBlocking"
+        "NoAlloc"
       ],
       "context": true,
       "implementation": "timer_tick_timer"
@@ -680,7 +650,7 @@
       "name": "RequestRebuild",
       "return": "void",
       "parameters": [],
-      "effects": ["NoAlloc", "NonBlocking"],
+      "effects": ["NoAlloc"],
       "visibility": "internal",
       "context": true,
       "implementation": "request_rebuild"

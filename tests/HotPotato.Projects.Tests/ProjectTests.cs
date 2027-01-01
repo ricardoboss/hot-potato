@@ -380,7 +380,7 @@ public sealed class ProjectTests
 			File.WriteAllText(manifest, settings);
 			File.WriteAllText(Path.Combine(code.FullName, "Helper.hp"),
 				"// [EntryPoint]\npublic string Text() { return \"[EntryPoint]\"; }");
-			var entry = "[EntryPoint, NonBlocking] public ComponentDescription Start() { return new App(); }";
+			var entry = "[EntryPoint] public ComponentDescription Start() { return new App(); }";
 			File.WriteAllText(Path.Combine(excluded.FullName, "Main.hp"), entry);
 			var library = ProjectManifest.Load(root.FullName);
 			Assert.That(library.Name, Is.EqualTo("42-clock_display"));

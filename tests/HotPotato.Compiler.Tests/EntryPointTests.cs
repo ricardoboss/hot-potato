@@ -17,7 +17,7 @@ public sealed class EntryPointTests
 				i32 count = 10;
 			}
 
-			[EntryPoint, NonBlocking]
+			[EntryPoint]
 			public ComponentDescription Start() {
 				return new Root();
 			}
@@ -30,12 +30,12 @@ public sealed class EntryPointTests
 		Assert.That(description.Component, Is.EqualTo("Root"));
 	}
 
-	[TestCase("[EntryPoint] public ComponentDescription Start() { return new Root(); }")]
-	[TestCase("[EntryPoint, NonBlocking] public i32 Start() { return 42; }")]
+	[TestCase("[EntryPoint, MayBlock] public ComponentDescription Start() { return new Root(); }")]
+	[TestCase("[EntryPoint] public i32 Start() { return 42; }")]
 	[TestCase(
-		"[EntryPoint, NonBlocking] public ComponentDescription Start(i32 value) { return new Root(); }")]
-	[TestCase("[EntryPoint, NonBlocking] public ComponentDescription Start() { return new Missing(); }")]
-	[TestCase("[EntryPoint, NonBlocking] public ComponentDescription Start() { return new Root(42); }")]
+		"[EntryPoint] public ComponentDescription Start(i32 value) { return new Root(); }")]
+	[TestCase("[EntryPoint] public ComponentDescription Start() { return new Missing(); }")]
+	[TestCase("[EntryPoint] public ComponentDescription Start() { return new Root(42); }")]
 	public void RejectsInvalidEntryPoint(string declaration)
 	{
 		var result = new CompilerService().Compile("import Core.Components; class Root : StatelessComponent { " +
