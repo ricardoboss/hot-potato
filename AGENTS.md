@@ -26,6 +26,8 @@ Keep the developer website synchronized with every project or documentation chan
 
 Tutorial pacing (2026-12-31): "They need to be split up into their own pages with multiple steps and explain every concept slowly from the beginning." Use short, independently runnable checkpoints introducing one concept at a time; build toward a complete application instead of starting with a capstone.
 
+When editing source or Markdown through scripts, explicitly decode and encode UTF-8 instead of relying on the machine locale.
+
 ## Language design (2027-01-01)
 
 Require at least two unrelated, concrete use cases before introducing new language syntax. Prefer existing constructs, ordinary SDK APIs and virtual method overrides to use-case-specific syntax.

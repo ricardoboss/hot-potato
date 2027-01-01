@@ -13,7 +13,7 @@ hotpotato lsp [options]
 
 | Name | Required | Default | Options | Description |
 | --- | --- | --- | --- | --- |
-| `-?`, `-h`, `--help` | No | Off | â€” | Show command help. |
+| `-?`, `-h`, `--help` | No | Off | — | Show command help. |
 
 ## Examples
 
