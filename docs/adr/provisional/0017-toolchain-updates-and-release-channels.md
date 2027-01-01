@@ -21,7 +21,7 @@ Decision (2027-01-01): Each SDK declares its supported compiler semantic-version
 Include that file in the release integrity manifest and SDK source hash. The resolver selects the highest SDK
 compatible with both the project requirements and the selected compiler; a locked SDK incompatible with the compiler
 requires an explicit update or a compatible CLI. The compiler also checks the contract before parsing SDK sources.
-Legacy snapshots without the metadata retain their previous selection behavior. `--info` reports the range.
+Legacy snapshots without the metadata retain their previous selection behavior. Incompatible compiler versions are reported in resolution errors.
 
 Pin the exact SDK version and deterministic SHA-256 source hash in `hotpotato.lock`. Normal restore and read-only
 editor resolution honor a compatible lock; explicit `restore --update` may select another compatible installed version.

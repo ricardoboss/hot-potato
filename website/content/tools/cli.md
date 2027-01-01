@@ -15,7 +15,8 @@ hotpotato <command> --help
 | Name | Required | Default | Options | Description |
 | --- | --- | --- | --- | --- |
 | `--version` | No | Off | — | Show the running CLI version. |
-| `--info` | No | Off | — | Show installed CLI and SDK versions, the active project selection policy and SDK compiler compatibility range. |
+| `--info` | No | Off | — | Show the resolved toolchain, platform and selection policy. |
+| `--list-clis` | No | Off | — | List installed CLI versions and locations. |
 | `--list-sdks` | No | Off | — | List locally available SDK versions and locations. |
 | `--check-for-updates` | No | Off | — | Check GitHub for newer eligible CLI releases immediately. |
 | `-?`, `-h`, `--help` | No | Off | — | Show command help. |

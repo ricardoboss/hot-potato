@@ -34,11 +34,14 @@ if (CliSelector.TryDispatch(result, originalArguments, out var exitCode))
 if (args is ["--info"])
 	return 0;
 
-if (args is ["--list-sdks"])
+if (args is ["--list-sdks"] or ["--list-clis"])
 {
 	try
 	{
-		SdkInfo.List();
+		if (args is ["--list-clis"])
+			CliInfo.List();
+		else
+			SdkInfo.List();
 
 		return 0;
 	}

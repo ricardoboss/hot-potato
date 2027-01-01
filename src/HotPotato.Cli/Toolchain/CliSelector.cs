@@ -20,7 +20,8 @@ internal static class CliSelector
 	{
 		exitCode = 0;
 		var info = arguments is ["--info"];
-		if (arguments is ["--version"] or ["--list-sdks"] or ["__complete", _] or ["help", ..] ||
+		if (arguments is ["--version"] or ["--list-sdks"] or ["--list-clis"] or
+		    ["__complete", _] or ["help", ..] ||
 		    !info && result.Errors.Count != 0 || arguments.Any(argument => argument is "--help" or "-h" or "-?"))
 			return false;
 		var currentDirectory = Environment.CurrentDirectory;
@@ -43,30 +44,23 @@ internal static class CliSelector
 				return false;
 
 			var policy = manifest is not null ? CliVersionPolicy.FromSettings(settings ?? new(), manifest) : null;
-			var policySource = settings is not null ? manifest : null;
 
 			if (versions is null || policy is null)
 			{
 				if (info)
-				{
-					WriteInfo(CurrentVersion, installed, policy, policySource, versions is null);
-					SdkInfo.Write(project);
-				}
+					CliInfo.Write(CurrentVersion, project, policy, versions is null);
 
 				return false;
 			}
 
 			var running = SemVersion.Parse(CurrentVersion, SemVersionStyles.Strict);
 			var selected = policy.Select(installed, running);
-			if (info)
-				WriteInfo(selected?.Version.ToString(), installed, policy, policySource, false);
 
 			if (selected is null)
 			{
 				if (info)
 				{
-					SdkInfo.WriteInventory();
-					Console.WriteLine("Selected SDK: (no compatible CLI)");
+					CliInfo.Write(null, project, policy, false);
 
 					return false;
 				}
@@ -93,12 +87,13 @@ internal static class CliSelector
 				}
 				else
 					throw new ProjectException($"{manifest}: No installed CLI satisfies {policy}. " +
-					                           "Install a compatible release or adjust [toolchain]. Use --info to inspect installed versions.");
+					                           "Install a compatible release or adjust [toolchain]. " +
+					                           "Use --list-clis to inspect installed versions.");
 			}
 
 			if (info)
 			{
-				SdkInfo.Write(project, selected.Version.ToString(), selected.Directory);
+				CliInfo.Write(selected.Version.ToString(), project, policy, false, selected.Directory);
 
 				return false;
 			}
@@ -141,19 +136,6 @@ internal static class CliSelector
 
 			return true;
 		}
-	}
-
-	private static void WriteInfo(string? selected, InstalledCli[] installed, CliVersionPolicy? policy,
-		string? manifest, bool development)
-	{
-		Console.WriteLine($"Launcher CLI: {CurrentVersion}");
-		Console.WriteLine($"Resolved CLI: {selected ?? "(no compatible installation)"}");
-		var versions = string.Join(", ", installed.Select(candidate => candidate.Version));
-		Console.WriteLine($"Available CLI versions: {versions}");
-		Console.WriteLine($"CLI policy: {policy?.ToString() ?? "(standalone command)"}");
-		Console.WriteLine($"CLI policy source: {manifest ?? "(default)"}");
-		if (development)
-			Console.WriteLine("CLI layout: development executable (no installed toolchain selection)");
 	}
 
 	internal static string? VersionsDirectory(string baseDirectory)

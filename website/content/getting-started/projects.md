@@ -89,7 +89,7 @@ versioned. SDK-only releases are also available under `sdk/v<version>` tags. Ext
 available SDK versions and locations. Builds, watch and editor analysis use the selected snapshot.
 
 An SDK declares its supported compiler versions in its `COMPILER` file. Use `hotpotato --info` to see the selected
-SDK and its compiler range. If a pinned SDK is incompatible with the selected CLI, choose a compatible CLI or
+SDK and its selection policy. If a pinned SDK is incompatible with the selected CLI, choose a compatible CLI or
 run `hotpotato restore --update` to resolve another SDK. Legacy SDKs without compiler metadata remain selectable.
 
 Run `hotpotato restore --update` to resolve compatible SDK and Git dependencies again. Normal restore preserves a
@@ -126,7 +126,7 @@ An explicit prerelease pin permits that prerelease. A pin requires the exact ver
 | `latestMinor` | Highest version in the requested major. |
 | `latestMajor` | Highest version across all majors. |
 
-The selectors do not download releases or roll back to versions below the pin. Use `hotpotato --info` to see which CLI was selected, the installed versions and the manifest policy. `hotpotato --version` always reports the running CLI. Source-file commands honor available explicit CLI pins in the nearest manifest; an absent or unavailable pin uses the running CLI. When a project-required command has no compatible installed version and no CLI pin, the terminal offers to pin the newest installed version.
+The selectors do not download releases or roll back to versions below the pin. Use `hotpotato --info` to see the selected toolchain and the manifest policy. Use `hotpotato --list-clis` for the installed CLI versions and locations. `hotpotato --version` always reports the running CLI. Source-file commands honor available explicit CLI pins in the nearest manifest; an absent or unavailable pin uses the running CLI. When a project-required command has no compatible installed version and no CLI pin, the terminal offers to pin the newest installed version.
 
 ## Target selection
 

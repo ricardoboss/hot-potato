@@ -10,7 +10,11 @@ internal static class CliApplication
 		var root = new RootCommand("Hot Potato development tools");
 		root.Options.Add(new Option<bool>("--info")
 		{
-			Description = "Show installed toolchain and project selection.",
+			Description = "Show the selected toolchain and resolution policy.",
+		});
+		root.Options.Add(new Option<bool>("--list-clis")
+		{
+			Description = "List installed CLI versions and locations.",
 		});
 		root.Options.Add(new Option<bool>("--list-sdks")
 		{

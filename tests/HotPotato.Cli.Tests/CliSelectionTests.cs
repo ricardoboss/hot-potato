@@ -88,17 +88,38 @@ public sealed class CliSelectionTests
 			await File.AppendAllTextAsync(manifest, pin);
 			var info = await Run(launcher, project.FullName, "--info");
 			Assert.That(info.ExitCode, Is.Zero, info.Error);
-			Assert.That(info.Output, Does.Contain("Resolved CLI: 1.2.3+12345678").And.Contain(manifest)
-				.And.Contain("Available SDKs:").And.Contain("Selected SDK:").And.Contain("SDK policy source:"));
+			Assert.That(info.Output, Does.Contain("Selected").And.Contain("Requested").And.Contain("Policy").And.Contain(manifest));
+			Assert.That(info.Output, Does.Match(@"CLI +1\.2\.3\+12345678").And.Contain(CliSelector.CurrentVersion));
+			Assert.That(info.Output, Does.Contain("Launcher").And.Contain("Latest compatible").And.Contain("Exact \u00b7 Pre \u2717"));
+			Assert.That(info.Output, Does.Not.Contain("Available CLI versions"));
+			Assert.That(info.Output, Does.Not.Contain("Available SDKs"));
+			Assert.That(info.Output, Does.Contain("Manifest").And.Contain(ProjectManifest.Load(project.FullName).Sdk)
+				.And.Not.Contain("SDK requested").And.Not.Contain("SDK source"));
+			Assert.That(info.Output.Contains('\u001b'), Is.False);
+			var standaloneInfo = await Run(launcher, fixture.FullName, "--info");
+			Assert.That(standaloneInfo.ExitCode, Is.Zero, standaloneInfo.Error);
+			Assert.That(standaloneInfo.Output, Does.Contain("Current").And.Contain("Bundled")
+				.And.Not.Contain("Launcher").And.Not.Contain("1.2.3+12345678"));
+			Assert.That(standaloneInfo.Output.Contains('\u001b'), Is.False);
+			var clis = await Run(launcher, project.FullName, "--list-clis");
+			Assert.That(clis.ExitCode, Is.Zero, clis.Error);
+			Assert.That(clis.Output, Does.Contain(CliSelector.CurrentVersion).And.Contain("1.2.3+12345678")
+				.And.Contain(installed.FullName));
 			var nested = await Run(launcher, Path.Combine(project.FullName, "src"), "--info");
 			Assert.That(nested.ExitCode, Is.Zero, nested.Error);
 			Assert.That(nested.Output, Does.Contain(manifest));
+			Assert.That(clis.Output.Contains('\u001b'), Is.False);
 			var sdks = await Run(launcher, fixture.FullName, "--list-sdks");
 			Assert.That(sdks.ExitCode, Is.Zero, sdks.Error);
 			Assert.That(sdks.Output, Does.Contain("sdk"));
 			var build = await Run(launcher, fixture.FullName, "build", project.Name, "--configuration", "Release");
 			Assert.That(build.ExitCode, Is.Zero, build.Error);
 			Assert.That(File.Exists(Path.Combine(project.FullName, "build", "release", "app.hpbc")), Is.True);
+
+			var lockedInfo = await Run(launcher, project.FullName, "--info");
+			Assert.That(lockedInfo.ExitCode, Is.Zero, lockedInfo.Error);
+			Assert.That(lockedInfo.Output, Does.Contain("Locked").And.Contain(ProjectManifest.Load(project.FullName).Sdk)
+				.And.Match(@"Lock +hotpotato\.lock"));
 
 			// A selected executable that cannot initialize returns its own failure, rather than using the launcher.
 			var selectedDll = Path.Combine(Path.GetDirectoryName(compatible)!, "hotpotato.dll");
@@ -120,6 +141,14 @@ public sealed class CliSelectionTests
 			Assert.That(failed.Error, Does.Contain("No installed CLI satisfies").And.Contain("0.0-alpha.1")
 				.And.Not.Contain("Installed CLI versions:"));
 			Assert.That(ToolchainDocument.Read(manifest), Is.Null);
+			var unresolved = await Run(alphaLauncher, project.FullName, "--info");
+			Assert.That(unresolved.ExitCode, Is.Zero, unresolved.Error);
+			Assert.That(unresolved.Output, Does.Match(@"CLI +Unavailable").And.Match(@"SDK +Unavailable")
+				.And.Contain(manifest).And.Contain("Latest major \u00b7 Pre \u2717"));
+			Assert.That(unresolved.Output.Contains('\u001b'), Is.False);
+			var listInside = await Run(alphaLauncher, project.FullName, "--list-clis");
+			Assert.That(listInside.ExitCode, Is.Zero, listInside.Error);
+			Assert.That(listInside.Output, Does.Contain("99.0.0-alpha.1"));
 			var versionInside = await Run(alphaLauncher, project.FullName, "--version");
 			Assert.That(versionInside.ExitCode, Is.Zero, versionInside.Error);
 			Assert.That(versionInside.Output.Trim(), Is.EqualTo(CliSelector.CurrentVersion));
@@ -165,8 +194,8 @@ public sealed class CliSelectionTests
 			ToolchainDocument.PinCli(manifest, "1.2.3");
 			var info = await Run(launcher, project, "--info");
 			Assert.That(info.ExitCode, Is.Zero, info.Error);
-			Assert.That(info.Output, Does.Contain("Resolved CLI: 1.2.3+12345678")
-				.And.Contain("SDK compiler range: " + compilerRange));
+			Assert.That(info.Output, Does.Match(@"CLI +1\.2\.3\+12345678")
+				.And.Contain("Latest compatible").And.Not.Contain(compilerRange));
 		}
 		finally
 		{
