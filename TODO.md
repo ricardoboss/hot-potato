@@ -6,7 +6,7 @@ Work in list order.
 
 ### Developer tooling
 
-- [ ] Improve SDK upgrade ergonomics: automatically resolve an incompatible lock entry after manifest changes, preserve compatible locks, and report compiler/SDK incompatibility clearly.
+- [ ] Report compiler/SDK incompatibility clearly; define the compatibility contract for separately versioned SDKs.
 - [ ] Discover newer CLI releases on GitHub, respecting the configured prerelease policy; never install updates silently.
 
 ### Features

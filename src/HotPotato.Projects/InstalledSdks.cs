@@ -42,7 +42,7 @@ internal static class InstalledSdks
 		}
 	}
 
-	public static SdkSnapshot Select(
+	public static (SdkSnapshot Snapshot, bool Locked) Select(
 		IReadOnlyList<SdkSnapshot> installed,
 		IReadOnlyList<(ProjectManifest Manifest, string Chain)> projects,
 		LockedSdk? locked)
@@ -56,12 +56,8 @@ internal static class InstalledSdks
 				                           "Install the matching SDK or toolchain bundle, or run hotpotato restore --update.");
 
 			var version = SemVersion.Parse(selected.Version, SemVersionStyles.Strict);
-			if (projects.FirstOrDefault(project => !project.Manifest.SdkRange.Contains(version)) is
-			    { Manifest: { } manifest, Chain: var chain, })
-				throw new ProjectException($"{manifest.File}: project '{manifest.Name}' requires SDK {manifest.Sdk}, " +
-				                           $"but SDK {version} is locked. ({chain}) Run hotpotato restore --update.");
-
-			return selected;
+			if (projects.All(project => project.Manifest.SdkRange.Contains(version)))
+				return (selected, true);
 		}
 
 		var candidates = installed
@@ -81,7 +77,7 @@ internal static class InstalledSdks
 		                                candidate.Snapshot.Hash != selectedCandidate.Snapshot.Hash))
 			throw new ProjectException($"Installed SDK {selectedCandidate.Version} has conflicting contents.");
 
-		return selectedCandidate.Snapshot;
+		return (selectedCandidate.Snapshot, false);
 	}
 
 	private static string? LocateVersions()

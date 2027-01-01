@@ -49,6 +49,64 @@ public sealed class SdkSelectionTests
 	}
 
 	[Test]
+	public void RefreshesOnlyIncompatibleLocksWithoutWritingFromSnapshots()
+	{
+		var fixture = Directory.CreateTempSubdirectory("hp-sdk-lock-refresh-");
+		try
+		{
+			var versions = Directory.CreateDirectory(Path.Combine(fixture.FullName, "versions")).FullName;
+			_ = Install(versions, "1.1.0", "Old");
+			_ = Install(versions, "1.2.0", "Compatible");
+			var newest = Install(versions, "1.3.0", "New");
+			var app = Project(fixture.FullName, "app", "application", "1.1.0",
+				"[dependencies]\nlib = { path = \"../lib\" }");
+			_ = Project(fixture.FullName, "lib", "library", ">=1.0.0 <1.3.0");
+			var resolver = new ProjectResolver(installedVersionsDirectory: versions);
+			var locked = resolver.Restore(app);
+			Assert.That(locked.Sdk.Version, Is.EqualTo("1.1.0"));
+			var lockPath = Path.Combine(app, ProjectManifest.LockFileName);
+			var previous = File.ReadAllText(lockPath);
+
+			_ = Project(fixture.FullName, "app", "application", ">=1.0.0 <2.0.0",
+				"[dependencies]\nlib = { path = \"../lib\" }");
+			Assert.That(resolver.ReadSnapshot(app).SdkLocked, Is.True);
+			Assert.That(resolver.Restore(app).Sdk.Version, Is.EqualTo("1.1.0"));
+			Assert.That(File.ReadAllText(lockPath), Is.EqualTo(previous));
+
+			_ = Project(fixture.FullName, "app", "application", ">=1.2.0 <2.0.0",
+				"[dependencies]\nlib = { path = \"../lib\" }");
+			var snapshot = resolver.ReadSnapshot(app);
+			Assert.That(snapshot.Sdk.Version, Is.EqualTo("1.2.0"));
+			Assert.That(snapshot.SdkLocked, Is.False);
+			Assert.That(snapshot.SdkLockSource, Is.Null);
+			Assert.That(File.ReadAllText(lockPath), Is.EqualTo(previous));
+			Assert.That(resolver.Restore(app).Sdk.Version, Is.EqualTo("1.2.0"));
+			Assert.That(resolver.ReadSnapshot(app).SdkLockSource, Is.EqualTo(lockPath));
+			Assert.That(File.ReadAllText(lockPath), Is.Not.EqualTo(previous));
+
+			_ = Project(fixture.FullName, "lib", "library", ">=1.3.0 <2.0.0");
+			Assert.That(resolver.ReadSnapshot(app).Sdk.Version, Is.EqualTo("1.3.0"));
+			Assert.That(resolver.Restore(app).Sdk.Version, Is.EqualTo("1.3.0"));
+			var refreshed = File.ReadAllText(lockPath);
+			_ = Project(fixture.FullName, "lib", "library", "2.0.0");
+			Assert.That(() => resolver.Restore(app),
+				Throws.TypeOf<ProjectException>().With.Message.Contains("No installed SDK satisfies"));
+			Assert.That(File.ReadAllText(lockPath), Is.EqualTo(refreshed));
+
+			_ = Project(fixture.FullName, "lib", "library", "1.2.0");
+			File.Delete(Path.Combine(newest, "release.json"));
+			Assert.That(() => resolver.ReadSnapshot(app),
+				Throws.TypeOf<ProjectException>().With.Message.Contains("Locked SDK 1.3.0"));
+			Assert.That(File.ReadAllText(lockPath), Is.EqualTo(refreshed));
+			Assert.That(resolver.Restore(app, update: true).Sdk.Version, Is.EqualTo("1.2.0"));
+		}
+		finally
+		{
+			ProjectTests.DeleteFixture(fixture);
+		}
+	}
+
+	[Test]
 	public void SelectsExplicitPrereleasesAndRejectsSameVersionWithDifferentContents()
 	{
 		var fixture = Directory.CreateTempSubdirectory("hp-sdk-prerelease-");

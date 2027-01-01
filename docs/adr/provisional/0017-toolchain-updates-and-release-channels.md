@@ -18,9 +18,11 @@ sources. Select the highest installed SDK that satisfies every project's SDK ran
 Prerelease ranges must explicitly admit prerelease versions.
 
 Pin the exact SDK version and deterministic SHA-256 source hash in `hotpotato.lock`. Normal restore and read-only
-editor resolution honor the lock; explicit `restore --update` may select another compatible installed version.
-A missing or incompatible locked SDK is an error, not an implicit update. During local dependency overrides,
-the separate override lock also records the SDK. No automatic SDK download or registry is required.
+editor resolution honor a compatible lock; explicit `restore --update` may select another compatible installed version.
+Decision (2027-01-01): If a project's SDK requirements exclude the locked version, automatically resolve the highest
+compatible installed SDK. Restore/build records the new lock; editor resolution remains read-only. Missing or
+checksum-mismatched locked SDKs are still errors. During local dependency overrides, the separate override lock also
+records the SDK. No automatic SDK download or registry is required.
 
 Independent SDK releases use tags `sdk/v<version>` matching `sdk/VERSION`, with SDK-only ZIP archives and SHA-256
 checksums. The standalone installer validates the release manifest and installs under `sdks/<version>` alongside

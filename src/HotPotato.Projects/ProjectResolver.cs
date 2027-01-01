@@ -54,15 +54,15 @@ public sealed class ProjectResolver(
 		var ordered = new List<ResolvedProject>();
 
 		Visit(root, root.Name, null);
-		var sdk = InstalledSdks.Select(
+		var (sdk, sdkLocked) = InstalledSdks.Select(
 			InstalledSdks.Read(installedVersionsDirectory, sdkVersion),
 			[.. projects.Values.Select(entry => (entry.Project.Manifest, entry.Chain))],
 			update ? null : previousSdk);
 		var graph = new ProjectGraph(root, ordered)
 		{
 			Sdk = sdk,
-			SdkLocked = !update && previousSdk is not null,
-			SdkLockSource = !update && previousSdk is not null
+			SdkLocked = sdkLocked,
+			SdkLockSource = sdkLocked
 				? overrideLock?.Sdk is not null ? Path.Combine(root.Directory, "build", "override.lock") : lockPath
 				: null,
 		};

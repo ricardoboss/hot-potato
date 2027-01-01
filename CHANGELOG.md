@@ -9,6 +9,7 @@
 - Preserve compatible component state and timers across Debug reloads; require explicit restart for incompatible live layouts.
 - Build ESP32 firmware and Windows host tools in parallel and verify artifact versions and checksums before assembly.
 - Standardize CLI reference pages with usage, options tables and examples.
+- Refresh an SDK lock automatically when the manifest requirements exclude the locked version, while preserving compatible locks and keeping editor resolution read-only.
 
 ### Added
 

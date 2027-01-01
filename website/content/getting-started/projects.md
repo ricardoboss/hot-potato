@@ -88,8 +88,10 @@ versioned. SDK-only releases are also available under `sdk/v<version>` tags. Ext
 `Install-Sdk.ps1` on Windows or `bash Install-Sdk.sh` on Linux to install it beside the bundled SDKs without replacing your CLI. Use `hotpotato --list-sdks` to list
 available SDK versions and locations. Builds, watch and editor analysis use the selected snapshot.
 
-Run `hotpotato restore --update` to resolve compatible SDK and Git dependencies again. A normal restore requires the
-locked SDK to be installed; it does not silently select a replacement. Backend compatibility is checked against the
+Run `hotpotato restore --update` to resolve compatible SDK and Git dependencies again. Normal restore preserves a
+compatible SDK lock. If the manifest or a dependency changes its SDK requirement and excludes the locked version,
+restore selects a compatible installed SDK and updates the lock. The editor resolves the same version without writing
+the lockfile. A missing or damaged locked SDK still requires intervention. Backend compatibility is checked against the
 actual device native bindings, not its release version.
 
 ## CLI version selection
