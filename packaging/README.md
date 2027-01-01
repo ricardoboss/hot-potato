@@ -70,6 +70,25 @@ Each stage records the complete source revision, product version and file checks
 
 Before the next public release, run the manual release preview to verify the Linux firmware job, cross-platform assembly and timing. A successful local Windows bundle does not exercise the Linux runner.
 
+## Raspberry Pi package candidates
+
+The ARM targets are provisional until verified on actual Raspberry Pi hardware. Build the ARM cross-toolchain image from the Linux x64 build image:
+
+```sh
+docker build -f packaging/LinuxHost.Dockerfile --build-arg DOTNET_VERSION=11.0.100 --build-arg RUST_VERSION=1.99.1 -t hotpotato-linux-build:local packaging
+docker build -f packaging/LinuxArmHost.Dockerfile -t hotpotato-linux-arm-build:local packaging
+```
+
+In the ARM build container, use a committed checkout and the matching firmware artifact:
+
+```sh
+pwsh -File packaging/Build-Host.ps1 -Platform linux-x64 -OutputDirectory dist/host-x64
+pwsh -File packaging/Build-Host.ps1 -Platform linux-arm64 -OutputDirectory dist/host-arm64
+pwsh -File packaging/Build-Linux.ps1 -Platform linux-arm64 -HostArtifacts dist/host-arm64 -AssemblyHostArtifacts dist/host-x64 -FirmwareArtifacts dist/firmware
+```
+
+For Raspberry Pi 2 use `linux-arm` instead of `linux-arm64`. The assembly tool runs on x64; the packaged host tools run on the target architecture. Verify installation and execution in the intended environment. A cross-build alone is not hardware acceptance.
+
 ## Clean-install acceptance (maintainers)
 
 On Windows with Windows Sandbox enabled, run the offline first-user smoke test against a built bundle:

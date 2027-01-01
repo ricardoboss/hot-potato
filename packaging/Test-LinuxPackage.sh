@@ -12,12 +12,18 @@ esac
 apt-get update -qq
 apt-get install -y --no-install-recommends "$icu" "$ssl" zlib1g >/dev/null
 cd /packages
-bundles=(*-linux-x64.tar.gz)
+case $(dpkg --print-architecture) in
+	amd64) rid=linux-x64 ;;
+	arm64) rid=linux-arm64 ;;
+	armhf) rid=linux-arm ;;
+	*) echo 'Unsupported acceptance-test architecture.' >&2; exit 1 ;;
+esac
+bundles=(*-"$rid".tar.gz)
 [[ ${#bundles[@]} == 1 && -f ${bundles[0]} ]]
 bundle=${bundles[0]}
 sha256sum --check "$bundle.sha256"
 expected=${bundle#hotpotato-}
-expected=${expected%-linux-x64.tar.gz}
+expected=${expected%-"$rid".tar.gz}
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 chmod 755 "$work"

@@ -3,7 +3,8 @@ param(
 	[string] $OutputDirectory,
 	[string] $HostArtifacts,
 	[string] $FirmwareArtifacts,
-	[Parameter(Mandatory)] [ValidateSet("win-x64", "linux-x64")] [string] $Platform
+	[string] $AssemblyHostArtifacts,
+	[Parameter(Mandatory)] [ValidateSet("win-x64", "linux-x64", "linux-arm64", "linux-arm")] [string] $Platform
 )
 
 Set-StrictMode -Version Latest
@@ -34,6 +35,11 @@ if (!$FirmwareArtifacts) {
 }
 $HostArtifacts = Confirm-ArtifactManifest $HostArtifacts $identity $hostKind
 $FirmwareArtifacts = Confirm-ArtifactManifest $FirmwareArtifacts $identity 'esp32-firmware'
+$cross = $Platform -in 'linux-arm64', 'linux-arm'
+if ($cross) {
+	if (!$AssemblyHostArtifacts) { throw 'ARM package assembly requires matching Linux x64 host artifacts.' }
+	$AssemblyHostArtifacts = Confirm-ArtifactManifest $AssemblyHostArtifacts $identity 'linux-x64-host'
+}
 
 $stage = Join-Path $work 'bundle'
 $null = New-Item -ItemType Directory -Path $stage
@@ -79,10 +85,16 @@ else {
 	Invoke-Checked chmod @('+x', $esptool, (Join-Path $stage $installer), (Join-Path $payload 'bin/hotpotato'), (Join-Path $libexec 'hotpotato-vm'), (Join-Path $libexec $flasherName))
 }
 
+$assemblyFlasher = Join-Path $libexec $flasherName
+if ($cross) {
+	$assemblyFlasher = Join-Path $converter 'hotpotato-flasher'
+	Copy-Item -LiteralPath (Join-Path $AssemblyHostArtifacts 'payload/libexec/hotpotato-flasher') -Destination $assemblyFlasher
+	Invoke-Checked chmod @('+x', $assemblyFlasher)
+}
 Copy-Item -LiteralPath (Join-Path $FirmwareArtifacts 'bootloader.bin') -Destination $target
-Invoke-Checked (Join-Path $libexec $flasherName) @('partition-table', (Join-Path $target 'partition-table.bin'))
+Invoke-Checked $assemblyFlasher @('partition-table', (Join-Path $target 'partition-table.bin'))
 Invoke-Checked $esptool @('--chip', 'esp32', 'elf2image', '--flash-mode', 'dio', '--flash-size', '4MB', '--flash-freq', '40m', '--output', (Join-Path $target 'hotpotato-esp32.bin'), (Join-Path $FirmwareArtifacts 'hotpotato-esp32'))
-Invoke-Checked (Join-Path $libexec $flasherName) @('validate', $target)
+Invoke-Checked $assemblyFlasher @('validate', $target)
 
 
 $files = @(Get-FileHashes $payload)
