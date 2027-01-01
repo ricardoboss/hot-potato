@@ -6,7 +6,6 @@ Work in list order.
 
 ### Developer tooling
 
-- [ ] Reduce packaging time with parallel independent builds and reusable dependency caches.
 - [ ] Discover newer CLI releases on GitHub, respecting the configured prerelease policy; never install updates silently.
 
 ### Features

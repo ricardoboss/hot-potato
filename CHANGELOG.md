@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Changed
+
+- Build ESP32 firmware and Windows host tools in parallel and verify artifact versions and checksums before assembly.
+- Standardize CLI reference pages with usage, options tables and examples.
+
 ### Added
 
 - Offer editor quick fixes for redundant explicit read-only and mutable borrows, preserving comments.

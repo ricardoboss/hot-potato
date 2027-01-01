@@ -62,6 +62,8 @@ The release workflow builds Windows host tools and ESP32 firmware independently 
 
 Each stage records the complete source revision, product version and file checksums. Assembly rejects mismatched or modified artifacts. On Linux, source the espup export script before the firmware build. Run `pwsh -File packaging/Test-ReleaseArtifacts.ps1` to exercise this integrity contract.
 
+Before the next public release, run the manual release preview to verify the Linux firmware job, cross-platform assembly and timing. A successful local Windows bundle does not exercise the Linux runner.
+
 ## Clean-install acceptance (maintainers)
 
 On Windows with Windows Sandbox enabled, run the offline first-user smoke test against a built bundle:
