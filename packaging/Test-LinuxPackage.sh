@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+export DEBIAN_FRONTEND=noninteractive
 
 # Run inside a fresh Debian container. Install only the documented native runtime libraries.
 . /etc/os-release

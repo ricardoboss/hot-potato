@@ -85,7 +85,7 @@ that satisfies every project in the dependency graph, then records its exact ver
 Use comparison ranges such as `>=0.1.0-alpha.14 <0.2.0` or caret ranges such as `^0.1.0`. Prereleases require a
 range that explicitly includes them. SDK snapshots ship with versioned toolchain bundles and are independently
 versioned. SDK-only releases are also available under `sdk/v<version>` tags. Extract the SDK ZIP and run
-`Install-Sdk.ps1` to install it beside the bundled SDKs without replacing your CLI. Use `hotpotato --list-sdks` to list
+`Install-Sdk.ps1` on Windows or `bash Install-Sdk.sh` on Linux to install it beside the bundled SDKs without replacing your CLI. Use `hotpotato --list-sdks` to list
 available SDK versions and locations. Builds, watch and editor analysis use the selected snapshot.
 
 Run `hotpotato restore --update` to resolve compatible SDK and Git dependencies again. A normal restore requires the

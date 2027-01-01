@@ -36,6 +36,10 @@ function Get-FileHashes([string] $Directory, [string] $Exclude = '') {
 	}
 }
 
+function Write-ChecksumFile([string] $Path, [string[]] $Lines) {
+	[IO.File]::WriteAllText($Path, ($Lines -join "`n") + "`n", [Text.Encoding]::ASCII)
+}
+
 function Write-ArtifactManifest([string] $Directory, [hashtable] $Identity, [string] $Kind) {
 	$manifest = $Identity.Clone()
 	$manifest.kind = $Kind

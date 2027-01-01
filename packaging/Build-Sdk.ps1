@@ -6,6 +6,7 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'ReleaseArtifacts.ps1')
 $root = Split-Path -Parent $PSScriptRoot
 $version = (Get-Content -LiteralPath (Join-Path $root 'sdk/VERSION') -Raw).Trim()
 if ($version -notmatch '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?$') {
@@ -27,17 +28,16 @@ $null = New-Item -ItemType Directory -Path $sdk
 Copy-Item -LiteralPath (Join-Path $root 'sdk/VERSION') -Destination $sdk
 Get-ChildItem -LiteralPath (Join-Path $root 'sdk') -File -Filter '*.hp' | Copy-Item -Destination $sdk
 Copy-Item -LiteralPath (Join-Path $root 'sdk/targets') -Destination $sdk -Recurse
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Install-Sdk.ps1') -Destination $stage
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Install-Sdk.ps1'), (Join-Path $PSScriptRoot 'Install-Sdk.sh') -Destination $stage
 Copy-Item -LiteralPath (Join-Path $root 'LICENSE') -Destination $stage
 
-$files = @(Get-ChildItem -LiteralPath $payload -Recurse -File | Sort-Object FullName | ForEach-Object {
-	@{ path = [IO.Path]::GetRelativePath($payload, $_.FullName).Replace('\','/'); sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash }
-})
+$files = @(Get-FileHashes $payload)
+Write-ChecksumFile (Join-Path $stage 'payload.sha256') @($files | ForEach-Object { "$($_.sha256.ToLowerInvariant())  $($_.path)" })
 @{ kind = 'sdk'; version = $version; sourceRevision = $revision; files = $files } |
 	ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $stage 'release.json') -Encoding utf8
 Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $destination -CompressionLevel Optimal
 $hash = (Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash
-"$hash  $([IO.Path]::GetFileName($destination))" | Set-Content -LiteralPath "$destination.sha256" -Encoding ascii
+Write-ChecksumFile "$destination.sha256" @("$hash  $([IO.Path]::GetFileName($destination))")
 if ([IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($stage)) -ne $output.TrimEnd('\','/')) {
 	throw 'Invalid SDK package staging path.'
 }

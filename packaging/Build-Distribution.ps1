@@ -96,12 +96,11 @@ if ($windows) {
 }
 else {
 	# Verify the exact same payload, including the installed release manifest, with coreutils.
-	Get-FileHashes $payload | ForEach-Object { "$($_.sha256.ToLowerInvariant())  $($_.path)" } |
-		Set-Content -LiteralPath (Join-Path $stage 'payload.sha256') -Encoding ascii
+	Write-ChecksumFile (Join-Path $stage 'payload.sha256') @(Get-FileHashes $payload | ForEach-Object { "$($_.sha256.ToLowerInvariant())  $($_.path)" })
 	Invoke-Checked tar @('-czf', $destination, '-C', $stage, '.')
 }
 $hash = (Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash
-"$hash  $([IO.Path]::GetFileName($destination))" | Set-Content -LiteralPath "$destination.sha256" -Encoding ascii
+Write-ChecksumFile "$destination.sha256" @("$hash  $([IO.Path]::GetFileName($destination))")
 # Retain the new bundle and two previous successful builds; ignore unrelated artifacts.
 $previous = @(Get-ChildItem -LiteralPath $output -File | Where-Object {
 	$_.Name -match ('^hotpotato-\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?\+[a-f0-9]{8}-' + [regex]::Escape("$Platform$extension") + '$') -and

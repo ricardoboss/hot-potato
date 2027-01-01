@@ -54,3 +54,21 @@ fi
 [[ $(cat "$fixture/other-bin/hotpotato") == existing ]]
 assert_active 1.0.0+44444444
 printf 'Linux installer integrity, upgrade, downgrade and reinstall tests passed.\n'
+
+# Standalone SDKs install separately and cannot overwrite a version with different contents.
+sdk_bundle=$fixture/sdk-bundle
+mkdir -p "$sdk_bundle/payload/sdk"
+printf '1.2.3\n' > "$sdk_bundle/payload/sdk/VERSION"
+printf 'public i32 Answer() { return 42; }\n' > "$sdk_bundle/payload/sdk/Core.hp"
+printf '{}\n' > "$sdk_bundle/release.json"
+(cd "$sdk_bundle/payload"; sha256sum sdk/VERSION sdk/Core.hp) > "$sdk_bundle/payload.sha256"
+cp "$script_dir/Install-Sdk.sh" "$sdk_bundle/Install-Sdk.sh"
+bash "$sdk_bundle/Install-Sdk.sh" --install-root "$root"
+bash "$sdk_bundle/Install-Sdk.sh" --install-root "$root"
+[[ -f $root/sdks/1.2.3/sdk/Core.hp ]]
+printf 'changed\n' >> "$sdk_bundle/payload/sdk/Core.hp"
+(cd "$sdk_bundle/payload"; sha256sum sdk/VERSION sdk/Core.hp) > "$sdk_bundle/payload.sha256"
+if bash "$sdk_bundle/Install-Sdk.sh" --install-root "$root"; then
+	echo 'Conflicting SDK accepted.' >&2; exit 1
+fi
+printf 'Linux standalone SDK installation and conflict checks passed.\n'

@@ -36,6 +36,9 @@ try {
 	Remove-Item -LiteralPath $extra
 	Set-Content -LiteralPath $file -Value 'modified payload'
 	Assert-Rejected { Confirm-ArtifactManifest $artifact $identity 'windows-host' }
+	$checksumFile = Join-Path $root 'payload.sha256'
+	Write-ChecksumFile $checksumFile @('first checksum', 'second checksum')
+	if ([IO.File]::ReadAllText($checksumFile) -cne "first checksum`nsecond checksum`n") { throw 'Checksum file must use LF.' }
 	Write-Host 'Artifact integrity regressions passed.'
 }
 finally {
