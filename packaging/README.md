@@ -72,7 +72,7 @@ Before the next public release, run the manual release preview to verify the Lin
 
 ## Raspberry Pi package candidates
 
-The ARM targets are provisional until verified on actual Raspberry Pi hardware. Build the ARM cross-toolchain image from the Linux x64 build image:
+Both ARM target candidates passed clean installation, project build and VM execution in emulated Debian 12 containers. They remain provisional until verified on actual Raspberry Pi hardware. Build the ARM cross-toolchain image from the Linux x64 build image:
 
 ```sh
 docker build -f packaging/LinuxHost.Dockerfile --build-arg DOTNET_VERSION=11.0.100 --build-arg RUST_VERSION=1.99.1 -t hotpotato-linux-build:local packaging
