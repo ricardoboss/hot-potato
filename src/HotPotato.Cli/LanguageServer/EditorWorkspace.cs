@@ -119,8 +119,8 @@ internal sealed class EditorWorkspace(SdkStub? stubCache = null)
 	public IReadOnlyList<EditorReference> Rename(OpenDocument document, int offset, string newName) =>
 		Analyze(document, (service, sources, path) => service.RenameReferences(sources, path, offset, newName));
 
-	public IReadOnlyList<SourceSpan> InferredMutableBorrows(OpenDocument document) =>
-		Analyze(document, (service, sources, path) => service.InferredMutableBorrows(sources, path));
+	public IReadOnlyList<EditorBorrowHint> InferredBorrows(OpenDocument document) =>
+		Analyze(document, (service, sources, path) => service.InferredBorrows(sources, path));
 
 	public IReadOnlyList<EditorSignature> Signatures(OpenDocument document, int offset) =>
 		Analyze(document, (service, sources, path) => service.SignatureHelp(sources, path, offset));

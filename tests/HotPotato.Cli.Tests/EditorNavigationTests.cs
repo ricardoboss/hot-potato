@@ -122,7 +122,7 @@ public sealed class EditorNavigationTests
 	}
 
 	[Test]
-	public void ProtocolShowsOnlyInferredMutableBorrowHintsInRequestedRange()
+	public void ProtocolShowsBothInferredBorrowModesInRequestedRange()
 	{
 		var uri = new Uri(Path.Combine(Path.GetTempPath(), "hp-borrow-hints.hp")).AbsoluteUri;
 		const string text = """
@@ -133,6 +133,7 @@ public sealed class EditorNavigationTests
 			    Push(values);
 			    Push(borrow mutable values);
 			    _ = Read(values);
+			    _ = Read(borrow values);
 			    Push(values);
 			}
 			""";
@@ -149,7 +150,7 @@ public sealed class EditorNavigationTests
 			@params = new
 			{
 				textDocument = new { uri, },
-				range = new { start = new { line = 4, character = 0, }, end = new { line = 7, character = 0, }, },
+				range = new { start = new { line = 4, character = 0, }, end = new { line = 8, character = 0, }, },
 			},
 		});
 		Send(transport, new { jsonrpc = "2.0", id = 3, method = "shutdown", });
@@ -167,10 +168,14 @@ public sealed class EditorNavigationTests
 			message.TryGetProperty("id", out var value) && value.GetInt32() == id).GetProperty("result");
 		Assert.That(Result(1).GetProperty("capabilities").GetProperty("inlayHintProvider").GetBoolean(), Is.True);
 		var hints = Result(2).EnumerateArray().ToArray();
-		Assert.That(hints, Has.Length.EqualTo(1));
+		Assert.That(hints, Has.Length.EqualTo(2));
+		Assert.That(hints.Select(hint => hint.GetProperty("kind").GetInt32()), Is.All.EqualTo(2));
 		Assert.That(hints[0].GetProperty("label").GetString(), Is.EqualTo("borrow mutable"));
 		Assert.That(hints[0].GetProperty("position").GetProperty("line").GetInt32(), Is.EqualTo(4));
 		Assert.That(hints[0].GetProperty("position").GetProperty("character").GetInt32(), Is.EqualTo(9));
+		Assert.That(hints[1].GetProperty("label").GetString(), Is.EqualTo("borrow"));
+		Assert.That(hints[1].GetProperty("position").GetProperty("line").GetInt32(), Is.EqualTo(6));
+		Assert.That(hints[1].GetProperty("position").GetProperty("character").GetInt32(), Is.EqualTo(13));
 	}
 
 	private static void Open(MessageTransport transport, string uri, string text) => Send(transport, new

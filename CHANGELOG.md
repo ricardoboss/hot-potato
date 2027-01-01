@@ -5,6 +5,7 @@
 ### Fixed
 
 - Preserve indentation for unbraced control-flow bodies, including nested conditionals and loops.
+- Show both read-only and mutable inferred borrows as parameter inlay hints.
 
 ## 0.1.0
 

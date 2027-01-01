@@ -10,7 +10,7 @@ internal sealed partial class FunctionLowerer(
 	FunctionSymbol function,
 	Declarations declarations,
 	List<SyntaxDiagnostic> diagnostics,
-	List<SourceSpan>? inferredMutableBorrows = null)
+	List<EditorBorrowHint>? inferredBorrows = null)
 {
 	private readonly List<IrSlot> slots = [];
 	private readonly List<BlockBuilder> blocks = [];

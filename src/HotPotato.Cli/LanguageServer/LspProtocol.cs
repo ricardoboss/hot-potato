@@ -19,6 +19,8 @@ internal static class LspProtocol
 	public const int CompletionEnumMember = 20;
 	public const int CompletionConstant = 21;
 
+	public const int InlayHintParameter = 2;
+
 	public const int DiagnosticError = 1;
 	public const int DiagnosticWarning = 2;
 	public const int DiagnosticHint = 4;

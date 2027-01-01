@@ -14,9 +14,13 @@ internal sealed partial class Server
 
 		return
 		[
-			.. workspace.InferredMutableBorrows(document)
-				.Where(span => span.Start >= start && span.Start < end)
-				.Select(span => new LspInlayHint(Position(span), "borrow mutable", PaddingRight: true)),
+			.. workspace.InferredBorrows(document)
+				.Where(hint => hint.Span.Start >= start && hint.Span.Start < end)
+				.Select(hint => new LspInlayHint(
+					Position(hint.Span),
+					hint.Mutable ? "borrow mutable" : "borrow",
+					LspProtocol.InlayHintParameter,
+					PaddingRight: true)),
 		];
 	}
 }

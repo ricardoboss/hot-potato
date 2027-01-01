@@ -649,8 +649,9 @@ internal sealed partial class FunctionLowerer
 
 				var operand = explicitBorrow ? expression.Children.Single() : expression;
 				var borrow = WithTemporaryGuard(guarded, () => BorrowValue(operand, mutable, expected));
-				if (mutable && !explicitBorrow)
-					inferredMutableBorrows?.Add(expression.Span);
+				if (!explicitBorrow)
+					inferredBorrows?.Add(new(expression.Span, mutable));
+
 				borrows.Add(borrow);
 				values[index] = ConvertValue(borrow.Value, expected, argument);
 			}
