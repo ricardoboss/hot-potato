@@ -142,9 +142,9 @@ internal static class Navigation
 		StringBuilder markdown,
 		int level)
 	{
-		_ = markdown.Append(' ', level * 3).Append("1. **").Append(section.Title).AppendLine("**");
+		_ = markdown.Append(' ', level * 2).Append("- **").Append(section.Title).AppendLine("**");
 		foreach (var slug in section.Pages)
-			_ = markdown.Append(' ', (level + 1) * 3).Append("1. [")
+			_ = markdown.Append(' ', (level + 1) * 2).Append("- [")
 				.Append(articles[slug].Title).Append("](/").Append(slug).AppendLine("/)");
 
 		foreach (var child in section.Children ?? [])

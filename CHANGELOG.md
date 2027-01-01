@@ -5,7 +5,7 @@
 ### Added
 
 - Offer editor quick fixes for redundant explicit read-only and mutable borrows, preserving comments.
-- Make the CLI documentation root an ordered overview, group tutorials below Tools, and expand only relevant sidebar groups by default.
+- Make the CLI documentation root a hierarchical overview, group tutorials below Tools, and expand only relevant sidebar groups by default.
 - Provide hierarchical document symbols for editor outlines and breadcrumbs, including partially edited declarations.
 
 ### Fixed
