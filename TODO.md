@@ -1,6 +1,6 @@
 # Open to-dos
 
-## 0.1.1
+## 0.2.0
 
 Work in list order.
 

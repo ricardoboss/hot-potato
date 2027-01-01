@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.2.0-pre.1
+
+### Upgrade from 0.1.0
+
+- Update project CLI and SDK requirements to the 0.2.0 series. Prerelease installations require explicit opt-in.
+- Rebuild bytecode and flash the matching runtime before deploying; the previous transport and bytecode formats are incompatible.
+- Remove former `NonBlocking` attributes from sources; blocking effects are inferred and native contracts use `MayBlock`.
 
 ### Changed
 
