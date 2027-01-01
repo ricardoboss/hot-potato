@@ -11,7 +11,13 @@ function Assert-Rejected([scriptblock] $Action) {
 
 $root = Join-Path ([IO.Path]::GetTempPath()) ('hotpotato-artifacts-' + [Guid]::NewGuid().ToString('N'))
 try {
-	$artifact = Initialize-ArtifactDirectory (Join-Path $root 'nested/host')
+	$null = New-Item -ItemType Directory -Path $root
+	Push-Location $root
+	try {
+		$artifact = Initialize-ArtifactDirectory 'nested/host'
+		if ($artifact -ne (Join-Path $root 'nested/host')) { throw 'Relative artifact path ignored the current directory.' }
+	}
+	finally { Pop-Location }
 	$identity = @{ version = '0.1.1'; buildVersion = '0.1.1+12345678'; sourceRevision = '1234567890123456789012345678901234567890' }
 	$null = New-Item -ItemType Directory -Path (Join-Path $artifact 'payload')
 	$file = Join-Path $artifact 'payload/tool'

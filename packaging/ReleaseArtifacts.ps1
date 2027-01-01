@@ -16,7 +16,7 @@ function Invoke-Checked([string] $Program, [string[]] $Arguments) {
 }
 
 function Initialize-ArtifactDirectory([string] $Directory) {
-	$directory = [IO.Path]::GetFullPath($Directory)
+	$directory = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Directory)
 	if (Test-Path -LiteralPath $directory) {
 		if (!(Test-Path -LiteralPath $directory -PathType Container) -or
 			@(Get-ChildItem -LiteralPath $directory -Force).Count -ne 0) {

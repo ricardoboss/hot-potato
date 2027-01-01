@@ -14,10 +14,16 @@ $installer = Join-Path $bundle 'Install.ps1'
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Install.ps1') -Destination $installer
 
 try {
-	foreach ($revision in @(('f' * 40), ('1' * 40), ('1' * 40))) {
-		$version = "0.1.0+$($revision.Substring(0, 8))"
+	foreach ($build in @(
+		@{ Version = '0.1.0'; Revision = 'f' * 40; Active = '0.1.0+ffffffff' }
+		@{ Version = '0.1.0'; Revision = '1' * 40; Active = '0.1.0+11111111' }
+		@{ Version = '0.1.0'; Revision = '1' * 40; Active = '0.1.0+11111111' }
+		@{ Version = '0.0.9'; Revision = '2' * 40; Active = '0.1.0+11111111' }
+	)) {
+		$revision = $build.Revision
+		$version = "$($build.Version)+$($revision.Substring(0, 8))"
 		@{
-			version = '0.1.0'
+			version = $build.Version
 			buildVersion = $version
 			sourceRevision = $revision
 			platform = 'win-x64'
@@ -27,8 +33,8 @@ try {
 		& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $installer -InstallRoot $install -NoPath -NoCompletion
 		if ($LASTEXITCODE -ne 0) { throw 'Upgrade or reinstall failed.' }
 		$current = Get-Item -LiteralPath (Join-Path $install 'current') -Force
-		if ($current.LinkType -ne 'Junction' -or $current.Target -notcontains (Join-Path $install "versions/$version")) {
-			throw "Expected active build $version."
+		if ($current.LinkType -ne 'Junction' -or $current.Target -notcontains (Join-Path $install "versions/$($build.Active)")) {
+			throw "Expected active build $($build.Active)."
 		}
 		if (Get-ChildItem -LiteralPath $install -Filter '.previous-*' -Force) { throw 'Previous junction was not removed.' }
 	}
@@ -37,7 +43,7 @@ try {
 		$path = Join-Path $install "versions/$version/bin/hotpotato.exe"
 		if ((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne $hash) { throw 'Upgrade damaged previous payload.' }
 	}
-	Write-Host 'Installation, same-version upgrade and reinstall passed.'
+	Write-Host 'Installation, same-version upgrade, downgrade and reinstall passed.'
 }
 finally {
 	# Remove only this test's known junctions before deleting its isolated fixture.

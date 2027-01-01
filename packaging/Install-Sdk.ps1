@@ -38,7 +38,7 @@ function Confirm-SdkPayload([string] $SourceRoot) {
 
 $source = Join-Path $PSScriptRoot 'payload'
 Confirm-SdkPayload $source
-$sdks = Join-Path ([IO.Path]::GetFullPath($InstallRoot)) 'sdks'
+$sdks = Join-Path ($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($InstallRoot)) 'sdks'
 $destination = Join-Path $sdks $manifest.version
 $null = New-Item -ItemType Directory -Path $sdks -Force
 if (Test-Path -LiteralPath $destination) {

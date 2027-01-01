@@ -1,9 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Run inside a fresh Debian 12 container. Install only the documented native runtime libraries.
+# Run inside a fresh Debian container. Install only the documented native runtime libraries.
+. /etc/os-release
+case "$VERSION_ID" in
+	12) icu=libicu72; ssl=libssl3 ;;
+	13) icu=libicu76; ssl=libssl3t64 ;;
+	*) echo "Unsupported acceptance-test image: $VERSION_ID" >&2; exit 1 ;;
+esac
 apt-get update -qq
-apt-get install -y --no-install-recommends libicu72 libssl3 zlib1g >/dev/null
+apt-get install -y --no-install-recommends "$icu" "$ssl" zlib1g >/dev/null
 cd /packages
 bundles=(*-linux-x64.tar.gz)
 [[ ${#bundles[@]} == 1 && -f ${bundles[0]} ]]
@@ -34,4 +40,4 @@ runuser -u nobody -- env HOME="$work/home" XDG_DATA_HOME="$work/home/.local/shar
 		hotpotato build --configuration Release
 		[[ $(hotpotato run SandboxApp.Answer) == 42 ]]
 	' bash "$work/bundle" "$expected"
-printf 'Debian 12 clean installation, project build and VM execution passed.\n'
+printf 'Debian %s clean installation, project build and VM execution passed.\n' "$VERSION_ID"

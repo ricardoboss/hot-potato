@@ -16,7 +16,7 @@ $revision = (git -C $root rev-parse HEAD).Trim()
 if ($LASTEXITCODE -ne 0 -or $revision -notmatch '^[a-f0-9]{40}$') { throw 'Cannot determine SDK source revision.' }
 
 if (!$OutputDirectory) { $OutputDirectory = Join-Path $root 'dist/sdk' }
-$output = [IO.Path]::GetFullPath($OutputDirectory)
+$output = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDirectory)
 $null = New-Item -ItemType Directory -Force -Path $output
 $destination = Join-Path $output "hotpotato-sdk-$version.zip"
 if (Test-Path -LiteralPath $destination) { throw "Package already exists: $destination" }

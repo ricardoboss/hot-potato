@@ -12,6 +12,7 @@
 
 ### Added
 
+- Install and run the native CLI, SDK and VM on Linux x64 with rootless versioned tar.gz bundles; test both Windows and Linux in CI.
 - Show inferred function effects in editor hovers and `MayBlock` inlay hints; document each effect with working and rejected examples.
 - Provide an SDK configuration-change override receiving the previous immutable description.
 - Document Zed extension installation in the Tools section.
@@ -21,6 +22,7 @@
 
 ### Fixed
 
+- Use compact Unix device-session pipe names within socket path limits. Resolve relative packaging paths against the current shell directory.
 - Include device operation, port, wire request and failure phase in CLI communication errors.
 
 - Preserve indentation for unbraced control-flow bodies, including nested conditionals and loops.

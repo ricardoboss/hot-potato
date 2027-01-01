@@ -1,7 +1,6 @@
 // ReSharper disable AccessToDisposedClosure
 
 using System.IO.Pipes;
-using System.Security.Cryptography;
 using System.Text;
 using HotPotato.Cli.Deployment;
 using NUnit.Framework;
@@ -72,8 +71,7 @@ public sealed class DeviceSessionTests
 	{
 		var port = $"test-{Guid.NewGuid():N}";
 		using var reservation = DeviceSession.ReserveExclusive(port);
-		var normalized = OperatingSystem.IsWindows() ? port.ToUpperInvariant() : port;
-		var name = "hotpotato.device.v1." + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(normalized)));
+		var name = DeviceSession.PipeName(port);
 		using var server = new NamedPipeServerStream(name + ".requests",
 			PipeDirection.InOut,
 			1,

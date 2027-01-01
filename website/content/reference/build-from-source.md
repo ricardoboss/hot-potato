@@ -13,7 +13,7 @@ These instructions are for contributors building the Hot Potato toolchain itself
 - [Rust and Cargo](https://rustup.rs/) to build the portable VM.
 - For device development, a USB-connected ESP32 and the ESP Rust toolchain.
 
-The host tools have been verified on Windows x64. The VM core is portable; other platforms should build from source and run the test suites before relying on them.
+The host tools have been verified on Windows and Linux x64. Other architectures remain provisional.
 
 ## Build the tools
 
@@ -38,7 +38,13 @@ On Windows x64, with the Native AOT prerequisites installed:
 dotnet publish src/HotPotato.Cli -c Release -r win-x64 -p:PublishAot=true
 ```
 
-The executable is in `src/HotPotato.Cli/bin/Release/net11.0/win-x64/publish/hotpotato.exe`. Add that directory to your PATH, or use its full path. The rest of the guides use `hotpotato` as shorthand. If not on PATH, replace it with `dotnet run --project src/HotPotato.Cli -c Release --` from the repository root.
+On Linux x64, with the Native AOT prerequisites installed:
+
+```sh
+dotnet publish src/HotPotato.Cli -c Release -r linux-x64 -p:PublishAot=true
+```
+
+The executable is in `src/HotPotato.Cli/bin/Release/net11.0/<runtime>/publish/` (`hotpotato.exe` on Windows, `hotpotato` on Linux). Add that directory to your PATH, or use its full path. The rest of the guides use `hotpotato` as shorthand. If not on PATH, replace it with `dotnet run --project src/HotPotato.Cli -c Release --` from the repository root.
 
 The host VM executable is `runtime/target/release/hotpotato-vm.exe` (omit the extension on Unix). Add its directory to PATH as well.
 

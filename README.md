@@ -24,10 +24,16 @@ The local VM needs no hardware. Try the browser playground in the [CLI documenta
 
 ## Install
 
-Download the Windows x64 CLI bundle, extract it, and run in PowerShell:
+Download and extract the CLI bundle for your platform. On Windows x64, run in PowerShell:
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install.ps1
+```
+
+On Linux x64, run:
+
+```sh
+bash Install.sh
 ```
 
 The bundle includes the compiler, SDK, local VM and device tools. See the [installation guide](website/content/getting-started/install.md) for details.

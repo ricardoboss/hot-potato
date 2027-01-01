@@ -1,3 +1,4 @@
+using System.Buffers.Text;
 using System.Diagnostics;
 using System.IO.Pipes;
 using System.IO.Ports;
@@ -310,11 +311,14 @@ internal sealed class DeviceSession : IDisposable
 	private void OnNotification(DeploymentFrame frame) =>
 		notifications?.Publish(ProtocolTrace.Notification(frame));
 
-	private static string PipeName(string port)
+	internal static string PipeName(string port)
 	{
 		var normalized = OperatingSystem.IsWindows() ? port.ToUpperInvariant() : port;
 
-		return "hotpotato.device.v1." + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(normalized)));
+		var hash = SHA256.HashData(Encoding.UTF8.GetBytes(normalized));
+		var key = OperatingSystem.IsWindows() ? Convert.ToHexString(hash) : Base64Url.EncodeToString(hash);
+
+		return "hotpotato.device.v1." + key;
 	}
 
 	private static NamedPipeServerStream Reserve(string name) =>

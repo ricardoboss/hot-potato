@@ -27,7 +27,7 @@ function Confirm-Payload([string] $SourceRoot) {
 
 $source = Join-Path $PSScriptRoot 'payload'
 Confirm-Payload $source
-$root = [IO.Path]::GetFullPath($InstallRoot)
+$root = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($InstallRoot)
 $versions = Join-Path $root 'versions'
 $version = Join-Path $versions $manifest.buildVersion
 $current = Join-Path $root 'current'
@@ -74,6 +74,16 @@ function Compare-Release([string] $Left, [string] $Right) {
 }
 
 $latest = Get-Item -LiteralPath $version
+if (Test-Path -LiteralPath $current) {
+	$currentItem = Get-Item -LiteralPath $current -Force
+	if ($currentItem.LinkType -ne 'Junction') { throw 'Refusing to replace a non-junction current directory.' }
+	$active = Get-Item -LiteralPath @($currentItem.Target)[0] -ErrorAction SilentlyContinue
+	if ($active -and $active.Parent.FullName -eq $versions -and
+		$active.Name -match '^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?\+[a-f0-9]{8}$' -and
+		(Test-Path -LiteralPath (Join-Path $active.FullName 'release.json') -PathType Leaf) -and
+		(Test-Path -LiteralPath (Join-Path $active.FullName 'bin/hotpotato.exe') -PathType Leaf) -and
+		(Compare-Release $active.Name $latest.Name) -gt 0) { $latest = $active }
+}
 foreach ($candidate in Get-ChildItem -LiteralPath $versions -Directory) {
 	if ($candidate.Name -notmatch '^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?\+[a-f0-9]{8}$' -or
 		!(Test-Path -LiteralPath (Join-Path $candidate.FullName 'release.json') -PathType Leaf) -or

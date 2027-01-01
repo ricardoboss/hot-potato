@@ -10,7 +10,7 @@ $checksum = "$($archive.FullName).sha256"
 $expected = (Get-Content -LiteralPath $checksum -Raw).Split(' ')[0]
 if ((Get-FileHash -LiteralPath $archive.FullName -Algorithm SHA256).Hash -ne $expected) { throw 'Bundle checksum mismatch.' }
 $sandbox = Get-Command WindowsSandbox.exe -ErrorAction Stop
-$root = [IO.Path]::GetFullPath($OutputDirectory)
+$root = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDirectory)
 $inputDirectory = Join-Path $root 'input'
 $output = Join-Path $root 'output'
 if (Test-Path -LiteralPath $root) { throw "Sandbox result directory already exists: $root" }
