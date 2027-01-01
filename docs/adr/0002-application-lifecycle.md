@@ -53,6 +53,10 @@ One active application lives on the chip in V1. The resident runtime owns event 
 
 The model is inspired by Flutter's declarative composition and instance identity, not a Flutter compatibility requirement. A single dispatcher avoids concurrent mutation of application state. Fine-grained reload and static component boundaries preserve unrelated state, while conservative replacement avoids reinterpreting arbitrary memory or invoking stale work. Compilation and native capabilities must be validated before activation.
 
+## Planned refinement (2027-01-01)
+
+Preserve live state and compatible resources on compatible code and configuration changes, while retaining deterministic ownership and job safety. Incompatible state layout changes require explicit restart. Expose configuration-change notification as an SDK-defined virtual `OnConfigurationChanged` method with an empty default implementation, following the existing `Initialize` and `DescribeChildren` pattern. Application code uses normal overrides, not a specialized language construct. A configuration-change callback is nonblocking and receives the previous immutable configuration; `Description` exposes the new configuration. These refinements supersede the corresponding replacement rules when implemented.
+
 ## Further decisions
 
 The remaining source-level SDK/API and resource-limit decisions are tracked in [ADR 0011](provisional/0011-lifecycle-sdk-and-limits.md). Persistence, sleep and startup details are tracked in [ADR 0016](provisional/0016-persistent-deployment-and-power.md).
