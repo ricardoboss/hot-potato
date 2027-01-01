@@ -36,8 +36,8 @@ internal sealed class FunctionEmitter(
 			Write(Opcode.ChildDescriptions);
 		else if (debug && function.DebugCallable)
 			Write(Opcode.DebugCallable);
-		else if (function.NonBlocking)
-			Write(Opcode.NonBlocking);
+		else if (function.MayBlock)
+			Write(Opcode.MayBlock);
 
 		foreach (var block in function.Blocks)
 		{

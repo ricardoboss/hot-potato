@@ -8,7 +8,7 @@ pub(crate) const BINDINGS: &[NativeBinding] = &[
 		parameters: &[],
 		return_layout: &[ScalarType::I32],
 		contextual: false,
-		effects: 14,
+		effects: 6,
 		invoke: NativeInvoke::Direct(local_offset_minutes),
 	},
 	NativeBinding {
@@ -16,7 +16,7 @@ pub(crate) const BINDINGS: &[NativeBinding] = &[
 		parameters: &[],
 		return_layout: &[ScalarType::U8, ScalarType::U8, ScalarType::OptionalStringHandle],
 		contextual: false,
-		effects: 10,
+		effects: 2,
 		invoke: NativeInvoke::Value(ntp_server_name, &[]),
 	},
 	NativeBinding {
@@ -24,7 +24,7 @@ pub(crate) const BINDINGS: &[NativeBinding] = &[
 		parameters: &[],
 		return_layout: &[ScalarType::U32],
 		contextual: false,
-		effects: 14,
+		effects: 6,
 		invoke: NativeInvoke::Direct(ntp_configuration_revision),
 	},
 	NativeBinding {
@@ -32,7 +32,7 @@ pub(crate) const BINDINGS: &[NativeBinding] = &[
 		parameters: &[],
 		return_layout: &[ScalarType::U8, ScalarType::U64],
 		contextual: false,
-		effects: 14,
+		effects: 6,
 		invoke: NativeInvoke::Direct(utc_now_milliseconds),
 	},
 	NativeBinding {
@@ -40,7 +40,7 @@ pub(crate) const BINDINGS: &[NativeBinding] = &[
 		parameters: &[],
 		return_layout: &[ScalarType::Bool],
 		contextual: false,
-		effects: 14,
+		effects: 6,
 		invoke: NativeInvoke::Direct(wifi_is_connected),
 	},
 	NativeBinding {
@@ -48,7 +48,7 @@ pub(crate) const BINDINGS: &[NativeBinding] = &[
 		parameters: &[ScalarType::StringHandle, ScalarType::U8, ScalarType::U32],
 		return_layout: &[ScalarType::U8, ScalarType::U16, ScalarType::OptionalListHandle],
 		contextual: false,
-		effects: 0,
+		effects: 8,
 		invoke: NativeInvoke::Job(http_get),
 	},
 	NativeBinding {
@@ -56,7 +56,7 @@ pub(crate) const BINDINGS: &[NativeBinding] = &[
 		parameters: &[],
 		return_layout: &[ScalarType::U8, ScalarType::U8, ScalarType::OptionalListHandle],
 		contextual: false,
-		effects: 8,
+		effects: 0,
 		invoke: NativeInvoke::Value(http_headers_create, &[]),
 	},
 	NativeBinding {
@@ -64,7 +64,7 @@ pub(crate) const BINDINGS: &[NativeBinding] = &[
 		parameters: &[ScalarType::ListHandle, ScalarType::StringHandle, ScalarType::StringHandle],
 		return_layout: &[ScalarType::U8, ScalarType::U8],
 		contextual: false,
-		effects: 8,
+		effects: 0,
 		invoke: NativeInvoke::Value(http_headers_add, &[hotpotato_vm::NativeValueAccess::Mutable, hotpotato_vm::NativeValueAccess::Move, hotpotato_vm::NativeValueAccess::Move]),
 	},
 	NativeBinding {
@@ -72,7 +72,7 @@ pub(crate) const BINDINGS: &[NativeBinding] = &[
 		parameters: &[ScalarType::ListHandle, ScalarType::StringHandle, ScalarType::ListHandle],
 		return_layout: &[ScalarType::U8, ScalarType::U8],
 		contextual: false,
-		effects: 8,
+		effects: 0,
 		invoke: NativeInvoke::Value(http_headers_add_bytes, &[hotpotato_vm::NativeValueAccess::Mutable, hotpotato_vm::NativeValueAccess::Move, hotpotato_vm::NativeValueAccess::Move]),
 	},
 	NativeBinding {
@@ -80,7 +80,7 @@ pub(crate) const BINDINGS: &[NativeBinding] = &[
 		parameters: &[ScalarType::ListHandle],
 		return_layout: &[ScalarType::U32],
 		contextual: false,
-		effects: 14,
+		effects: 6,
 		invoke: NativeInvoke::Value(http_headers_count, &[hotpotato_vm::NativeValueAccess::Read]),
 	},
 	NativeBinding {
@@ -88,7 +88,7 @@ pub(crate) const BINDINGS: &[NativeBinding] = &[
 		parameters: &[ScalarType::ListHandle, ScalarType::U32],
 		return_layout: &[ScalarType::U8, ScalarType::U8, ScalarType::OptionalListHandle, ScalarType::OptionalStringHandle],
 		contextual: false,
-		effects: 10,
+		effects: 2,
 		invoke: NativeInvoke::Value(http_headers_at, &[hotpotato_vm::NativeValueAccess::Read, hotpotato_vm::NativeValueAccess::Inline]),
 	},
 	NativeBinding {
@@ -96,7 +96,7 @@ pub(crate) const BINDINGS: &[NativeBinding] = &[
 		parameters: &[ScalarType::ListHandle, ScalarType::StringHandle],
 		return_layout: &[ScalarType::U8, ScalarType::U8, ScalarType::OptionalListHandle, ScalarType::OptionalStringHandle],
 		contextual: false,
-		effects: 10,
+		effects: 2,
 		invoke: NativeInvoke::Value(http_headers_find, &[hotpotato_vm::NativeValueAccess::Read, hotpotato_vm::NativeValueAccess::Read]),
 	},
 	NativeBinding {
@@ -104,7 +104,7 @@ pub(crate) const BINDINGS: &[NativeBinding] = &[
 		parameters: &[ScalarType::U8, ScalarType::OptionalStringHandle, ScalarType::StringHandle, ScalarType::ListHandle, ScalarType::U8, ScalarType::OptionalListHandle, ScalarType::U8, ScalarType::U32, ScalarType::U32],
 		return_layout: &[ScalarType::U8, ScalarType::U16, ScalarType::OptionalListHandle, ScalarType::OptionalListHandle],
 		contextual: false,
-		effects: 0,
+		effects: 8,
 		invoke: NativeInvoke::Job(http_send),
 	},
 	NativeBinding {
@@ -112,7 +112,7 @@ pub(crate) const BINDINGS: &[NativeBinding] = &[
 		parameters: &[ScalarType::ListHandle, ScalarType::U8],
 		return_layout: &[ScalarType::U8, ScalarType::U32, ScalarType::U8, ScalarType::ListHandle],
 		contextual: false,
-		effects: 0,
+		effects: 8,
 		invoke: NativeInvoke::Job(display_present),
 	},
 	NativeBinding {
@@ -120,7 +120,7 @@ pub(crate) const BINDINGS: &[NativeBinding] = &[
 		parameters: &[],
 		return_layout: &[ScalarType::Bool],
 		contextual: false,
-		effects: 14,
+		effects: 6,
 		invoke: NativeInvoke::Direct(display_button_pressed),
 	},
 ];

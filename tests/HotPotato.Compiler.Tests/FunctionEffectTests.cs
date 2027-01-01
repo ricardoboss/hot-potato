@@ -15,8 +15,8 @@ public sealed class FunctionEffectTests
 		Assert.That(result.Diagnostics, Is.Empty);
 		var indirect = result.Program!.Functions.Single(function => function.Name == "Indirect");
 		var answer = result.Program.Functions.Single(function => function.Name == "Answer");
-		Assert.That(indirect.NonBlocking || indirect.DebugCallable, Is.False);
-		Assert.That(answer.NonBlocking && answer.DebugCallable, Is.True);
+		Assert.That(indirect.MayBlock && !indirect.DebugCallable, Is.True);
+		Assert.That(!answer.MayBlock && answer.DebugCallable, Is.True);
 		Assert.That(result.Effects.Count(effect => effect.MayBlock && !effect.ExplicitMayBlock), Is.EqualTo(1));
 	}
 

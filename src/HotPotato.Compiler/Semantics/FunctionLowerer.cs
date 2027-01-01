@@ -44,7 +44,7 @@ internal sealed partial class FunctionLowerer(
 				{
 					ExternalEffects = effects,
 					ExternalContext = function.ExternalContext,
-					ExternalValueAccess = (effects & 8) != 0 &&
+					ExternalValueAccess = !effects.HasFlag(NativeEffect.MayBlock) &&
 					                      (function.ReturnType.IsOwned || function.Parameters.Any(p => p.Type.IsOwned))
 						?
 						[

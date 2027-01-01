@@ -569,7 +569,7 @@ impl<'a> Program<'a> {
 			.find(|(_, function)| function.name() == old.name())?;
 		let component = self.component(function.component()?)?;
 		(component.compatible_layout(&old_type)
-			&& function.is_nonblocking()
+			&& !function.may_block()
 			&& !function.is_initializer()
 			&& function.return_layout().is_empty()
 			&& old.return_layout().is_empty()
@@ -622,7 +622,7 @@ impl<'a> Program<'a> {
 		};
 		self.function(handler).is_some_and(|target| {
 			target.component().is_some()
-				&& target.is_nonblocking()
+				&& !target.may_block()
 				&& target.return_layout().is_empty()
 				&& target.parameter_count() == 1
 				&& target.slot_type(0) == Some(tag)

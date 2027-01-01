@@ -639,7 +639,7 @@ impl Machine<'_, '_, '_, '_> {
 				.event_layout(component, connection.event as usize)?;
 			let target = self.program.function(connection.handler.function)?;
 			if target.component().is_none()
-				|| !target.is_nonblocking()
+				|| target.may_block()
 				|| !target.return_layout().is_empty()
 				|| target.parameter_count() != layout.len()
 				|| !layout
@@ -1286,7 +1286,7 @@ impl Machine<'_, '_, '_, '_> {
 			Instruction::EntryPoint
 			| Instruction::DebugCallable
 			| Instruction::ReleaseEntryPoint
-			| Instruction::NonBlocking
+			| Instruction::MayBlock
 			| Instruction::Initialize
 			| Instruction::ConfigurationChanged
 			| Instruction::ChildDescriptions => {},

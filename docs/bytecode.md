@@ -7,7 +7,7 @@ Bytecode uses little-endian fixed-width integers. The compiler emits a self-cont
 | Field | Encoding |
 | --- | --- |
 | Magic | Four ASCII bytes: HPBC |
-| Format version | u16 (1) |
+| Format version | u16 (2) |
 | Function count | u16 |
 
 Each function appears in index order:
@@ -21,7 +21,7 @@ Each function appears in index order:
 | Slot types | One u8 type ID per slot |
 | Instruction bytes | u32 byte count, then instruction bytes |
 
-An external function entry has no local slots beyond its parameters. Its instruction field contains marker 0 and a bitmask of its effect contract (Pure=1, ReadOnly=2, NoAlloc=4, NonBlocking=8). A third byte of 1 marks a contextual binding requiring a live component. The qualified name, parameter types, return layout, effects and context requirement must match a registered binding during activation. Ordinary calls reference the function table index; the runtime caches the resolved binding with the activated image. No runtime registry order is encoded in the image. External bindings accept and return scalar or inline word sequences by copy. Capability tag 5 contains the scalar signatures; tag 6 contains extended signatures using the same return layout encoding followed by a context flag (0 or 1).
+An external function entry has no local slots beyond its parameters. Its instruction field contains marker 0 and a bitmask of its effect contract (Pure=1, ReadOnly=2, NoAlloc=4, MayBlock=8). A third byte of 1 marks a contextual binding requiring a live component. The qualified name, parameter types, return layout, effects and context requirement must match a registered binding during activation. Ordinary calls reference the function table index; the runtime caches the resolved binding with the activated image. No runtime registry order is encoded in the image. External bindings accept and return scalar or inline word sequences by copy. Capability tag 5 contains the scalar signatures; tag 6 contains extended signatures using the same return layout encoding followed by a context flag (0 or 1).
 
 After the function table, a u16 component count is followed by component type entries:
 
@@ -75,7 +75,7 @@ Type IDs: void=0, bool=1, i8=2, i16=3, i32=4, i64=5, u8=6, u16=7, u32=8, u64=9, 
 | 14 | entry.point | none | Mark the first instruction of a Debug entry point |
 | 15 | debug.callable | none | Mark the first instruction of a public nonblocking Debug function |
 | 16 | release.entry.point | none | Mark the first instruction of a Release entry point |
-| 17 | nonblocking | none | Mark a nonblocking function's initial instruction |
+| 17 | may.block | none | Mark a function that may block; absence means nonblocking |
 | 18 | timer.deadline | none | Convert the typed TimerTick payload to its monotonic deadline (u64 milliseconds) |
 | 19 | copy.packed | target slot, target byte offset, source slot, source byte offset, byte count (all u16) | Copy checked local storage ranges; no operand stack change |
 | 20 | initialize | error tag width u8; error type name; case count u16; case names, each name length-prefixed u16 UTF-8 | Mark a nonblocking, parameterless component initializer; no operand stack change |

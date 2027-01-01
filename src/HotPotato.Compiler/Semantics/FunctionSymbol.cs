@@ -1,3 +1,4 @@
+using HotPotato.Compiler.Types;
 using HotPotato.Syntax.Ast;
 
 namespace HotPotato.Compiler.Semantics;
@@ -11,11 +12,11 @@ internal sealed record FunctionSymbol(
 	SourceScope? Scope = null,
 	ComponentSymbol? Component = null)
 {
-	public byte? ExternalEffects { get; init; }
+	public NativeEffect? ExternalEffects { get; init; }
 
 	public bool ExternalContext { get; init; }
 
-	public bool JobOnly => ExternalEffects is { } effects && (effects & 8) == 0 &&
+	public bool JobOnly => ExternalEffects is { } effects && effects.HasFlag(NativeEffect.MayBlock) &&
 		(ReturnType.IsOwned || Parameters.Any(parameter => parameter.Type.IsOwned));
 
 	public bool EntryPoint { get; init; }

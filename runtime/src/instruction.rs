@@ -22,7 +22,7 @@ pub(crate) enum Instruction {
 	EntryPoint,
 	DebugCallable,
 	ReleaseEntryPoint,
-	NonBlocking,
+	MayBlock,
 	Initialize,
 	TimerDeadline,
 	BindCallback(usize),
@@ -97,7 +97,7 @@ impl Instruction {
 			14 => Self::EntryPoint,
 			15 => Self::DebugCallable,
 			16 => Self::ReleaseEntryPoint,
-			17 => Self::NonBlocking,
+			17 => Self::MayBlock,
 			18 => Self::TimerDeadline,
 			19 => Self::CopyPacked {
 				target: usize::from(reader.u16()?),

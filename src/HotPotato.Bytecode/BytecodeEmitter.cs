@@ -84,7 +84,7 @@ public static class BytecodeEmitter
 				{
 					output.Write(checked((uint)(3 + access.Length)));
 					output.Write((byte)0);
-					output.Write(effects);
+					output.Write((byte)effects);
 					output.Write((byte)2);
 					output.Write(access);
 				}
@@ -92,7 +92,7 @@ public static class BytecodeEmitter
 				{
 					output.Write(function.ExternalContext ? 3u : 2u);
 					output.Write((byte)0);
-					output.Write(effects);
+					output.Write((byte)effects);
 					if (function.ExternalContext)
 						output.Write((byte)1);
 				}

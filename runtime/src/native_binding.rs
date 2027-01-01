@@ -11,6 +11,12 @@ pub struct NativeBinding {
 }
 
 impl NativeBinding {
+	pub const MAY_BLOCK: u8 = 1 << 3;
+
+	pub fn may_block(&self) -> bool {
+		self.effects & Self::MAY_BLOCK != 0
+	}
+
 	pub fn job_only(&self) -> bool {
 		matches!(self.invoke, NativeInvoke::Job(_))
 	}
@@ -40,7 +46,7 @@ impl NativeBinding {
 			(NativeInvoke::Value(_, access), Some(encoded)) => {
 				owned
 					&& !self.contextual
-					&& self.effects & 8 != 0
+					&& !self.may_block()
 					&& self.parameters.iter().chain(self.return_layout).all(|ty| {
 						ty.is_integer() || *ty == ScalarType::Bool || ty.is_owned_handle_slot()
 					}) && access.len() == self.parameters.len()
@@ -54,7 +60,7 @@ impl NativeBinding {
 							&& !(ty.is_string_handle() && kind == NativeValueAccess::Mutable)
 					})
 			},
-			(NativeInvoke::Job(_), None) => owned && !self.contextual && self.effects & 8 == 0,
+			(NativeInvoke::Job(_), None) => owned && !self.contextual && self.may_block(),
 			(NativeInvoke::Direct(_), None) => !owned,
 			_ => false,
 		};

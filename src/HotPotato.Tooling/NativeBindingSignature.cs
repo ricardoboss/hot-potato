@@ -1,10 +1,12 @@
+using HotPotato.Compiler.Types;
+
 namespace HotPotato.Tooling;
 
 public sealed record NativeBindingSignature(
 	string Name,
 	byte[] ReturnLayout,
 	byte[] Parameters,
-	byte Effects,
+	NativeEffect Effects,
 	bool Contextual = false,
 	byte[]? ValueAccess = null)
 {

@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Text;
+using HotPotato.Bytecode;
 using HotPotato.Compiler.Types;
 
 namespace HotPotato.Tooling;
@@ -121,7 +122,9 @@ public sealed record RuntimeCapabilities(
 			    versions.Contains(0) ||
 			    patches.Contains((byte)0) ||
 			    maximum == 0 ||
-			    maximum > int.MaxValue)
+			    maximum > int.MaxValue ||
+			    versions.Contains(BytecodeFormat.Version) && bindings.Any(binding =>
+				    binding.ValueAccess is not null && binding.Effects.HasFlag(NativeEffect.MayBlock)))
 				throw InvalidCapabilities();
 
 			return new(product, versions, (int)maximum, patches)
@@ -183,14 +186,14 @@ public sealed record RuntimeCapabilities(
 			var name = encoding.GetString(ReadExactly(signature, signature.ReadUInt16()));
 			var result = ReadLayout(signature);
 			var parameters = ReadExactly(signature, signature.ReadUInt16());
-			var effects = signature.ReadByte();
+			var effects = (NativeEffect)signature.ReadByte();
 			var context = extended ? signature.ReadByte() : (byte)0;
 
 			if (context > 1)
 				throw InvalidCapabilities();
 			var contextual = context == 1;
 			var access = valueBinding ? ReadExactly(signature, parameters.Length) : null;
-			if (valueBinding && (contextual || (effects & 8) == 0 || !ValidValueAccess(parameters, result, access!)))
+			if (valueBinding && (contextual || !ValidValueAccess(parameters, result, access!)))
 				throw InvalidCapabilities();
 
 			if (name.Length == 0 || signature.BaseStream.Position != signature.BaseStream.Length)
@@ -263,7 +266,10 @@ public sealed record RuntimeCapabilities(
 		if (image.Length > MaxImageBytes)
 			throw new IOException($"The runtime supports images up to {MaxImageBytes} bytes.");
 
-		return version == 1 ? ValidateNativeImports(image) : ImageDeploymentMode.Standalone;
+		if (version != BytecodeFormat.Version)
+			throw new IOException($"Bytecode format {version} is not supported by this CLI. Rebuild the application.");
+
+		return ValidateNativeImports(image);
 	}
 
 	private ImageDeploymentMode ValidateNativeImports(ReadOnlySpan<byte> image)
@@ -327,7 +333,7 @@ public sealed record RuntimeCapabilities(
 				if (length < 2)
 					throw new IOException("Invalid external function signature.");
 
-				var effects = reader.ReadByte();
+				var effects = (NativeEffect)reader.ReadByte();
 				var context = length > 2 ? reader.ReadByte() : (byte)0;
 				var contextual = context == 1;
 				byte[]? access = null;
@@ -336,7 +342,7 @@ public sealed record RuntimeCapabilities(
 					if (!BytecodeFeatures.Contains(NativeValueBindings))
 						throw new IOException($"Runtime {ProductVersion} does not support native value bindings.");
 
-					if (length != 3 + slots.Length || (effects & 8) == 0)
+					if (length != 3 + slots.Length || effects.HasFlag(NativeEffect.MayBlock))
 						throw new IOException("Invalid external value signature.");
 
 					access = ReadExactly(reader, slots.Length);

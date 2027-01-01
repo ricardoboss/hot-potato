@@ -24,7 +24,7 @@ impl NativeJob {
 	) -> Result<Self, Rejected<Vec<u64>>> {
 		let copyable = |ty: ScalarType| ty.is_integer() || ty == ScalarType::Bool;
 		if binding.contextual
-			|| binding.effects & 8 != 0
+			|| !binding.may_block()
 			|| binding.job_only()
 			|| arguments.len() != binding.parameters.len()
 			|| arguments.len() > max_words
@@ -67,7 +67,7 @@ impl NativeJob {
 	) -> Result<Self, Rejected<OwnedPayload>> {
 		if !binding.job_only()
 			|| binding.contextual
-			|| binding.effects & 8 != 0
+			|| !binding.may_block()
 			|| request.words().len() != binding.parameters.len()
 			|| request.words().len() > max_words
 			|| binding.return_layout.len() > max_words

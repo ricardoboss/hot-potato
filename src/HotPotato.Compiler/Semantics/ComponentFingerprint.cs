@@ -152,7 +152,7 @@ internal static class ComponentFingerprint
 
 			if (function.ExternalEffects is { } effects)
 			{
-				writer.Write(effects);
+				writer.Write((byte)effects);
 				writer.Write(function.ExternalContext);
 				if (function.ExternalValueAccess is { } access)
 				{

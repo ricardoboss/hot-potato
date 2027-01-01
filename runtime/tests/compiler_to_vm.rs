@@ -631,7 +631,7 @@ fn generated_sdk_native_call() {
 		parameters: &[ScalarType::U32],
 		return_layout: &[ScalarType::U32],
 		contextual: false,
-		effects: 13,
+		effects: 5,
 		invoke: hotpotato_vm::NativeInvoke::Direct(leading_zero_count),
 	};
 	const OTHER: NativeBinding = NativeBinding {
@@ -644,7 +644,7 @@ fn generated_sdk_native_call() {
 		..BINDING
 	}];
 	static WRONG_EFFECTS: &[NativeBinding] = &[NativeBinding {
-		effects: 0,
+		effects: 8,
 		..BINDING
 	}];
 	static WRONG_RESULT: &[NativeBinding] = &[NativeBinding {
@@ -1804,7 +1804,7 @@ fn native_job_result_uses_typed_component_dispatch_and_obsolete_results_are_disc
 		parameters: &[ScalarType::U32],
 		return_layout: &[ScalarType::U32],
 		contextual: false,
-		effects: 0,
+		effects: 8,
 		invoke: hotpotato_vm::NativeInvoke::Direct(add),
 	};
 	let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
@@ -3407,7 +3407,7 @@ fn source_jobs_reserve_completions_and_return_the_typed_request() {
 			parameters: &[ScalarType::U32, ScalarType::U32],
 			return_layout: &[ScalarType::U32],
 			contextual: false,
-			effects: 0,
+			effects: 8,
 			invoke: hotpotato_vm::NativeInvoke::Direct(add),
 		},
 		NativeBinding {
@@ -3415,7 +3415,7 @@ fn source_jobs_reserve_completions_and_return_the_typed_request() {
 			parameters: &[],
 			return_layout: &[],
 			contextual: false,
-			effects: 0,
+			effects: 8,
 			invoke: hotpotato_vm::NativeInvoke::Direct(notify),
 		},
 	];
@@ -3576,7 +3576,7 @@ fn owned_native_jobs_move_buffers_return_rejections_and_dispatch_ranked_results(
 			parameters: &[ScalarType::ListHandle],
 			return_layout: &[ScalarType::ListHandle],
 			contextual: false,
-			effects: 0,
+			effects: 8,
 			invoke: NativeInvoke::Job(transform),
 		},
 		NativeBinding {
@@ -3584,7 +3584,7 @@ fn owned_native_jobs_move_buffers_return_rejections_and_dispatch_ranked_results(
 			parameters: &[],
 			return_layout: &[ScalarType::ListHandle],
 			contextual: false,
-			effects: 0,
+			effects: 8,
 			invoke: NativeInvoke::Job(fetch),
 		},
 	];
@@ -3833,7 +3833,7 @@ fn owned_job_enum_variants_keep_typed_optional_handle_slots() {
 			ScalarType::OptionalListHandle,
 		],
 		contextual: false,
-		effects: 0,
+		effects: 8,
 		invoke: NativeInvoke::Job(echo),
 	}];
 	let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
@@ -4256,7 +4256,7 @@ fn string_job_ownership_and_rejection_preserve_utf8() {
 		parameters: &[ScalarType::StringHandle],
 		return_layout: &[ScalarType::StringHandle],
 		contextual: false,
-		effects: 0,
+		effects: 8,
 		invoke: NativeInvoke::Job(echo),
 	}];
 	let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
@@ -4391,7 +4391,7 @@ fn target_sdk_declarations_require_selection_and_execute_on_matching_runtime() {
 		parameters: &[ScalarType::U32],
 		return_layout: &[ScalarType::U32],
 		contextual: false,
-		effects: 13,
+		effects: 5,
 		invoke: NativeInvoke::Direct(probe),
 	}];
 
@@ -4546,7 +4546,7 @@ fn http_sdk_job_transfers_owned_response_and_reports_typed_errors() {
 			ScalarType::OptionalListHandle,
 		],
 		contextual: false,
-		effects: 0,
+		effects: 8,
 		invoke: NativeInvoke::Job(mock_get),
 	}];
 	let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
@@ -4620,7 +4620,7 @@ class State : ComponentState<Root, void> {
 			ScalarType::OptionalListHandle,
 		],
 		contextual: false,
-		effects: 0,
+		effects: 8,
 		invoke: NativeInvoke::Job(mock_get),
 	}];
 	let mut old_device = Deployment::with_target_bindings(OLD_TARGET, None).unwrap();
@@ -4921,7 +4921,7 @@ class State : ComponentState<Root, void> {
 	);
 	let bytes = fs::read(image).unwrap();
 	let mut malformed = bytes.clone();
-	let marker = [0, 8, 2, 3, 1, 1];
+	let marker = [0, 0, 2, 3, 1, 1];
 	let start = malformed
 		.windows(marker.len())
 		.position(|window| window == marker)
@@ -5340,7 +5340,7 @@ fn absolute_source_jobs_accept_utc_calendar_and_owned_deadlines() {
 			parameters: &[ScalarType::U32, ScalarType::U32],
 			return_layout: &[ScalarType::U32],
 			contextual: false,
-			effects: 0,
+			effects: 8,
 			invoke: NativeInvoke::Direct(add),
 		},
 		NativeBinding {
@@ -5348,7 +5348,7 @@ fn absolute_source_jobs_accept_utc_calendar_and_owned_deadlines() {
 			parameters: &[ScalarType::StringHandle],
 			return_layout: &[ScalarType::StringHandle],
 			contextual: false,
-			effects: 0,
+			effects: 8,
 			invoke: NativeInvoke::Job(echo),
 		},
 	];

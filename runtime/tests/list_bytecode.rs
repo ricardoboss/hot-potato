@@ -2,7 +2,7 @@ use hotpotato_vm::{ExecutionLimits, Program, ScalarType, execute_list, execute_w
 
 fn image(code: &[u8], result: &[u8], layouts: &[&[u8]]) -> Vec<u8> {
 	let mut image = Vec::from(b"HPBC".as_slice());
-	image.extend_from_slice(&1u16.to_le_bytes());
+	image.extend_from_slice(&2u16.to_le_bytes());
 	image.extend_from_slice(&1u16.to_le_bytes());
 	image.extend_from_slice(&1u16.to_le_bytes());
 	image.push(b'F');

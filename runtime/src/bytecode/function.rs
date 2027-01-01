@@ -114,8 +114,12 @@ impl<'a> Function<'a> {
 		self.code.first() == Some(&16)
 	}
 
-	pub fn is_nonblocking(&self) -> bool {
-		matches!(self.code.first(), Some(14..=17 | 20 | 27 | 45))
+	pub fn may_block(&self) -> bool {
+		match self.code {
+			[0, effects, ..] => effects & NativeBinding::MAY_BLOCK != 0,
+			[17, ..] => true,
+			_ => false,
+		}
 	}
 
 	pub fn is_child_description(&self) -> bool {
@@ -306,7 +310,7 @@ impl<'a> Function<'a> {
 						|| self.component.is_none()
 						|| self.is_child_description()
 						|| binding.contextual
-						|| binding.effects & 8 != 0
+						|| !binding.may_block()
 						|| count == 0 || !binding.parameters.iter().chain(binding.return_layout).all(
 						|ty| {
 							ty.is_integer()
@@ -338,7 +342,7 @@ impl<'a> Function<'a> {
 								.any(|previous| previous[..2] == encoded[..2])
 							|| !program.function(completion).is_some_and(|handler| {
 								handler.component() == self.component
-									&& handler.is_nonblocking() && !handler.is_initializer()
+									&& !handler.may_block() && !handler.is_initializer()
 									&& !handler.is_child_description()
 									&& handler.return_layout().is_empty()
 									&& handler.parameter_count() == binding.return_layout.len()
@@ -359,7 +363,7 @@ impl<'a> Function<'a> {
 					if !program.function(index).is_some_and(|target| {
 						self.component.is_some()
 							&& self.component == target.component()
-							&& target.is_nonblocking()
+							&& !target.may_block()
 							&& target.return_layout().is_empty()
 							&& target.parameter_count() == 1
 							&& target.slot_type(0) == Some(ScalarType::TimerTick)
@@ -432,8 +436,7 @@ impl<'a> Function<'a> {
 							})) && program.function(handler).is_some_and(|target| {
 							self.component.is_some()
 								&& self.component == target.component()
-								&& target.is_nonblocking()
-								&& target.return_layout().is_empty()
+								&& !target.may_block() && target.return_layout().is_empty()
 								&& target.parameter_count() == layout.len()
 								&& layout.iter().enumerate().all(|(index, &ty)| {
 									ScalarType::try_from(ty).ok() == target.slot_type(index)
@@ -475,7 +478,7 @@ impl<'a> Function<'a> {
 				Instruction::EntryPoint
 				| Instruction::DebugCallable
 				| Instruction::ReleaseEntryPoint
-				| Instruction::NonBlocking
+				| Instruction::MayBlock
 					if offset != 1 =>
 				{
 					return Err("invalid entry point marker");

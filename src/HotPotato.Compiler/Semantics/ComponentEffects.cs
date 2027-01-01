@@ -1,4 +1,5 @@
 using HotPotato.Compiler.Ir;
+using HotPotato.Compiler.Types;
 using HotPotato.Syntax;
 using HotPotato.Syntax.Ast;
 
@@ -72,16 +73,16 @@ internal static class ComponentEffects
 			var function = functions[index];
 			var symbol = declarations.Functions[function.Name];
 			var effects = violations[function.Name];
-			var nonBlocking = !effects.HasFlag(EffectViolation.Blocking);
+			var mayBlock = effects.HasFlag(EffectViolation.Blocking);
 			functions[index] = function with
 			{
-				NonBlocking = nonBlocking,
-				DebugCallable = function.DebugCallable && nonBlocking,
+				MayBlock = mayBlock,
+				DebugCallable = function.DebugCallable && !mayBlock,
 			};
 
 			if (function.EntryPoint || function.Initializer is not null || function.ChildDescriptions ||
 			    function.ConfigurationChanged)
-				RequireNonBlocking(function.Name, symbol.Declaration.Span);
+				RejectBlocking(function.Name, symbol.Declaration.Span);
 
 			foreach (var attribute in symbol.Declaration.Children.Where(child => child.Kind == AstKind.Attributes)
 			         .SelectMany(child => child.Children))
@@ -103,19 +104,19 @@ internal static class ComponentEffects
 				switch (instruction)
 				{
 					case IrInstruction.BindCallback callback:
-						RequireNonBlocking(callback.Function, callback.Span);
+						RejectBlocking(callback.Function, callback.Span);
 						break;
 					case IrInstruction.ConnectEvent connection:
-						RequireNonBlocking(connection.Handler, connection.Span);
+						RejectBlocking(connection.Handler, connection.Span);
 						break;
 					case IrInstruction.ScheduleJob job:
 						foreach (var completion in job.Completions)
-							RequireNonBlocking(completion.Function, job.Span);
+							RejectBlocking(completion.Function, job.Span);
 						break;
 				}
 		}
 
-		void RequireNonBlocking(string name, SourceSpan span)
+		void RejectBlocking(string name, SourceSpan span)
 		{
 			if (violations.GetValueOrDefault(name, EffectViolation.All).HasFlag(EffectViolation.Blocking))
 				diagnostics.Add(new("HP2012",
@@ -134,13 +135,13 @@ internal static class ComponentEffects
 
 		if (function.ExternalEffects is { } external)
 		{
-			if ((external & 1) == 0)
+			if (!external.HasFlag(NativeEffect.Pure))
 				result |= EffectViolation.Impure;
-			if ((external & 3) == 0)
+			if (!external.HasFlag(NativeEffect.Pure) && !external.HasFlag(NativeEffect.ReadOnly))
 				result |= EffectViolation.Mutation;
-			if ((external & 4) == 0)
+			if (!external.HasFlag(NativeEffect.NoAlloc))
 				result |= EffectViolation.Allocation;
-			if ((external & 8) == 0)
+			if (external.HasFlag(NativeEffect.MayBlock))
 				result |= EffectViolation.Blocking;
 
 			return result;

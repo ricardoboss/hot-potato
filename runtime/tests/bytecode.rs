@@ -3,7 +3,7 @@ use common::{answer, application};
 use hotpotato_vm::{ExecutionLimits, Program, execute};
 
 const IMAGE: [u8; 33] = [
-	b'H', b'P', b'B', b'C', 1, 0, 1, 0, 1, 0, b'F', 8, 0, 0, 0, 0, 11, 0, 0, 0, 1, 8, 42, 0, 0, 0,
+	b'H', b'P', b'B', b'C', 2, 0, 1, 0, 1, 0, b'F', 8, 0, 0, 0, 0, 11, 0, 0, 0, 1, 8, 42, 0, 0, 0,
 	0, 0, 0, 0, 9, 0, 0,
 ];
 
@@ -15,6 +15,21 @@ fn loads_and_executes() {
 		execute(&program, 0, &[], ExecutionLimits::default()),
 		Ok(Some(42))
 	);
+}
+
+#[test]
+fn blocking_is_explicit_and_version_one_is_rejected() {
+	let plain = &answer(42)[1..];
+	let mut blocking = vec![17];
+	blocking.extend_from_slice(plain);
+	let image = application(&[("Plain", plain), ("Blocking", &blocking)]);
+	let program = Program::load(&image).unwrap();
+	assert!(!program.function(0).unwrap().may_block());
+	assert!(program.function(1).unwrap().may_block());
+
+	let mut old = image.clone();
+	old[4] = 1;
+	assert!(Program::load(&old).is_err());
 }
 
 #[test]
@@ -207,7 +222,7 @@ fn runtime_advertises_product_and_bytecode_versions() {
 		&signature[4..4 + name_length],
 		b"Core.Bits.LeadingZeroCount"
 	);
-	assert_eq!(&signature[4 + name_length..], &[8, 1, 0, 8, 13]);
+	assert_eq!(&signature[4 + name_length..], &[8, 1, 0, 8, 5]);
 
 	let extended = &remaining[19 + length..];
 	assert_eq!(extended[0], 6);
@@ -219,20 +234,17 @@ fn runtime_advertises_product_and_bytecode_versions() {
 	for (name, abi) in [
 		(
 			"Core.Bytes.Create",
-			&[255, 3, 0, 6, 6, 16, 2, 0, 8, 6, 8, 0, 0, 0][..],
+			&[255, 3, 0, 6, 6, 16, 2, 0, 8, 6, 0, 0, 0, 0][..],
 		),
 		(
 			"Core.Bytes.Fill",
-			&[0, 4, 0, 15, 8, 8, 6, 12, 0, 3, 0, 0, 0][..],
+			&[0, 4, 0, 15, 8, 8, 6, 4, 0, 3, 0, 0, 0][..],
 		),
 		(
 			"Core.Bytes.SetMasked",
-			&[0, 4, 0, 15, 8, 6, 6, 12, 0, 3, 0, 0, 0][..],
+			&[0, 4, 0, 15, 8, 6, 6, 4, 0, 3, 0, 0, 0][..],
 		),
-		(
-			"Core.Bytes.StringByteAt",
-			&[6, 2, 0, 17, 8, 14, 0, 2, 0][..],
-		),
+		("Core.Bytes.StringByteAt", &[6, 2, 0, 17, 8, 6, 0, 2, 0][..]),
 	] {
 		let record_length = u16::from_le_bytes(records[..2].try_into().unwrap()) as usize;
 		let record = &records[2..2 + record_length];
@@ -257,7 +269,7 @@ fn runtime_advertises_product_and_bytecode_versions() {
 	assert_eq!(&extended[7..7 + name_length], b"Core.Timers.Timer.Create");
 	assert_eq!(
 		&extended[7 + name_length..5 + record_length],
-		&[255, 2, 0, 6, 9, 1, 0, 1, 8, 1]
+		&[255, 2, 0, 6, 9, 1, 0, 1, 0, 1]
 	);
 }
 

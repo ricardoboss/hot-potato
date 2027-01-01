@@ -343,7 +343,6 @@ public sealed partial class CompilerService
 			span)
 		{
 			DebugCallable = true,
-			NonBlocking = true,
 		};
 	}
 }

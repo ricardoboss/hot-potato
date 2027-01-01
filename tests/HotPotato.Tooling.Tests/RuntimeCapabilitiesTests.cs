@@ -8,12 +8,14 @@ namespace HotPotato.Tooling.Tests;
 public sealed class RuntimeCapabilitiesTests
 {
 	[Test]
-	public void AcceptsCompatibleImageAndRejectsNewerFormat()
+	public void AcceptsCompatibleImageAndRejectsOtherFormats()
 	{
-		var capabilities = RuntimeCapabilities.Decode(Payload("0.1.0-alpha.1+deadbeef", [1], 1, 32768));
-
-		Assert.DoesNotThrow(() => capabilities.ValidateImage([72, 80, 66, 67, 1, 0, 0, 0]));
-		Assert.That(() => capabilities.ValidateImage([72, 80, 66, 67, 2, 0, 0, 0]),
+		var current = RuntimeCapabilities.Decode(Payload("test", [2], 1, 32768));
+		Assert.DoesNotThrow(() => current.ValidateImage([72, 80, 66, 67, 2, 0, 0, 0]));
+		Assert.That(() => current.ValidateImage([72, 80, 66, 67, 1, 0, 0, 0]),
+			Throws.TypeOf<IOException>().With.Message.Contains("Bytecode format 1"));
+		var old = RuntimeCapabilities.Decode(Payload("test", [1], 1, 32768));
+		Assert.That(() => old.ValidateImage([72, 80, 66, 67, 2, 0, 0, 0]),
 			Throws.TypeOf<IOException>().With.Message.Contains("Bytecode format 2"));
 	}
 
@@ -21,16 +23,12 @@ public sealed class RuntimeCapabilitiesTests
 	public void AcceptsAdvertisedFormatsInsteadOfComparingProductVersions()
 	{
 		var capabilities = RuntimeCapabilities.Decode(Payload("0.3.0", [1, 2], 1, 16));
-
 		Assert.That(capabilities.ProductVersion, Is.EqualTo("0.3.0"));
-		Assert.That(capabilities.PatchVersions,
-			Is.EqualTo(new byte[]
-			{
-				1,
-			}));
+		Assert.That(capabilities.PatchVersions, Is.EqualTo(new byte[] { 1, }));
 		Assert.That(capabilities.MaxImageBytes, Is.EqualTo(16));
-		Assert.DoesNotThrow(() => capabilities.ValidateImage([72, 80, 66, 67, 1, 0, 0, 0]));
 		Assert.DoesNotThrow(() => capabilities.ValidateImage([72, 80, 66, 67, 2, 0, 0, 0]));
+		Assert.That(() => capabilities.ValidateImage([72, 80, 66, 67, 1, 0, 0, 0]),
+			Throws.TypeOf<IOException>().With.Message.Contains("Rebuild"));
 		Assert.That(() => capabilities.ValidateImage([72, 80, 66, 67, 9, 0, 0, 0]), Throws.TypeOf<IOException>());
 	}
 
@@ -41,24 +39,24 @@ public sealed class RuntimeCapabilitiesTests
 				RuntimeCapabilities.Decode([.. "Hot Potato test; bytecode v1; patch v1; max image 32768 bytes"u8]),
 			Throws.TypeOf<IOException>());
 
-		var valid = Payload("test", [1], 1, 32768);
+		var valid = Payload("test", [2], 1, 32768);
 		for (var length = 0; length < valid.Length; length++)
 			// ReSharper disable once AccessToModifiedClosure
 			Assert.That(() => RuntimeCapabilities.Decode(valid[..length]), Throws.TypeOf<IOException>());
 
 		Assert.That(() => RuntimeCapabilities.Decode([.. valid, 0]), Throws.TypeOf<IOException>());
 		Assert.That(() => RuntimeCapabilities.Decode(Payload("test", [], 1, 32768)), Throws.TypeOf<IOException>());
-		Assert.That(() => RuntimeCapabilities.Decode(Payload("test", [1], 0, 32768)), Throws.TypeOf<IOException>());
+		Assert.That(() => RuntimeCapabilities.Decode(Payload("test", [2], 0, 32768)), Throws.TypeOf<IOException>());
 	}
 
 	[Test]
 	public void IgnoresUnknownFieldsAndAllowsMissingOptionalFeatures()
 	{
-		var old = RuntimeCapabilities.Decode(Payload("older", [1], null, 32768));
+		var old = RuntimeCapabilities.Decode(Payload("older", [2], null, 32768));
 		Assert.That(old.PatchVersions, Is.Empty);
 		Assert.That(old.OptionalCommands, Is.Empty);
 
-		var restart = RuntimeCapabilities.Decode([.. Payload("newer", [1], 1, 32768), 9, 1, 0, 5]);
+		var restart = RuntimeCapabilities.Decode([.. Payload("newer", [2], 1, 32768), 9, 1, 0, 5]);
 		Assert.That(restart.OptionalCommands,
 			Is.EqualTo(new byte[]
 			{
@@ -81,12 +79,12 @@ public sealed class RuntimeCapabilitiesTests
 	[Test]
 	public void DecodesResourceLimitsAndRejectsDuplicateOrMissingEntries()
 	{
-		var older = RuntimeCapabilities.Decode(Payload("older", [1], 1, 32768));
+		var older = RuntimeCapabilities.Decode(Payload("older", [2], 1, 32768));
 		Assert.That(older.ResourceLimits, Is.Empty);
 
 		using var stream = new MemoryStream();
 		using var writer = new BinaryWriter(stream);
-		writer.Write(Payload("test", [1], 1, 32768));
+		writer.Write(Payload("test", [2], 1, 32768));
 		writer.Write((byte)11);
 		writer.Write((ushort)65);
 
@@ -110,8 +108,8 @@ public sealed class RuntimeCapabilitiesTests
 	[Test]
 	public void ValidatesApplicationLimitFeaturesAndDeviceCeilings()
 	{
-		byte[] image = [.. "HPBC"u8, 1, 0, 0, 0, 0, 0, .. "LIMT"u8, 1, 5, 2, 0, 0, 0];
-		var older = RuntimeCapabilities.Decode(Payload("older", [1], 1, 32768));
+		byte[] image = [.. "HPBC"u8, 2, 0, 0, 0, 0, 0, .. "LIMT"u8, 1, 5, 2, 0, 0, 0];
+		var older = RuntimeCapabilities.Decode(Payload("older", [2], 1, 32768));
 		Assert.That(() => older.ValidateImage(image),
 			Throws.TypeOf<IOException>().With.Message.Contains("application resource limits"));
 
@@ -135,11 +133,11 @@ public sealed class RuntimeCapabilitiesTests
 	{
 		byte[] image =
 		[
-			.. "HPBC"u8, 1, 0, 1, 0,
+			.. "HPBC"u8, 2, 0, 1, 0,
 			1, 0, 70, 6, 0, 0, 1, 0, 6, 1, 0, 0, 0, 9,
 			0, 0, .. "FAIL"u8, .. "DBGR"u8, 1, 0, 0, 0, 4, 0, 0, 0, 1, 0, 6, 0,
 		];
-		var older = RuntimeCapabilities.Decode(Payload("older", [1], 1, 32768)) with
+		var older = RuntimeCapabilities.Decode(Payload("older", [2], 1, 32768)) with
 		{
 			BytecodeFeatures = [11],
 		};
@@ -157,9 +155,9 @@ public sealed class RuntimeCapabilitiesTests
 	[Test]
 	public void RequiresReloadLayoutFeature()
 	{
-		byte[] image = [.. "HPBC"u8, 1, 0, 0, 0, 1, 0, 1, 0, 67, .. new byte[32], 0, 0, 0, 0,
+		byte[] image = [.. "HPBC"u8, 2, 0, 0, 0, 1, 0, 1, 0, 67, .. new byte[32], 0, 0, 0, 0,
 			.. "LAYO"u8, .. new byte[32],];
-		var older = RuntimeCapabilities.Decode(Payload("older", [1], 1, 32768));
+		var older = RuntimeCapabilities.Decode(Payload("older", [2], 1, 32768));
 		Assert.That(() => older.ValidateImage(image),
 			Throws.TypeOf<IOException>().With.Message.Contains("reload layout metadata"));
 
@@ -174,8 +172,8 @@ public sealed class RuntimeCapabilitiesTests
 	[Test]
 	public void RequiresConfigurationUpdatesFeature()
 	{
-		byte[] image = [.. "HPBC"u8, 1, 0, 0, 0, 0, 0, .. "CDUP"u8,];
-		var older = RuntimeCapabilities.Decode(Payload("older", [1], 1, 32768));
+		byte[] image = [.. "HPBC"u8, 2, 0, 0, 0, 0, 0, .. "CDUP"u8,];
+		var older = RuntimeCapabilities.Decode(Payload("older", [2], 1, 32768));
 		Assert.That(() => older.ValidateImage(image),
 			Throws.TypeOf<IOException>().With.Message.Contains("configuration updates"));
 
@@ -189,8 +187,8 @@ public sealed class RuntimeCapabilitiesTests
 	[Test]
 	public void RequiresInitializationFailureCallbackFeature()
 	{
-		byte[] image = [.. "HPBC"u8, 1, 0, 0, 0, 0, 0, .. "FAIL"u8];
-		var older = RuntimeCapabilities.Decode(Payload("older", [1], 1, 32768));
+		byte[] image = [.. "HPBC"u8, 2, 0, 0, 0, 0, 0, .. "FAIL"u8];
+		var older = RuntimeCapabilities.Decode(Payload("older", [2], 1, 32768));
 		Assert.That(() => older.ValidateImage(image),
 			Throws.TypeOf<IOException>().With.Message.Contains("initialization failure callbacks"));
 
@@ -204,22 +202,22 @@ public sealed class RuntimeCapabilitiesTests
 	[Test]
 	public void RequiresAdvertisedOwnedListFeatureBeforeTransfer()
 	{
-		byte[] image = [72, 80, 66, 67, 1, 0, 1, 0, 1, 0, 70, 15, 0, 0, 1, 0, 15, 1, 0, 0, 0, 9];
-		var older = RuntimeCapabilities.Decode(Payload("older", [1], 1, 32768));
+		byte[] image = [72, 80, 66, 67, 2, 0, 1, 0, 1, 0, 70, 15, 0, 0, 1, 0, 15, 1, 0, 0, 0, 9];
+		var older = RuntimeCapabilities.Decode(Payload("older", [2], 1, 32768));
 		Assert.That(() => older.ValidateImage(image),
 			Throws.TypeOf<IOException>().With.Message.Contains("owned lists"));
-		var newer = RuntimeCapabilities.Decode([.. Payload("newer", [1], 1, 32768), 10, 1, 0, 1]);
+		var newer = RuntimeCapabilities.Decode([.. Payload("newer", [2], 1, 32768), 10, 1, 0, 1]);
 		Assert.DoesNotThrow(() => newer.ValidateImage(image));
 	}
 
 	[Test]
 	public void RequiresOwnedEnumHandleCapabilityBeforeTransfer()
 	{
-		byte[] image = [72, 80, 66, 67, 1, 0, 1, 0, 1, 0, 70, 16, 0, 0, 1, 0, 16, 1, 0, 0, 0, 9];
-		var older = RuntimeCapabilities.Decode([.. Payload("older", [1], 1, 32768), 10, 5, 0, 1, 2, 3, 4, 5]);
+		byte[] image = [72, 80, 66, 67, 2, 0, 1, 0, 1, 0, 70, 16, 0, 0, 1, 0, 16, 1, 0, 0, 0, 9];
+		var older = RuntimeCapabilities.Decode([.. Payload("older", [2], 1, 32768), 10, 5, 0, 1, 2, 3, 4, 5]);
 		Assert.That(() => older.ValidateImage(image),
 			Throws.TypeOf<IOException>().With.Message.Contains("owned enum handles"));
-		var newer = RuntimeCapabilities.Decode([.. Payload("newer", [1], 1, 32768), 10, 6, 0, 1, 2, 3, 4, 5, 6]);
+		var newer = RuntimeCapabilities.Decode([.. Payload("newer", [2], 1, 32768), 10, 6, 0, 1, 2, 3, 4, 5, 6]);
 		Assert.DoesNotThrow(() => newer.ValidateImage(image));
 	}
 
@@ -227,8 +225,8 @@ public sealed class RuntimeCapabilitiesTests
 	[TestCase((byte)PrimitiveType.OptionalStringHandle)]
 	public void RequiresStringCapabilityBeforeTransfer(byte type)
 	{
-		byte[] image = [72, 80, 66, 67, 1, 0, 1, 0, 1, 0, 70, type, 0, 0, 1, 0, type, 1, 0, 0, 0, 9];
-		var older = RuntimeCapabilities.Decode(Payload("older", [1], 1, 32768));
+		byte[] image = [72, 80, 66, 67, 2, 0, 1, 0, 1, 0, 70, type, 0, 0, 1, 0, type, 1, 0, 0, 0, 9];
+		var older = RuntimeCapabilities.Decode(Payload("older", [2], 1, 32768));
 		Assert.That(() => older.ValidateImage(image),
 			Throws.TypeOf<IOException>().With.Message.Contains("owned strings"));
 		var newer = older with
@@ -241,31 +239,31 @@ public sealed class RuntimeCapabilitiesTests
 	[Test]
 	public void RequiresNativeJobCapabilityBeforeTransfer()
 	{
-		byte[] image = [.. "HPBC"u8, 1, 0, 0, 0, 0, 0, .. "JOBS"u8];
-		var older = RuntimeCapabilities.Decode([.. Payload("older", [1], 1, 32768), 10, 7, 0, 1, 2, 3, 4, 5, 6, 7]);
+		byte[] image = [.. "HPBC"u8, 2, 0, 0, 0, 0, 0, .. "JOBS"u8];
+		var older = RuntimeCapabilities.Decode([.. Payload("older", [2], 1, 32768), 10, 7, 0, 1, 2, 3, 4, 5, 6, 7]);
 		Assert.That(() => older.ValidateImage(image),
 			Throws.TypeOf<IOException>().With.Message.Contains("native job submission"));
-		var newer = RuntimeCapabilities.Decode([.. Payload("newer", [1], 1, 32768), 10, 8, 0, 1, 2, 3, 4, 5, 6, 7, 8]);
+		var newer = RuntimeCapabilities.Decode([.. Payload("newer", [2], 1, 32768), 10, 8, 0, 1, 2, 3, 4, 5, 6, 7, 8]);
 		Assert.DoesNotThrow(() => newer.ValidateImage(image));
 	}
 
 	[Test]
 	public void RequiresOwnedJobCapabilityBeforeTransfer()
 	{
-		byte[] image = [.. "HPBC"u8, 1, 0, 0, 0, 0, 0, .. "JOB2"u8];
-		var older = RuntimeCapabilities.Decode([.. Payload("older", [1], 1, 32768), 10, 8, 0, 1, 2, 3, 4, 5, 6, 7, 8]);
+		byte[] image = [.. "HPBC"u8, 2, 0, 0, 0, 0, 0, .. "JOB2"u8];
+		var older = RuntimeCapabilities.Decode([.. Payload("older", [2], 1, 32768), 10, 8, 0, 1, 2, 3, 4, 5, 6, 7, 8]);
 		Assert.That(() => older.ValidateImage(image),
 			Throws.TypeOf<IOException>().With.Message.Contains("owned native job payloads"));
 		var newer = RuntimeCapabilities.Decode(
-			[.. Payload("newer", [1], 1, 32768), 10, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+			[.. Payload("newer", [2], 1, 32768), 10, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
 		Assert.DoesNotThrow(() => newer.ValidateImage(image));
 	}
 
 	[Test]
 	public void RequiresAbsoluteJobCapabilityBeforeTransfer()
 	{
-		byte[] image = [.. "HPBC"u8, 1, 0, 0, 0, 0, 0, .. "JOBS"u8, .. "JUTC"u8];
-		var older = RuntimeCapabilities.Decode(Payload("older", [1], 1, 32768)) with
+		byte[] image = [.. "HPBC"u8, 2, 0, 0, 0, 0, 0, .. "JOBS"u8, .. "JUTC"u8];
+		var older = RuntimeCapabilities.Decode(Payload("older", [2], 1, 32768)) with
 		{
 			BytecodeFeatures = [8],
 		};
@@ -280,7 +278,7 @@ public sealed class RuntimeCapabilitiesTests
 		using var stream = new MemoryStream();
 		using var writer = new BinaryWriter(stream);
 		writer.Write("HPBC"u8);
-		writer.Write((ushort)1);
+		writer.Write((ushort)2);
 		writer.Write((ushort)0);
 		writer.Write((ushort)1);
 		writer.Write((ushort)1);
@@ -292,10 +290,10 @@ public sealed class RuntimeCapabilitiesTests
 		writer.Write((ushort)1);
 		writer.Write((byte)8);
 		var image = stream.ToArray();
-		var older = RuntimeCapabilities.Decode(Payload("older", [1], 1, 32768));
+		var older = RuntimeCapabilities.Decode(Payload("older", [2], 1, 32768));
 		Assert.That(() => older.ValidateImage(image),
 			Throws.TypeOf<IOException>().With.Message.Contains("configured components"));
-		var newer = RuntimeCapabilities.Decode([.. Payload("newer", [1], 1, 32768), 10, 2, 0, 1, 2]);
+		var newer = RuntimeCapabilities.Decode([.. Payload("newer", [2], 1, 32768), 10, 2, 0, 1, 2]);
 		Assert.DoesNotThrow(() => newer.ValidateImage(image));
 	}
 
@@ -305,7 +303,7 @@ public sealed class RuntimeCapabilitiesTests
 		using var stream = new MemoryStream();
 		using var writer = new BinaryWriter(stream);
 		writer.Write("HPBC"u8);
-		writer.Write((ushort)1);
+		writer.Write((ushort)2);
 		writer.Write((ushort)0);
 		writer.Write((ushort)1);
 		writer.Write((ushort)1);
@@ -322,10 +320,10 @@ public sealed class RuntimeCapabilitiesTests
 		writer.Write((ushort)1);
 		writer.Write((byte)8);
 		var image = stream.ToArray();
-		var older = RuntimeCapabilities.Decode([.. Payload("older", [1], 1, 32768), 10, 2, 0, 1, 2]);
+		var older = RuntimeCapabilities.Decode([.. Payload("older", [2], 1, 32768), 10, 2, 0, 1, 2]);
 		Assert.That(() => older.ValidateImage(image),
 			Throws.TypeOf<IOException>().With.Message.Contains("typed component keys"));
-		var newer = RuntimeCapabilities.Decode([.. Payload("newer", [1], 1, 32768), 10, 3, 0, 1, 2, 3]);
+		var newer = RuntimeCapabilities.Decode([.. Payload("newer", [2], 1, 32768), 10, 3, 0, 1, 2, 3]);
 		Assert.DoesNotThrow(() => newer.ValidateImage(image));
 	}
 
@@ -336,7 +334,7 @@ public sealed class RuntimeCapabilitiesTests
 		using var stream = new MemoryStream();
 		using var writer = new BinaryWriter(stream);
 		writer.Write("HPBC"u8);
-		writer.Write((ushort)1);
+		writer.Write((ushort)2);
 		writer.Write((ushort)0);
 		writer.Write((ushort)1);
 		writer.Write((ushort)1);
@@ -356,17 +354,17 @@ public sealed class RuntimeCapabilitiesTests
 		writer.Write((ushort)1);
 		writer.Write((byte)8);
 		var image = stream.ToArray();
-		var older = RuntimeCapabilities.Decode([.. Payload("older", [1], 1, 32768), 10, 3, 0, 1, 2, 3]);
+		var older = RuntimeCapabilities.Decode([.. Payload("older", [2], 1, 32768), 10, 3, 0, 1, 2, 3]);
 		Assert.That(() => older.ValidateImage(image),
 			Throws.TypeOf<IOException>().With.Message.Contains("component events"));
-		var single = RuntimeCapabilities.Decode([.. Payload("single", [1], 1, 32768), 10, 4, 0, 1, 2, 3, 4]);
+		var single = RuntimeCapabilities.Decode([.. Payload("single", [2], 1, 32768), 10, 4, 0, 1, 2, 3, 4]);
 		if (chained)
 			Assert.That(() => single.ValidateImage(image),
 				Throws.TypeOf<IOException>().With.Message.Contains("chained event connections"));
 		else
 			Assert.DoesNotThrow(() => single.ValidateImage(image));
 
-		var newer = RuntimeCapabilities.Decode([.. Payload("newer", [1], 1, 32768), 10, 5, 0, 1, 2, 3, 4, 5]);
+		var newer = RuntimeCapabilities.Decode([.. Payload("newer", [2], 1, 32768), 10, 5, 0, 1, 2, 3, 4, 5]);
 		Assert.DoesNotThrow(() => newer.ValidateImage(image));
 	}
 
@@ -376,7 +374,7 @@ public sealed class RuntimeCapabilitiesTests
 		using var stream = new MemoryStream();
 		using var writer = new BinaryWriter(stream);
 		writer.Write("HPBC"u8);
-		writer.Write((ushort)1);
+		writer.Write((ushort)2);
 		writer.Write((ushort)0);
 		writer.Write((ushort)1);
 		writer.Write((ushort)1);
@@ -390,10 +388,10 @@ public sealed class RuntimeCapabilitiesTests
 		writer.Write((ushort)1);
 		writer.Write((byte)15);
 		var image = stream.ToArray();
-		var older = RuntimeCapabilities.Decode([.. Payload("older", [1], 1, 32768), 10, 6, 0, 1, 2, 3, 4, 5, 6]);
+		var older = RuntimeCapabilities.Decode([.. Payload("older", [2], 1, 32768), 10, 6, 0, 1, 2, 3, 4, 5, 6]);
 		Assert.That(() => older.ValidateImage(image),
 			Throws.TypeOf<IOException>().With.Message.Contains("owned event payloads"));
-		var newer = RuntimeCapabilities.Decode([.. Payload("newer", [1], 1, 32768), 10, 7, 0, 1, 2, 3, 4, 5, 6, 7]);
+		var newer = RuntimeCapabilities.Decode([.. Payload("newer", [2], 1, 32768), 10, 7, 0, 1, 2, 3, 4, 5, 6, 7]);
 		Assert.DoesNotThrow(() => newer.ValidateImage(image));
 	}
 
@@ -404,7 +402,7 @@ public sealed class RuntimeCapabilitiesTests
 		using var imageStream = new MemoryStream();
 		using var imageWriter = new BinaryWriter(imageStream);
 		imageWriter.Write("HPBC"u8);
-		imageWriter.Write((ushort)1);
+		imageWriter.Write((ushort)2);
 		imageWriter.Write((ushort)1);
 		imageWriter.Write((ushort)name.Length);
 		imageWriter.Write(name);
@@ -414,11 +412,11 @@ public sealed class RuntimeCapabilitiesTests
 		imageWriter.Write((byte)8);
 		imageWriter.Write(2u);
 		imageWriter.Write((byte)0);
-		imageWriter.Write((byte)13);
+		imageWriter.Write((byte)5);
 		imageWriter.Write((ushort)0);
 		var image = imageStream.ToArray();
 
-		var basePayload = Payload("test", [1], 1, 32768);
+		var basePayload = Payload("test", [2], 1, 32768);
 		Assert.That(() => RuntimeCapabilities.Decode(basePayload).ValidateImage(image),
 			Throws.TypeOf<IOException>().With.Message.Contains("Core.Bits.LeadingZeroCount"));
 		using var signatureStream = new MemoryStream();
@@ -428,7 +426,7 @@ public sealed class RuntimeCapabilitiesTests
 		signatureWriter.Write((byte)8);
 		signatureWriter.Write((ushort)1);
 		signatureWriter.Write((byte)8);
-		signatureWriter.Write((byte)13);
+		signatureWriter.Write((byte)5);
 		var signature = signatureStream.ToArray();
 		var capabilities = (byte[])
 		[
@@ -447,7 +445,7 @@ public sealed class RuntimeCapabilitiesTests
 		using var stream = new MemoryStream();
 		using var writer = new BinaryWriter(stream);
 		writer.Write("HPBC"u8);
-		writer.Write((ushort)1);
+		writer.Write((ushort)2);
 		writer.Write((ushort)2);
 		writer.Write((ushort)1);
 		writer.Write("F"u8);
@@ -467,7 +465,7 @@ public sealed class RuntimeCapabilitiesTests
 		writer.Write(1u);
 		writer.Write((byte)14);
 		writer.Write((ushort)0);
-		var capabilities = RuntimeCapabilities.Decode(Payload("test", [1], 1, 32768));
+		var capabilities = RuntimeCapabilities.Decode(Payload("test", [2], 1, 32768));
 		Assert.That(capabilities.ValidateImage(stream.ToArray()), Is.EqualTo(ImageDeploymentMode.Debug));
 	}
 
@@ -477,14 +475,14 @@ public sealed class RuntimeCapabilitiesTests
 		var list = (byte)PrimitiveType.ListHandle;
 		byte[] image =
 		[
-			.. "HPBC"u8, 1, 0, 1, 0,
+			.. "HPBC"u8, 2, 0, 1, 0,
 			1, 0, (byte)'F', (byte)PrimitiveType.U32,
 			1, 0, 1, 0, list,
-			4, 0, 0, 0, 0, 8, 2, 2,
+			4, 0, 0, 0, 0, 0, 2, 2,
 			0, 0,
 		];
-		byte[] signature = [1, 0, (byte)'F', (byte)PrimitiveType.U32, 1, 0, list, 8, 0, 2];
-		var payload = Payload("test", [1], 1, 32768);
+		byte[] signature = [1, 0, (byte)'F', (byte)PrimitiveType.U32, 1, 0, list, 0, 0, 2];
+		var payload = Payload("test", [2], 1, 32768);
 		byte[] older = [.. payload, 10, 1, 0, 1];
 		byte[] newer =
 		[
@@ -495,6 +493,15 @@ public sealed class RuntimeCapabilitiesTests
 		Assert.That(() => RuntimeCapabilities.Decode(older).ValidateImage(image),
 			Throws.TypeOf<IOException>().With.Message.Contains("native value bindings"));
 		Assert.DoesNotThrow(() => RuntimeCapabilities.Decode(newer).ValidateImage(image));
+
+		// A v1 runtime still reports the old mask. Decode its capabilities so negotiation can reject v2 clearly.
+		byte[] previousSignature = [.. signature];
+		previousSignature[^3] = 8;
+		byte[] previous = [.. Payload("previous", [1], 1, 32768),
+			12, (byte)(previousSignature.Length + 2), 0, (byte)previousSignature.Length, 0, .. previousSignature];
+		Assert.That(() => RuntimeCapabilities.Decode(previous).ValidateImage(image),
+			Throws.TypeOf<IOException>().With.Message.Contains("Bytecode format 2"));
+
 		newer[^1] = 3;
 		Assert.That(() => RuntimeCapabilities.Decode(newer).ValidateImage(image),
 			Throws.TypeOf<IOException>().With.Message.Contains("incompatible"));
@@ -510,7 +517,7 @@ public sealed class RuntimeCapabilitiesTests
 		using var imageStream = new MemoryStream();
 		using var image = new BinaryWriter(imageStream);
 		image.Write("HPBC"u8);
-		image.Write((ushort)1);
+		image.Write((ushort)2);
 		image.Write((ushort)1);
 		image.Write((ushort)name.Length);
 		image.Write(name);
@@ -523,7 +530,7 @@ public sealed class RuntimeCapabilitiesTests
 		image.Write((byte)1);
 		image.Write(3u);
 		image.Write((byte)0);
-		image.Write((byte)8);
+		image.Write((byte)0);
 		image.Write((byte)1);
 		image.Write((ushort)0);
 
@@ -537,11 +544,11 @@ public sealed class RuntimeCapabilitiesTests
 		signature.Write((byte)9);
 		signature.Write((ushort)1);
 		signature.Write((byte)1);
-		signature.Write((byte)8);
+		signature.Write((byte)0);
 		signature.Write((byte)1);
 
 		var record = signatureStream.ToArray();
-		var payload = Payload("test", [1], 1, 32768);
+		var payload = Payload("test", [2], 1, 32768);
 		byte[] extended = [.. payload, 6, (byte)(record.Length + 2), 0, (byte)record.Length, 0, .. record];
 		Assert.DoesNotThrow(() => RuntimeCapabilities.Decode(extended).ValidateImage(imageStream.ToArray()));
 		Assert.That(() => RuntimeCapabilities.Decode(payload).ValidateImage(imageStream.ToArray()),
@@ -555,7 +562,7 @@ public sealed class RuntimeCapabilitiesTests
 	public void DecodesBootDiagnosticsFromPing()
 	{
 		var diagnostics = RuntimeCapabilities.Decode(
-				[.. Payload("test", [1], 1, 32768), 7, 1, 0, 9, 8, 4, 0, 0, 32, 0, 0])
+				[.. Payload("test", [2], 1, 32768), 7, 1, 0, 9, 8, 4, 0, 0, 32, 0, 0])
 			.BootDiagnostics;
 		Assert.That(diagnostics.ResetCause, Is.EqualTo(DeviceResetCause.Brownout));
 		Assert.That(diagnostics.MainStackBytes, Is.EqualTo(8192u));

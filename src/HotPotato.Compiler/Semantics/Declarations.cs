@@ -451,22 +451,22 @@ internal sealed partial class Declarations(
 		Globals.Add(name, new(name, type, node, node.Children[^1], scope));
 	}
 
-	private static byte ExternalEffects(AstNode node)
+	private static NativeEffect ExternalEffects(AstNode node)
 	{
-		var effects = 8;
+		var effects = NativeEffect.None;
 		foreach (var attribute in node.Children.Where(child => child.Kind == AstKind.Attributes)
 			         .SelectMany(child => child.Children))
-			effects = attribute.Value switch
+			effects |= attribute.Value switch
 			{
-				"Pure" => effects | 1,
-				"ReadOnly" => effects | 2,
-				"NoAlloc" => effects | 4,
-				"MayBlock" => effects & ~8,
-				"RuntimeContext" => effects,
+				"Pure" => NativeEffect.Pure,
+				"ReadOnly" => NativeEffect.ReadOnly,
+				"NoAlloc" => NativeEffect.NoAlloc,
+				"MayBlock" => NativeEffect.MayBlock,
+				"RuntimeContext" => NativeEffect.None,
 				_ => throw new InvalidOperationException("Unknown native effect."),
 			};
 
-		return checked((byte)effects);
+		return effects;
 	}
 
 	public FunctionSymbol[] FindFunctions(string name, SourceScope? scope) =>

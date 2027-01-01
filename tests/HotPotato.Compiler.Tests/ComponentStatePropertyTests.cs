@@ -32,7 +32,7 @@ public sealed class ComponentStatePropertyTests
 		Assert.That(component.Fields.Select(field => field.InitialBits), Is.EqualTo(new ulong[] { 5, 1, 8, 3 }));
 		Assert.That(component.DebugGetters.Select(getter => getter.Name),
 			Is.EqualTo(new[] { "RootState.Count", "RootState.Ready" }));
-		Assert.That(component.DebugGetters.All(getter => getter.DebugCallable && getter.NonBlocking), Is.True);
+		Assert.That(component.DebugGetters.All(getter => getter.DebugCallable && !getter.MayBlock), Is.True);
 		Assert.That(component.DebugGetters.All(getter =>
 			getter.Blocks.Single().Instructions.Single() is IrInstruction.LoadField), Is.True);
 		Assert.That(result.Program.Functions.Any(function => function.Name == "RootState.Count"), Is.False);

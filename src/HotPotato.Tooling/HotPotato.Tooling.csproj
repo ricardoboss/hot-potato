@@ -3,5 +3,6 @@
     <PackageReference Include="Markdig" />
     <ProjectReference Include="../HotPotato.Syntax/HotPotato.Syntax.csproj" />
     <ProjectReference Include="../HotPotato.Compiler/HotPotato.Compiler.csproj" />
+    <ProjectReference Include="../HotPotato.Bytecode/HotPotato.Bytecode.csproj" />
   </ItemGroup>
 </Project>

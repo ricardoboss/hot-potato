@@ -408,7 +408,7 @@ mod tests {
 		parameters: LIST,
 		return_layout: &[],
 		contextual: false,
-		effects: 8,
+		effects: 0,
 		invoke: NativeInvoke::Value(attempt_mutation, &[NativeValueAccess::Read]),
 	};
 	static ALIAS: NativeBinding = NativeBinding {
@@ -416,7 +416,7 @@ mod tests {
 		parameters: &[ScalarType::ListHandle, ScalarType::ListHandle],
 		return_layout: &[],
 		contextual: false,
-		effects: 8,
+		effects: 0,
 		invoke: NativeInvoke::Value(noop, &[NativeValueAccess::Mutable, NativeValueAccess::Read]),
 	};
 	static MOVE: NativeBinding = NativeBinding {
@@ -424,7 +424,7 @@ mod tests {
 		parameters: LIST,
 		return_layout: LIST,
 		contextual: false,
-		effects: 8,
+		effects: 0,
 		invoke: NativeInvoke::Value(round_trip, &[NativeValueAccess::Move]),
 	};
 	static DROP: NativeBinding = NativeBinding {
@@ -432,7 +432,7 @@ mod tests {
 		parameters: LIST,
 		return_layout: &[],
 		contextual: false,
-		effects: 8,
+		effects: 0,
 		invoke: NativeInvoke::Value(noop, &[NativeValueAccess::Move]),
 	};
 	static MUTABLE: NativeBinding = NativeBinding {
@@ -440,7 +440,7 @@ mod tests {
 		parameters: LIST,
 		return_layout: &[],
 		contextual: false,
-		effects: 8,
+		effects: 0,
 		invoke: NativeInvoke::Value(mutate, &[NativeValueAccess::Mutable]),
 	};
 

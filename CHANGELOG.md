@@ -4,6 +4,7 @@
 
 ### Changed
 
+- Bytecode format v2 assumes nonblocking execution and encodes `MayBlock` only; rebuild existing images and update ESP32 firmware before deployment.
 - Infer nonblocking execution from transitive calls; remove the `NonBlocking` source attribute and use `MayBlock` for explicitly blocking native contracts.
 - Preserve compatible component state and timers across Debug reloads; require explicit restart for incompatible live layouts.
 - Build ESP32 firmware and Windows host tools in parallel and verify artifact versions and checksums before assembly.

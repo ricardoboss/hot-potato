@@ -26,7 +26,7 @@ internal sealed partial class FunctionLowerer
 		var callee = arguments[0].Children[0];
 		var target = ResolveFunction(callee);
 		if (target is not { ExternalEffects: { } effects, ExternalContext: false } ||
-		    (effects & 8) != 0 ||
+		    !effects.HasFlag(NativeEffect.MayBlock) ||
 		    target.Parameters.Count > 1 ||
 		    target.Parameters.Any(parameter => parameter.Named ||
 		                                       parameter.Access !=

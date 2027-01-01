@@ -18,7 +18,7 @@ public enum Opcode : byte
 	EntryPoint = 14,
 	DebugCallable = 15,
 	ReleaseEntryPoint = 16,
-	NonBlocking = 17,
+	MayBlock = 17,
 	TimerDeadline = 18,
 	CopyPacked = 19,
 	Initialize = 20,

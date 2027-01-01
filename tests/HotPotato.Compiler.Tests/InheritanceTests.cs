@@ -36,8 +36,8 @@ public sealed class InheritanceTests
 			}
 			""");
 		Assert.That(result.Diagnostics, Is.Empty, string.Join(Environment.NewLine, result.Diagnostics));
-		Assert.That(result.Program!.Functions.Single(function => function.Name == "ClockState.Read").NonBlocking,
-			Is.True);
+		Assert.That(result.Program!.Functions.Single(function => function.Name == "ClockState.Read").MayBlock,
+			Is.False);
 	}
 
 	[Test]

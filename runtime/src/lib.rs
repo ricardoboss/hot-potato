@@ -35,7 +35,7 @@ mod vm;
 
 pub use bytecode::{ComponentType, Function, Program, ValueLayout};
 
-pub const BYTECODE_VERSION: u16 = 1;
+pub const BYTECODE_VERSION: u16 = 2;
 
 pub fn product_version() -> &'static str {
 	option_env!("HOT_POTATO_BUILD_VERSION")

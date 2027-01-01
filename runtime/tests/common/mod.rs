@@ -8,7 +8,7 @@ fn function(image: &mut Vec<u8>, name: &str, ty: u8, code: &[u8]) {
 }
 
 pub fn application(functions: &[(&str, &[u8])]) -> Vec<u8> {
-	let mut image = b"HPBC\x01\x00".to_vec();
+	let mut image = b"HPBC\x02\x00".to_vec();
 	image.extend_from_slice(&((functions.len() + 1) as u16).to_le_bytes());
 	for (name, code) in functions {
 		function(&mut image, name, 8, code);

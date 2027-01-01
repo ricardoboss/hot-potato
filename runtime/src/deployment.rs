@@ -364,10 +364,10 @@ mod tests {
 			parameters: &[],
 			return_layout: &[],
 			contextual: false,
-			effects: 0,
+			effects: 8,
 			invoke: NativeInvoke::Direct(|_, _, _| Ok(())),
 		};
-		let mut image = b"HPBC\x01\x00\x01\x00".to_vec();
+		let mut image = b"HPBC\x02\x00\x01\x00".to_vec();
 		image.extend_from_slice(&[5, 0]);
 		image.extend_from_slice(b"Start");
 		image.extend_from_slice(&[10, 0, 0, 0, 0, 5, 0, 0, 0, 14, 13, 0, 0, 9]);

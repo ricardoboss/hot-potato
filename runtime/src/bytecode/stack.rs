@@ -180,7 +180,7 @@ pub(super) fn validate(
 				Instruction::EntryPoint
 				| Instruction::DebugCallable
 				| Instruction::ReleaseEntryPoint
-				| Instruction::NonBlocking
+				| Instruction::MayBlock
 				| Instruction::Initialize
 				| Instruction::ConfigurationChanged
 				| Instruction::ChildDescriptions

@@ -11,7 +11,7 @@ public sealed record IrFunction(
 	IReadOnlyList<IrBlock> Blocks,
 	SourceSpan Span)
 {
-	public byte? ExternalEffects { get; init; }
+	public NativeEffect? ExternalEffects { get; init; }
 
 	public bool ExternalContext { get; init; }
 
@@ -23,7 +23,7 @@ public sealed record IrFunction(
 
 	public byte[]? DebugResultType { get; init; }
 
-	public bool NonBlocking { get; init; }
+	public bool MayBlock { get; init; }
 
 	public IrInitializer? Initializer { get; init; }
 

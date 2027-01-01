@@ -1,7 +1,7 @@
 use hotpotato_vm::{ExecutionLimits, Program, ScalarType, execute, execute_words};
 
 fn image(returns: &[u8], code: &[u8]) -> Vec<u8> {
-	let mut bytes = b"HPBC\x01\x00\x02\x00".to_vec();
+	let mut bytes = b"HPBC\x02\x00\x02\x00".to_vec();
 	function(&mut bytes, b"Pair", returns, &[], code);
 	function(
 		&mut bytes,
@@ -65,7 +65,7 @@ fn rejects_mismatched_and_invalid_return_layouts() {
 
 #[test]
 fn packed_locals_preserve_width_and_signed_values() {
-	let mut bytes = b"HPBC\x01\x00\x01\x00".to_vec();
+	let mut bytes = b"HPBC\x02\x00\x01\x00".to_vec();
 	bytes.extend_from_slice(&[1, 0, b'F', 3, 4, 0, 4, 0, 6, 3, 1, 9]);
 	bytes.extend_from_slice(&4u32.to_le_bytes());
 	bytes.extend_from_slice(&[2, 1, 0, 9, 0, 0]);
@@ -99,7 +99,7 @@ fn packed_locals_preserve_width_and_signed_values() {
 
 #[test]
 fn packed_component_state_rejects_bad_boolean_initializers() {
-	let mut bytes = b"HPBC\x01\x00\x00\x00\x01\x00\x01\x00C".to_vec();
+	let mut bytes = b"HPBC\x02\x00\x00\x00\x01\x00\x01\x00C".to_vec();
 	bytes.extend_from_slice(&[0; 32]);
 	bytes.extend_from_slice(&[3, 0, 6, 3, 1, 255, 0xd6, 0xff, 1, 0, 0]);
 	let program = Program::load(&bytes).unwrap();
@@ -116,7 +116,7 @@ fn packed_component_state_rejects_bad_boolean_initializers() {
 
 #[test]
 fn copies_verified_inline_payload_ranges_without_boxing() {
-	let mut bytes = b"HPBC\x01\x00\x01\x00".to_vec();
+	let mut bytes = b"HPBC\x02\x00\x01\x00".to_vec();
 	let code = [
 		1, 3, 0xd6, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 3, 0, 0, 19, 1, 0, 2, 0, 0, 0, 0, 0,
 		2, 0, 19, 2, 0, 0, 0, 1, 0, 2, 0, 2, 0, 2, 2, 0, 9,
@@ -141,7 +141,7 @@ fn copies_verified_inline_payload_ranges_without_boxing() {
 #[test]
 fn optional_owned_handles_cannot_be_forged_or_unpacked_as_integer_bytes() {
 	let build = |code: &[u8], slots: &[u8], returns: &[u8]| {
-		let mut bytes = b"HPBC\x01\x00\x01\x00".to_vec();
+		let mut bytes = b"HPBC\x02\x00\x01\x00".to_vec();
 		function(&mut bytes, b"Handles", returns, slots, code);
 		bytes.extend_from_slice(&[0, 0]);
 		bytes
@@ -175,7 +175,7 @@ fn optional_owned_handles_cannot_be_forged_or_unpacked_as_integer_bytes() {
 #[test]
 fn string_bytecode_rejects_bad_utf8_forged_handles_and_cross_kind_casts() {
 	let build = |code: &[u8], slots: &[u8], returns: &[u8]| {
-		let mut bytes = b"HPBC\x01\x00\x01\x00".to_vec();
+		let mut bytes = b"HPBC\x02\x00\x01\x00".to_vec();
 		function(&mut bytes, b"Text", returns, slots, code);
 		bytes.extend_from_slice(&[0, 0]);
 		bytes

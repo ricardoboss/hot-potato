@@ -209,7 +209,7 @@ impl VmApplication {
 			|| spec.handlers.iter().any(|handler| {
 				handler.component != root.id
 					|| !program.function(handler.function).is_some_and(|function| {
-						function.is_nonblocking()
+						!function.may_block()
 							&& function.return_layout().is_empty()
 							&& function.parameter_count() == 1
 							&& function.slot_type(0) == Some(ScalarType::TimerTick)
@@ -248,7 +248,7 @@ impl VmApplication {
 	) -> bool {
 		handler.access != PayloadAccess::Mutable
 			&& program.function(handler.function).is_some_and(|function| {
-				function.is_nonblocking()
+				!function.may_block()
 					&& function.return_layout().is_empty()
 					&& function.parameter_count() == layout.len()
 					&& layout

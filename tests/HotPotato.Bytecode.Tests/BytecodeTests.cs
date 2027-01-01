@@ -7,6 +7,25 @@ namespace HotPotato.Bytecode.Tests;
 
 public sealed class BytecodeTests
 {
+	[TestCase("", Opcode.PushConstant)]
+	[TestCase("[MayBlock]", Opcode.MayBlock)]
+	public void EmitsBlockingMarkerOnlyWhenApplicable(string attribute, Opcode expected)
+	{
+		var result = new CompilerService().Compile($"{attribute} u32 Answer() {{ return 42; }}");
+		Assert.That(result.Diagnostics, Is.Empty);
+		var image = BytecodeEmitter.Emit(result.Program!, debug: false);
+		using var reader = new BinaryReader(new MemoryStream(image.Bytes), Encoding.UTF8);
+		reader.ReadBytes(4);
+		Assert.That(reader.ReadUInt16(), Is.EqualTo(2));
+		Assert.That(reader.ReadUInt16(), Is.EqualTo(1));
+		reader.ReadBytes(reader.ReadUInt16());
+		reader.ReadByte();
+		reader.ReadUInt16();
+		reader.ReadBytes(reader.ReadUInt16());
+		reader.ReadUInt32();
+		Assert.That((Opcode)reader.ReadByte(), Is.EqualTo(expected));
+	}
+
 	[Test]
 	public void EmitsDeterministicFibonacciWithValidJumpTargets()
 	{
@@ -59,6 +78,10 @@ public sealed class BytecodeTests
 				case Opcode.Jump:
 				case Opcode.BranchFalse:
 					jumps.Add(instructions.ReadUInt32());
+
+					break;
+				case Opcode.DebugCallable:
+					Assert.That(instructions.BaseStream.Position, Is.EqualTo(1));
 
 					break;
 				case Opcode.Return:
