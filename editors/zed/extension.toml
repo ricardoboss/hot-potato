@@ -1,6 +1,6 @@
 id = "hot-potato"
 name = "Hot Potato"
-version = "0.1.0"
+version = "0.2.0-pre.1"
 schema_version = 1
 authors = ["Hot Potato contributors"]
 description = "Language support for Hot Potato"
@@ -8,7 +8,7 @@ repository = "https://github.com/ricardoboss/hot-potato"
 
 [grammars.hot_potato]
 repository = "https://github.com/ricardoboss/hot-potato"
-rev = "a89adc3cc9ecea65d71b163f57c154d8df4289d3"
+rev = "700bd1b2eb94700bbe7e416222701b52daa1ef1b"
 path = "editors/zed/grammar"
 
 [language_servers.hot-potato]
