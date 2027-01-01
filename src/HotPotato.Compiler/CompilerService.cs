@@ -18,6 +18,9 @@ public sealed partial class CompilerService
 	public CompilerService(string? target = null, SdkSnapshot? sdk = null)
 	{
 		this.sdk = sdk ?? SdkSnapshot.Bundled;
+		if (this.sdk.CompilerCompatibilityError(SdkSnapshot.CompilerVersion) is { } incompatibility)
+			throw new ArgumentException(incompatibility, nameof(sdk));
+
 		selectedTarget = target is null ? null : this.sdk.Target(target);
 	}
 

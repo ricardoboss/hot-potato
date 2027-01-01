@@ -72,7 +72,7 @@ function Confirm-ArtifactManifest([string] $Directory, [hashtable] $Identity, [s
 function Copy-SdkPayload([string] $RepositoryRoot, [string] $Destination) {
 	$source = Join-Path $RepositoryRoot 'sdk'
 	$null = New-Item -ItemType Directory -Path $Destination
-	Copy-Item -LiteralPath (Join-Path $source 'VERSION') -Destination $Destination
+	Copy-Item -LiteralPath (Join-Path $source 'VERSION'), (Join-Path $source 'COMPILER') -Destination $Destination
 	Get-ChildItem -LiteralPath $source -File | Where-Object Extension -in '.hp', '.md' |
 		Copy-Item -Destination $Destination
 	Copy-Item -LiteralPath (Join-Path $source 'targets') -Destination $Destination -Recurse

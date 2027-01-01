@@ -7,7 +7,8 @@ namespace HotPotato.Projects;
 public sealed class ProjectResolver(
 	string? cacheDirectory = null,
 	string? sdkVersion = null,
-	string? installedVersionsDirectory = null)
+	string? installedVersionsDirectory = null,
+	string? compilerVersion = null)
 {
 	private static readonly StringComparer pathComparer =
 		OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
@@ -57,7 +58,8 @@ public sealed class ProjectResolver(
 		var (sdk, sdkLocked) = InstalledSdks.Select(
 			InstalledSdks.Read(installedVersionsDirectory, sdkVersion),
 			[.. projects.Values.Select(entry => (entry.Project.Manifest, entry.Chain))],
-			update ? null : previousSdk);
+			update ? null : previousSdk,
+			compilerVersion ?? SdkSnapshot.CompilerVersion);
 		var graph = new ProjectGraph(root, ordered)
 		{
 			Sdk = sdk,

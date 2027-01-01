@@ -79,7 +79,7 @@ Build creates `build/debug/monitor.hpbc` and its source map. Use `--configuratio
 Project builds, uploads and watch automatically reuse unchanged source-file IR in the ignored `build/cache/ir` directory. Deleting that directory forces a clean build. Debug and Release share the same cached IR; final linking produces the selected configuration.
 
 Every application and library declares a compatible SDK version range. The resolver selects the highest installed SDK
-that satisfies every project in the dependency graph, then records its exact version and source hash in
+that satisfies every project in the dependency graph and supports the selected compiler, then records its exact version and source hash in
 `hotpotato.lock`. Commit the lockfile with the project.
 
 Use comparison ranges such as `>=0.1.0-alpha.14 <0.2.0` or caret ranges such as `^0.1.0`. Prereleases require a
@@ -87,6 +87,10 @@ range that explicitly includes them. SDK snapshots ship with versioned toolchain
 versioned. SDK-only releases are also available under `sdk/v<version>` tags. Extract the SDK ZIP and run
 `Install-Sdk.ps1` on Windows or `bash Install-Sdk.sh` on Linux to install it beside the bundled SDKs without replacing your CLI. Use `hotpotato --list-sdks` to list
 available SDK versions and locations. Builds, watch and editor analysis use the selected snapshot.
+
+An SDK declares its supported compiler versions in its `COMPILER` file. Use `hotpotato --info` to see the selected
+SDK and its compiler range. If a pinned SDK is incompatible with the selected CLI, choose a compatible CLI or
+run `hotpotato restore --update` to resolve another SDK. Legacy SDKs without compiler metadata remain selectable.
 
 Run `hotpotato restore --update` to resolve compatible SDK and Git dependencies again. Normal restore preserves a
 compatible SDK lock. If the manifest or a dependency changes its SDK requirement and excludes the locked version,

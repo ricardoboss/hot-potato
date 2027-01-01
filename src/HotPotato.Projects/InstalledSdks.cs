@@ -45,7 +45,8 @@ internal static class InstalledSdks
 	public static (SdkSnapshot Snapshot, bool Locked) Select(
 		IReadOnlyList<SdkSnapshot> installed,
 		IReadOnlyList<(ProjectManifest Manifest, string Chain)> projects,
-		LockedSdk? locked)
+		LockedSdk? locked,
+		string compilerVersion)
 	{
 		if (locked is not null)
 		{
@@ -57,7 +58,12 @@ internal static class InstalledSdks
 
 			var version = SemVersion.Parse(selected.Version, SemVersionStyles.Strict);
 			if (projects.All(project => project.Manifest.SdkRange.Contains(version)))
+			{
+				if (selected.CompilerCompatibilityError(compilerVersion) is { } incompatibility)
+					throw new ProjectException(incompatibility + " Select a compatible CLI or run hotpotato restore --update.");
+
 				return (selected, true);
+			}
 		}
 
 		var candidates = installed
@@ -72,7 +78,12 @@ internal static class InstalledSdks
 				                           $"{project.Chain}: {project.Manifest.Sdk}")) +
 			                           $". Installed SDKs: {string.Join(", ", installed.Select(sdk => sdk.Version))}.");
 
-		var selectedCandidate = candidates[0];
+		var selectedCandidate = candidates.FirstOrDefault(candidate =>
+			candidate.Snapshot.CompilerCompatibilityError(compilerVersion) is null);
+		if (selectedCandidate.Snapshot is null)
+			throw new ProjectException("No installed SDK satisfying the project requirements supports the selected compiler. " +
+			                           string.Join(" ", candidates.Select(candidate =>
+				                           candidate.Snapshot.CompilerCompatibilityError(compilerVersion))));
 		if (candidates.Any(candidate => candidate.Version.ComparePrecedenceTo(selectedCandidate.Version) == 0 &&
 		                                candidate.Snapshot.Hash != selectedCandidate.Snapshot.Hash))
 			throw new ProjectException($"Installed SDK {selectedCandidate.Version} has conflicting contents.");

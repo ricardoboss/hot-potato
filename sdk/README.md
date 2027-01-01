@@ -1,1 +1,1 @@
-Core declarations are available for every target; device declarations require the corresponding target. Schedule blocking external functions through `Job.Schedule`.
+Core declarations are available for every target; device declarations require the corresponding target. Schedule blocking external functions through `Job.Schedule`. Each SDK release declares its compatible compiler-version range in `COMPILER`.

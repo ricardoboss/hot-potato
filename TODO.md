@@ -6,7 +6,6 @@ Work in list order.
 
 ### Developer tooling
 
-- [ ] Report compiler/SDK incompatibility clearly; define the compatibility contract for separately versioned SDKs.
 - [ ] Discover newer CLI releases on GitHub, respecting the configured prerelease policy; never install updates silently.
 
 ### Features

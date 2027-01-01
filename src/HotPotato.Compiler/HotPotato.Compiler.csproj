@@ -1,7 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <ProjectReference Include="../HotPotato.Syntax/HotPotato.Syntax.csproj" />
+    <PackageReference Include="Semver" />
     <EmbeddedResource Include="../../sdk/VERSION" LogicalName="HotPotato.SdkVersion" />
+    <EmbeddedResource Include="../../sdk/COMPILER" LogicalName="HotPotato.Sdk.COMPILER" />
     <EmbeddedResource Include="../../sdk/*.hp" LogicalName="HotPotato.Sdk.%(Filename)%(Extension)" />
     <EmbeddedResource Include="../../sdk/*.md" LogicalName="HotPotato.Sdk.%(Filename)%(Extension)" />
     <EmbeddedResource Include="../../sdk/targets/*.json" LogicalName="HotPotato.Targets.%(Filename)%(Extension)" />

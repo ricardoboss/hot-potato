@@ -36,7 +36,9 @@ internal static class SdkInfo
 
 		if (projectPath is null)
 		{
-			Console.WriteLine($"Selected SDK: {(selectedSdk ?? SdkSnapshot.Bundled).Version}");
+			var sdk = selectedSdk ?? SdkSnapshot.Bundled;
+			Console.WriteLine($"Selected SDK: {sdk.Version}");
+			Console.WriteLine($"SDK compiler range: {sdk.CompilerRange ?? "(unspecified)"}");
 			Console.WriteLine("SDK policy: bundled SDK for standalone files");
 			Console.WriteLine("SDK policy source: (default)");
 
@@ -46,8 +48,9 @@ internal static class SdkInfo
 		var manifest = ProjectManifest.Load(projectPath);
 		Console.WriteLine($"SDK range: {manifest.Sdk}");
 		Console.WriteLine($"SDK range source: {manifest.File}");
-		var graph = new ProjectResolver().ReadSnapshot(projectPath);
+		var graph = new ProjectResolver(compilerVersion: selectedToolchainVersion).ReadSnapshot(projectPath);
 		Console.WriteLine($"Selected SDK: {graph.Sdk.Version} ({graph.Sdk.Hash})");
+		Console.WriteLine($"SDK compiler range: {graph.Sdk.CompilerRange ?? "(unspecified)"}");
 		var policy = graph.SdkLocked ? "locked SDK version and hash" : "highest compatible installed SDK";
 		Console.WriteLine($"SDK policy: {policy}");
 		Console.WriteLine($"SDK policy source: {graph.SdkLockSource ?? manifest.File}");

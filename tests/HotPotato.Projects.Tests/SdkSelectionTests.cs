@@ -107,6 +107,66 @@ public sealed class SdkSelectionTests
 	}
 
 	[Test]
+	public void SelectsSdkCompatibleWithCompilerAndPreservesCompatibleLock()
+	{
+		var fixture = Directory.CreateTempSubdirectory("hp-sdk-compiler-range-");
+		try
+		{
+			var versions = Directory.CreateDirectory(Path.Combine(fixture.FullName, "versions")).FullName;
+			_ = Install(versions, "1.1.0", "Legacy");
+			_ = Install(versions, "1.2.0", "Compatible", compilerRange: ">=2.0.0 <3.0.0");
+			_ = Install(versions, "1.3.0", "Newer", compilerRange: ">=3.0.0 <4.0.0");
+			var app = Project(fixture.FullName, "app", "application", ">=1.0.0 <2.0.0");
+			var resolver = new ProjectResolver(installedVersionsDirectory: versions, compilerVersion: "2.4.0+build");
+			var locked = resolver.Restore(app);
+			Assert.That(locked.Sdk.Version, Is.EqualTo("1.2.0"));
+			Assert.That(locked.Sdk.CompilerRange, Is.EqualTo(">=2.0.0 <3.0.0"));
+			var lockPath = Path.Combine(app, ProjectManifest.LockFileName);
+			var previous = File.ReadAllText(lockPath);
+			Assert.That(resolver.ReadSnapshot(app).SdkLocked, Is.True);
+
+			var newerCompiler = new ProjectResolver(installedVersionsDirectory: versions, compilerVersion: "3.1.0");
+			var incompatibleLock = Assert.Throws<ProjectException>(() => newerCompiler.ReadSnapshot(app));
+			Assert.That(incompatibleLock!.Message, Does.Contain("SDK 1.2.0 requires compiler >=2.0.0 <3.0.0").And.Contain("3.1.0"));
+			Assert.That(File.ReadAllText(lockPath), Is.EqualTo(previous));
+			Assert.That(newerCompiler.Restore(app, update: true).Sdk.Version, Is.EqualTo("1.3.0"));
+
+			var olderCompiler = new ProjectResolver(installedVersionsDirectory: versions, compilerVersion: "1.0.0");
+			Assert.That(olderCompiler.Restore(app, update: true).Sdk.Version, Is.EqualTo("1.1.0"));
+			_ = Project(fixture.FullName, "app", "application", "1.3.0");
+			var unavailable = Assert.Throws<ProjectException>(() => olderCompiler.ReadSnapshot(app));
+			Assert.That(unavailable!.Message, Does.Contain("SDK 1.3.0 requires compiler >=3.0.0 <4.0.0").And.Contain("1.0.0"));
+		}
+		finally
+		{
+			ProjectTests.DeleteFixture(fixture);
+		}
+	}
+
+	[Test]
+	public void RejectsIncompatibleSdkBeforeCompilerParsesSources()
+	{
+		var fixture = Directory.CreateTempSubdirectory("hp-sdk-incompatible-compiler-");
+		try
+		{
+			var directory = Install(fixture.FullName, "1.2.0", "Answer", compilerRange: ">=999.0.0");
+			var sdk = SdkSnapshot.ReadInstalled(directory)!;
+			Assert.That(() => new CompilerService(sdk: sdk), Throws.TypeOf<ArgumentException>().With.Message
+				.Contains("SDK 1.2.0 requires compiler >=999.0.0"));
+			File.AppendAllText(Path.Combine(directory, "sdk/COMPILER"), "<1000.0.0");
+			Assert.That(() => SdkSnapshot.ReadInstalled(directory), Throws.TypeOf<InvalidDataException>().With.Message
+				.Contains("checksum mismatch"));
+			var invalid = Install(fixture.FullName, "1.3.0", "Answer", compilerRange: "not a version range");
+			Assert.That(() => SdkSnapshot.ReadInstalled(invalid), Throws.TypeOf<InvalidDataException>().With.Message
+				.Contains("invalid COMPILER version range"));
+		}
+		finally
+		{
+			ProjectTests.DeleteFixture(fixture);
+		}
+	}
+
+	[Test]
 	public void SelectsExplicitPrereleasesAndRejectsSameVersionWithDifferentContents()
 	{
 		var fixture = Directory.CreateTempSubdirectory("hp-sdk-prerelease-");
@@ -237,11 +297,15 @@ public sealed class SdkSelectionTests
 		string function,
 		string suffix = "",
 		bool target = false,
-		bool documentation = false)
+		bool documentation = false,
+		string? compilerRange = null)
 	{
 		var directory = Directory.CreateDirectory(Path.Combine(versions, version + suffix)).FullName;
 		var sdk = Directory.CreateDirectory(Path.Combine(directory, "sdk")).FullName;
 		File.WriteAllText(Path.Combine(sdk, "VERSION"), version);
+		if (compilerRange is not null)
+			File.WriteAllText(Path.Combine(sdk, "COMPILER"), compilerRange);
+
 		File.WriteAllText(Path.Combine(sdk, "TestSdk.hp"), $"public i32 {function}() {{ return 42; }}");
 		if (target)
 		{

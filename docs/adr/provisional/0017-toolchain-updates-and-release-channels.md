@@ -17,6 +17,12 @@ version in `sdk/VERSION`. The shipped integrity manifest covers its core sources
 sources. Select the highest installed SDK that satisfies every project's SDK range in the dependency graph.
 Prerelease ranges must explicitly admit prerelease versions.
 
+Decision (2027-01-01): Each SDK declares its supported compiler semantic-version range in `sdk/COMPILER`.
+Include that file in the release integrity manifest and SDK source hash. The resolver selects the highest SDK
+compatible with both the project requirements and the selected compiler; a locked SDK incompatible with the compiler
+requires an explicit update or a compatible CLI. The compiler also checks the contract before parsing SDK sources.
+Legacy snapshots without the metadata retain their previous selection behavior. `--info` reports the range.
+
 Pin the exact SDK version and deterministic SHA-256 source hash in `hotpotato.lock`. Normal restore and read-only
 editor resolution honor a compatible lock; explicit `restore --update` may select another compatible installed version.
 Decision (2027-01-01): If a project's SDK requirements exclude the locked version, automatically resolve the highest

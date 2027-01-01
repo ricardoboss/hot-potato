@@ -1,6 +1,8 @@
+using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Semver;
 
 namespace HotPotato.Compiler;
 
@@ -9,12 +11,20 @@ public sealed class SdkSnapshot
 	private static readonly Lazy<SdkSnapshot> bundled = new(LoadBundled);
 	private readonly IReadOnlyDictionary<string, byte[]> files;
 	private readonly Dictionary<string, TargetManifest> targets;
+	private readonly SemVersionRange? compilerRange;
 
 	private SdkSnapshot(string version, IReadOnlyDictionary<string, byte[]> files, string? location = null)
 	{
 		Version = version;
 		Location = location;
 		this.files = files;
+		if (files.TryGetValue("COMPILER", out var compiler))
+		{
+			CompilerRange = ReadText(compiler).Trim();
+			if (!SemVersionRange.TryParse(CompilerRange, out compilerRange))
+				throw new InvalidDataException($"SDK {version} has an invalid COMPILER version range: '{CompilerRange}'.");
+		}
+
 		targets = files.Where(pair => pair.Key.StartsWith("targets/", StringComparison.Ordinal) &&
 		                              pair.Key.EndsWith(".json", StringComparison.Ordinal))
 			.Select(pair => TargetManifest.Parse(pair.Key, pair.Value))
@@ -32,7 +42,11 @@ public sealed class SdkSnapshot
 
 	public static SdkSnapshot Bundled => bundled.Value;
 
+	public static string CompilerVersion { get; } =
+		typeof(SdkSnapshot).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
+
 	public string Version { get; }
+	public string? CompilerRange { get; }
 
 	public string Hash { get; }
 
@@ -40,6 +54,11 @@ public sealed class SdkSnapshot
 
 	public IEnumerable<string> TargetIds => targets.Keys.Order(StringComparer.Ordinal);
 	public string? ProjectDocumentation => Documentation(DocumentationFiles.ProjectPath);
+
+	public string? CompilerCompatibilityError(string version) =>
+		compilerRange is not null && !compilerRange.Contains(SemVersion.Parse(version, SemVersionStyles.Strict))
+			? $"SDK {Version} requires compiler {CompilerRange}; the selected compiler is {version}."
+			: null;
 
 	public string? NamespaceDocumentation(string name) =>
 		DocumentationFiles.SdkNamespacePath(name) is { } path ? Documentation(path) : null;

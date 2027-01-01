@@ -9,7 +9,7 @@ The release streams are independent. Commit the appropriate version file and rel
 | VS Code | `vscode/v<version>` | `editors/vscode/package.json` | VSIX extension |
 | Zed | `zed/v<version>` | `editors/zed/extension.toml` and `Cargo.toml` | Extension archive, manifest, sources and notices |
 
-Use SemVer, including prerelease identifiers when applicable. Tags must match the committed versions exactly. Push only the intended release tag; the corresponding workflow validates, builds and publishes the release. The CLI includes the SDK from its tagged checkout. Standalone SDK releases can be installed alongside bundled versions; the CLI resolves the configured SDK from all installed versions. Only stable CLI releases set GitHub's latest-release marker.
+Maintain `sdk/COMPILER` alongside `sdk/VERSION` when SDK changes alter compiler compatibility. Use SemVer, including prerelease identifiers when applicable. Tags must match the committed versions exactly. Push only the intended release tag; the corresponding workflow validates, builds and publishes the release. The CLI includes the SDK from its tagged checkout. Standalone SDK releases can be installed alongside bundled versions; the CLI resolves the configured SDK from all installed versions. Only stable CLI releases set GitHub's latest-release marker.
 
 ## First-time Pages setup
 

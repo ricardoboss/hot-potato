@@ -148,6 +148,32 @@ public sealed class CliSelectionTests
 		}
 	}
 
+	[Test]
+	public async Task InfoChecksSdkAgainstResolvedCompilerRatherThanLauncher()
+	{
+		var fixture = Directory.CreateTempSubdirectory("hp-cli-sdk-compatibility-");
+		try
+		{
+			var installed = fixture.CreateSubdirectory("versions");
+			const string compilerRange = ">=1.2.3 <2.0.0";
+			var launcher = CopyCli(installed, CliSelector.CurrentVersion, compilerRange);
+			_ = CopyCli(installed, "1.2.3+12345678", compilerRange);
+			var created = await Run(launcher, fixture.FullName, "new", "app");
+			Assert.That(created.ExitCode, Is.Zero, created.Error);
+			var project = Path.Combine(fixture.FullName, "app");
+			var manifest = Path.Combine(project, ProjectManifest.FileName);
+			ToolchainDocument.PinCli(manifest, "1.2.3");
+			var info = await Run(launcher, project, "--info");
+			Assert.That(info.ExitCode, Is.Zero, info.Error);
+			Assert.That(info.Output, Does.Contain("Resolved CLI: 1.2.3+12345678")
+				.And.Contain("SDK compiler range: " + compilerRange));
+		}
+		finally
+		{
+			fixture.Delete(true);
+		}
+	}
+
 	[TestCase("")]
 	[TestCase("# Keep this comment\n[toolchain]\nallow-prerelease = false\nroll-forward = \"latestMajor\"\n")]
 	[TestCase("# Keep this comment\ntoolchain = { allow-prerelease = false, roll-forward = \"latestMajor\" }\n")]
@@ -176,7 +202,7 @@ public sealed class CliSelectionTests
 		}
 	}
 
-	private static string CopyCli(DirectoryInfo versions, string version)
+	private static string CopyCli(DirectoryInfo versions, string version, string? compilerRange = null)
 	{
 		var release = versions.CreateSubdirectory(version);
 		var bin = release.CreateSubdirectory("bin");
@@ -198,6 +224,14 @@ public sealed class CliSelectionTests
 				path = relative,
 				sha256 = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))),
 			});
+		}
+
+		if (compilerRange is not null)
+		{
+			const string relative = "sdk/COMPILER";
+			var destination = Path.Combine(release.FullName, relative);
+			File.WriteAllText(destination, compilerRange);
+			files.Add(new { path = relative, sha256 = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(destination))), });
 		}
 
 		File.WriteAllText(Path.Combine(release.FullName, "release.json"), JsonSerializer.Serialize(new { files, }));
