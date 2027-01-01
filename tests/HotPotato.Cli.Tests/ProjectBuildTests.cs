@@ -1,3 +1,4 @@
+using HotPotato.Compiler;
 using NUnit.Framework;
 
 namespace HotPotato.Cli.Tests;
@@ -12,9 +13,7 @@ public sealed class ProjectBuildTests
 		try
 		{
 			var source = fixture.CreateSubdirectory("src");
-			var version = await CliProcess.Run("--version");
-			Assert.That(version.ExitCode, Is.Zero, version.Error);
-			var sdk = version.Output.Trim().Split('+')[0];
+			var sdk = SdkSnapshot.Bundled.Version;
 			File.WriteAllText(Path.Combine(fixture.FullName, "hotpotato.toml"),
 				$"[project]\nname = \"example\"\nversion = \"0.1.0\"\n" +
 				$"sdk = \"{sdk}\"\ntype = \"application\"\nnamespace = \"Example\"");
@@ -57,8 +56,7 @@ public sealed class ProjectBuildTests
 
 		try
 		{
-			var version = await CliProcess.Run("--version");
-			var sdk = version.Output.Trim().Split('+')[0];
+			var sdk = SdkSnapshot.Bundled.Version;
 			var manifest = Path.Combine(fixture.FullName, "hotpotato.toml");
 			var source = fixture.CreateSubdirectory("src");
 			File.WriteAllText(Path.Combine(source.FullName, "Main.hp"), """

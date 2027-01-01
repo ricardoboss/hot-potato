@@ -4125,8 +4125,7 @@ fn project_timer_limits_require_explicit_restart_and_enforce_admission() {
 	.unwrap();
 
 	let build = |timers| {
-		let version = hotpotato_vm::product_version();
-		let sdk = version.split('+').next().unwrap();
+		let sdk = include_str!("../../sdk/VERSION").trim();
 		fs::write(
 			directory.0.join("hotpotato.toml"),
 			format!("[project]\nname = \"limits\"\nversion = \"0.1.0\"\nsdk = \"{sdk}\"\ntype = \"application\"\nnamespace = \"Limits\"\n[limits]\ntimers = {timers}\n"),

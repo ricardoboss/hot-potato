@@ -10,6 +10,16 @@ namespace HotPotato.Cli.Tests;
 public sealed class DeviceSessionTests
 {
 	[Test]
+	public void PhysicalReservationIsSharedButRequestEndpointNamesTheWireProtocol()
+	{
+		const string port = "test-port";
+		var reservation = DeviceSession.PipeName(port);
+		var requests = DeviceSession.RequestPipeName(port);
+		Assert.That(requests, Is.EqualTo(reservation + ".HPD2.requests"));
+		Assert.That(requests, Is.Not.EqualTo(reservation + ".requests"));
+	}
+
+	[Test]
 	public void ExclusiveReservationRejectsAnotherOwnerAndReleasesOnDispose()
 	{
 		var port = $"test-{Guid.NewGuid():N}";
@@ -71,8 +81,8 @@ public sealed class DeviceSessionTests
 	{
 		var port = $"test-{Guid.NewGuid():N}";
 		using var reservation = DeviceSession.ReserveExclusive(port);
-		var name = DeviceSession.PipeName(port);
-		using var server = new NamedPipeServerStream(name + ".requests",
+		var name = DeviceSession.RequestPipeName(port);
+		using var server = new NamedPipeServerStream(name,
 			PipeDirection.InOut,
 			1,
 			PipeTransmissionMode.Byte,

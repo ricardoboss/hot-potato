@@ -7,7 +7,6 @@ namespace HotPotato.Cli.Deployment;
 
 internal static class DeviceSessionWire
 {
-	private const int MaxPayload = 32 * 1024;
 	private const byte Ready = 0;
 	private const byte Trace = 1;
 	private const byte Success = 2;
@@ -33,8 +32,8 @@ internal static class DeviceSessionWire
 
 	public static string Call(Stream stream, byte operation, byte[] payload, bool trace, Guid origin = default)
 	{
-		if (payload.Length > MaxPayload)
-			throw new IOException($"Payload exceeds {MaxPayload} bytes.");
+		if (payload.Length > SerialFrameProtocol.MaxPayload)
+			throw new IOException($"Payload exceeds {SerialFrameProtocol.MaxPayload} bytes.");
 
 		using var writer = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true);
 		using var reader = new BinaryReader(stream, Encoding.UTF8, leaveOpen: true);
@@ -100,7 +99,7 @@ internal static class DeviceSessionWire
 			var clientTrace = header[1] != 0;
 			var size = BinaryPrimitives.ReadInt32LittleEndian(header.AsSpan(2));
 
-			if (size is < 0 or > MaxPayload)
+			if (size is < 0 or > SerialFrameProtocol.MaxPayload)
 				throw new IOException("Invalid local session payload size.");
 
 			var origin = new Guid(header.AsSpan(6, 16));

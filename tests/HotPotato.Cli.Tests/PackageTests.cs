@@ -1,3 +1,4 @@
+using HotPotato.Compiler;
 using NUnit.Framework;
 
 namespace HotPotato.Cli.Tests;
@@ -11,13 +12,13 @@ public sealed class PackageTests
 		try
 		{
 			var root = fixture.FullName;
-			var version = (await CliProcess.Run("--version")).Output.Trim().Split('+')[0];
+			var sdk = SdkSnapshot.Bundled.Version;
 			foreach (var (name, ns) in new[] { ("app", "App"), ("lib", "Lib"), })
 			{
 				var project = fixture.CreateSubdirectory(name);
 				var src = project.CreateSubdirectory("src");
 				File.WriteAllText(Path.Combine(project.FullName, "hotpotato.toml"),
-					$"[project]\nname = \"{name}\"\nversion = \"0.1.0\"\nsdk = \"{version}\"\n" +
+					$"[project]\nname = \"{name}\"\nversion = \"0.1.0\"\nsdk = \"{sdk}\"\n" +
 					$"type = \"library\"\nnamespace = \"{ns}\"\n");
 				File.WriteAllText(Path.Combine(src.FullName, "Main.hp"), name == "app"
 					? "import Lib; public i32 Answer() { return Value(); }"

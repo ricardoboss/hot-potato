@@ -12,6 +12,7 @@ internal sealed class DeviceSession : IDisposable
 {
 	private readonly string port;
 	private readonly string pipeName;
+	private readonly string wirePipeName;
 	private readonly bool trace;
 	private readonly Guid origin = Guid.NewGuid();
 	private readonly Channel<SessionRequest> queue =
@@ -34,9 +35,10 @@ internal sealed class DeviceSession : IDisposable
 		this.port = port;
 		this.trace = trace;
 		pipeName = PipeName(port);
+		wirePipeName = WirePipeName(pipeName);
 		_ = TryOwn();
 		if (watch)
-			subscription = DeviceNotifications.Subscribe(pipeName + ".events",
+			subscription = DeviceNotifications.Subscribe(wirePipeName + ".events",
 				origin,
 				notice =>
 				{
@@ -112,7 +114,7 @@ internal sealed class DeviceSession : IDisposable
 		while (serial is null)
 		{
 			using var client = new NamedPipeClientStream(".",
-				pipeName + ".requests",
+				wirePipeName + ".requests",
 				PipeDirection.InOut,
 				PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
 
@@ -132,7 +134,7 @@ internal sealed class DeviceSession : IDisposable
 				break;
 
 			if (timeout.ElapsedMilliseconds >= 10000)
-				throw new IOException("Could not acquire the device session within 10 seconds.");
+				throw new IOException("Could not acquire the matching device session within 10 seconds. Stop any other or older Hot Potato session.");
 		}
 
 		return ExecuteOwned(origin, operation, payload, trace ? CliFeedback.Trace : null).GetAwaiter().GetResult();
@@ -154,7 +156,7 @@ internal sealed class DeviceSession : IDisposable
 		try
 		{
 			serial = new(port, OnNotification, OnDiagnostic);
-			notifications = new(pipeName + ".events");
+			notifications = new(wirePipeName + ".events");
 			server = reservation;
 			worker = Task.Run(ProcessQueue);
 			listener = Task.Run(Listen);
@@ -178,7 +180,7 @@ internal sealed class DeviceSession : IDisposable
 		{
 			while (!stop.IsCancellationRequested)
 			{
-				var pipe = new NamedPipeServerStream(pipeName + ".requests",
+				var pipe = new NamedPipeServerStream(wirePipeName + ".requests",
 					PipeDirection.InOut,
 					NamedPipeServerStream.MaxAllowedServerInstances,
 					PipeTransmissionMode.Byte,
@@ -320,6 +322,11 @@ internal sealed class DeviceSession : IDisposable
 
 		return "hotpotato.device.v1." + key;
 	}
+
+	// Keep one physical-port reservation across protocol versions, but never forward requests to an old wire session.
+	private static string WirePipeName(string reservation) => reservation + "." + Encoding.ASCII.GetString(SerialFrameProtocol.Magic);
+
+	internal static string RequestPipeName(string port) => WirePipeName(PipeName(port)) + ".requests";
 
 	private static NamedPipeServerStream Reserve(string name) =>
 		new(name,
