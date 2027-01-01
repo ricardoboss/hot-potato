@@ -38,7 +38,7 @@ Work in list order.
 - [ ] Complete remaining effect analysis and enforcement.
 - [ ] Extend floating-point, character, immutable strings, borrowed slices, arrays and collections.
 - [ ] Expand bundled target manifests with additional supported boards and capabilities.
-- [ ] Expand GPIO, SPI, IÂ²C, display drivers, flash, SD, power and sleep APIs through native bindings.
+- [ ] Expand GPIO, SPI, I²C, display drivers, flash, SD, power and sleep APIs through native bindings.
 
 ### Developer tooling and deployment
 
