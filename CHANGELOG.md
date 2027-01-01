@@ -20,7 +20,8 @@
 - Install and run the native CLI, SDK and VM on Linux x64 with rootless versioned tar.gz bundles and standalone SDK installation; test both Windows and Linux in CI.
 - Show inferred function effects in editor hovers and `MayBlock` inlay hints; document each effect with working and rejected examples.
 - Provide an SDK configuration-change override receiving the previous immutable description.
-- Document Zed extension installation in the Tools section.
+- Document editor installation in the Tools section and distribute VS Code support as a locally installable VSIX with independent GitHub releases.
+- Support whole-document and changed-line formatting through the language server, including Zed’s Modifications mode.
 - Offer editor quick fixes for redundant explicit read-only and mutable borrows, preserving comments.
 - Make the CLI documentation root a hierarchical overview, group tutorials below Tools, and expand only relevant sidebar groups by default.
 - Provide hierarchical document symbols for editor outlines and breadcrumbs, including partially edited declarations.

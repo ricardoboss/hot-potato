@@ -35,7 +35,7 @@ internal static class Navigation
 		]),
 		new("Tools", ["tools/playground"],
 		[
-			new("Editors", ["tools/editors/zed"]),
+			new("Editors", ["tools/editors/zed", "tools/editors/vscode"]),
 		]),
 		new("Tutorials", [],
 		[

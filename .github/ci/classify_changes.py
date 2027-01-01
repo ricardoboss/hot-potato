@@ -4,7 +4,7 @@ import argparse
 import os
 import subprocess
 
-JOBS = {"compiler_vm", "flasher", "zed", "website"}
+JOBS = {"compiler_vm", "flasher", "zed", "vscode", "website"}
 
 
 def classify(paths):
@@ -23,7 +23,7 @@ def classify(paths):
             if not path.startswith(("src/HotPotato.Cli/", "src/HotPotato.Projects/")):
                 jobs.add("website")
             if path.startswith("src/HotPotato.Grammar/"):
-                jobs.add("zed")
+                jobs.update({"zed", "vscode"})
         elif path.startswith(("tests/", "runtime/tests/")):
             jobs.add("compiler_vm")
         elif path.startswith("runtime/flasher/") or path == "runtime/esp32/partitions.csv":
@@ -40,6 +40,8 @@ def classify(paths):
             jobs.update({"compiler_vm", "website"})
         elif path.startswith("editors/zed/"):
             jobs.add("zed")
+        elif path.startswith(("editors/vscode/", ".github/actions/package-vscode/")) or path == ".github/workflows/vscode-release.yml":
+            jobs.add("vscode")
         elif path.startswith(("website/", "packaging/licenses/")) or path == "LICENSE":
             jobs.add("website")
         elif path.startswith("packaging/"):

@@ -26,6 +26,7 @@ jobs:
       compiler_vm: ${{ steps.select.outputs.compiler_vm }}
       flasher: ${{ steps.select.outputs.flasher }}
       zed: ${{ steps.select.outputs.zed }}
+      vscode: ${{ steps.select.outputs.vscode }}
       website: ${{ steps.select.outputs.website }}
     steps:
       - uses: actions/checkout@v6
@@ -170,6 +171,17 @@ jobs:
           git diff --exit-code -- editors/zed/grammar
           cargo check --manifest-path editors/zed/Cargo.toml --locked --target wasm32-wasip2
 
+  vscode:
+    name: VS Code
+    needs: changes
+    if: needs.changes.outputs.vscode == 'true'
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/package-vscode
+
   website:
     name: Website
     needs: changes
@@ -180,7 +192,7 @@ jobs:
 
   result:
     name: Result
-    needs: [changes, compiler-vm, flasher, zed, website]
+    needs: [changes, compiler-vm, flasher, zed, vscode, website]
     if: ${{ always() }}
     runs-on: ubuntu-26.04
     env:

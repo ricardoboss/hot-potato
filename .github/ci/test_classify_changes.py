@@ -11,7 +11,7 @@ class ChangeClassificationTests(unittest.TestCase):
         self.assertEqual(classify(["src/HotPotato.Cli/Program.cs"]), {"compiler_vm"})
 
     def test_grammar_changes_include_consumers(self):
-        self.assertEqual(classify(["src/HotPotato.Grammar/HotPotato.g4"]), {"compiler_vm", "zed", "website"})
+        self.assertEqual(classify(["src/HotPotato.Grammar/HotPotato.g4"]), {"compiler_vm", "zed", "vscode", "website"})
 
     def test_sdk_and_examples_include_consumers(self):
         self.assertEqual(classify(["sdk/Core.hp", "examples/Clock.hp"]), {"compiler_vm", "zed", "website"})
@@ -19,6 +19,8 @@ class ChangeClassificationTests(unittest.TestCase):
     def test_independent_changes(self):
         self.assertEqual(classify(["runtime/flasher/src/main.rs"]), {"flasher"})
         self.assertEqual(classify(["editors/zed/languages/hot-potato/highlights.scm"]), {"zed"})
+        self.assertEqual(classify(["editors/vscode/extension.cjs"]), {"vscode"})
+        self.assertEqual(classify([".github/actions/package-vscode/action.yml"]), {"vscode"})
         self.assertEqual(classify(["website/content/reference/cli.md"]), {"website"})
 
     def test_vm_core_changes_include_web_vm(self):

@@ -17,3 +17,5 @@ build/
 /editors/zed/extension.wasm
 /editors/zed/grammars/
 /editors/zed/grammar/node_modules/
+/editors/vscode/node_modules/
+/editors/vscode/*.vsix

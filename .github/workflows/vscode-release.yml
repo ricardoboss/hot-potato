@@ -1,0 +1,37 @@
+name: VS Code extension release
+
+on:
+  push:
+    tags: ['vscode/v*']
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Publish
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Validate release version
+        id: metadata
+        run: |
+          version=$(python3 -c 'import json; print(json.load(open("editors/vscode/package.json"))["version"])')
+          test "$GITHUB_REF_NAME" = "vscode/v$version" || { echo "Tag must match vscode/v$version"; exit 1; }
+          printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/package-vscode
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.metadata.outputs.version }}
+        run: |
+          prerelease=()
+          if [[ "${VERSION%%+*}" == *-* ]]; then prerelease=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" --verify-tag --latest=false "${prerelease[@]}" \
+            --title "Hot Potato for VS Code $VERSION" \
+            --notes "VS Code extension $VERSION. Install the Hot Potato CLI separately." \
+            "$RUNNER_TEMP/hot-potato-$VERSION.vsix"

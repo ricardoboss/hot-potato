@@ -1,0 +1,75 @@
+{
+  "name": "hot-potato",
+  "displayName": "Hot Potato",
+  "description": "Language support for Hot Potato",
+  "publisher": "ricardoboss",
+  "version": "0.1.0",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.91.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Formatters"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ricardoboss/hot-potato.git",
+    "directory": "editors/vscode"
+  },
+  "main": "./extension.cjs",
+  "activationEvents": [
+    "onLanguage:hot-potato",
+    "onCommand:hotPotato.restartLanguageServer"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "hot-potato",
+        "aliases": [
+          "Hot Potato",
+          "hotpotato"
+        ],
+        "extensions": [
+          ".hp"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "hot-potato",
+        "scopeName": "source.hotpotato",
+        "path": "./syntaxes/hot-potato.tmLanguage.json"
+      }
+    ],
+    "commands": [
+      {
+        "command": "hotPotato.restartLanguageServer",
+        "title": "Hot Potato: Restart Language Server"
+      }
+    ],
+    "configuration": {
+      "title": "Hot Potato",
+      "properties": {
+        "hotPotato.cliPath": {
+          "type": "string",
+          "default": "hotpotato",
+          "description": "Path to the installed Hot Potato CLI executable.",
+          "scope": "machine"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "generate": "node generate-grammar.cjs",
+    "check": "node generate-grammar.cjs --check && node --check extension.cjs",
+    "package": "vsce package"
+  },
+  "dependencies": {
+    "vscode-languageclient": "12.0.0"
+  },
+  "devDependencies": {
+    "@vscode/vsce": "4.1.1"
+  }
+}

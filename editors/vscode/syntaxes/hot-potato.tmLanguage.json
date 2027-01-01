@@ -1,0 +1,92 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Hot Potato",
+  "scopeName": "source.hotpotato",
+  "patterns": [
+    {
+      "name": "comment.line.documentation.hotpotato",
+      "begin": "///",
+      "end": "$",
+      "patterns": [
+        {
+          "name": "variable.other.link.hotpotato",
+          "match": "(?<!\\\\)\\[[A-Za-z_]\\w*(?:\\.[A-Za-z_]\\w*)*\\](?![(:\\[])"
+        }
+      ]
+    },
+    {
+      "name": "comment.line.double-slash.hotpotato",
+      "match": "//.*$"
+    },
+    {
+      "name": "comment.block.hotpotato",
+      "begin": "/\\*",
+      "end": "\\*/"
+    },
+    {
+      "name": "string.quoted.double.interpolated.hotpotato",
+      "begin": "\\$\"",
+      "end": "\"|$",
+      "patterns": [
+        {
+          "name": "constant.character.escape.hotpotato",
+          "match": "\\\\.|\\{\\{|\\}\\}"
+        },
+        {
+          "name": "variable.other.interpolated.hotpotato",
+          "match": "\\{[A-Za-z_]\\w*\\}"
+        }
+      ]
+    },
+    {
+      "name": "string.quoted.double.hotpotato",
+      "begin": "\"",
+      "end": "\"|$",
+      "patterns": [
+        {
+          "name": "constant.character.escape.hotpotato",
+          "match": "\\\\."
+        }
+      ]
+    },
+    {
+      "name": "string.quoted.single.hotpotato",
+      "begin": "'",
+      "end": "'|$",
+      "patterns": [
+        {
+          "name": "constant.character.escape.hotpotato",
+          "match": "\\\\."
+        }
+      ]
+    },
+    {
+      "name": "constant.numeric.hotpotato",
+      "match": "\\b(?:0x[0-9A-Fa-f]+|0b[01]+|\\d+(?:\\.\\d+)?)\\b"
+    },
+    {
+      "name": "storage.type.hotpotato",
+      "match": "\\b(?:bool|char|string|void|Function|i8|i16|i32|i64|u8|u16|u32|u64|f32|f64)\\b"
+    },
+    {
+      "name": "constant.language.hotpotato",
+      "match": "\\b(?:true|false|null)\\b"
+    },
+    {
+      "name": "keyword.control.hotpotato",
+      "match": "\\b(?:abstract|borrow|break|class|const|continue|copyable|defaultable|do|else|enum|event|external|for|foreach|get|if|import|in|init|interface|internal|keep|match|move|mutable|new|operator|override|private|protected|public|return|set|static|struct|try|var|virtual|where|while|yield)\\b"
+    },
+    {
+      "name": "keyword.operator.hotpotato",
+      "match": "\\!\\=\\=|\\=\\=\\=|\\!\\=|\\%\\=|\\&\\&|\\&\\=|\\*\\=|\\+\\+|\\+\\=|\\-\\-|\\-\\=|\\/\\=|\\<\\=|\\=\\=|\\=\\>|\\>\\=|\\^\\=|\\|\\=|\\|\\||\\!|\\%|\\&|\\*|\\+|\\-|\\/|\\<|\\=|\\>|\\?|\\^|\\||\\~"
+    },
+    {
+      "name": "entity.name.function.hotpotato",
+      "match": "\\b[A-Za-z_]\\w*(?=\\s*\\()"
+    },
+    {
+      "name": "entity.name.type.hotpotato",
+      "match": "\\b[A-Z][A-Za-z_0-9]*\\b"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+name: Package VS Code extension
+description: Check and package the extension using its pinned dependencies.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v6
+      with:
+        node-version: '22'
+        cache: npm
+        cache-dependency-path: editors/vscode/package-lock.json
+    - name: Install dependencies
+      shell: bash
+      working-directory: editors/vscode
+      run: npm ci --ignore-scripts
+    - name: Check extension
+      shell: bash
+      working-directory: editors/vscode
+      run: npm run check
+    - name: Package extension
+      shell: bash
+      working-directory: editors/vscode
+      run: npm run package -- --out "$RUNNER_TEMP/"
