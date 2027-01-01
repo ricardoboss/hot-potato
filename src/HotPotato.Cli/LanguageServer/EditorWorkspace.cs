@@ -83,11 +83,7 @@ internal sealed class EditorWorkspace(SdkStub? stubCache = null)
 		{
 			var graph = resolver.ReadSnapshot(directory);
 			var sources = Sources(graph);
-			if (!caches.TryGetValue(directory, out var cache))
-				caches.Add(directory, cache = new());
-
-			var result = new CompilerService(graph.ResolveTarget(), graph.Sdk)
-				.Compile(sources, graph.Root.ResourceLimits, cache, reportEditorHints: true);
+			var result = CompileProject(graph, sources);
 			effects[directory] = result.Effects;
 			var diagnostics = result.Diagnostics.ToList();
 			foreach (var document in open)
@@ -106,6 +102,41 @@ internal sealed class EditorWorkspace(SdkStub? stubCache = null)
 					exception.Message,
 					document.Source.Span(0, 0))),
 			];
+		}
+	}
+
+	private CompilationResult CompileProject(ProjectGraph graph, IReadOnlyList<ProjectSource> sources)
+	{
+		if (!caches.TryGetValue(graph.Root.Directory, out var cache))
+			caches.Add(graph.Root.Directory, cache = new());
+
+		return new CompilerService(graph.ResolveTarget(), graph.Sdk)
+			.Compile(sources, graph.Root.ResourceLimits, cache, reportEditorHints: true);
+	}
+
+	public IReadOnlyList<(SourceText Source, SyntaxDiagnostic Diagnostic)>? ProjectFixDiagnostics(OpenDocument document)
+	{
+		try
+		{
+			if (Graph(document) is not { } graph)
+				return null;
+
+			var sources = Sources(graph);
+			var rootSources = sources.Where(source => source.Package == graph.Root.Name && source.Source.Path is not null)
+				.ToDictionary(source => source.Source.Path!, source => source.Source, paths);
+			if (!rootSources.ContainsKey(document.Path))
+				return null;
+
+			return
+			[
+				.. CompileProject(graph, sources).Diagnostics
+					.Where(diagnostic => diagnostic.Span.Path is { } path && rootSources.ContainsKey(path))
+					.Select(diagnostic => (rootSources[diagnostic.Span.Path!], diagnostic)),
+			];
+		}
+		catch (Exception exception) when (exception is ProjectException or IOException or UnauthorizedAccessException)
+		{
+			return null;
 		}
 	}
 

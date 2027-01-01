@@ -30,6 +30,10 @@ hotpotato format MyProgram.hp --write
 
 The first previews, the second fails when changes are required, and the third writes. It refuses to modify invalid source.
 
+## Apply editor fixes
+
+The language server offers quick fixes for compiler diagnostics. For deterministic fixes, such as redundant explicit borrows, choose the individual occurrence or all occurrences in the file, directory (including subdirectories), or project. Project fixes exclude dependencies and include unsaved editor changes.
+
 ## Make numeric intent clear
 
 **DO** use `var` when the type is evident and the width isn't ambiguous. Specify a type or prefix literal when width matters.

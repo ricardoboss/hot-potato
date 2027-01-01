@@ -22,7 +22,7 @@
 - Provide an SDK configuration-change override receiving the previous immutable description.
 - Document editor installation in the Tools section and distribute VS Code support as a locally installable VSIX with independent GitHub releases.
 - Support whole-document and changed-line formatting through the language server, including Zed’s Modifications mode.
-- Offer editor quick fixes for redundant explicit read-only and mutable borrows, preserving comments.
+- Offer editor quick fixes for redundant explicit read-only and mutable borrows, preserving comments; provide shared file, directory and project fix-all scopes for deterministic diagnostic edits.
 - Make the CLI documentation root a hierarchical overview, group tutorials below Tools, and expand only relevant sidebar groups by default.
 - Provide hierarchical document symbols for editor outlines and breadcrumbs, including partially edited declarations.
 

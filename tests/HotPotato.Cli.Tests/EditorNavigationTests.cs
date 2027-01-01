@@ -1,6 +1,7 @@
 using System.Text.Json;
 using HotPotato.Cli.LanguageServer;
 using HotPotato.Compiler;
+using HotPotato.Projects;
 using HotPotato.Syntax;
 using NUnit.Framework;
 
@@ -350,8 +351,7 @@ public sealed class EditorNavigationTests
 		var lines = text.Split('\n');
 		foreach (var id in new[] { 4, 5, })
 		{
-			var action = Result(id).EnumerateArray().Single();
-			Assert.That(action.GetProperty("title").GetString(), Is.EqualTo("Remove redundant borrow"));
+			var action = Result(id).EnumerateArray().Single(item => item.GetProperty("title").GetString() == "Remove redundant borrow");
 			var edits = action.GetProperty("edit").GetProperty("changes").GetProperty(uri).EnumerateArray().Reverse();
 			foreach (var edit in edits)
 			{
@@ -371,6 +371,141 @@ public sealed class EditorNavigationTests
 		Assert.That(new CompilerService().Compile(string.Join("\n", lines), reportEditorHints: true).Diagnostics,
 			Is.Empty);
 		Assert.That(new CompilerService().Compile(text).Diagnostics, Is.Empty);
+	}
+
+	[Test]
+	public void ProtocolOffersScopedFixAllAcrossClosedProjectSourcesAndUnsavedOverlays()
+	{
+		var fixture = Directory.CreateTempSubdirectory("hp-fix-all-");
+		try
+		{
+			File.WriteAllText(Path.Combine(fixture.FullName, "hotpotato.toml"),
+				$$"""
+				[project]
+				name = "fixall"
+				version = "0.1.0"
+				sdk = "{{SdkSnapshot.Bundled.Version}}"
+				namespace = "FixAll"
+				[sources]
+				root = "src"
+				[dependencies]
+				dependency = { path = "dependency" }
+				""");
+			var dependency = fixture.CreateSubdirectory("dependency");
+			File.WriteAllText(Path.Combine(dependency.FullName, "hotpotato.toml"),
+				$$"""
+				[project]
+				name = "dependency"
+				version = "0.1.0"
+				sdk = "{{SdkSnapshot.Bundled.Version}}"
+				namespace = "Dependency"
+				[sources]
+				root = "src"
+				""");
+			var dependencyPath = Path.Combine(dependency.CreateSubdirectory("src").FullName, "Library.hp");
+			File.WriteAllText(dependencyPath, "void Insert(borrow mutable List<u32> values) { values.Add(1); } void Use() { var values = new List<u32>(); Insert(borrow mutable values); }");
+			var src = fixture.CreateSubdirectory("src");
+			var folder = src.CreateSubdirectory("Feature");
+			var mainPath = Path.Combine(folder.FullName, "Main.hp");
+			var otherPath = Path.Combine(folder.FullName, "Other.hp");
+			var outsidePath = Path.Combine(src.FullName, "Elsewhere.hp");
+			const string main = """
+				void Push(borrow mutable List<u32> values) { values.Add(1); }
+				void Run() {
+				    var values = new List<u32>();
+				    Push(borrow /* keep */ mutable values);
+				    Push(borrow mutable values);
+				}
+				""";
+			const string other = """
+				void Read(borrow List<u32> values) { _ = values[0]; }
+				void Use() { var values = new List<u32>(); Read(borrow values); }
+				""";
+			const string outside = """
+				void Insert(borrow mutable List<u32> values) { values.Add(1); }
+				void Elsewhere() { var values = new List<u32>(); Insert(borrow mutable values); }
+				""";
+			File.WriteAllText(mainPath, main.Replace("Push(borrow mutable values);", "Push(values);", StringComparison.Ordinal));
+			File.WriteAllText(otherPath, other);
+			File.WriteAllText(outsidePath, outside);
+			var uri = new Uri(mainPath).AbsoluteUri;
+			using var requests = new MemoryStream();
+			using var responses = new MemoryStream();
+			var transport = new MessageTransport(Stream.Null, requests);
+			Send(transport, new { jsonrpc = "2.0", id = 1, method = "initialize", });
+			Open(transport, uri, main);
+			Send(transport, new
+			{
+				jsonrpc = "2.0",
+				id = 2,
+				method = "textDocument/codeAction",
+				@params = new
+				{
+					textDocument = new { uri, },
+					range = new { start = new { line = 3, character = 9, }, end = new { line = 3, character = 15, }, },
+					context = new { only = new[] { "quickfix" }, },
+				},
+			});
+			Send(transport, new { jsonrpc = "2.0", id = 3, method = "shutdown", });
+			Send(transport, new { jsonrpc = "2.0", method = "exit", });
+			requests.Position = 0;
+			Assert.That(new Server(requests, responses).Run(), Is.Zero);
+			responses.Position = 0;
+			var reader = new MessageTransport(responses, Stream.Null);
+			var actions = new Dictionary<string, JsonElement>();
+			while (reader.Read() is { } message)
+				using (message)
+					if (message.RootElement.TryGetProperty("id", out var id) && id.GetInt32() == 2)
+						foreach (var action in message.RootElement.GetProperty("result").EnumerateArray())
+							actions.Add(action.GetProperty("title").GetString()!, action.GetProperty("edit").GetProperty("changes").Clone());
+
+			var fileChanges = actions["Remove all redundant borrows in file"];
+			Assert.That(fileChanges.EnumerateObject().Select(property => property.Name), Is.EqualTo(new[] { uri }));
+			Assert.That(fileChanges.GetProperty(uri).GetArrayLength(), Is.EqualTo(4));
+			var directoryChanges = actions["Remove all redundant borrows in directory"];
+			Assert.That(directoryChanges.EnumerateObject().Select(property => property.Name),
+				Is.EquivalentTo(new[] { uri, new Uri(otherPath).AbsoluteUri }));
+			var projectChanges = actions["Remove all redundant borrows in project"];
+			Assert.That(projectChanges.EnumerateObject().Select(property => property.Name),
+				Is.EquivalentTo(new[] { uri, new Uri(otherPath).AbsoluteUri, new Uri(outsidePath).AbsoluteUri }));
+			var comparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+			var overlays = new Dictionary<string, string>(comparer);
+			foreach (var change in projectChanges.EnumerateObject())
+			{
+				var path = new Uri(change.Name).LocalPath;
+				var text = comparer.Equals(path, mainPath) ? main : File.ReadAllText(path);
+				var source = new SourceText(text, path);
+				foreach (var edit in change.Value.EnumerateArray().Reverse())
+				{
+					var range = edit.GetProperty("range");
+					var start = Offset(source, range.GetProperty("start"));
+					var end = Offset(source, range.GetProperty("end"));
+					text = text[..start] + edit.GetProperty("newText").GetString() + text[end..];
+				}
+
+				overlays.Add(path, text);
+			}
+
+			var graph = new ProjectResolver().ReadSnapshot(fixture.FullName);
+			var service = new CompilerService(graph.ResolveTarget(), graph.Sdk);
+			var sources = graph.ReadSources(overlays);
+			Assert.That(service.Compile(sources).Succeeded, Is.True);
+			var result = service.Compile(sources, reportEditorHints: true);
+			Assert.That(result.Diagnostics.All(diagnostic => diagnostic.IsWarning), Is.True);
+			Assert.That(result.Diagnostics.Where(diagnostic => diagnostic.Code == EditorDiagnosticCodes.RedundantBorrow)
+				.Select(diagnostic => diagnostic.Span.Path), Is.EqualTo(new[] { dependencyPath }));
+			Assert.That(overlays[mainPath], Does.Contain("Push(/* keep */ values);").And.Contain("Push(values);"));
+			Assert.That(File.ReadAllText(mainPath), Does.Contain("Push(values);"));
+			Assert.That(File.ReadAllText(otherPath), Is.EqualTo(other));
+			Assert.That(File.ReadAllText(outsidePath), Is.EqualTo(outside));
+		}
+		finally
+		{
+			fixture.Delete(recursive: true);
+		}
+
+		static int Offset(SourceText source, JsonElement position) =>
+			source.SpanAt(position.GetProperty("line").GetInt32() + 1, position.GetProperty("character").GetInt32() + 1, 0).Start;
 	}
 
 	[Test]
