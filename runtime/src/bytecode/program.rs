@@ -179,6 +179,7 @@ impl<'a> Program<'a> {
 			components.push(ComponentMetadata {
 				name,
 				code_identity,
+				layout_identity: None,
 				fields,
 				field_layout,
 				initializers,
@@ -412,6 +413,19 @@ impl<'a> Program<'a> {
 			}
 		}
 
+		let reload_layouts = image
+			.get(reader.offset()..)
+			.is_some_and(|tail| tail.starts_with(b"LAYO"));
+		if reload_layouts {
+			reader.take(4)?;
+			if components.is_empty() {
+				return Err("invalid component layout table");
+			}
+			for component in &mut components {
+				component.layout_identity = Some(reader.range(32)?);
+			}
+		}
+
 		if reader.offset() != image.len() {
 			return Err("trailing bytecode data");
 		}
@@ -457,6 +471,10 @@ impl<'a> Program<'a> {
 		}
 
 		drop(entry_points);
+		if program.is_release_application() && reload_layouts {
+			return Err("reload layout metadata in release application");
+		}
+
 		if program.is_release_application() && !program.debug_results.is_empty() {
 			return Err("debug result metadata in release application");
 		}

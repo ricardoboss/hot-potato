@@ -6,6 +6,7 @@ use super::{ComponentType, packed_layout_metadata::PackedLayoutMetadata};
 pub(super) struct ComponentMetadata {
 	pub(super) name: Range<usize>,
 	pub(super) code_identity: Range<usize>,
+	pub(super) layout_identity: Option<Range<usize>>,
 	pub(super) fields: Range<usize>,
 	pub(super) field_layout: PackedLayoutMetadata,
 	pub(super) initializers: Range<usize>,
@@ -20,6 +21,11 @@ impl ComponentMetadata {
 			code_identity: image[self.code_identity.clone()]
 				.try_into()
 				.expect("verified component identity"),
+			layout_identity: self.layout_identity.as_ref().map(|range| {
+				image[range.clone()]
+					.try_into()
+					.expect("verified layout identity")
+			}),
 			fields: self.field_layout.view(&image[self.fields.clone()], offsets),
 			initializers: &image[self.initializers.clone()],
 			configuration: self

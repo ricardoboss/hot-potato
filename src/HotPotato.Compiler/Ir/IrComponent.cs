@@ -6,6 +6,8 @@ public sealed record IrComponent(
 	IReadOnlyList<string> Methods,
 	byte[] CodeIdentity)
 {
+	public byte[]? LayoutIdentity { get; init; }
+
 	public IReadOnlyList<IrField> Configuration { get; init; } = [];
 	public IReadOnlyList<IrEvent> Events { get; init; } = [];
 

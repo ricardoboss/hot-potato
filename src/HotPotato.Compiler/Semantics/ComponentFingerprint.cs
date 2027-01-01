@@ -7,6 +7,49 @@ namespace HotPotato.Compiler.Semantics;
 
 internal static class ComponentFingerprint
 {
+	public static byte[] ComputeLayout(ComponentSymbol component)
+	{
+		using var bytes = new MemoryStream();
+		using var writer = new BinaryWriter(bytes, Encoding.UTF8, leaveOpen: true);
+		writer.Write(component.Name);
+		writer.Write(component.StateTypeName);
+		writer.Write(component.Fields.Count);
+
+		foreach (var field in component.Fields.Values)
+		{
+			writer.Write(field.Field.Name);
+			writer.Write((byte)field.Field.Type);
+		}
+
+		writer.Write(component.Configuration.Count);
+
+		foreach (var property in component.Configuration.Values)
+		{
+			writer.Write(property.Name);
+			writer.Write(ValueTypeSymbol.StructuralIdentity(property.Type));
+			writer.Write(property.Type.Layout.Count);
+			foreach (var word in property.Type.Layout)
+				writer.Write((byte)word);
+		}
+
+		writer.Write(component.Events.Count);
+
+		foreach (var member in component.Events.Values)
+		{
+			writer.Write(member.Name);
+			writer.Write(ValueTypeSymbol.StructuralIdentity(member.Payload));
+			writer.Write(member.Payload.Layout.Count);
+			foreach (var word in member.Payload.Layout)
+				writer.Write((byte)word);
+
+			writer.Write(member.Coalescing);
+		}
+
+		writer.Flush();
+
+		return SHA256.HashData(bytes.GetBuffer().AsSpan(0, checked((int)bytes.Length)));
+	}
+
 	public static byte[] Compute(ComponentSymbol component,
 		IReadOnlyList<IrField> fields,
 		IReadOnlyList<string> methods,

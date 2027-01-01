@@ -18,6 +18,21 @@ fn loads_and_executes() {
 }
 
 #[test]
+fn debug_layout_metadata_is_optional_and_validated() {
+	let mut image = application(&[]);
+	let program = Program::load(&image).unwrap();
+	assert_eq!(program.component(0).unwrap().layout_identity(), None);
+	image.extend_from_slice(b"LAYO");
+	image.extend_from_slice(&[42; 32]);
+	let program = Program::load(&image).unwrap();
+	assert_eq!(
+		program.component(0).unwrap().layout_identity(),
+		Some(&[42; 32])
+	);
+	assert!(Program::load(&image[..image.len() - 1]).is_err());
+}
+
+#[test]
 fn owns_image_without_copying() {
 	let bytes = IMAGE.to_vec();
 	let pointer = bytes.as_ptr();

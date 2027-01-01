@@ -249,6 +249,7 @@ public sealed partial class CompilerService
 
 				return new IrComponent(component.Name, fields, methods, identity)
 				{
+					LayoutIdentity = ComponentFingerprint.ComputeLayout(component),
 					Configuration =
 					[
 						.. component.Configuration.Values.SelectMany(property =>

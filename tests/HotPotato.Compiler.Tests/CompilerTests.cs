@@ -128,4 +128,32 @@ public sealed class CompilerTests
 		Assert.That(Fingerprint(source.Replace("Step = 2", "Step = 3")), Is.Not.EqualTo(original));
 		Assert.That(Fingerprint(source.Replace("value * 2", "value * 3")), Is.Not.EqualTo(original));
 	}
+
+	[Test]
+	public void ComponentLayoutIdentityIgnoresBehaviorAndInitialValuesButNotFieldIdentity()
+	{
+		const string source = """
+			import Core.Components;
+			class Clock : StatefulComponent<ClockState> { public i32 Offset { get; init; } }
+			class ClockState : ComponentState<Clock, void> {
+			    i32 count = 1;
+			    i32 Tick() { return count + 1; }
+			}
+			""";
+
+		byte[] Fingerprint(string text)
+		{
+			var result = new CompilerService().Compile(text);
+			Assert.That(result.Diagnostics, Is.Empty);
+
+			return result.Program!.Components.Single().LayoutIdentity!;
+		}
+
+		var original = Fingerprint(source);
+		Assert.That(Fingerprint(source.Replace("count + 1", "count + 2")), Is.EqualTo(original));
+		Assert.That(Fingerprint(source.Replace("count = 1", "count = 2")), Is.EqualTo(original));
+		Assert.That(Fingerprint(source.Replace("count", "ticks")), Is.Not.EqualTo(original));
+		Assert.That(Fingerprint(source.Replace("Offset", "Period")), Is.Not.EqualTo(original));
+		Assert.That(Fingerprint(source.Replace("ClockState", "AnotherState")), Is.Not.EqualTo(original));
+	}
 }

@@ -155,6 +155,23 @@ public sealed class RuntimeCapabilitiesTests
 	}
 
 	[Test]
+	public void RequiresReloadLayoutFeature()
+	{
+		byte[] image = [.. "HPBC"u8, 1, 0, 0, 0, 1, 0, 1, 0, 67, .. new byte[32], 0, 0, 0, 0,
+			.. "LAYO"u8, .. new byte[32],];
+		var older = RuntimeCapabilities.Decode(Payload("older", [1], 1, 32768));
+		Assert.That(() => older.ValidateImage(image),
+			Throws.TypeOf<IOException>().With.Message.Contains("reload layout metadata"));
+
+		var capable = older with
+		{
+			BytecodeFeatures = [16],
+		};
+		Assert.DoesNotThrow(() => capable.ValidateImage(image));
+		Assert.That(() => capable.ValidateImage(image[..^1]), Throws.TypeOf<IOException>());
+	}
+
+	[Test]
 	public void RequiresInitializationFailureCallbackFeature()
 	{
 		byte[] image = [.. "HPBC"u8, 1, 0, 0, 0, 0, 0, .. "FAIL"u8];

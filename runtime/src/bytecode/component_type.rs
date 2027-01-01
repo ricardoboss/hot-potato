@@ -5,6 +5,7 @@ use alloc::vec::Vec;
 pub struct ComponentType<'a> {
 	pub(super) name: &'a str,
 	pub(super) code_identity: &'a [u8; 32],
+	pub(super) layout_identity: Option<&'a [u8; 32]>,
 	pub(super) fields: super::packed_layout::PackedLayout<'a>,
 	pub(super) initializers: &'a [u8],
 	pub(super) configuration: Option<super::packed_layout::PackedLayout<'a>>,
@@ -17,6 +18,10 @@ impl<'a> ComponentType<'a> {
 
 	pub fn code_identity(&self) -> &'a [u8; 32] {
 		self.code_identity
+	}
+
+	pub fn layout_identity(&self) -> Option<&'a [u8; 32]> {
+		self.layout_identity
 	}
 
 	pub fn field_count(&self) -> usize {

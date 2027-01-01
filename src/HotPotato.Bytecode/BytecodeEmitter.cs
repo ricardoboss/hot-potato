@@ -251,6 +251,19 @@ public static class BytecodeEmitter
 			}
 		}
 
+		if (debug && program.Components.Count != 0 &&
+		    program.Components.All(component => component.LayoutIdentity is not null))
+		{
+			output.Write("LAYO"u8);
+			foreach (var component in program.Components)
+			{
+				if (component.LayoutIdentity is not { Length: 32, } identity)
+					throw new InvalidOperationException("Invalid component layout identity.");
+
+				output.Write(identity);
+			}
+		}
+
 		return new(image.ToArray(), sourceMap);
 	}
 

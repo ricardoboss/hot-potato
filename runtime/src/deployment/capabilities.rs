@@ -18,6 +18,7 @@ const OWNED_STRINGS: u8 = 12;
 const NATIVE_VALUE_BINDINGS: u8 = 13;
 const ABSOLUTE_UTC_JOBS: u8 = 14;
 const STRUCTURED_DEBUG_RESULTS: u8 = 15;
+const RELOAD_LAYOUTS: u8 = 16;
 
 pub(crate) fn encode(
 	boot: Option<super::BootDiagnostics>,
@@ -131,6 +132,7 @@ pub(crate) fn encode(
 			NATIVE_VALUE_BINDINGS,
 			ABSOLUTE_UTC_JOBS,
 			STRUCTURED_DEBUG_RESULTS,
+			RELOAD_LAYOUTS,
 		],
 	)?;
 

@@ -25,6 +25,7 @@ public sealed record RuntimeCapabilities(
 	private const byte NativeValueBindings = 13;
 	private const byte AbsoluteUtcJobs = 14;
 	private const byte StructuredDebugResults = 15;
+	private const byte ReloadLayouts = 16;
 
 	public IReadOnlyList<NativeBindingSignature> NativeBindings { get; init; } = [];
 
@@ -531,30 +532,45 @@ public sealed record RuntimeCapabilities(
 			marker = ReadExactly(reader, 4);
 		}
 
-		if (!marker.AsSpan().SequenceEqual("DBGR"u8))
-			throw new IOException("Unknown bytecode metadata.");
-
-		if (!BytecodeFeatures.Contains(StructuredDebugResults))
-			throw new IOException($"Runtime {ProductVersion} does not support structured debug results.");
-
-		var results = reader.ReadUInt16();
-		HashSet<ushort> seenResults = [];
-		if (results == 0 || results > functionCount)
-			throw new IOException("Invalid debug result table.");
-
-		for (var index = 0; index < results; index++)
+		if (marker.AsSpan().SequenceEqual("DBGR"u8))
 		{
-			var function = reader.ReadUInt16();
-			if (function >= functionCount || !seenResults.Add(function))
-				throw new IOException("Invalid or duplicate debug result function.");
+			if (!BytecodeFeatures.Contains(StructuredDebugResults))
+				throw new IOException($"Runtime {ProductVersion} does not support structured debug results.");
 
-			var length = reader.ReadUInt32();
-			if (length == 0 || length > reader.BaseStream.Length - reader.BaseStream.Position)
-				throw new IOException("Invalid debug result type.");
+			var results = reader.ReadUInt16();
+			HashSet<ushort> seenResults = [];
+			if (results == 0 || results > functionCount)
+				throw new IOException("Invalid debug result table.");
 
-			_ = ReadExactly(reader, checked((int)length));
+			for (var index = 0; index < results; index++)
+			{
+				var function = reader.ReadUInt16();
+				if (function >= functionCount || !seenResults.Add(function))
+					throw new IOException("Invalid or duplicate debug result function.");
+
+				var length = reader.ReadUInt32();
+				if (length == 0 || length > reader.BaseStream.Length - reader.BaseStream.Position)
+					throw new IOException("Invalid debug result type.");
+
+				_ = ReadExactly(reader, checked((int)length));
+			}
+
+			if (reader.BaseStream.Position == reader.BaseStream.Length)
+				return;
+
+			marker = ReadExactly(reader, 4);
 		}
 
+		if (!marker.AsSpan().SequenceEqual("LAYO"u8))
+			throw new IOException("Unknown bytecode metadata.");
+
+		if (!BytecodeFeatures.Contains(ReloadLayouts))
+			throw new IOException($"Runtime {ProductVersion} does not support reload layout metadata.");
+
+		if (count == 0)
+			throw new IOException("Invalid component layout table.");
+
+		_ = ReadExactly(reader, count * 32);
 		if (reader.BaseStream.Position != reader.BaseStream.Length)
 			throw new IOException("Trailing bytecode metadata.");
 	}
