@@ -3,6 +3,22 @@ title: invoke
 description: Invoke a named function in the active Debug device application.
 ---
 
+## Usage
+
+```sh
+hotpotato invoke <function> [<arguments>...] [options]
+```
+
+## Options
+
+| Name | Required | Default | Options | Description |
+| --- | --- | --- | --- | --- |
+| `--port` | When selection is ambiguous and noninteractive | Automatic discovery | Serial port | Select a connected serial device. |
+| `--trace-protocol` | No | Off | — | Print decoded protocol requests and responses. |
+| `-?`, `-h`, `--help` | No | Off | — | Show command help. |
+
+## Examples
+
 ```sh
 hotpotato invoke Fibonacci 10
 hotpotato invoke Monitor.CounterState.Count --port COM3
@@ -19,5 +35,3 @@ public Result<u32, ReadError> Read() {
     return Ok(<u32>7);
 }
 ```
-
-Use `--trace-protocol` to see the invocation request and response.

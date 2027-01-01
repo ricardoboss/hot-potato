@@ -63,6 +63,8 @@ The ordinary unversioned build and `--serve` commands remain available for local
 
 Editorial decision (2026-12-27): Getting Started describes the intended packaged CLI, SDK and local VM workflow, with hardware optional. Keep source-build prerequisites in the contributor reference and mark planned capabilities clearly rather than implying they are already available.
 
+CLI reference pages use Usage, Options and Examples sections in that order. Options tables have Name, Required, Default, Options and Description columns, with prose following the options. Keep subcommands on their parent command page.
+
 Articles live in `content/`. Each has a title and description in its front matter. The sidebar order is defined in `HotPotato.Website/Content/Navigation.cs`. The website generates previous and next links from this order; do not duplicate them in article prose. Use Markdown, and prefer focused tutorials with expected outputs over long all-in-one pages. To embed the shared inline Razor playground, use a fenced block with the function name, whitespace-separated arguments and expected result:
 
 ````markdown

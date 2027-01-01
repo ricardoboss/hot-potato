@@ -3,15 +3,23 @@ title: Command-line reference
 description: Hot Potato CLI commands and global options.
 ---
 
+## Usage
+
+```sh
+hotpotato [command] [options]
+hotpotato <command> --help
+```
+
+## Options
+
+| Name | Required | Default | Options | Description |
+| --- | --- | --- | --- | --- |
+| `--version` | No | Off | — | Show the running CLI version. |
+| `--info` | No | Off | — | Show installed CLI and SDK versions and the active project selection policy. |
+| `--list-sdks` | No | Off | — | List locally available SDK versions and locations. |
+| `-?`, `-h`, `--help` | No | Off | — | Show command help. |
+
 Use `hotpotato --help` or `hotpotato COMMAND --help` for the installed CLI's options. PowerShell completes commands, applicable file types, options and port names.
-
-## Global options
-
-| Option | What it does |
-| --- | --- |
-| `--version` | Show the running CLI version. |
-| `--info` | Show CLI and SDK versions and the active project selection policy. |
-| `--list-sdks` | List locally available SDK versions and locations. |
 
 Project commands resolve the CLI using `hotpotato.toml`. If an unpinned project has no compatible installed CLI, an interactive terminal offers to pin the newest installed version. Noninteractive commands report the suggested edit without changing the manifest.
 
