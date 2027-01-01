@@ -104,7 +104,11 @@ public sealed class EditorNavigationTests
 			Assert.That(declarationHover,
 				Does.StartWith("```hp\n[Pure]\npublic u32 Draw(\n    u32 canvas\n);\n```")
 					.And.Contain("Draws the").And.Contain("canvas")
-					.And.Contain("**Effects:** `Pure`, `ReadOnly`, `NoAlloc`, `NonBlocking`"));
+					.And.Contain("**Effects:** [`Pure`](https://hot-potato.ricardoboss.dev/cli/v")
+					.And.Contain("/language/effects/pure/)")
+					.And.Contain("[`ReadOnly`]")
+					.And.Contain("[`NoAlloc`]")
+					.And.Not.Contain("NonBlocking"));
 			Assert.That(Result(10).GetProperty("contents").GetProperty("value").GetString(),
 				Is.EqualTo(declarationHover));
 			var stub = new Uri(Result(5).GetProperty("uri").GetString()!).LocalPath;
@@ -122,6 +126,16 @@ public sealed class EditorNavigationTests
 		{
 			fixture.Delete(recursive: true);
 		}
+	}
+
+	[TestCase("Pure", "0.1.1-pre.2+12345678", "pure")]
+	[TestCase("ReadOnly", "0.1.1", "read-only")]
+	[TestCase("NoAlloc", "0.1.1+12345678", "no-alloc")]
+	[TestCase("MayBlock", "0.1.1-pre.2", "may-block")]
+	public void EffectLinksTargetTheReleaseDocumentation(string effect, string version, string page)
+	{
+		Assert.That(Server.EffectDocumentationLink(effect, version),
+			Is.EqualTo($"[`{effect}`](https://hot-potato.ricardoboss.dev/cli/v0.1.1/language/effects/{page}/)"));
 	}
 
 	[Test]
@@ -158,6 +172,8 @@ public sealed class EditorNavigationTests
 				range = new { start = new { line = 0, character = 0, }, end = new { line = 10, character = 0, }, },
 			},
 		});
+		Request(transport, 6, "textDocument/hover", uri, text, "void Indirect", 6);
+		Request(transport, 7, "textDocument/hover", uri, text, "void Push", 6);
 		foreach (var (id, line) in new[] { (4, 7), (5, 9), })
 			Send(transport, new
 			{
@@ -185,6 +201,9 @@ public sealed class EditorNavigationTests
 		JsonElement Result(int id) => messages.Single(message =>
 			message.TryGetProperty("id", out var value) && value.GetInt32() == id).GetProperty("result");
 		Assert.That(Result(1).GetProperty("capabilities").GetProperty("inlayHintProvider").GetBoolean(), Is.True);
+		Assert.That(Result(6).GetProperty("contents").GetProperty("value").GetString(),
+			Does.Contain("[`MayBlock`]").And.Not.Contain("NonBlocking"));
+		Assert.That(Result(7).GetProperty("contents").GetProperty("value").GetString(), Does.Not.Contain("**Effects:**"));
 		var hints = Result(2).EnumerateArray().ToArray();
 		Assert.That(hints, Has.Length.EqualTo(3));
 		var effect = hints.Single(hint => hint.GetProperty("label").GetString() == "[MayBlock]");

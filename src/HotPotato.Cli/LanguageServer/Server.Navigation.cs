@@ -1,4 +1,5 @@
 using HotPotato.Cli.LanguageServer.Protocol;
+using HotPotato.Cli.Toolchain;
 using HotPotato.Compiler;
 using HotPotato.Syntax.Ast;
 using HotPotato.Tooling;
@@ -67,12 +68,28 @@ internal sealed partial class Server
 		var effect = workspace.FunctionEffects(document).FirstOrDefault(candidate => candidate.Span == definition.Span);
 		if (effect is not null)
 		{
-			var guarantees = string.Join(", ", effect.Guarantees.Append(effect.MayBlock ? "MayBlock" : "NonBlocking")
-				.Select(name => $"`{name}`"));
-			markdown += "\n\n**Effects:** " + guarantees;
+			var names = effect.MayBlock ? effect.Guarantees.Append("MayBlock") : effect.Guarantees;
+			var guarantees = string.Join(", ", names.Select(name => EffectDocumentationLink(name, CliSelector.CurrentVersion)));
+			if (guarantees.Length > 0)
+				markdown += "\n\n**Effects:** " + guarantees;
 		}
 
 		return new(new("```hp\n" + definition.Signature + "\n```\n\n" + markdown));
+	}
+
+	internal static string EffectDocumentationLink(string name, string productVersion)
+	{
+		var release = productVersion.Split('-', '+')[0];
+		var page = name switch
+		{
+			"Pure" => "pure",
+			"ReadOnly" => "read-only",
+			"NoAlloc" => "no-alloc",
+			"MayBlock" => "may-block",
+			_ => throw new ArgumentOutOfRangeException(nameof(name)),
+		};
+
+		return $"[`{name}`](https://hot-potato.ricardoboss.dev/cli/v{release}/language/effects/{page}/)";
 	}
 
 	private LspSignatureHelp? SignatureHelp(LspPositionParams parameters)
