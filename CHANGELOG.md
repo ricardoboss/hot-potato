@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- Preserve indentation for unbraced control-flow bodies, including nested conditionals and loops.
+
 ## 0.1.0
 
 ### Changed

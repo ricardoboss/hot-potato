@@ -21,6 +21,9 @@ public static partial class SourceFormatter
 		var hints = new FormattingHints(result.Root);
 		var output = new StringBuilder();
 		var indentation = 0;
+		var bodyIndentation = 0;
+		using var changes = hints.IndentationChanges.GetEnumerator();
+		var hasChange = changes.MoveNext();
 		var lineStart = true;
 		SyntaxToken? previous = null;
 
@@ -41,11 +44,17 @@ public static partial class SourceFormatter
 				continue;
 			}
 
+			while (hasChange && changes.Current.Key <= token.Span.Start)
+			{
+				bodyIndentation += changes.Current.Value;
+				hasChange = changes.MoveNext();
+			}
+
 			if (token.Text == "}")
 				indentation = Math.Max(0, indentation - 1);
 
 			if (lineStart)
-				_ = output.Append(' ', (indentation + (token.Text == "where" ? 1 : 0)) * 4);
+				_ = output.Append(' ', (indentation + bodyIndentation + (token.Text == "where" ? 1 : 0)) * 4);
 			else if (previous is not null && TokenSpacing.NeedsSpace(previous, token, hints))
 				_ = output.Append(' ');
 

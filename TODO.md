@@ -6,7 +6,6 @@ Work in list order.
 
 ### Bugs
 
-- [ ] Preserve indentation for unbraced control-flow bodies in the formatter.
 - [ ] Fix syntax highlighting in Zed documentation popups.
 - [ ] Show inferred read-only and mutable borrow inlay hints in Zed.
 - [ ] Correct misleading ownership diagnostics and suggest only valid fixes.

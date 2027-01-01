@@ -18,6 +18,58 @@ public sealed class FormattingTests
 	}
 
 	[Test]
+	public void IndentsUnbracedControlFlowBodies()
+	{
+		const string input = """
+			void F() {
+			if (ready)
+			// wait for the next update
+			if (pending)
+			return;
+			else
+			Update();
+			else if (active)
+			Update();
+			else {
+			Reset();
+			}
+			while (pending)
+			Update();
+			for (i = 0; i < 10; i++)
+			Update();
+			foreach (var item in items)
+			Update();
+			Finish();
+			}
+			""";
+		const string expected = """
+			void F() {
+			    if (ready)
+			        // wait for the next update
+			        if (pending)
+			            return;
+			        else
+			            Update();
+			    else if (active)
+			        Update();
+			    else {
+			        Reset();
+			    }
+			    while (pending)
+			        Update();
+			    for (i = 0; i < 10; i++)
+			        Update();
+			    foreach (var item in items)
+			        Update();
+			    Finish();
+			}
+			""";
+		var service = new HotPotatoParserService();
+		Assert.That(SourceFormatter.Format(service.Parse(input)), Is.EqualTo(expected));
+		Assert.That(SourceFormatter.Format(service.Parse(expected)), Is.EqualTo(expected));
+	}
+
+	[Test]
 	public void PreservesTypedLiteralsGenericsAndComments()
 	{
 		const string input = "u8 F(){\n// keep  this\nreturn G<u8>(<u8> 1);\n}";
