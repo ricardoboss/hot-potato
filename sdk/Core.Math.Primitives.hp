@@ -1,0 +1,66 @@
+import Core.Math;
+
+/// Signed 8-bit integer arithmetic contracts.
+public external struct i8 : INumber<i8> {
+	/// The additive identity.
+	public static i8 Zero() { return 0; }
+
+	/// The multiplicative identity.
+	public static i8 One() { return 1; }
+}
+/// Signed 16-bit integer arithmetic contracts.
+public external struct i16 : INumber<i16> {
+	/// The additive identity.
+	public static i16 Zero() { return 0; }
+
+	/// The multiplicative identity.
+	public static i16 One() { return 1; }
+}
+/// Signed 32-bit integer arithmetic contracts.
+public external struct i32 : INumber<i32> {
+	/// The additive identity.
+	public static i32 Zero() { return 0; }
+
+	/// The multiplicative identity.
+	public static i32 One() { return 1; }
+}
+/// Signed 64-bit integer arithmetic contracts.
+public external struct i64 : INumber<i64> {
+	/// The additive identity.
+	public static i64 Zero() { return 0; }
+
+	/// The multiplicative identity.
+	public static i64 One() { return 1; }
+}
+/// Unsigned 8-bit integer arithmetic contracts.
+public external struct u8 : INumber<u8> {
+	/// The additive identity.
+	public static u8 Zero() { return 0; }
+
+	/// The multiplicative identity.
+	public static u8 One() { return 1; }
+}
+/// Unsigned 16-bit integer arithmetic contracts.
+public external struct u16 : INumber<u16> {
+	/// The additive identity.
+	public static u16 Zero() { return 0; }
+
+	/// The multiplicative identity.
+	public static u16 One() { return 1; }
+}
+/// Unsigned 32-bit integer arithmetic contracts.
+public external struct u32 : INumber<u32> {
+	/// The additive identity.
+	public static u32 Zero() { return 0; }
+
+	/// The multiplicative identity.
+	public static u32 One() { return 1; }
+}
+/// Unsigned 64-bit integer arithmetic contracts.
+public external struct u64 : INumber<u64> {
+	/// The additive identity.
+	public static u64 Zero() { return 0; }
+
+	/// The multiplicative identity.
+	public static u64 One() { return 1; }
+}

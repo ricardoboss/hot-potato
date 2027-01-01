@@ -96,6 +96,7 @@ internal sealed partial class FunctionLowerer
 	}
 
 	private static bool RegionsOverlap(BoundValue left, BoundValue right) =>
+		left.Type.GenericParameter is not null && right.Type.GenericParameter is not null ||
 		left.Slots.Any(slot => right.Slots.Contains(slot));
 
 	private BoundValue LowerListLength(AstNode node)

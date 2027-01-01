@@ -21,7 +21,11 @@ internal static class SdkReference
 		public string QualifiedName => Module.Namespace + "." +
 			(Owner is null ? Name : Owner.Value + "." + Name);
 		public string Anchor => "sdk-" + (Module.Target is null ? "" : Module.Target + "-") +
-			Module.Namespace + "." + (Owner is null ? Name : Owner.Value + "--" + Name);
+			Module.Namespace + "." + (Owner is null ? Name : Owner.Value + "--" +
+				(Declaration.Kind == AstKind.Operator
+					? "operator-" + Convert.ToHexString(Encoding.UTF8.GetBytes(Name)).ToLowerInvariant() +
+					  "-" + Declaration.Children.FirstOrDefault(child => child.Kind == AstKind.ParameterList)?.Children.Count
+					: Name));
 	}
 
 	public static string NamespaceSlug(string name) => name.Length == 0 ? "reference/sdk" :
@@ -192,6 +196,8 @@ internal static class SdkReference
 	{
 		AstKind.Class => "Classes",
 		AstKind.Struct => "Structures",
+		AstKind.Interface => "Interfaces",
+		AstKind.PrimitiveDeclaration => "Primitive types",
 		AstKind.Enum => "Enums",
 		AstKind.Function => "Functions",
 		AstKind.Constant => "Constants",
@@ -228,7 +234,8 @@ internal static class SdkReference
 		_ = output.AppendLine();
 		foreach (var member in symbols.Where(item => item.Module == module && item.Owner == symbol.Declaration))
 		{
-			_ = output.AppendLine($"## {member.Name} {{#{member.Anchor}}}");
+			var title = member.Declaration.Kind == AstKind.Operator ? $"operator `{member.Name}`" : member.Name;
+			_ = output.AppendLine($"## {title} {{#{member.Anchor}}}");
 			_ = output.AppendLine();
 			_ = output.AppendLine("```hotpotato");
 			_ = output.AppendLine(DeclarationText.Signature(module.Source, member.Declaration));

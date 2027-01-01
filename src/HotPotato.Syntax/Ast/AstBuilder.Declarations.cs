@@ -43,6 +43,26 @@ public sealed partial class AstBuilder
 		return Make(node, kind, name, children);
 	}
 
+	private AstNode PrimitiveDeclaration(SyntaxNode node)
+	{
+		var rules = Rules(node).ToArray();
+		var integer = rules.FirstOrDefault(rule => rule.RuleKind == SyntaxRuleKind.IntegerType);
+
+		return Make(node, AstKind.PrimitiveDeclaration, integer is null ? "bool" : Text(integer),
+			rules.Where(rule => rule != integer).Select(Lower));
+	}
+
+	private AstNode Operator(SyntaxNode node)
+	{
+		var rules = Rules(node).ToArray();
+		var symbol = rules.Single(rule => rule.RuleKind == SyntaxRuleKind.OperatorSymbol);
+		var children = rules.Where(rule => rule != symbol).Select(Lower).ToList();
+		if (Tokens(node).FirstOrDefault(token => token.Token?.Kind == SyntaxTokenKind.KeywordAbstract) is { } modifier)
+			children.Insert(0, Make(modifier, AstKind.Modifier, "abstract"));
+
+		return Make(node, AstKind.Operator, Text(symbol), children);
+	}
+
 	private AstNode Parameter(SyntaxNode node, AstKind kind)
 	{
 		var name = TokenText(node, SyntaxTokenKind.Identifier) ?? (Has(node, "_") ? "_" : null);

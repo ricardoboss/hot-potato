@@ -12,7 +12,7 @@ internal sealed partial class Declarations
 	public Queue<FunctionSymbol> PendingSpecializations { get; } = new();
 
 	private (Dictionary<string, ValueTypeSymbol> Types, Dictionary<string, GenericConstantArgument> Constants)?
-		GenericParameters(AstNode node)
+		GenericParameters(AstNode node, SourceScope? scope)
 	{
 		var parameters = node.Children.Single(child => child.Kind == AstKind.GenericParameters).Children;
 		var constraints = node.Children.Where(child => child.Kind == AstKind.GenericConstraintClause)
@@ -41,21 +41,10 @@ internal sealed partial class Declarations
 			var kinds = GenericTypeConstraint.None;
 			foreach (var constraint in clause?.Children ?? [])
 			{
-				var kind = constraint.Value switch
-				{
-					"copyable" => GenericTypeConstraint.Copyable,
-					"defaultable" => GenericTypeConstraint.Defaultable,
-					"class" => GenericTypeConstraint.Class,
-					"struct" => GenericTypeConstraint.Struct,
-					"enum" => GenericTypeConstraint.Enum,
-					_ => GenericTypeConstraint.None,
-				};
-				if (kind == GenericTypeConstraint.None || constraint.Children.Count != 0)
-				{
-					Unsupported(constraint, "SDK interface constraints");
+				var kind = IntrinsicConstraint(constraint.Value);
+				if (kind == GenericTypeConstraint.None)
+					continue;
 
-					return null;
-				}
 
 				if (kinds.HasFlag(kind))
 				{
@@ -65,13 +54,6 @@ internal sealed partial class Declarations
 				}
 
 				kinds |= kind;
-			}
-
-			if (!kinds.HasFlag(GenericTypeConstraint.Copyable))
-			{
-				Unsupported(parameter, "Generic type parameters without the copyable constraint");
-
-				return null;
 			}
 
 			if (kinds.HasFlag(GenericTypeConstraint.Class) ||
@@ -85,8 +67,57 @@ internal sealed partial class Declarations
 			types.Add(name, new(null, null, GenericParameter: new(name, kinds)));
 		}
 
+		foreach (var name in types.Keys.ToArray())
+		{
+			var contracts = new List<InterfaceSymbol>();
+			foreach (var constraint in constraints.GetValueOrDefault(name)?.Children ?? [])
+			{
+				if (constraint.Value is "copyable" or "defaultable" or "class" or "struct" or "enum")
+					continue;
+
+				if (ResolveInterface(constraint, scope, types) is not { } contract)
+					return null;
+
+				if (contracts.Any(existing => existing.Name == contract.Name))
+				{
+					Report(constraint, "HP2003", $"Duplicate interface constraint '{contract.Name}'.");
+
+					return null;
+				}
+				contracts.Add(contract);
+				foreach (var requirement in contract.Contracts().SelectMany(binding => binding.Requirements))
+				{
+					if (!types.TryGetValue(requirement.Name, out var type))
+						continue;
+
+					types[requirement.Name] = type with
+					{
+						GenericParameter = type.GenericParameter! with
+						{
+							Constraints = type.GenericParameter.Constraints | requirement.Constraints,
+						},
+					};
+				}
+			}
+			if (contracts.Count > 0)
+				types[name] = types[name] with
+				{
+					GenericParameter = types[name].GenericParameter! with { Interfaces = contracts, },
+				};
+		}
+
 		return (types, constants);
 	}
+
+	private static GenericTypeConstraint IntrinsicConstraint(string? name) => name switch
+	{
+		"copyable" => GenericTypeConstraint.Copyable,
+		"defaultable" => GenericTypeConstraint.Defaultable,
+		"class" => GenericTypeConstraint.Class,
+		"struct" => GenericTypeConstraint.Struct,
+		"enum" => GenericTypeConstraint.Enum,
+		_ => GenericTypeConstraint.None,
+	};
 
 	private static string? MissingConstraint(ValueTypeSymbol type, GenericTypeConstraint constraints)
 	{
@@ -119,12 +150,30 @@ internal sealed partial class Declarations
 			var parameter = template.GenericArguments![parameterName].GenericParameter!;
 			var constraints = parameter.Constraints;
 			var failure = MissingConstraint(type, constraints);
-			if (failure is null)
-				continue;
+			if (failure is not null)
+			{
+				Report(use, "HP2002", $"Type '{type.Name}' does not satisfy the {failure} constraint on '{parameterName}'.");
 
-			Report(use, "HP2002", $"Type '{type.Name}' does not satisfy the {failure} constraint on '{parameterName}'.");
+				return null;
+			}
+			var clause = template.Declaration.Children.FirstOrDefault(child =>
+				child.Kind == AstKind.GenericConstraintClause && child.Value == parameterName);
+			foreach (var constraint in clause?.Children ?? [])
+			{
+				if (constraint.Value is "copyable" or "defaultable" or "class" or "struct" or "enum")
+					continue;
 
-			return null;
+				if (ResolveInterface(constraint, template.Scope, arguments) is not { } required)
+					return null;
+
+				if (InterfacesOf(type).SelectMany(contract => contract.Contracts())
+				    .Any(contract => contract.Name == required.Name))
+					continue;
+
+				Report(use, "HP2002", $"Type '{type.Name}' does not implement '{required.Name}'.");
+
+				return null;
+			}
 		}
 
 		var parameters = template.Declaration.Children.Single(child => child.Kind == AstKind.GenericParameters).Children;

@@ -149,7 +149,7 @@ public sealed partial class CompilerService
 		if (node.Kind == AstKind.Invalid || node.Value is null)
 			return null;
 
-		if (node.Kind is AstKind.Class or AstKind.Struct or AstKind.Enum)
+		if (node.Kind is AstKind.Class or AstKind.Struct or AstKind.Enum or AstKind.Interface)
 			node = node with
 			{
 				Children =

@@ -228,6 +228,10 @@
         },
         {
           "type": "STRING",
+          "value": "interface"
+        },
+        {
+          "type": "STRING",
           "value": "internal"
         },
         {
@@ -249,6 +253,10 @@
         {
           "type": "STRING",
           "value": "new"
+        },
+        {
+          "type": "STRING",
+          "value": "operator"
         },
         {
           "type": "STRING",

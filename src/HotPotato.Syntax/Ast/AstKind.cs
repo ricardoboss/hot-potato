@@ -85,4 +85,9 @@ public enum AstKind
 	DoMatch,
 	DoErrorPattern,
 	IfExpression,
+	Interface,
+	InterfaceBases,
+	InterfaceReference,
+	Operator,
+	PrimitiveDeclaration,
 }

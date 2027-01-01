@@ -17,8 +17,11 @@ internal sealed partial class Declarations
 			: new SourceScope(project, [.. root.Children.Where(n => n.Kind == AstKind.Import).Select(n => n.Value!)]);
 
 		if (editorAnalysis)
-			foreach (var node in root.Children.Where(node => node.Kind is AstKind.Class or AstKind.Struct or AstKind.Enum))
+			foreach (var node in root.Children.Where(node => node.Kind is AstKind.Class or AstKind.Struct or AstKind.Enum or AstKind.Interface))
 				editorTypes.Add(new(Key(node, scope), node, scope));
+
+		foreach (var node in root.Children.Where(node => node.Kind == AstKind.Interface))
+			PredeclareInterface(node, scope);
 
 		foreach (var node in root.Children.Where(node => node.Kind == AstKind.Class))
 			PredeclareClass(node, scope);
@@ -44,11 +47,19 @@ internal sealed partial class Declarations
 		var parameters = node.Children.FirstOrDefault(child => child.Kind == AstKind.GenericParameters);
 
 		if (parameters is not null)
+		{
+			if (node.Children.Any(child => child.Kind is AstKind.InterfaceBases or AstKind.Operator or AstKind.Function))
+				Unsupported(node, "Interface implementations on generic structs");
+
 			return;
+		}
 
 		var definition = valueTypes[Key(node, scope)];
 		if (node.Kind == AstKind.Struct)
-			_ = BindStruct(definition, [], node);
+		{
+			if (BindStruct(definition, [], node) is { } structure)
+				CollectStructInterfaces(definition, structure);
+		}
 		else
 			_ = BindEnum(definition, [], node);
 	}
@@ -264,7 +275,7 @@ internal sealed partial class Declarations
 			};
 
 			foreach (var member in definition.Declaration.Children.Where(child =>
-				         child.Kind is not (AstKind.Visibility or AstKind.GenericParameters)))
+				         child.Kind is not (AstKind.Visibility or AstKind.GenericParameters or AstKind.InterfaceBases or AstKind.Operator or AstKind.Function)))
 			{
 				if (structure.IsValueKey && member.Kind == AstKind.Constructor)
 					continue;

@@ -1,0 +1,43 @@
+/// Addition of two values of the same type.
+public interface IAddition<T> {
+	static abstract T operator +(borrow T left, borrow T right);
+}
+
+/// Subtraction of two values of the same type.
+public interface ISubtraction<T> {
+	static abstract T operator -(borrow T left, borrow T right);
+}
+
+/// Multiplication of two values of the same type.
+public interface IMultiplication<T> {
+	static abstract T operator *(borrow T left, borrow T right);
+}
+
+/// Division of two values of the same type.
+public interface IDivision<T> {
+	static abstract T operator /(borrow T left, borrow T right);
+}
+
+/// Remainder of division.
+public interface IRemainder<T> {
+	static abstract T operator %(borrow T left, borrow T right);
+}
+
+/// Equality and ordering of values.
+public interface IComparison<T> {
+	static abstract bool operator ==(borrow T left, borrow T right);
+	static abstract bool operator !=(borrow T left, borrow T right);
+	static abstract bool operator <(borrow T left, borrow T right);
+	static abstract bool operator <=(borrow T left, borrow T right);
+	static abstract bool operator >(borrow T left, borrow T right);
+	static abstract bool operator >=(borrow T left, borrow T right);
+}
+
+/// Arithmetic and comparison capabilities.
+public interface INumber<T> : IAddition<T>, ISubtraction<T>, IMultiplication<T>, IDivision<T>, IRemainder<T>, IComparison<T> {
+	/// The additive identity.
+	static abstract T Zero();
+
+	/// The multiplicative identity.
+	static abstract T One();
+}

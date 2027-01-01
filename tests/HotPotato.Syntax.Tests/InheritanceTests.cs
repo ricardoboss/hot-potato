@@ -60,7 +60,6 @@ public sealed class InheritanceTests
 	}
 
 	[TestCase("class Clock : First, Second {}")]
-	[TestCase("struct Clock : Base {}")]
 	[TestCase("abstract class Base { abstract void Run() {} }")]
 	[TestCase("class Clock : Base { override void Run(); }")]
 	public void RejectsInvalidInheritanceSyntax(string source)

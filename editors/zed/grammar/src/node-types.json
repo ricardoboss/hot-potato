@@ -645,6 +645,10 @@
     "named": false
   },
   {
+    "type": "interface",
+    "named": false
+  },
+  {
     "type": "internal",
     "named": false
   },
@@ -683,6 +687,10 @@
   {
     "type": "number",
     "named": true
+  },
+  {
+    "type": "operator",
+    "named": false
   },
   {
     "type": "override",

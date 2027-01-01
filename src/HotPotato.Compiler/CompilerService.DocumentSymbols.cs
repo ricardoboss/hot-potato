@@ -28,7 +28,7 @@ public sealed partial class CompilerService
 					continue;
 				}
 
-				if (node.Kind is not (AstKind.Class or AstKind.Struct or AstKind.Enum or AstKind.Function
+				if (node.Kind is not (AstKind.Class or AstKind.Struct or AstKind.Enum or AstKind.Interface or AstKind.Function
 				    or AstKind.Constructor or AstKind.Constant or AstKind.Property or AstKind.Field or AstKind.Event
 				    or AstKind.Case) ||
 				    node.Value is not { Length: > 0, } name ||
@@ -36,7 +36,7 @@ public sealed partial class CompilerService
 				    SymbolNameSpan(node, matching, parsed.Source) is not { } selection)
 					continue;
 
-				IReadOnlyList<EditorDocumentSymbol> children = node.Kind is AstKind.Class or AstKind.Struct or AstKind.Enum
+				IReadOnlyList<EditorDocumentSymbol> children = node.Kind is AstKind.Class or AstKind.Struct or AstKind.Enum or AstKind.Interface
 					? [.. Symbols(node.Children)]
 					: [];
 				yield return new(name, node.Kind, node.Span, selection, children);

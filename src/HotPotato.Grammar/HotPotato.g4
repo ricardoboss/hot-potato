@@ -10,17 +10,26 @@ qualifiedName : Identifier ('.' Identifier)* ;
 
 typeDeclaration
     : 'abstract'? 'class' Identifier genericParameters? baseClass? genericConstraintClause* '{' memberDeclaration* '}'
-    | 'struct' Identifier (genericParameters genericConstraintClause*)? '{' memberDeclaration* '}'
+    | 'struct' Identifier genericParameters? interfaceBases? genericConstraintClause* '{' memberDeclaration* '}'
+    | 'external' 'struct' (integerType | 'bool') interfaceBases '{' memberDeclaration* '}'
+    | 'interface' Identifier genericParameters? interfaceBases? genericConstraintClause* '{' memberDeclaration* '}'
     | 'enum' Identifier genericParameters? (':' numericType)? genericConstraintClause* '{' enumCaseList? '}'
     ;
 baseClass : ':' qualifiedName genericArguments? ;
-memberDeclaration : attributeList? visibility? 'static'? (functionDeclaration | constantDeclaration | propertyDeclaration | eventDeclaration | fieldDeclaration | constructorDeclaration) ;
+interfaceBases : ':' interfaceReference (',' interfaceReference)* ;
+interfaceReference : qualifiedName genericArguments? ;
+memberDeclaration : attributeList? visibility? 'static'? (functionDeclaration | operatorDeclaration | constantDeclaration | propertyDeclaration | eventDeclaration | fieldDeclaration | constructorDeclaration) ;
 constantDeclaration : 'const' typeRef Identifier '=' expression ';' ;
 functionDeclaration
     : ('override' | 'virtual')? (typeRef | accessMode typeRef) Identifier genericParameters? '(' parameterList? ')' genericConstraintClause* block
     | 'abstract' (typeRef | accessMode typeRef) Identifier genericParameters? '(' parameterList? ')' genericConstraintClause* ';'
     | 'external' (typeRef | accessMode typeRef) Identifier genericParameters? '(' parameterList? ')' genericConstraintClause* ';'
     ;
+operatorDeclaration
+    : 'abstract' typeRef 'operator' operatorSymbol '(' parameterList? ')' ';'
+    | typeRef 'operator' operatorSymbol '(' parameterList? ')' block
+    ;
+operatorSymbol : '+' | '-' | '*' | '/' | '%' | '==' | '!=' | '<' | '<=' | '>' | '>=' | '&' | '|' | '^' | '~' | '!' | shiftOperator ;
 constructorDeclaration : Identifier '(' parameterList? ')' block ;
 propertyDeclaration : typeRef Identifier '{' accessor+ '}' ('=' expression ';')? ;
 accessor : (visibility | 'private')? ('get' | 'set' | 'init') (';' | block) ;

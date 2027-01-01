@@ -25,6 +25,7 @@ internal static class LspProtocol
 	public const int SymbolField = 8;
 	public const int SymbolConstructor = 9;
 	public const int SymbolEnum = 10;
+	public const int SymbolInterface = 11;
 	public const int SymbolFunction = 12;
 	public const int SymbolConstant = 14;
 	public const int SymbolEnumMember = 22;

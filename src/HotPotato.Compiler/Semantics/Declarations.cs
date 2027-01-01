@@ -63,6 +63,14 @@ internal sealed partial class Declarations(
 						ValidateValueType(node, scope);
 
 					break;
+				case AstKind.PrimitiveDeclaration:
+					CollectPrimitiveInterfaces(node, scope, trustedSdk);
+
+					break;
+				case AstKind.Interface:
+					ValidateInterface(node, scope);
+
+					break;
 				case AstKind.Struct or AstKind.Enum:
 					ValidateValueType(node, scope);
 
@@ -166,7 +174,7 @@ internal sealed partial class Declarations(
 				return null;
 			}
 
-			if (GenericParameters(node) is not { } parametersByKind)
+			if (GenericParameters(node, scope) is not { } parametersByKind)
 				return null;
 
 			(typeArguments, constantArguments) = parametersByKind;
@@ -272,7 +280,7 @@ internal sealed partial class Declarations(
 					return null;
 				}
 
-				if (!type.IsOwned && accessNode is not null)
+				if (!type.IsOwned && accessNode is not null && access != ParameterAccess.Borrow)
 				{
 					Unsupported(parameter, "Ownership-qualified non-list parameters");
 
@@ -527,6 +535,7 @@ internal sealed partial class Declarations(
 
 	public FunctionSymbol[] FindFunctions(string name, SourceScope? scope) =>
 		Find(Functions.Values.Where(symbol => symbol.Component is null && symbol.ConfigurationConstructor is null &&
+		                                  !HasModifier(symbol.Declaration, "static") &&
 		                                  (symbol.GenericArguments is null || symbol.IsGenericDefinition)),
 			name,
 			scope,

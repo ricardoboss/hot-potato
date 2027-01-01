@@ -14,7 +14,9 @@ internal sealed record ValueTypeSymbol(
 		? $"List<{element.Name}>"
 		: DescriptionClass ?? (Scalar is { } scalar ? scalar.DisplayName() : Structure?.Name ?? Enumeration!.Name));
 
-	public bool IsOwned => ListElement is not null ||
+	public bool IsOwned => GenericParameter is { } parameter
+		? !parameter.Constraints.HasFlag(GenericTypeConstraint.Copyable)
+		: ListElement is not null ||
 	                       Scalar is PrimitiveType.ComponentDescription or PrimitiveType.StringHandle ||
 	                       Structure?.Fields.Values.Any(member => member.Type.IsOwned) == true ||
 	                       Enumeration?.IsOwned == true;

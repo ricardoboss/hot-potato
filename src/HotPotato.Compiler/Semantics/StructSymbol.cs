@@ -11,4 +11,6 @@ internal sealed class StructSymbol(string name)
 	public Dictionary<string, StructField> Fields { get; } = new(StringComparer.Ordinal);
 
 	public List<PrimitiveType> Layout { get; } = [];
+	public List<InterfaceSymbol> Interfaces { get; } = [];
+	public List<FunctionSymbol> StaticMembers { get; } = [];
 }

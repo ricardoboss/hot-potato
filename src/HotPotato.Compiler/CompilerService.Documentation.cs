@@ -47,19 +47,19 @@ public sealed partial class CompilerService
 	private static IEnumerable<(AstNode Node, AstNode? Owner, AstNode? Callable)> DocumentableDeclarations(
 		AstNode node, AstNode? owner, AstNode? callable)
 	{
-		if (node.Kind is AstKind.Class or AstKind.Struct or AstKind.Enum)
+		if (node.Kind is AstKind.Class or AstKind.Struct or AstKind.Enum or AstKind.Interface)
 			owner = node;
 
-		if (node.Kind is AstKind.Function or AstKind.Constructor or AstKind.Case)
+		if (node.Kind is AstKind.Function or AstKind.Operator or AstKind.Constructor or AstKind.Case)
 			callable = node;
 
-		if (node.Kind is AstKind.Class or AstKind.Struct or AstKind.Enum or AstKind.Function or
+		if (node.Kind is AstKind.Class or AstKind.Struct or AstKind.Enum or AstKind.Interface or AstKind.Function or AstKind.Operator or
 		    AstKind.Constructor or AstKind.Constant or AstKind.Field or AstKind.Property or
 		    AstKind.Event or AstKind.Case or AstKind.Parameter or AstKind.GenericParameter or AstKind.Accessor)
 			yield return (node, owner, callable);
 
 		foreach (var child in node.Children.Where(child => child.Kind is AstKind.Class or AstKind.Struct or
-			         AstKind.Enum or AstKind.Function or AstKind.Constructor or AstKind.Constant or
+			         AstKind.Enum or AstKind.Interface or AstKind.Function or AstKind.Operator or AstKind.Constructor or AstKind.Constant or
 			         AstKind.Field or AstKind.Property or AstKind.Event or AstKind.EnumCaseList or AstKind.Case or
 			         AstKind.ParameterList or AstKind.NamedParameters or AstKind.Parameter or
 			         AstKind.GenericParameters or AstKind.GenericParameter or AstKind.Accessor))

@@ -12,7 +12,8 @@
 
 ### Added
 
-- Specialize copyable generic functions and component methods on demand, with lossless argument inference, explicit integer const arguments, and editor inlay hints.
+- Specialize generic functions and component methods on demand, with lossless argument inference, explicit integer const arguments, and editor inlay hints.
+- Define arithmetic capabilities through SDK interfaces with static abstract readonly operators and methods; user-defined structs and SDK-declared primitive types share the same contracts.
 - Discover project and namespace README files in editor import hovers, and generate SDK reference overviews from Markdown beside SDK declarations.
 - Install and run the native CLI, SDK and VM on Linux x64 with rootless versioned tar.gz bundles and standalone SDK installation; test both Windows and Linux in CI.
 - Show inferred function effects in editor hovers and `MayBlock` inlay hints; document each effect with working and rejected examples.

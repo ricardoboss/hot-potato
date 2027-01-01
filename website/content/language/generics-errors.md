@@ -4,12 +4,12 @@ description: Reusable typed code, explicit constraints and typed error propagati
 ---
 
 :::note
-Type-generic inline structures, copyable generic functions and component methods, explicit integer const parameters, basic tagged enums, Result, try, scoped recovery and flat exhaustive case matching execute. Generic interfaces, fixed arrays and callable values are not implemented yet.
+Type-generic inline structures, copyable generic functions and component methods, explicit integer const parameters, basic tagged enums, Result, try, scoped recovery and flat exhaustive case matching execute. SDK arithmetic interfaces, static abstract methods and user-defined struct operator implementations execute. Fixed arrays and callable values are not implemented yet.
 :::
 
 ## Generic parameters
 
-Constraints follow the signature, one `where` clause per constrained parameter. Multiple requirements in one clause are comma-separated. The intrinsic constraints are `copyable`, `defaultable`, `class`, `struct` and `enum`. Copyable type parameters may additionally require `defaultable`, `struct` or `enum`. The `class` constraint and SDK interface conformance are planned. An integer `const` parameter takes an explicit compile-time argument; inferring array lengths is planned.
+Constraints follow the signature, one `where` clause per constrained parameter. Multiple requirements in one clause are comma-separated. The intrinsic constraints are `copyable`, `defaultable`, `class`, `struct` and `enum`. Copyable type parameters may additionally require `defaultable`, `struct` or `enum`. The `class` constraint is planned. An integer `const` parameter takes an explicit compile-time argument; inferring array lengths is planned.
 
 ```hotpotato-run Answer | 42
 T Choose<T>(bool first, T a, T b) where T: copyable {
@@ -36,6 +36,38 @@ public u32 Answer() {
 ```
 
 The constant `N` is part of the specialization, not a runtime argument.
+
+## Interface constraints
+
+An interface describes the operations a generic function can perform. Arithmetic contracts live in the SDK, not in the compiler's list of constraint keywords.
+
+```hotpotato-run Answer | 42
+import Core.Math;
+
+T Add<T>(borrow T a, borrow T b) where T: IAddition<T> {
+    return a + b;
+}
+
+public u16 Answer() {
+    return Add(<u8>40, <u16>2);
+}
+```
+
+Addition borrows both values and returns a new result. It does not imply that either operand can be copied. Interfaces can compose other interfaces and require intrinsic constraints where necessary.
+
+Static abstract methods can also supply capabilities. In this example the selected integer's SDK implementation supplies the multiplicative identity.
+
+```hotpotato-run Answer | 42
+import Core.Math;
+
+T Increment<T>(borrow T value) where T: INumber<T> {
+    return value + T.One();
+}
+
+public u32 Answer() {
+    return Increment(<u32>41);
+}
+```
 
 ## Callable types
 

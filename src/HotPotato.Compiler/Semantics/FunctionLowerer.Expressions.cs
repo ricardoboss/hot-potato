@@ -59,6 +59,10 @@ internal sealed partial class FunctionLowerer
 			case AstKind.Binary when NaturalType(node.Children[0])?.Scalar == PrimitiveType.StringHandle ||
 			                         NaturalType(node.Children[1])?.Scalar == PrimitiveType.StringHandle:
 				return LowerStringEquality(node);
+			case AstKind.Binary when function.IsGenericDefinition && ContractOperator(node) is { } operation:
+				return LowerContractOperator(node, operation);
+			case AstKind.Binary when StructOperator(node) is { } implementation:
+				return LowerStructOperator(node, implementation);
 			case AstKind.Binary:
 				return BoundValue.Scalar(LowerBinary(node, context?.Scalar));
 			case AstKind.Unary when node.Value == "move":
@@ -704,12 +708,19 @@ internal sealed partial class FunctionLowerer
 						mutable ? "A mutable borrow is required." : "A read-only borrow is required.");
 
 				var operand = explicitBorrow ? expression.Children.Single() : expression;
-				var borrow = WithTemporaryGuard(guarded, () => BorrowValue(operand, mutable, expected));
 				if (!explicitBorrow)
 					inferredBorrows?.Add(new(expression.Span, mutable));
 
-				borrows.Add(borrow);
-				values[index] = ConvertValue(borrow.Value, expected, argument);
+				if (expected.IsOwned)
+				{
+					var borrow = WithTemporaryGuard(guarded, () => BorrowValue(operand, mutable, expected));
+					borrows.Add(borrow);
+					values[index] = ConvertValue(borrow.Value, expected, argument);
+				}
+				else
+					values[index] = ConvertValue(WithTemporaryGuard(guarded, () => LowerExpression(operand, expected)),
+						expected, argument);
+
 				if (explicitBorrow && reportRedundantBorrows && function.Scope?.Source.Package != "$sdk")
 					diagnostics.Add(new(
 						EditorDiagnosticCodes.RedundantBorrow,
@@ -758,6 +769,9 @@ internal sealed partial class FunctionLowerer
 
 	private FunctionSymbol? ResolveFunction(AstNode node)
 	{
+		if (ResolveGenericStaticMember(node) is { } member)
+			return member;
+
 		if (node.Kind == AstKind.MemberAccess)
 		{
 			var receiver = node.Children[0];
@@ -803,6 +817,12 @@ internal sealed partial class FunctionLowerer
 
 	private ValueTypeSymbol? NaturalType(AstNode node)
 	{
+		if (node.Kind == AstKind.Binary && function.IsGenericDefinition && ContractOperator(node) is { } operation)
+			return ContractType(operation.ReturnType);
+
+		if (node.Kind == AstKind.Binary && StructOperator(node) is { } implementation)
+			return implementation.ReturnType;
+
 		if (IsStringLiteral(node))
 			return PrimitiveType.StringHandle;
 

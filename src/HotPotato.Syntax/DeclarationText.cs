@@ -10,7 +10,8 @@ public static class DeclarationText
 	public static AstNode[] Members(AstNode declaration) => declaration.Kind == AstKind.Enum
 		? [.. declaration.Children.Where(child => child.Kind == AstKind.EnumCaseList)
 			.SelectMany(child => child.Children)]
-		: [.. declaration.Children.Where(child => IsPublic(child) ||
+		: [.. declaration.Children.Where(child => declaration.Kind == AstKind.Interface && child.Kind is (AstKind.Operator or AstKind.Function) ||
+			IsPublic(child) ||
 			child.Children.Any(modifier => modifier is { Kind: AstKind.Visibility, Value: "protected", }))];
 
 	public static string Signature(SourceText source, AstNode node)
@@ -24,7 +25,7 @@ public static class DeclarationText
 
 	public static string Declaration(SourceText source, AstNode node)
 	{
-		if (node.Kind is not (AstKind.Class or AstKind.Struct or AstKind.Enum))
+		if (node.Kind is not (AstKind.Class or AstKind.Struct or AstKind.Enum or AstKind.Interface or AstKind.PrimitiveDeclaration))
 			return Signature(source, node);
 
 		var brace = source.Text.IndexOf('{', node.Span.Start, node.Span.Length);

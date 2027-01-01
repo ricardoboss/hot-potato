@@ -210,7 +210,7 @@ public sealed partial class CompilerService
 	}
 
 	private static bool IsReferenceDeclaration(AstNode node) => node.Kind is
-		AstKind.Class or AstKind.Struct or AstKind.Enum or AstKind.Function or AstKind.Constructor or
+		AstKind.Class or AstKind.Struct or AstKind.Enum or AstKind.Interface or AstKind.Function or AstKind.Constructor or
 		AstKind.Constant or AstKind.Variable or AstKind.Parameter or AstKind.Property or AstKind.Field or
 		AstKind.Event or AstKind.Case or AstKind.GenericParameter;
 

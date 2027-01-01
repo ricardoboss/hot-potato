@@ -29,7 +29,7 @@ public sealed partial class CompilerService
 		{
 			var kind = declaration.Kind switch
 			{
-				AstKind.Class or AstKind.Struct or AstKind.Enum or AstKind.GenericParameter => CompletionKind.Type,
+				AstKind.Class or AstKind.Struct or AstKind.Enum or AstKind.Interface or AstKind.GenericParameter => CompletionKind.Type,
 				AstKind.Function or AstKind.Constructor => CompletionKind.Function,
 				AstKind.Field => CompletionKind.Field,
 				AstKind.Property or AstKind.Event => CompletionKind.Property,
@@ -146,7 +146,7 @@ public sealed partial class CompilerService
 	private static AstNode? FindDeclaration(AstNode node, SourceSpan span)
 	{
 		if (node.Span.Start == span.Start && node.Span.Length == span.Length && node.Value is not null &&
-		    node.Kind is AstKind.Class or AstKind.Struct or AstKind.Enum or AstKind.Function or AstKind.Constructor or
+		    node.Kind is AstKind.Class or AstKind.Struct or AstKind.Enum or AstKind.Interface or AstKind.Function or AstKind.Constructor or
 			    AstKind.Field or AstKind.Property or AstKind.Event or AstKind.Constant or AstKind.Case or AstKind.Parameter or
 			    AstKind.GenericParameter or AstKind.Variable)
 			return node;

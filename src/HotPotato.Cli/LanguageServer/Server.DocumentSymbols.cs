@@ -22,6 +22,7 @@ internal sealed partial class Server
 				AstKind.Class => LspProtocol.SymbolClass,
 				AstKind.Struct => LspProtocol.SymbolStruct,
 				AstKind.Enum => LspProtocol.SymbolEnum,
+				AstKind.Interface => LspProtocol.SymbolInterface,
 				AstKind.Case => LspProtocol.SymbolEnumMember,
 				AstKind.Function => member ? LspProtocol.SymbolMethod : LspProtocol.SymbolFunction,
 				AstKind.Constructor => LspProtocol.SymbolConstructor,

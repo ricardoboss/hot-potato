@@ -33,7 +33,7 @@ internal sealed partial class FunctionLowerer(
 				Declare(new(parameter.Name,
 						value,
 						parameter.Declaration,
-						false,
+						parameter.Access == ParameterAccess.Borrow,
 						parameter: true,
 						access: parameter.Access),
 					parameter.Declaration);
