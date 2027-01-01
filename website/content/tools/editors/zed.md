@@ -31,4 +31,4 @@ Enable breadcrumbs, the outline and inferred borrow hints in Zed's settings:
 
 ## Developing the extension
 
-When working in a Hot Potato source checkout, run `./editors/zed/Prepare-DevExtension.ps1` from the repository root. Install the printed directory as a dev extension, rather than `editors/zed`; the prepared manifest pins the grammar to your local Git revision.
+For ordinary extension development, install `editors/zed` directly as a dev extension and rebuild it in Zed whenever the extension code changes. It uses the public pinned grammar. Only when testing unpublished grammar changes, run `./editors/zed/Prepare-DevExtension.ps1` from the repository root and install the printed directory; that manifest pins the local Git revision.

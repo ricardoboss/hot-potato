@@ -27,13 +27,13 @@ Install [Tree-sitter CLI 0.27.3](https://github.com/tree-sitter/tree-sitter/rele
 
 This regenerates the ABI 15 parser and validates the lexical corpus, SDK, examples, highlighting and indentation queries. Pass `-TreeSitter <path>` if the pinned CLI is not on PATH.
 
-Commit the generated grammar and parser before preparing the dev extension, since Zed fetches the grammar by Git revision.
+For ordinary extension development, install `editors/zed` directly as a dev extension. It uses the public manifest's pinned grammar; Zed recompiles its Rust launcher and queries directly from this directory. Only unpublished grammar changes need the local preparation helper. Commit the regenerated parser before preparing that local copy.
 
 ```powershell
 .\editors\zed\Prepare-DevExtension.ps1
 ```
 
-In Zed, invoke **zed: install dev extension** and select the printed directory. A generated dev copy uses a local file URL and the current Git commit; the public manifest stays unchanged. Zed compiles the pinned parser using its WASI SDK and the language-server launcher using Rust's `wasm32-wasip2` target. Run the helper again after regenerating and committing the parser. Install the printed dev directory, not `editors/zed`, to keep the cached grammar on the local repository.
+In Zed, invoke **zed: install dev extension** and select the printed directory. A generated dev copy uses a local file URL and the current Git commit; the public manifest stays unchanged. Zed compiles the pinned parser using its WASI SDK and the language-server launcher using Rust's `wasm32-wasip2` target. Run the helper again after regenerating and committing an unpublished grammar. Install the printed directory only for that local grammar workflow.
 
 See [Zed's extension documentation](https://zed.dev/docs/extensions/developing-extensions) for troubleshooting and installation.
 
