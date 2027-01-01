@@ -4,9 +4,6 @@
 
 Work in list order.
 
-### Bugs
-
-
 ### Developer tooling
 
 - [ ] Provide Zed breadcrumbs and document symbols.
@@ -21,7 +18,7 @@ Work in list order.
 - [ ] Tentatively include Debian on Raspberry Pi 2 (ARMv7/armhf) and Raspberry Pi 4 (ARM64/arm64); confirm toolchain, package and hardware acceptance before committing to the release scope.
 - [ ] Generalize `Core.Bits.LeadingZeroCount` to numeric types; investigate inferred generic arguments and the `numeric` constraint. Define floating-point semantics before expanding the API.
 - [ ] Investigate a Markdown discovery convention for namespace and project documentation, shared by generated references and editor tooling.
-- [ ] Infer function effects from transitive analysis, expose all proven guarantees in hover, and show inferred `[MayBlock]` inlays where blocking is possible; investigate trusted explicit native contracts and remove redundant nonblocking annotations.
+- [ ] Infer function effects from transitive analysis, expose all proven guarantees in hover, and show inferred `[MayBlock]` inlays where blocking is possible; investigate trusted explicit native contracts and remove redundant nonblocking annotations. Add one documentation page per effect with examples demonstrating its guarantee and violations.
 
 ## Later work
 

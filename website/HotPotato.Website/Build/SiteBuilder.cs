@@ -34,6 +34,12 @@ internal static class SiteBuilder
 				articles.Add(article.Slug, article);
 			}
 
+		if (edition.IncludesCli)
+		{
+			var index = await ArticleReader.ReadText("index", Navigation.IndexMarkdown(articles), html, edition);
+			articles.Add(index.Slug, index);
+		}
+
 		if (edition.IncludesSdk)
 		{
 			var pages = SdkReference.Pages(repository, out var declarations, out var namespaces);

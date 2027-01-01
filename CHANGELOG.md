@@ -5,6 +5,7 @@
 ### Added
 
 - Offer editor quick fixes for redundant explicit read-only and mutable borrows, preserving comments.
+- Group documentation tutorials under one sidebar branch and generate a complete documentation index.
 
 ### Fixed
 
@@ -111,10 +112,6 @@
 - Owned lists of copyable inline values, explicit moves, call-scoped read-only and mutable borrows, checked indexing, and deterministic scope cleanup.
 - Reset-reason and main-task stack diagnostics in startup and Ping responses; opt-in host capture of hardware panic output.
 - `watch --restart` reinitializes all application components after a successful build, even if the image is unchanged.
-
-### Added
-
-- Offer editor quick fixes for redundant explicit read-only and mutable borrows, preserving comments.
 
 ### Fixed
 

@@ -86,20 +86,14 @@
 				}
 				@foreach (var section in Edition.Sections)
 				{
-					<details open><summary>@section.Title</summary>
-						@if (Edition.IncludesSdk && section.Slugs.Contains("reference/sdk"))
-						{
-							<a class="@(Page?.Slug == "reference/sdk" ? "active" : "")" aria-current="@(Page?.Slug == "reference/sdk" ? "page" : null)" href="@Edition.Link("/reference/sdk/")">Overview</a>
-							<SdkNamespaceTree Namespaces="Edition.SdkNamespaces" Edition="Edition" CurrentSlug="@Page?.Slug" />
-						}
-						else
-						{
-							@foreach (var slug in section.Slugs)
-							{
-								<a class="@(slug == Page?.Slug ? "active" : "")" aria-current="@(slug == Page?.Slug ? "page" : null)" href="@Edition.Link("/" + slug + "/")">@Articles[slug].Title</a>
-							}
-						}
-					</details>
+					@if (section.Pages is ["index"])
+					{
+						<div class="sidebar-index">@ArticleLink("index")</div>
+					}
+					else
+					{
+						@SectionLink(section)
+					}
 				}
 			</nav>
 			<main id="content" class="article">
@@ -129,7 +123,11 @@
 						}
 						else
 						{
-							<span>@CurrentSection</span><span aria-hidden="true"> / </span><span aria-current="page">@Page.Title</span>
+							@foreach (var section in CurrentSections)
+							{
+								<span>@section</span><span aria-hidden="true"> / </span>
+							}
+							<span aria-current="page">@Page.Title</span>
 						}
 					</nav>
 					<h1>@Page.Title</h1>
@@ -190,7 +188,48 @@
 	private string? CurrentNamespace => Edition.SdkNamespaces.FirstOrDefault(name =>
 		SdkReference.NamespaceSlug(name) == Page?.Slug ||
 		Page?.Slug.StartsWith(SdkReference.NamespaceSlug(name) + "/api/", StringComparison.Ordinal) == true);
-	private string? CurrentSection => Edition.Sections.FirstOrDefault(section => section.Slugs.Contains(Page?.Slug))?.Title;
+	private IEnumerable<string> CurrentSections
+	{
+		get
+		{
+			var section = Edition.Sections.FirstOrDefault(section => section.Slugs.Contains(Page?.Slug));
+			while (section is not null)
+			{
+				yield return section.Title;
+				section = section.Children?.FirstOrDefault(child => child.Slugs.Contains(Page?.Slug));
+			}
+		}
+	}
+
+	private RenderFragment ArticleLink(string slug) => @<a class="@(slug == Page?.Slug ? "active" : "")"
+		aria-current="@(slug == Page?.Slug ? "page" : null)" href="@Edition.Link("/" + slug + "/")">@Articles[slug].Title</a>;
+
+	private RenderFragment SectionLink(Section section, bool nested = false) => @<details
+		class="@(nested ? "nav-subsection" : null)"
+		open="@((!nested && section.Children is null) || section.Slugs.Contains(Page?.Slug))">
+		<summary>@section.Title</summary>
+		@if (Edition.IncludesSdk && section.Pages.Contains("reference/sdk"))
+		{
+			<a class="@(Page?.Slug == "reference/sdk" ? "active" : "")" aria-current="@(Page?.Slug == "reference/sdk" ? "page" : null)" href="@Edition.Link("/reference/sdk/")">Overview</a>
+			<SdkNamespaceTree Namespaces="Edition.SdkNamespaces" Edition="Edition" CurrentSlug="@Page?.Slug" />
+		}
+		else
+		{
+			@foreach (var slug in section.Pages)
+			{
+				@ArticleLink(slug)
+			}
+			@if (section.Children is { } children)
+			{
+				<div class="nav-children">
+					@foreach (var child in children)
+					{
+						@SectionLink(child, nested: true)
+					}
+				</div>
+			}
+		}
+	</details>;
 	private string AssetLink(string path) => PortalHome ? path : Edition.Link(path);
 	private string Title => PortalHome ? "Home" : Page?.Title ?? (Edition.Area == "sdk" ? "SDK reference" : "Documentation");
 	private string Description => Page?.Description ?? "A programming language and resident runtime for fast embedded development.";

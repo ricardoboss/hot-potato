@@ -19,7 +19,7 @@ public sealed record SiteEdition(string? Area, string Version, string SdkVersion
 		{
 			if (IncludesCli)
 				foreach (var section in Navigation.Sections)
-					yield return new(section.Title, [.. section.Slugs.Where(slug => slug != "reference/sdk")]);
+					yield return section;
 
 			if (IncludesSdk)
 			{

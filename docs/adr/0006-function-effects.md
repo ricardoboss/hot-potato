@@ -43,7 +43,7 @@ Callable types can require the same effect guarantees as function declarations, 
 
 ### Inferred effect presentation (2027-01-01)
 
-For the next implementation, infer and expose proven effects rather than requiring users to write redundant guarantees. Show an inferred `[MayBlock]` inlay on functions that can block; expose the complete inferred guarantee set in hover. Unproven effects remain unknown, and native functions require trusted contracts. The exact native declaration syntax and migration of explicit assertions remain to be settled.
+For the next implementation, infer and expose proven effects rather than requiring users to write redundant guarantees. Show an inferred `[MayBlock]` inlay on functions that can block; expose the complete inferred guarantee set in hover. Unproven effects remain unknown, and native functions require trusted contracts. The exact native declaration syntax and migration of explicit assertions remain to be settled. Each effect has a dedicated documentation page with examples demonstrating its contract and violations.
 
 ## Enforcement
 

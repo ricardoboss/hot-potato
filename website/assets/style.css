@@ -56,6 +56,9 @@ kbd { font-size: .7rem; border: 1px solid var(--line); border-radius: 4px; paddi
 .sidebar a { display: block; color: var(--muted); text-decoration: none; padding: .35rem .65rem; border-radius: 5px; font-size: .88rem; line-height: 1.45; }
 .sidebar a.active { background: var(--accent-bg); color: var(--accent); font-weight: 650; }
 .sidebar a:hover { color: var(--accent); }
+.sidebar-index { margin-bottom: 1.3rem; }
+.sidebar details.nav-subsection { margin-bottom: .35rem; }
+.nav-children { margin-left: .55rem; padding-left: .5rem; border-left: 1px solid var(--line); }
 .sidebar details.namespace-branch { margin: 0; }
 .namespace-branch summary { display: flex; align-items: center; padding: 0; list-style: none; }
 .namespace-branch summary::-webkit-details-marker { display: none; }
