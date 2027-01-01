@@ -29,6 +29,8 @@ Enable breadcrumbs, the outline and inferred borrow hints in Zed's settings:
 }
 ```
 
+Zed can format the entire file or only modified lines on save. Choose **Modifications** in its Format On Save setting to format unstaged changes with the language server.
+
 ## Developing the extension
 
 For ordinary extension development, install `editors/zed` directly as a dev extension and rebuild it in Zed whenever the extension code changes. It uses the public pinned grammar. Only when testing unpublished grammar changes, run `./editors/zed/Prepare-DevExtension.ps1` from the repository root and install the printed directory; that manifest pins the local Git revision.

@@ -445,6 +445,61 @@ public sealed class EditorNavigationTests
 		static int Kind(JsonElement symbol) => symbol.GetProperty("kind").GetInt32();
 	}
 
+	[TestCase("\n")]
+	[TestCase("\r\n")]
+	public void ProtocolFormatsOnlyModifiedLines(string newline)
+	{
+		var uri = new Uri(Path.Combine(Path.GetTempPath(), "hp-formatting.hp")).AbsoluteUri;
+		var text = string.Join(newline, "i32 F(){", "if (true)", "return 1+2;", "return 0;", "}");
+		using var requests = new MemoryStream();
+		using var responses = new MemoryStream();
+		var transport = new MessageTransport(Stream.Null, requests);
+		Send(transport, new { jsonrpc = "2.0", id = 1, method = "initialize", });
+		Open(transport, uri, text);
+		Send(transport, new
+		{
+			jsonrpc = "2.0",
+			id = 2,
+			method = "textDocument/rangeFormatting",
+			@params = new
+			{
+				textDocument = new { uri, },
+				range = new { start = new { line = 2, character = 0, }, end = new { line = 3, character = 0, }, },
+				options = new { tabSize = 4, insertSpaces = true, },
+			},
+		});
+		Send(transport, new
+		{
+			jsonrpc = "2.0",
+			id = 3,
+			method = "textDocument/formatting",
+			@params = new { textDocument = new { uri, }, options = new { tabSize = 4, insertSpaces = true, }, },
+		});
+		Send(transport, new { jsonrpc = "2.0", id = 4, method = "shutdown", });
+		Send(transport, new { jsonrpc = "2.0", method = "exit", });
+		requests.Position = 0;
+		Assert.That(new Server(requests, responses).Run(), Is.Zero);
+		responses.Position = 0;
+		var reader = new MessageTransport(responses, Stream.Null);
+		var messages = new Dictionary<int, JsonElement>();
+		while (reader.Read() is { } message)
+			using (message)
+				if (message.RootElement.TryGetProperty("id", out var id))
+					messages.Add(id.GetInt32(), message.RootElement.GetProperty("result").Clone());
+
+		var capabilities = messages[1].GetProperty("capabilities");
+		Assert.That(capabilities.GetProperty("documentFormattingProvider").GetBoolean(), Is.True);
+		Assert.That(capabilities.GetProperty("documentRangeFormattingProvider").GetBoolean(), Is.True);
+		var edit = messages[2].EnumerateArray().Single();
+		Assert.That(edit.GetProperty("newText").GetString(), Is.EqualTo("        return 1 + 2;"));
+		var range = edit.GetProperty("range");
+		Assert.That(range.GetProperty("start").GetProperty("line").GetInt32(), Is.EqualTo(2));
+		Assert.That(range.GetProperty("start").GetProperty("character").GetInt32(), Is.Zero);
+		Assert.That(range.GetProperty("end").GetProperty("line").GetInt32(), Is.EqualTo(2));
+		Assert.That(range.GetProperty("end").GetProperty("character").GetInt32(), Is.EqualTo(11));
+		Assert.That(messages[3].GetArrayLength(), Is.EqualTo(4));
+	}
+
 	private static void Open(MessageTransport transport, string uri, string text) => Send(transport, new
 	{
 		jsonrpc = "2.0",

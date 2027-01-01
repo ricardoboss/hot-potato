@@ -104,6 +104,15 @@ internal sealed partial class Server(Stream input, Stream output, string? stubCa
 						Respond(id, InlayHints(Params<LspInlayHintParams>(message)));
 
 						break;
+					case "textDocument/formatting" when initialized && !shutdown:
+						Respond(id, FormatDocument(Params<LspDocumentSymbolParams>(message).TextDocument, null));
+
+						break;
+					case "textDocument/rangeFormatting" when initialized && !shutdown:
+						var formatting = Params<LspRangeFormattingParams>(message);
+						Respond(id, FormatDocument(formatting.TextDocument, formatting.Range));
+
+						break;
 					case "textDocument/codeAction" when initialized && !shutdown:
 						Respond(id, CodeActions(Params<LspCodeActionParams>(message)));
 
@@ -140,6 +149,8 @@ internal sealed partial class Server(Stream input, Stream output, string? stubCa
 				HoverProvider: true,
 				InlayHintProvider: true,
 				DocumentSymbolProvider: true,
+				DocumentFormattingProvider: true,
+				DocumentRangeFormattingProvider: true,
 				SignatureHelpProvider: new(["(", ",", ":"]),
 				CompletionProvider: new(["."])),
 			new("Hot Potato")));

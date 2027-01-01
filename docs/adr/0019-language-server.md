@@ -35,6 +35,8 @@ Decision (2026-12-30): Add import namespace completion and editor-only unused-im
 
 The LSP transport frames bytes. Source-generated System.Text.Json serializers encode and decode typed protocol messages without reflection or manual JSON field writing (2026-12-30).
 
+Decision (2027-01-01): Support full-document and range formatting through the existing token-preserving formatter; range requests return changes only for the selected lines. This enables format-on-save for modified lines in Zed and other LSP clients.
+
 ## Verification
 
 2026-12-29: The pinned Tree-sitter CLI regenerates the ABI 15 parser and validates the lexical corpus, 49 SDK/example files and highlight/bracket queries. Local development manifest is generated against a committed grammar revision. Verified installation in Zed 1.33.0 on Windows: Zed compiled the WASM grammar, registered Hot Potato for .hp files, and highlighted Sensor.hp (keywords, types, attributes, literals, and function calls) without manual language selection. Verified type-reference highlighting after rebuilding the local extension: Main.hp and Heartbeat.hp show inherited types, generic arguments, return types and construction types; the regression checks every occurrence of the affected names and rejects false type captures for ordinary members.

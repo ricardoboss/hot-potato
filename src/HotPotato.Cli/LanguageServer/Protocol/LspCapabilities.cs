@@ -10,5 +10,7 @@ internal sealed record LspCapabilities(
 	bool HoverProvider,
 	bool InlayHintProvider,
 	bool DocumentSymbolProvider,
+	bool DocumentFormattingProvider,
+	bool DocumentRangeFormattingProvider,
 	LspTriggerOptions SignatureHelpProvider,
 	LspTriggerOptions CompletionProvider);
