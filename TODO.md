@@ -4,6 +4,10 @@
 
 Work in list order.
 
+### Bugs
+
+- [ ] Reproduce and fix intermittent large serial deployment timeouts during application callbacks. A consecutive 14 KiB persistent Debug installation timed out before any response; the next request succeeded and the installed application remained active. Verify UART reception and callback scheduling before changing request deadlines.
+
 ### Features
 
 - [ ] Verify the ARMv7/armhf and ARM64/arm64 Linux packages on physical Raspberry Pi 2 and 4 hardware. Cross-builds, package checksums, and clean installation, compilation and VM execution under emulated Debian 12 passed.
