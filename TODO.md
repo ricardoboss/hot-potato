@@ -43,6 +43,7 @@ Work in list order.
 ### Developer tooling and deployment
 
 - [ ] Discover newer CLI releases on GitHub, respecting the configured prerelease policy; never install updates silently.
+- [ ] Submit the Zed extension to the official registry once stable enough for less frequent releases; use GitHub releases meanwhile.
 
 - [ ] Extend editor and IDE manifest-based project/source/dependency presentation.
 - [ ] IDE tooling integration: build/run, discover devices, upload, watch, protocol diagnostics, and debug the running application, runtime and device.
