@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using HotPotato.Compiler.Ir;
 using HotPotato.Compiler.Types;
+using HotPotato.Syntax;
 using HotPotato.Syntax.Ast;
 
 namespace HotPotato.Compiler.Semantics;
@@ -681,6 +682,14 @@ internal sealed partial class FunctionLowerer
 
 				borrows.Add(borrow);
 				values[index] = ConvertValue(borrow.Value, expected, argument);
+				if (explicitBorrow && reportRedundantBorrows && function.Scope?.Source.Package != "$sdk")
+					diagnostics.Add(new(
+						EditorDiagnosticCodes.RedundantBorrow,
+						"The parameter already specifies this borrow.",
+						expression.Span with { Length = operand.Span.Start - expression.Span.Start, })
+					{
+						IsWarning = true,
+					});
 			}
 			else
 				values[index] = ConvertValue(WithTemporaryGuard(guarded, () => LowerExpression(expression, expected)),

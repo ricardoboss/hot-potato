@@ -9,11 +9,13 @@ internal static class CachedFunctionLowering
 	public static List<IrFunction> Lower(Declarations declarations,
 		List<SyntaxDiagnostic> diagnostics,
 		CompilationCache? cache,
-		CompilationCacheKeys? keys)
+		CompilationCacheKeys? keys,
+		bool reportRedundantBorrows)
 	{
 		if (cache is null || keys is null)
 			return [.. declarations.Functions.Values.Select(function =>
-				new FunctionLowerer(function, declarations, diagnostics).Lower()).OfType<IrFunction>()];
+				new FunctionLowerer(function, declarations, diagnostics, reportRedundantBorrows: reportRedundantBorrows)
+					.Lower()).OfType<IrFunction>()];
 
 		var lowered = new Dictionary<string, IrFunction>(StringComparer.Ordinal);
 		foreach (var group in declarations.Functions.Values.GroupBy(function => function.Scope?.Source))

@@ -25,17 +25,17 @@ public sealed partial class CompilerService
 		sdkDeclarations.GetOrAdd(sdk.Hash + ":" + selectedTarget?.Id,
 			_ => new(() => LoadSdk(sdk, selectedTarget))).Value;
 
-	public CompilationResult Compile(string text, string? path = null, bool reportUnusedImports = false) =>
-		Compile(new HotPotatoParserService().Parse(text, path), reportUnusedImports);
+	public CompilationResult Compile(string text, string? path = null, bool reportEditorHints = false) =>
+		Compile(new HotPotatoParserService().Parse(text, path), reportEditorHints);
 
-	public CompilationResult Compile(ParseResult parsed, bool reportUnusedImports = false) =>
-		CompileCore([(ParsedSource.From(parsed), null)], reportUnusedImports: reportUnusedImports);
+	public CompilationResult Compile(ParseResult parsed, bool reportEditorHints = false) =>
+		CompileCore([(ParsedSource.From(parsed), null)], reportEditorHints: reportEditorHints);
 
 	public CompilationResult Compile(
 		IReadOnlyList<ProjectSource> sources,
 		IReadOnlyDictionary<ApplicationResourceLimit, uint>? limits = null,
 		CompilationCache? cache = null,
-		bool reportUnusedImports = false)
+		bool reportEditorHints = false)
 	{
 		cache?.Prepare(sources);
 		var parser = new HotPotatoParserService();
@@ -46,7 +46,7 @@ public sealed partial class CompilerService
 					(ProjectSource?)source)),
 			],
 			cache,
-			reportUnusedImports);
+			reportEditorHints);
 
 		if (result.Program is not { } program || limits is null || limits.Count == 0)
 			return result;
@@ -89,7 +89,7 @@ public sealed partial class CompilerService
 	private CompilationResult CompileCore(
 		IReadOnlyList<(ParsedSource Parsed, ProjectSource? Project)> units,
 		CompilationCache? cache = null,
-		bool reportUnusedImports = false)
+		bool reportEditorHints = false)
 	{
 		var source = units.Count == 0 ? new("") : units[0].Parsed.Source;
 		var diagnostics = units.SelectMany(unit => unit.Parsed.Diagnostics).ToList();
@@ -97,9 +97,12 @@ public sealed partial class CompilerService
 			.Where(unit => unit.Ast is not null)
 			.Select(unit => (Ast: unit.Ast!, unit.Project))
 			.ToList();
-		reportUnusedImports &= asts.Any(unit => unit.Ast.Children.Any(node => node.Kind == AstKind.Import));
-		// Cached IR does not record the semantic lookups that chose imported symbols.
-		if (reportUnusedImports)
+		var reportUnusedImports = reportEditorHints &&
+		                          asts.Any(unit => unit.Ast.Children.Any(node => node.Kind == AstKind.Import));
+		var reportRedundantBorrows = reportEditorHints &&
+		                             units.Any(unit => unit.Parsed.Source.Text.Contains("borrow", StringComparison.Ordinal));
+		// Cached IR does not record editor-only semantic diagnostics.
+		if (reportUnusedImports || reportRedundantBorrows)
 			cache = null;
 
 		var declarations = CollectDeclarations(asts, diagnostics, reportUnusedImports: reportUnusedImports);
@@ -120,7 +123,7 @@ public sealed partial class CompilerService
 			: new CompilationCacheKeys(
 				[.. asts.Where(unit => unit.Project is not null).Select(unit => (unit.Ast!, unit.Project!))],
 				sdkUnits);
-		var functions = CachedFunctionLowering.Lower(declarations, diagnostics, cache, keys);
+		var functions = CachedFunctionLowering.Lower(declarations, diagnostics, cache, keys, reportRedundantBorrows);
 
 		ComponentEffects.Validate(functions, declarations, diagnostics);
 		var initializers = new Dictionary<string, IrFunction>(StringComparer.Ordinal);

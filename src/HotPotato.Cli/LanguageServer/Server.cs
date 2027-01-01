@@ -190,8 +190,48 @@ internal sealed partial class Server(Stream input, Stream output, string? stubCa
 			.OfType<string>()
 			.Distinct(StringComparer.Ordinal);
 
-		return [.. imports.Select(import => new LspCodeAction($"Import {import}", "quickfix",
-			new(new() { [document.Uri] = [Edit(document, 0, 0, ImportText(document, import))], })))];
+		var borrowFixes = diagnostics
+			.Where(diagnostic => diagnostic.Code == EditorDiagnosticCodes.RedundantBorrow &&
+			                     diagnostic.Span.Start <= end &&
+			                     diagnostic.Span.Start + diagnostic.Span.Length >= start)
+			.Select(diagnostic => RemoveBorrowPrefix(document, diagnostic.Span))
+			.Where(edits => edits.Length > 0)
+			.Select(edits => new LspCodeAction("Remove redundant borrow", "quickfix",
+				new(new() { [document.Uri] = edits, })));
+
+		return
+		[
+			.. imports.Select(import => new LspCodeAction($"Import {import}", "quickfix",
+				new(new() { [document.Uri] = [Edit(document, 0, 0, ImportText(document, import))], }))),
+			.. borrowFixes,
+		];
+	}
+
+	private static SyntaxToken[] BorrowPrefixTokens(OpenDocument document, SourceSpan span) =>
+	[
+		.. new HotPotatoParserService().Tokenize(document.Text.Substring(span.Start, span.Length)).Tokens
+			.Where(token => !token.IsTrivia)
+			.TakeWhile(token => token.Text is "borrow" or "mutable"),
+	];
+
+	private static LspTextEdit[] RemoveBorrowPrefix(OpenDocument document, SourceSpan span)
+	{
+		var tokens = BorrowPrefixTokens(document, span);
+		if (tokens is not [{ Text: "borrow", }, ..])
+			return [];
+
+		return
+		[
+			.. tokens.Select(token =>
+			{
+				var start = span.Start + token.Span.Start;
+				var end = start + token.Span.Length;
+				while (end < span.Start + span.Length && document.Text[end] is ' ' or '	')
+					end++;
+
+				return Edit(document, start, end, "");
+			}),
+		];
 	}
 
 	private static bool AllowsQuickFix(LspCodeActionParams parameters) =>
@@ -242,11 +282,16 @@ internal sealed partial class Server(Stream input, Stream output, string? stubCa
 
 		var results = diagnostics.Select(diagnostic =>
 		{
-			var severity = diagnostic.Code == EditorDiagnosticCodes.UnusedImport
+			var severity = diagnostic.Code is EditorDiagnosticCodes.UnusedImport or EditorDiagnosticCodes.RedundantBorrow
 				? LspProtocol.DiagnosticHint
 				: diagnostic.IsWarning ? LspProtocol.DiagnosticWarning : LspProtocol.DiagnosticError;
 			int[]? tags = severity == LspProtocol.DiagnosticHint ? [LspProtocol.TagUnnecessary] : null;
-			return new LspDiagnostic(Range(document!.Source, diagnostic.Span), severity, diagnostic.Code,
+			var span = diagnostic.Span;
+			if (diagnostic.Code == EditorDiagnosticCodes.RedundantBorrow &&
+			    BorrowPrefixTokens(document!, span) is [.., var last])
+				span = span with { Length = last.Span.Start + last.Span.Length, };
+
+			return new LspDiagnostic(Range(document!.Source, span), severity, diagnostic.Code,
 				diagnostic.Message, tags);
 		}).ToArray();
 		var message = new RpcNotification<LspPublishDiagnosticsParams>("textDocument/publishDiagnostics",

@@ -12,7 +12,7 @@ public sealed class UnusedImportTests
 		var compiler = new CompilerService();
 		Assert.That(compiler.Compile(source).Diagnostics, Is.Empty);
 
-		var result = compiler.Compile(source, "Main.hp", reportUnusedImports: true);
+		var result = compiler.Compile(source, "Main.hp", reportEditorHints: true);
 		Assert.That(result.Succeeded, Is.True, string.Join("\n", result.Diagnostics));
 		var hint = result.Diagnostics.Single();
 		Assert.That(hint.Code, Is.EqualTo("HP2015"));
@@ -26,7 +26,7 @@ public sealed class UnusedImportTests
 	{
 		var result = new CompilerService().Compile(
 			"import Core.Components; class Application : Core.Components.StatelessComponent {}",
-			reportUnusedImports: true);
+			reportEditorHints: true);
 		Assert.That(result.Succeeded, Is.True, string.Join("\n", result.Diagnostics));
 		Assert.That(result.Diagnostics.Single().Message, Does.Contain("Core.Components"));
 	}
@@ -47,7 +47,7 @@ public sealed class UnusedImportTests
 
 		for (var i = 0; i < 2; i++)
 		{
-			var result = compiler.Compile(sources, cache: cache, reportUnusedImports: true);
+			var result = compiler.Compile(sources, cache: cache, reportEditorHints: true);
 			Assert.That(result.Succeeded, Is.True, string.Join("\n", result.Diagnostics));
 			Assert.That(result.Diagnostics.Select(hint => (hint.Span.Path, hint.Message)),
 				Is.EquivalentTo(new[]
@@ -65,7 +65,7 @@ public sealed class UnusedImportTests
 				Project("A.hp", "App", "import Library; i32 Read() { return 1; } public i32 A() { return Read(); }"),
 				Project("Read.hp", "Library", "public i32 Read() { return 42; }"),
 			],
-			reportUnusedImports: true);
+			reportEditorHints: true);
 
 		Assert.That(result.Succeeded, Is.True, string.Join("\n", result.Diagnostics));
 		Assert.That(result.Diagnostics.Single().Message, Does.Contain("Library"));
@@ -78,7 +78,7 @@ public sealed class UnusedImportTests
 				Project("A.hp", "App", "import Library; public struct Wrapper<T> { public Imported Field; }"),
 				Project("Imported.hp", "Library", "public struct Imported { public i32 Value; }"),
 			],
-			reportUnusedImports: true);
+			reportEditorHints: true);
 
 		Assert.That(result.Succeeded, Is.True, string.Join("\n", result.Diagnostics));
 		Assert.That(result.Diagnostics, Is.Empty);
@@ -91,7 +91,7 @@ public sealed class UnusedImportTests
 				Project("A.hp", "App", "import Library;\n/// See [Read].\npublic i32 A() { return 1; }"),
 				Project("Read.hp", "Library", "public i32 Read() { return 42; }"),
 			],
-			reportUnusedImports: true);
+			reportEditorHints: true);
 
 		Assert.That(result.Succeeded, Is.True, string.Join("\n", result.Diagnostics));
 		Assert.That(result.Diagnostics, Is.Empty);
@@ -101,7 +101,7 @@ public sealed class UnusedImportTests
 	[TestCase("import Core.Components; import Missing; class Application : StatelessComponent {}")]
 	public void IncompleteOrInvalidSourceDoesNotReportUnusedImports(string source)
 	{
-		var result = new CompilerService().Compile(source, reportUnusedImports: true);
+		var result = new CompilerService().Compile(source, reportEditorHints: true);
 		Assert.That(result.Succeeded, Is.False);
 		Assert.That(result.Diagnostics.Select(diagnostic => diagnostic.Code), Does.Not.Contain("HP2015"));
 	}

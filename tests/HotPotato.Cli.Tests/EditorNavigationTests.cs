@@ -1,5 +1,7 @@
 using System.Text.Json;
 using HotPotato.Cli.LanguageServer;
+using HotPotato.Compiler;
+using HotPotato.Syntax;
 using NUnit.Framework;
 
 namespace HotPotato.Cli.Tests;
@@ -122,7 +124,7 @@ public sealed class EditorNavigationTests
 	}
 
 	[Test]
-	public void ProtocolShowsBothInferredBorrowModesInRequestedRange()
+	public void ProtocolShowsBothInferredBorrowModesAndFixesRedundantBorrows()
 	{
 		var uri = new Uri(Path.Combine(Path.GetTempPath(), "hp-borrow-hints.hp")).AbsoluteUri;
 		const string text = """
@@ -131,7 +133,7 @@ public sealed class EditorNavigationTests
 			void Run() {
 			    var values = new List<u32>();
 			    Push(values);
-			    Push(borrow mutable values);
+			    Push(borrow /* keep */ mutable values);
 			    _ = Read(values);
 			    _ = Read(borrow values);
 			    Push(values);
@@ -153,6 +155,19 @@ public sealed class EditorNavigationTests
 				range = new { start = new { line = 4, character = 0, }, end = new { line = 8, character = 0, }, },
 			},
 		});
+		foreach (var (id, line) in new[] { (4, 5), (5, 7), })
+			Send(transport, new
+			{
+				jsonrpc = "2.0",
+				id,
+				method = "textDocument/codeAction",
+				@params = new
+				{
+					textDocument = new { uri, },
+					range = new { start = new { line, character = 0, }, end = new { line, character = 35, }, },
+				},
+			});
+
 		Send(transport, new { jsonrpc = "2.0", id = 3, method = "shutdown", });
 		Send(transport, new { jsonrpc = "2.0", method = "exit", });
 		requests.Position = 0;
@@ -176,6 +191,40 @@ public sealed class EditorNavigationTests
 		Assert.That(hints[1].GetProperty("label").GetString(), Is.EqualTo("borrow"));
 		Assert.That(hints[1].GetProperty("position").GetProperty("line").GetInt32(), Is.EqualTo(6));
 		Assert.That(hints[1].GetProperty("position").GetProperty("character").GetInt32(), Is.EqualTo(13));
+
+		var diagnostics = messages.Single(message =>
+			message.TryGetProperty("method", out var method) && method.GetString() == "textDocument/publishDiagnostics")
+			.GetProperty("params").GetProperty("diagnostics").EnumerateArray()
+			.Where(diagnostic => diagnostic.GetProperty("code").GetString() == EditorDiagnosticCodes.RedundantBorrow)
+			.ToArray();
+		Assert.That(diagnostics, Has.Length.EqualTo(2));
+		Assert.That(diagnostics.Select(diagnostic => diagnostic.GetProperty("severity").GetInt32()), Is.All.EqualTo(4));
+		Assert.That(diagnostics.All(diagnostic => diagnostic.GetProperty("tags")[0].GetInt32() == 1), Is.True);
+
+		var lines = text.Split('\n');
+		foreach (var id in new[] { 4, 5, })
+		{
+			var action = Result(id).EnumerateArray().Single();
+			Assert.That(action.GetProperty("title").GetString(), Is.EqualTo("Remove redundant borrow"));
+			var edits = action.GetProperty("edit").GetProperty("changes").GetProperty(uri).EnumerateArray().Reverse();
+			foreach (var edit in edits)
+			{
+				var range = edit.GetProperty("range");
+				var start = range.GetProperty("start");
+				var end = range.GetProperty("end");
+				var line = start.GetProperty("line").GetInt32();
+				Assert.That(end.GetProperty("line").GetInt32(), Is.EqualTo(line));
+				lines[line] = lines[line][..start.GetProperty("character").GetInt32()] +
+				              edit.GetProperty("newText").GetString() +
+				              lines[line][end.GetProperty("character").GetInt32()..];
+			}
+		}
+
+		Assert.That(lines[5], Is.EqualTo("    Push(/* keep */ values);"));
+		Assert.That(lines[7], Is.EqualTo("    _ = Read(values);"));
+		Assert.That(new CompilerService().Compile(string.Join("\n", lines), reportEditorHints: true).Diagnostics,
+			Is.Empty);
+		Assert.That(new CompilerService().Compile(text).Diagnostics, Is.Empty);
 	}
 
 	private static void Open(MessageTransport transport, string uri, string text) => Send(transport, new

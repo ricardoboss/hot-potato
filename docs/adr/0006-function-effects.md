@@ -41,6 +41,10 @@ Infer the same guarantees for unannotated functions when they can be proved. Exp
 
 Callable types can require the same effect guarantees as function declarations, using the existing attributes where applicable. A function value is assignable only if its signature and ownership modes are compatible and its verified guarantees satisfy every requirement of the expected callable type. Stronger guarantees satisfy weaker requirements. Indirect invocations are checked against the callable type; receiver-free functions do not require a separate receiver-access assertion. V1 uses Dart-style return-first callable types, e.g. `[Pure, NoAlloc] T Function(T)`, `void Function(move Screen)`, and `void Function(i32 Function(Screen))`. Parameter types include access modes and may themselves be callable types. A borrowed return is written `borrow Screen Function(Screen)`; prefix effect attributes constrain the callable signature. Callable values remain stateless in V1.
 
+### Inferred effect presentation (2027-01-01)
+
+For the next implementation, infer and expose proven effects rather than requiring users to write redundant guarantees. Show an inferred `[MayBlock]` inlay on functions that can block; expose the complete inferred guarantee set in hover. Unproven effects remain unknown, and native functions require trusted contracts. The exact native declaration syntax and migration of explicit assertions remain to be settled.
+
 ## Enforcement
 
 - **Compiler:** check typing, ownership, borrow lifetimes and transitive effects through calls, including implicit construction, property accessors, initialization, and deterministic destruction of owned values on every exit path. These operations cannot bypass a function effect contract. Fold constructor computations when compile-time inputs and evaluation safety are established; `const` alone does not establish compile-time knowledge. Combine guarantees by conjunction. Infer and fold compile-time expressions whenever safe; an immutable runtime value is not necessarily compile-time known. Preserve failure, termination and observable behavior when optimizing.

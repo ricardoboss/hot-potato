@@ -9,7 +9,6 @@ Work in list order.
 
 ### Developer tooling
 
-- [ ] Add editor quick fixes for redundant explicit borrows.
 - [ ] Provide Zed breadcrumbs and document symbols.
 - [ ] Add actionable context to CLI and device communication errors across commands.
 - [ ] Reduce packaging time with parallel independent builds and reusable dependency caches.
@@ -22,7 +21,7 @@ Work in list order.
 - [ ] Tentatively include Debian on Raspberry Pi 2 (ARMv7/armhf) and Raspberry Pi 4 (ARM64/arm64); confirm toolchain, package and hardware acceptance before committing to the release scope.
 - [ ] Generalize `Core.Bits.LeadingZeroCount` to numeric types; investigate inferred generic arguments and the `numeric` constraint. Define floating-point semantics before expanding the API.
 - [ ] Investigate a Markdown discovery convention for namespace and project documentation, shared by generated references and editor tooling.
-- [ ] Investigate inferring nonblocking guarantees from transitive effects instead of requiring annotations on every callback and helper; compare explicit blocking contracts at native boundaries with the existing guarantee assertions.
+- [ ] Infer function effects from transitive analysis, expose all proven guarantees in hover, and show inferred `[MayBlock]` inlays where blocking is possible; investigate trusted explicit native contracts and remove redundant nonblocking annotations.
 
 ## Later work
 

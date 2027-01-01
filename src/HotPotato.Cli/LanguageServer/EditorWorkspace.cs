@@ -54,7 +54,7 @@ internal sealed class EditorWorkspace(SdkStub? stubCache = null)
 			{
 				foreach (var document in group)
 					yield return (document,
-						[.. compiler.Compile(document.Text, document.Path, reportUnusedImports: true).Diagnostics,
+						[.. compiler.Compile(document.Text, document.Path, reportEditorHints: true).Diagnostics,
 							.. DocumentationDiagnostics(document)]);
 
 				continue;
@@ -83,7 +83,7 @@ internal sealed class EditorWorkspace(SdkStub? stubCache = null)
 				caches.Add(directory, cache = new());
 
 			var diagnostics = new CompilerService(graph.ResolveTarget(), graph.Sdk)
-				.Compile(sources, graph.Root.ResourceLimits, cache, reportUnusedImports: true)
+				.Compile(sources, graph.Root.ResourceLimits, cache, reportEditorHints: true)
 				.Diagnostics.ToList();
 			foreach (var document in open)
 				if (!sources.Any(source => paths.Equals(source.Source.Path, document.Path)))

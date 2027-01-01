@@ -1,4 +1,5 @@
 using HotPotato.Compiler.Ir;
+using HotPotato.Syntax;
 using NUnit.Framework;
 
 namespace HotPotato.Compiler.Tests;
@@ -43,6 +44,19 @@ public sealed class ListOwnershipTests
 			}
 			""");
 		Assert.That(result.Diagnostics, Is.Empty, string.Join(Environment.NewLine, result.Diagnostics));
+	}
+
+	[Test]
+	public void DoesNotMarkAnIncorrectBorrowAsRedundant()
+	{
+		var result = new CompilerService().Compile("""
+			void Push(borrow mutable List<u32> a) {}
+			void F() { var a = new List<u32>(); Push(borrow a); }
+			""", reportEditorHints: true);
+		Assert.That(result.Diagnostics.Any(diagnostic => diagnostic.Code == EditorDiagnosticCodes.RedundantBorrow),
+			Is.False);
+		Assert.That(result.Diagnostics.Any(diagnostic => diagnostic.Message.Contains("A mutable borrow is required")),
+			Is.True);
 	}
 
 	[Test]
