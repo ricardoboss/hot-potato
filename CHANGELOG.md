@@ -4,11 +4,14 @@
 
 ### Changed
 
+- Preserve compatible component state and timers across Debug reloads; require explicit restart for incompatible live layouts.
 - Build ESP32 firmware and Windows host tools in parallel and verify artifact versions and checksums before assembly.
 - Standardize CLI reference pages with usage, options tables and examples.
 
 ### Added
 
+- Provide an SDK configuration-change override receiving the previous immutable description.
+- Document Zed extension installation in the Tools section.
 - Offer editor quick fixes for redundant explicit read-only and mutable borrows, preserving comments.
 - Make the CLI documentation root a hierarchical overview, group tutorials below Tools, and expand only relevant sidebar groups by default.
 - Provide hierarchical document symbols for editor outlines and breadcrumbs, including partially edited declarations.

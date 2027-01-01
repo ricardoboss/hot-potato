@@ -423,16 +423,27 @@ impl<T, J> Scheduler<T, J> {
 
 	/// Rebind retained callbacks before activating a replacement image.
 	/// Missing mappings invalidate obsolete callbacks and release their slots.
-	pub(super) fn remap_handlers(&mut self, map: &mut impl FnMut(Handler) -> Option<usize>) {
+	pub(super) fn remap_handlers(
+		&mut self,
+		pending: &mut impl FnMut(Handler) -> Option<usize>,
+		subscription: &mut impl FnMut(Handler) -> Option<usize>,
+		mut retain_job: impl FnMut(u64) -> bool,
+	) {
 		self.events.retain_mut(|event| {
-			super::remap_handlers::remap(&mut event.handlers, map);
+			super::remap_handlers::remap(&mut event.handlers, pending);
 			!event.handlers.is_empty()
 		});
-		for job in &mut self.jobs {
-			super::remap_handlers::remap(&mut job.handlers, map);
-		}
+		self.jobs.retain_mut(|job| {
+			super::remap_handlers::remap(&mut job.handlers, pending);
+			if !retain_job(job.owner) {
+				job.handlers.clear();
+				job.canceled = true;
+				return job.running;
+			}
+			true
+		});
 		for timer in &mut self.timers {
-			super::remap_handlers::remap(&mut timer.handlers, map);
+			super::remap_handlers::remap(&mut timer.handlers, subscription);
 		}
 		self.recount();
 	}

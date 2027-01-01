@@ -175,6 +175,8 @@ internal sealed class ConstantEvaluator(
 					throw new ConstantEvaluationException(
 						"Configured descriptions require runtime storage.",
 						configured.Span);
+				case IrInstruction.ReadDescriptionConfiguration snapshot:
+					throw new ConstantEvaluationException("Descriptions require runtime storage.", snapshot.Span);
 				case IrInstruction.LoadConfiguration configuration:
 					throw new ConstantEvaluationException(
 						"Configuration requires a live component.",

@@ -53,6 +53,11 @@ public abstract class ComponentState<TDescription, E> {
         return Ok();
     }
 
+    /// Called after immutable configuration changes on retained state, before children are reconciled.
+    /// [previous] contains the prior configuration; [Description] contains the new values.
+    [ConfigurationChanged, NonBlocking]
+    protected virtual void OnConfigurationChanged(borrow TDescription previous) {}
+
     /// Describe the desired child configurations. The default is an empty list; unchanged children retain their state.
     [Children, Pure, NonBlocking]
     protected virtual List<ComponentDescription> DescribeChildren() { return []; }

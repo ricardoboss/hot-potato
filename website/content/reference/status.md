@@ -44,6 +44,7 @@ Hot Potato is an experimental toolchain. The syntax baseline is broader than the
 | Component initialization hooks and typed parent failure callbacks | Verified on ESP32 |
 | Source-level timer creation, typed subscriptions, one-shot and periodic operation | Implemented and verified on ESP32, including hot reload and failure recovery |
 | Hardware reset diagnostics and opt-in native panic capture | Verified on ESP32 |
+| Compatible code and configuration reload | Portable compiler-to-VM coverage verifies retained state, configuration-change overrides, persistent timer subscriptions, obsolete native work cancellation and incompatible-layout restart rejection. Hardware verification remains pending. |
 | Heterogeneous child lists and component reconciliation | Verified on ESP32, including explicit rebuilds and retained sibling timers |
 | Automatic compile and complete RAM-image upload on save | Implemented and tested on hardware |
 | Differential binary uploads in RAM | Implemented |

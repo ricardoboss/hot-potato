@@ -163,9 +163,24 @@ impl<T, J> ApplicationRuntime<T, J> {
 	}
 
 	/// Called at the activation boundary, before initializing replacement components.
-	pub fn remap_handlers(&mut self, mut map: impl FnMut(Handler) -> Option<usize>) {
-		self.timers.remap_handlers(&mut self.scheduler, &mut map);
-		self.events.remap_handlers(map);
+	pub fn remap_handlers(&mut self, map: impl FnMut(Handler) -> Option<usize>) {
+		let map = core::cell::RefCell::new(map);
+		self.remap_reload_handlers(
+			|handler| (map.borrow_mut())(handler),
+			|handler| (map.borrow_mut())(handler),
+			|_| true,
+		);
+	}
+
+	pub(crate) fn remap_reload_handlers(
+		&mut self,
+		pending: impl FnMut(Handler) -> Option<usize>,
+		mut subscription: impl FnMut(Handler) -> Option<usize>,
+		retain_job: impl FnMut(u64) -> bool,
+	) {
+		self.timers
+			.remap_handlers(&mut self.scheduler, pending, &mut subscription, retain_job);
+		self.events.remap_handlers(subscription);
 	}
 
 	pub fn dispatch_next<R>(

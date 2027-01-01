@@ -357,13 +357,8 @@ impl<T: Eq, K: Eq, C: Eq, S> ComponentTree<T, K, C, S> {
 		let preserved = if let Some(old) = old {
 			if old.description.same_identity(&description) {
 				previous_children = old.children;
-				if old.description.preserves_instance(&description) {
-					let connections = core::mem::take(&mut description.connections);
-					let failure_handler = description.failure_handler;
-					description = old.description;
-					description.connections = connections;
-					description.failure_handler = failure_handler;
-					Some((old.id, old.state))
+				if lifecycle.preserves_instance(&old.description, &description) {
+					Some((old.id, old.state, old.description))
 				} else {
 					runtime.invalidate_component(old.id);
 					lifecycle.remove(old.id, Some(old.state));
@@ -377,7 +372,7 @@ impl<T: Eq, K: Eq, C: Eq, S> ComponentTree<T, K, C, S> {
 			None
 		};
 
-		let (id, state) = if let Some((id, state)) = preserved {
+		let (id, state) = if let Some((id, mut state, mut previous)) = preserved {
 			if let Err(error) = lifecycle.configure_connections(id, &mut description, runtime) {
 				runtime.invalidate_component(id);
 				lifecycle.remove(id, Some(state));
@@ -385,6 +380,21 @@ impl<T: Eq, K: Eq, C: Eq, S> ComponentTree<T, K, C, S> {
 				return Err(ComponentError::Initialization(description, error));
 			}
 
+			if previous.configuration != description.configuration
+				&& let Err(fault) = lifecycle.configuration_changed(
+					id,
+					&mut state,
+					&mut previous.configuration,
+					&description,
+					runtime,
+				) {
+				runtime.invalidate_component(id);
+				lifecycle.remove(id, Some(state));
+				Self::remove_children(previous_children, lifecycle, runtime);
+				return Err(ComponentError::Fault(fault));
+			}
+			description.configuration = previous.configuration;
+			description.key = previous.key;
 			(id, state)
 		} else {
 			let id = (u64::from(self.generation) << 32) | u64::from(self.next_id);

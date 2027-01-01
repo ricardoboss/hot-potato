@@ -334,14 +334,16 @@ impl TimerQueue {
 	pub(crate) fn remap_handlers<T, J>(
 		&mut self,
 		scheduler: &mut Scheduler<T, J>,
-		mut map: impl FnMut(Handler) -> Option<usize>,
+		mut pending: impl FnMut(Handler) -> Option<usize>,
+		mut subscription: impl FnMut(Handler) -> Option<usize>,
+		retain_job: impl FnMut(u64) -> bool,
 	) {
-		scheduler.remap_handlers(&mut map);
+		scheduler.remap_handlers(&mut pending, &mut subscription, retain_job);
 		for resource in &mut self.resources {
-			super::remap_handlers::remap(&mut resource.handlers, &mut map);
+			super::remap_handlers::remap(&mut resource.handlers, &mut subscription);
 		}
 		for timer in &mut self.timers {
-			super::remap_handlers::remap(&mut timer.spec.handlers, &mut map);
+			super::remap_handlers::remap(&mut timer.spec.handlers, &mut subscription);
 		}
 	}
 

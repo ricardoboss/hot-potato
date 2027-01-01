@@ -30,6 +30,8 @@ internal sealed class FunctionEmitter(
 			foreach (var name in initializer.Cases)
 				WriteName(name);
 		}
+		else if (function.ConfigurationChanged)
+			Write(Opcode.ConfigurationChanged);
 		else if (function.ChildDescriptions)
 			Write(Opcode.ChildDescriptions);
 		else if (debug && function.DebugCallable)
@@ -243,6 +245,14 @@ internal sealed class FunctionEmitter(
 				Write(Opcode.DescribeConfigured);
 				writer.Write(checked((ushort)components[configured.Component]));
 				Store(configured.Target);
+
+				break;
+			case IrInstruction.ReadDescriptionConfiguration read:
+				Load(read.Description);
+				Write(Opcode.ReadDescriptionConfiguration);
+				writer.Write(checked((ushort)components[read.Component]));
+				writer.Write(checked((ushort)read.Field.Index));
+				Store(read.Target);
 
 				break;
 			case IrInstruction.LoadConfiguration configuration:

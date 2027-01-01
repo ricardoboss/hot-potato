@@ -371,6 +371,14 @@ internal static class ComponentFingerprint
 					writer.Write(value.Index);
 
 				break;
+			case IrInstruction.ReadDescriptionConfiguration read:
+				writer.Write((byte)30);
+				writer.Write(read.Target.Index);
+				writer.Write(read.Description.Index);
+				writer.Write(read.Component);
+				writer.Write(read.Field.Index);
+
+				break;
 			case IrInstruction.LoadConfiguration configuration:
 				writer.Write((byte)17);
 				writer.Write(configuration.Target.Index);

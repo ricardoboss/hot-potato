@@ -24,6 +24,15 @@ impl<'a> ComponentType<'a> {
 		self.layout_identity
 	}
 
+	pub(crate) fn compatible_layout(&self, previous: &Self) -> bool {
+		self.name == previous.name
+			&& self.layout_identity.is_some()
+			&& self.layout_identity == previous.layout_identity
+			&& self.fields.types == previous.fields.types
+			&& self.configuration.map(|layout| layout.types)
+				== previous.configuration.map(|layout| layout.types)
+	}
+
 	pub fn field_count(&self) -> usize {
 		self.fields.len()
 	}

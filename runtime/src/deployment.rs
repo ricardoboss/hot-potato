@@ -273,7 +273,9 @@ impl Deployment {
 				.as_ref()
 				.is_some_and(|application| application.root().is_some())
 		{
-			return Err(DeploymentError::RestartRequired);
+			return Err(DeploymentError::RestartRequired(
+				"application resource limits changed; hot restart required".into(),
+			));
 		}
 		if self.application.as_ref().is_some_and(|application| {
 			application.has_running_owned_job() || (new_limits && application.has_running_job())
@@ -291,13 +293,14 @@ impl Deployment {
 				.as_mut()
 				.expect("application allocated")
 				.activate_prepared(program, None, now, true, candidate)
+				.map_err(DeploymentError::from)
 		};
 		let application = self.application.as_mut().expect("application allocated");
 		if let Err(error) = result {
 			if application.initialization_failed() {
-				self.application_fault = Some(error.clone());
+				self.application_fault = Some(error.message().into());
 			}
-			return Err(error.into());
+			return Err(error);
 		}
 		Ok(())
 	}

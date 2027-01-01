@@ -24,6 +24,7 @@ pub struct Program<'a> {
 	pub(super) owned_native_jobs: bool,
 	pub(super) scheduled_native_jobs: bool,
 	initialization_callbacks: bool,
+	pub(super) configuration_updates: bool,
 	limits: ApplicationLimits,
 }
 
@@ -381,6 +382,13 @@ impl<'a> Program<'a> {
 			reader.take(4)?;
 		}
 
+		let configuration_updates = image
+			.get(reader.offset()..)
+			.is_some_and(|tail| tail.starts_with(b"CDUP"));
+		if configuration_updates {
+			reader.take(4)?;
+		}
+
 		let mut debug_results = Vec::new();
 		if image
 			.get(reader.offset()..)
@@ -448,6 +456,7 @@ impl<'a> Program<'a> {
 			owned_native_jobs,
 			scheduled_native_jobs,
 			initialization_callbacks,
+			configuration_updates,
 			limits,
 		};
 		for function in program.functions() {
@@ -498,6 +507,15 @@ impl<'a> Program<'a> {
 			{
 				return Err("duplicate component initializer");
 			}
+			if program
+				.functions()
+				.filter(|function| {
+					function.is_configuration_changed() && function.component() == Some(component)
+				})
+				.count() > 1
+			{
+				return Err("duplicate configuration-change method");
+			}
 		}
 
 		Ok(program)
@@ -531,6 +549,43 @@ impl<'a> Program<'a> {
 		(component.name() == old_type.name()
 			&& component.code_identity() == old_type.code_identity())
 		.then_some(index)
+	}
+
+	/// Persistent subscriptions carry no result from old native work. They may
+	/// bind to changed code only if the component layout and inline signature agree.
+	pub(crate) fn rebind_subscription(
+		&self,
+		previous: &Program<'_>,
+		old_index: usize,
+	) -> Option<usize> {
+		if let Some(index) = self.remap_component_method(previous, old_index) {
+			return Some(index);
+		}
+		let old = previous.function(old_index)?;
+		let old_type = previous.component(old.component()?)?;
+		let (index, function) = self
+			.functions()
+			.enumerate()
+			.find(|(_, function)| function.name() == old.name())?;
+		let component = self.component(function.component()?)?;
+		(component.compatible_layout(&old_type)
+			&& function.is_nonblocking()
+			&& !function.is_initializer()
+			&& function.return_layout().is_empty()
+			&& old.return_layout().is_empty()
+			&& function.parameter_count() == old.parameter_count()
+			&& (0..function.parameter_count()).all(|slot| {
+				let ty = function.slot_type(slot);
+				ty == old.slot_type(slot)
+					&& ty.is_some_and(|ty| {
+						ty.is_integer() || matches!(ty, ScalarType::Bool | ScalarType::TimerTick)
+					})
+			}))
+		.then_some(index)
+	}
+
+	pub(crate) fn supports_configuration_updates(&self) -> bool {
+		self.configuration_updates
 	}
 
 	pub fn is_release_application(&self) -> bool {

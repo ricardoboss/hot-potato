@@ -26,6 +26,27 @@ struct Machine<'a, 'image, 'state, 'services> {
 const DESCRIPTION_LAYOUT: u32 = u32::MAX - 1;
 const CONNECTION_BYTES: usize = 17;
 
+pub(crate) fn snapshot_description(
+	store: &mut ObjectStore,
+	component: usize,
+	configuration: &[u8],
+) -> Result<u64, &'static str> {
+	if configuration.is_empty() {
+		return Ok(component as u64 + 1);
+	}
+	let size = configuration.len();
+	let handle = store
+		.allocate(TEMP_OWNER, DESCRIPTION_LAYOUT, size + 6)
+		.map_err(ObjectStoreError::message)?;
+	let bytes = store
+		.write(handle, TEMP_OWNER, DESCRIPTION_LAYOUT)
+		.map_err(ObjectStoreError::message)?;
+	bytes[..size].copy_from_slice(configuration);
+	bytes[size + 2..size + 4].copy_from_slice(&u16::MAX.to_le_bytes());
+	bytes[size + 4..].copy_from_slice(&(component as u16).to_le_bytes());
+	Ok(handle.bits())
+}
+
 pub fn execute(
 	program: &Program<'_>,
 	function_index: usize,
@@ -1223,6 +1244,32 @@ impl Machine<'_, '_, '_, '_> {
 			Instruction::DescribeKeyed { component, key } => {
 				self.describe_owned(frame, component, Some(key))?
 			},
+			Instruction::ReadDescriptionConfiguration { component, field } => {
+				let value = self.pop(frame.stack_base)?;
+				let layout = self
+					.program
+					.component(component)
+					.ok_or("invalid description component")?;
+				let store = self
+					.context
+					.as_ref()
+					.map_or(&self.temporary, NativeContext::objects_ref);
+				let bytes = store
+					.read(
+						ObjectHandle::from_bits(value),
+						TEMP_OWNER,
+						DESCRIPTION_LAYOUT,
+					)
+					.map_err(ObjectStoreError::message)?;
+				let (actual, _, configuration_size, _) = self
+					.description_parts(bytes)
+					.ok_or("invalid component description")?;
+				if actual != component {
+					return Err("description type mismatch");
+				}
+				let bits = layout.read_configuration(&bytes[..configuration_size], field)?;
+				self.push(bits)?;
+			},
 			Instruction::LoadConfiguration(index) => {
 				let component = function
 					.component()
@@ -1241,6 +1288,7 @@ impl Machine<'_, '_, '_, '_> {
 			| Instruction::ReleaseEntryPoint
 			| Instruction::NonBlocking
 			| Instruction::Initialize
+			| Instruction::ConfigurationChanged
 			| Instruction::ChildDescriptions => {},
 			Instruction::CopyPacked {
 				target,

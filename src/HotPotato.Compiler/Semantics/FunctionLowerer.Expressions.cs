@@ -321,6 +321,19 @@ internal sealed partial class FunctionLowerer
 			: null;
 	}
 
+	private (LocalBinding Owner, ComponentSymbol Component, ConfigurationPropertySymbol Property)?
+		FindDescriptionProperty(AstNode node)
+	{
+		if (node is not { Kind: AstKind.MemberAccess, Children: [{ Kind: AstKind.Identifier, } receiver], } ||
+		    Find(receiver.Value) is not { Value.Type.DescriptionClass: { } description, } owner ||
+		    !declarations.Components.TryGetValue(description, out var component) ||
+		    !component.Configuration.TryGetValue(node.Value!, out var property) ||
+		    !ConfigurationAccessible(component, property, "get"))
+			return null;
+
+		return (owner, component, property);
+	}
+
 	private IrSlot LowerLiteral(AstNode node, PrimitiveType? context)
 	{
 		if (node.Value is "true" or "false")
@@ -366,6 +379,22 @@ internal sealed partial class FunctionLowerer
 			var value = NewValue(property.Type);
 			for (var word = 0; word < value.Slots.Count; word++)
 				Emit(new IrInstruction.LoadConfiguration(value.Slots[word], property.Field(word), node.Span));
+
+			return value;
+		}
+
+		if (FindDescriptionProperty(node) is { } descriptionProperty)
+		{
+			var (owner, descriptionComponent, configuredProperty) = descriptionProperty;
+			RequireLive(owner, node, owner.Value);
+			if (activeBorrows.Any(active => active.Binding == owner && active.Mutable))
+				Fail(node, "HP2002", $"Value '{owner.Name}' is mutably borrowed.");
+
+			owner.Read = true;
+			var value = NewValue(configuredProperty.Type);
+			for (var word = 0; word < value.Slots.Count; word++)
+				Emit(new IrInstruction.ReadDescriptionConfiguration(value.Slots[word],
+					owner.Value.Slots.Single(), descriptionComponent.Name, configuredProperty.Field(word), node.Span));
 
 			return value;
 		}
@@ -792,6 +821,9 @@ internal sealed partial class FunctionLowerer
 
 		if (FindConfiguration(node) is { } property)
 			return property.Type;
+
+		if (FindDescriptionProperty(node) is { } descriptionProperty)
+			return descriptionProperty.Property.Type;
 
 		if (node.Kind == AstKind.New && declarations.IsListType(node.Children[0], function.Scope))
 			return TypeOf(node.Children[0]);

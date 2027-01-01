@@ -4,10 +4,6 @@
 
 Work in list order.
 
-### In progress
-
-- [ ] Refine component configuration, state lifecycle and hot reload using Flutter's separation of configuration and state.
-
 ### Developer tooling
 
 - [ ] Infer function effects from transitive analysis, expose all proven guarantees in hover, and show inferred `[MayBlock]` inlays where blocking is possible; investigate trusted explicit native contracts and remove redundant nonblocking annotations. Add one documentation page per effect with examples demonstrating its guarantee and violations.

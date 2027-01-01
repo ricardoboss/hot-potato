@@ -232,6 +232,10 @@ public static class BytecodeEmitter
 		    .Any(connection => connection.IsInitializationFailure))
 			output.Write("FAIL"u8);
 
+		if (program.Components.Any(component => component.LayoutIdentity is not null && component.Configuration.Count != 0) ||
+		    program.Functions.Any(function => function.ConfigurationChanged))
+			output.Write("CDUP"u8);
+
 		if (debug)
 		{
 			var results = program.Functions.Select((function, index) => (function.DebugResultType, index))

@@ -46,4 +46,6 @@ public enum Opcode : byte
 	StringEqual = 42,
 	ScheduleJobAt = 43,
 	ScheduleOwnedJobAt = 44,
+	ConfigurationChanged = 45,
+	ReadDescriptionConfiguration = 46,
 }

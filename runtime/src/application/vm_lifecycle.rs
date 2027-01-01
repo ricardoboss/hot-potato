@@ -10,6 +10,7 @@ use alloc::{format, string::String, vec::Vec};
 
 pub(super) struct VmLifecycle<'a, 'image> {
 	program: &'a Program<'image>,
+	pub(super) previous: Option<&'a Program<'image>>,
 	limits: ExecutionLimits,
 	now: u64,
 	pub(super) prepared_root: Option<(usize, Vec<u8>)>,
@@ -20,6 +21,7 @@ impl<'a, 'image> VmLifecycle<'a, 'image> {
 	pub(super) fn new(program: &'a Program<'image>, limits: ExecutionLimits, now: u64) -> Self {
 		Self {
 			program,
+			previous: None,
 			limits,
 			now,
 			prepared_root: None,
@@ -52,6 +54,72 @@ impl ComponentLifecycle<String, Vec<u8>, Vec<u8>, Vec<u8>, RuntimeEvent, NativeJ
 {
 	type InitializationError = InitializationFailure;
 	type Fault = String;
+
+	fn preserves_instance(
+		&self,
+		old: &ComponentDescription<String, Vec<u8>, Vec<u8>>,
+		new: &ComponentDescription<String, Vec<u8>, Vec<u8>>,
+	) -> bool {
+		old.preserves_instance(new)
+			|| (old.same_identity(new)
+				&& (old.configuration == new.configuration
+					|| self.program.supports_configuration_updates())
+				&& (old.code_identity == new.code_identity
+					|| self.previous.is_some_and(|previous| {
+						let old_type = previous
+							.component_index(&old.component_type)
+							.and_then(|index| previous.component(index));
+						let new_type = self
+							.program
+							.component_index(&new.component_type)
+							.and_then(|index| self.program.component(index));
+						old_type.zip(new_type).is_some_and(|(old_type, new_type)| {
+							old_type.code_identity() == &old.code_identity
+								&& new_type.compatible_layout(&old_type)
+						})
+					})))
+	}
+
+	fn configuration_changed(
+		&mut self,
+		owner: u64,
+		state: &mut Vec<u8>,
+		previous: &mut Vec<u8>,
+		description: &ComponentDescription<String, Vec<u8>, Vec<u8>>,
+		runtime: &mut ApplicationRuntime<RuntimeEvent, NativeJob>,
+	) -> Result<(), String> {
+		let component = self.index(description)?;
+		if previous.len() != description.configuration.len() {
+			return Err("incompatible configuration layout".into());
+		}
+		if let Some(index) = self.program.functions().position(|function| {
+			function.is_configuration_changed() && function.component() == Some(component)
+		}) {
+			let (timers, scheduler, objects, rebuilds, events) =
+				runtime.services().ok_or("application is stopped")?;
+			let argument = crate::vm::snapshot_description(objects, component, previous)?;
+			let context = NativeContext::new(
+				owner, self.now, timers, scheduler, objects, rebuilds, events,
+			)
+			.for_description(&description.configuration);
+			let result = execute_component_words_with_context(
+				self.program,
+				component,
+				index,
+				state,
+				&[argument],
+				self.limits,
+				Some(context),
+			);
+			if let Some(objects) = runtime.objects() {
+				objects.release_owner(crate::memory::TEMP_OWNER);
+			}
+			result.map_err(|error| crate::named_invocation::format_fault(self.program, error))?;
+		}
+		// Reuse the already charged live configuration allocation.
+		previous.copy_from_slice(&description.configuration);
+		Ok(())
+	}
 
 	fn configure_connections(
 		&mut self,

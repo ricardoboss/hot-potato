@@ -28,4 +28,5 @@ public sealed record IrFunction(
 	public IrInitializer? Initializer { get; init; }
 
 	public bool ChildDescriptions { get; init; }
+	public bool ConfigurationChanged { get; init; }
 }

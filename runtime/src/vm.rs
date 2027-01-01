@@ -13,5 +13,5 @@ pub use machine::{
 };
 pub(crate) use machine::{
 	execute_component_debug, execute_component_descriptions, execute_component_words_with_context,
-	execute_debug, execute_root_description,
+	execute_debug, execute_root_description, snapshot_description,
 };

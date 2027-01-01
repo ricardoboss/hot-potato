@@ -875,7 +875,7 @@ ComponentDescription Create(bool choose) {
 		deployment
 			.handle(INVOKE, b"RootState.Tick".to_vec())
 			.unwrap(),
-		b"12"
+		b"13"
 	);
 
 	let fault = changed.replace("return Create(true);", "return Create(Divide(0) == 1);")
@@ -885,7 +885,7 @@ ComponentDescription Create(bool choose) {
 		deployment
 			.handle(INVOKE, b"RootState.Tick".to_vec())
 			.unwrap(),
-		b"14"
+		b"15"
 	);
 
 	assert!(
@@ -897,7 +897,7 @@ ComponentDescription Create(bool choose) {
 		deployment
 			.handle(INVOKE, b"RootState.Tick".to_vec())
 			.unwrap(),
-		b"16"
+		b"17"
 	);
 
 	let crashing = original.replace("return count;", "return count / Divide(count);")
@@ -1120,7 +1120,7 @@ fn typed_result_success_and_failure_execute() {
 
 #[test]
 fn source_initializer_runs_once_and_reports_typed_failure() {
-	use hotpotato_vm::deployment::{Deployment, INVOKE, PING, UPLOAD};
+	use hotpotato_vm::deployment::{Deployment, INVOKE, PING, RESTART, UPLOAD};
 	let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
 	let directory = FixtureDirectory::new();
 	let source = directory.0.join("Root.hp");
@@ -1183,6 +1183,16 @@ public ComponentDescription Start() {
 		deployment
 			.handle(INVOKE, b"RootState.Tick".to_vec())
 			.unwrap(),
+		b"13"
+	);
+
+	deployment
+		.handle(RESTART, fs::read(&image).unwrap())
+		.unwrap();
+	assert_eq!(
+		deployment
+			.handle(INVOKE, b"RootState.Tick".to_vec())
+			.unwrap(),
 		b"21"
 	);
 
@@ -1190,7 +1200,18 @@ public ComponentDescription Start() {
 		"return Ok();",
 		"return Error(InitError.InvalidConfiguration);",
 	);
-	assert!(upload(&mut deployment, &failed).is_err());
+	upload(&mut deployment, &failed).unwrap();
+	assert_eq!(
+		deployment
+			.handle(INVOKE, b"RootState.Tick".to_vec())
+			.unwrap(),
+		b"22"
+	);
+	assert!(
+		deployment
+			.handle(RESTART, fs::read(&image).unwrap())
+			.is_err()
+	);
 	assert!(
 		deployment
 			.take_application_fault()
@@ -1233,7 +1254,10 @@ class RootState : Base<void> {
 [EntryPoint, NonBlocking]
 public ComponentDescription Start() { return new Root(); }
 "#;
-	upload(&mut deployment, inherited).unwrap();
+	assert!(upload(&mut deployment, inherited).is_err());
+	deployment
+		.handle(RESTART, fs::read(&image).unwrap())
+		.unwrap();
 	assert_eq!(
 		deployment
 			.handle(INVOKE, b"RootState.Double".to_vec())
@@ -1243,8 +1267,101 @@ public ComponentDescription Start() { return new Root(); }
 }
 
 #[test]
+fn compatible_reload_updates_configuration_without_reinitializing_state() {
+	use hotpotato_vm::deployment::{Deployment, INVOKE, RESTART, RESTART_REQUIRED, UPLOAD};
+	let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+	let directory = FixtureDirectory::new();
+	let source = directory.0.join("Config.hp");
+	let image = directory.0.join("Config.hpbc");
+	let original = r#"
+import Core.Components;
+class Root : StatefulComponent<State> { public u32 Step { get; init; } = 2; }
+class State : ComponentState<Root, void> {
+    u32 count = 10;
+    u32 oldStep = 0;
+    u32 changes = 0;
+    protected override void OnConfigurationChanged(borrow Root previous) {
+        oldStep = previous.Step;
+        changes++;
+        count = count + Description.Step;
+    }
+    [NonBlocking] public u32 Count() { return count; }
+    [NonBlocking] public u32 OldStep() { return oldStep; }
+    [NonBlocking] public u32 Changes() { return changes; }
+}
+[EntryPoint, NonBlocking]
+public ComponentDescription Start() { return new Root { Step = 2 }; }
+"#;
+	let build = |text: &str| {
+		fs::write(&source, text).unwrap();
+		compile(repository, &source, &image);
+		fs::read(&image).unwrap()
+	};
+	let mut deployment = Deployment::default();
+	deployment.handle(UPLOAD, build(original)).unwrap();
+	assert_eq!(
+		deployment.handle(INVOKE, b"State.Count".to_vec()).unwrap(),
+		b"10"
+	);
+	assert_eq!(
+		deployment
+			.handle(INVOKE, b"State.Changes".to_vec())
+			.unwrap(),
+		b"0"
+	);
+	let changed = original.replace("Step = 2 };", "Step = 5 };");
+	deployment.handle(UPLOAD, build(&changed)).unwrap();
+	assert_eq!(
+		deployment.handle(INVOKE, b"State.Count".to_vec()).unwrap(),
+		b"15"
+	);
+	assert_eq!(
+		deployment
+			.handle(INVOKE, b"State.OldStep".to_vec())
+			.unwrap(),
+		b"2"
+	);
+	assert_eq!(
+		deployment
+			.handle(INVOKE, b"State.Changes".to_vec())
+			.unwrap(),
+		b"1"
+	);
+	deployment.handle(UPLOAD, build(&changed)).unwrap();
+	assert_eq!(
+		deployment
+			.handle(INVOKE, b"State.Changes".to_vec())
+			.unwrap(),
+		b"1"
+	);
+	let incompatible = changed.replace("u32 count = 10;", "u32 spare = 0; u32 count = 10;");
+	assert_eq!(
+		deployment
+			.handle(UPLOAD, build(&incompatible))
+			.unwrap_err()
+			.status(),
+		RESTART_REQUIRED
+	);
+	assert_eq!(
+		deployment.handle(INVOKE, b"State.Count".to_vec()).unwrap(),
+		b"15"
+	);
+	deployment.handle(RESTART, build(&incompatible)).unwrap();
+	assert_eq!(
+		deployment.handle(INVOKE, b"State.Count".to_vec()).unwrap(),
+		b"10"
+	);
+	assert_eq!(
+		deployment
+			.handle(INVOKE, b"State.Changes".to_vec())
+			.unwrap(),
+		b"0"
+	);
+}
+
+#[test]
 fn source_timer_runs_without_host_invocation_and_reloads() {
-	use hotpotato_vm::deployment::{Deployment, INVOKE, UPLOAD};
+	use hotpotato_vm::deployment::{Deployment, INVOKE, RESTART, UPLOAD};
 	let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
 	let directory = FixtureDirectory::new();
 	let source = directory.0.join("Timer.hp");
@@ -1291,30 +1408,47 @@ fn source_timer_runs_without_host_invocation_and_reloads() {
 		b"3"
 	);
 
-	let replacement = original.replace("StartPeriodic(100)", "StartPeriodic(200)");
+	let replacement = original
+		.replace("StartPeriodic(100)", "StartPeriodic(200)")
+		.replace("Ticks++;", "Ticks = Ticks + 2;");
 	upload(&mut deployment, &replacement, 1350);
-	assert_eq!(deployment.next_wake(1350), Some(1550));
-	assert!(!deployment.service(1400, |_| {}).unwrap());
-	assert!(deployment.service(1550, |_| {}).unwrap());
+	assert_eq!(deployment.next_wake(1350), Some(1400));
+	assert!(deployment.service(1400, |_| {}).unwrap());
 	assert_eq!(
 		deployment
 			.handle(INVOKE, b"CounterState.Ticks".to_vec())
 			.unwrap(),
-		b"1"
+		b"5"
 	);
-
-	assert!(deployment.service(2150, |_| {}).unwrap());
+	assert_eq!(
+		deployment
+			.handle(INVOKE, b"CounterState.Deadline".to_vec())
+			.unwrap(),
+		b"1400"
+	);
+	deployment
+		.handle_at(RESTART, fs::read(&image).unwrap(), 1450)
+		.unwrap();
+	assert_eq!(deployment.next_wake(1450), Some(1650));
+	assert!(deployment.service(1650, |_| {}).unwrap());
 	assert_eq!(
 		deployment
 			.handle(INVOKE, b"CounterState.Ticks".to_vec())
 			.unwrap(),
 		b"2"
 	);
+	assert!(deployment.service(2250, |_| {}).unwrap());
+	assert_eq!(
+		deployment
+			.handle(INVOKE, b"CounterState.Ticks".to_vec())
+			.unwrap(),
+		b"4"
+	);
 	assert_eq!(
 		deployment
 			.handle(INVOKE, b"CounterState.Deadline".to_vec())
 			.unwrap(),
-		b"2150"
+		b"2250"
 	);
 
 	let invalid = original.replace("StartPeriodic(100)", "StartPeriodic(0)");
@@ -1322,7 +1456,7 @@ fn source_timer_runs_without_host_invocation_and_reloads() {
 	compile(repository, &source, &image);
 	assert!(
 		deployment
-			.handle_at(UPLOAD, fs::read(&image).unwrap(), 2200)
+			.handle_at(RESTART, fs::read(&image).unwrap(), 2300)
 			.is_err()
 	);
 	assert!(
@@ -1331,7 +1465,7 @@ fn source_timer_runs_without_host_invocation_and_reloads() {
 			.unwrap()
 			.contains("TimerError.InvalidDuration")
 	);
-	assert_eq!(deployment.next_wake(2200), None);
+	assert_eq!(deployment.next_wake(2300), None);
 }
 
 #[test]
@@ -1528,17 +1662,19 @@ public ComponentDescription Start() { return new Root(); }
 		deployment
 			.handle(INVOKE, b"ChildState.Ticks".to_vec())
 			.unwrap(),
-		b"0"
+		b"2"
 	);
-	deployment.service(310, |_| {}).unwrap();
+	deployment.service(300, |_| {}).unwrap();
 	assert_eq!(
 		deployment
 			.handle(INVOKE, b"ChildState.Ticks".to_vec())
 			.unwrap(),
-		b"2"
+		b"4"
 	);
 
-	let child_failed = child_changed.replace("StartPeriodic(100)", "StartPeriodic(0)");
+	let child_failed = child_changed
+		.replace("StartPeriodic(100)", "StartPeriodic(0)")
+		.replace("new Child()", "new Child { Key = new ValueKey<u32>(1) }");
 	upload(&mut deployment, &child_failed, 320);
 	assert!(
 		deployment
@@ -1811,9 +1947,10 @@ public ComponentDescription Start() { return new Root(); }
 		application
 			.invoke_component(&replacement, new_read, &[])
 			.unwrap(),
-		Some(0)
+		Some(42)
 	);
 	let new_owner = application.root().unwrap().id;
+	assert_eq!(new_owner, root);
 	let failed = application
 		.schedule_native_job(
 			&replacement,
@@ -1918,13 +2055,13 @@ public ComponentDescription Start() { return new Root { StartValue = 7 }; }
 		deployment
 			.handle(INVOKE, b"RootState.Tick".to_vec())
 			.unwrap(),
-		b"12"
+		b"10"
 	);
 	assert_eq!(
 		deployment
 			.handle(INVOKE, b"ChildState.Tick".to_vec())
 			.unwrap(),
-		b"12"
+		b"10"
 	);
 	let defaults = changed.replace("new Root { StartValue = 11 }", "new Root()");
 	upload(&mut deployment, &defaults);
@@ -1932,13 +2069,13 @@ public ComponentDescription Start() { return new Root { StartValue = 7 }; }
 		deployment
 			.handle(INVOKE, b"RootState.Tick".to_vec())
 			.unwrap(),
-		b"6"
+		b"11"
 	);
 	assert_eq!(
 		deployment
 			.handle(INVOKE, b"ChildState.Tick".to_vec())
 			.unwrap(),
-		b"6"
+		b"11"
 	);
 }
 
@@ -2104,7 +2241,7 @@ public ComponentDescription Start() { return new Root(); }
 	upload(&mut deployment, &changed);
 	assert_eq!(
 		deployment.handle(INVOKE, b"State.Tick".to_vec()).unwrap(),
-		b"23"
+		b"18"
 	);
 }
 
@@ -2533,7 +2670,7 @@ public ComponentDescription Start() { return new Root(); }
 	let replacement = Program::load(&replacement_bytes).unwrap();
 	let old_root = application.root().unwrap().id;
 	application.replace(&replacement, Some(&program)).unwrap();
-	assert_ne!(application.root().unwrap().id, old_root);
+	assert_eq!(application.root().unwrap().id, old_root);
 	assert_eq!(application.root().unwrap().children()[0].id, child);
 	assert!(!application.service(&replacement, 0, |_| {}).unwrap());
 	let find_new = |name| {
@@ -2559,7 +2696,7 @@ public ComponentDescription Start() { return new Root(); }
 		application
 			.invoke_component(&replacement, find_new("RootState.Read"), &[])
 			.unwrap(),
-		Some(55)
+		Some(2055)
 	);
 }
 
@@ -3903,9 +4040,17 @@ fn child_initialization_callbacks_are_bounded_and_only_receive_application_error
 	fs::write(&source, original).unwrap();
 	compile(repository, &source, &image);
 	let mut bytes = fs::read(image).unwrap();
-	assert!(bytes.ends_with(b"FAIL"));
-	let marker = bytes.split_off(bytes.len() - 4);
-	assert!(hotpotato_vm::Program::load(&bytes).is_err());
+	let program = hotpotato_vm::Program::load(&bytes).unwrap();
+	let components = (0..)
+		.take_while(|&index| program.component(index).is_some())
+		.count();
+	let layout_size = 4 + 32 * components;
+	assert_eq!(&bytes[bytes.len() - layout_size..][..4], b"LAYO");
+	let marker = bytes.split_off(bytes.len() - layout_size - 4);
+	assert_eq!(&marker[..4], b"FAIL");
+	let mut missing = bytes.clone();
+	missing.extend_from_slice(&marker[4..]);
+	assert!(hotpotato_vm::Program::load(&missing).is_err());
 	for (sources, expected_count, expected_value, diagnostic) in [
 		(1, b"1", b"42".as_slice(), "TimerError.InvalidDuration"),
 		(0, b"0", b"0".as_slice(), "event source limit exceeded"),

@@ -42,6 +42,11 @@ pub(crate) enum Instruction {
 	ChildDescriptions,
 	DescribeConfigured(usize),
 	LoadConfiguration(usize),
+	ConfigurationChanged,
+	ReadDescriptionConfiguration {
+		component: usize,
+		field: usize,
+	},
 	ReleaseDescription,
 	EmitEvent(usize),
 	EmitOwnedEvent(usize),
@@ -175,6 +180,11 @@ impl Instruction {
 				1 => true,
 				_ => return Err("invalid string comparison"),
 			}),
+			45 => Self::ConfigurationChanged,
+			46 => Self::ReadDescriptionConfiguration {
+				component: usize::from(reader.u16()?),
+				field: usize::from(reader.u16()?),
+			},
 			_ => return Err("unknown opcode"),
 		};
 

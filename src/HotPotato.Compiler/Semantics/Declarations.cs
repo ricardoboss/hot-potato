@@ -279,7 +279,7 @@ internal sealed partial class Declarations(
 		foreach (var attribute in node.Children.Where(n => n.Kind == AstKind.Attributes).SelectMany(n => n.Children))
 			if (attribute.Value is not ("Pure" or "NoAlloc" or "NonBlocking" or "ReadOnly" or "EntryPoint") &&
 			    !(external && attribute.Value == "RuntimeContext") &&
-			    !(contract is not null && attribute.Value is "Children" or "Initialize"))
+			    !(contract is not null && attribute.Value is "Children" or "Initialize" or "ConfigurationChanged"))
 			{
 				Unsupported(attribute, $"Attribute '{attribute.Value}'");
 
@@ -374,6 +374,18 @@ internal sealed partial class Declarations(
 			}
 		}
 
+		var configurationChanged = node.Children.Where(child => child.Kind == AstKind.Attributes)
+			.SelectMany(child => child.Children)
+			.Any(attribute => attribute.Value == "ConfigurationChanged");
+		if (configurationChanged &&
+		    (component is null || !returnType.IsVoid ||
+		     parameters is not [{ Access: ParameterAccess.Borrow, } previous, ] ||
+		     previous.Type.DescriptionClass != component.Name))
+		{
+			Report(node, "HP2002", "A configuration-change callback must borrow the previous description and return void.");
+			return;
+		}
+
 		var symbol = new FunctionSymbol(name,
 			returnType,
 			parameters,
@@ -392,6 +404,7 @@ internal sealed partial class Declarations(
 			ConfigurationConstructor = configurationConstructor,
 			ChildDescriptions = childDescriptions,
 			Initializer = initialize,
+			ConfigurationChanged = configurationChanged,
 			InitializationError = initializationError,
 		};
 		Functions.Add(name, symbol);

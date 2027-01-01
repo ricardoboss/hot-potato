@@ -148,7 +148,8 @@ fn runtime_exposes_boot_diagnostics() {
 			&[
 				boot.encode().as_slice(),
 				&[
-					9, 1, 0, 5, 10, 15, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15
+					9, 1, 0, 5, 10, 17, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16,
+					17
 				],
 				&encoded_resource_limits(),
 			]
@@ -245,7 +246,7 @@ fn runtime_advertises_product_and_bytecode_versions() {
 		&value_bindings[3 + value_length..],
 		&[
 			&[
-				9, 1, 0, 5, 10, 15, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15
+				9, 1, 0, 5, 10, 17, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17
 			][..],
 			&encoded_resource_limits(),
 		]

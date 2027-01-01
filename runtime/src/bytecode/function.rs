@@ -115,11 +115,15 @@ impl<'a> Function<'a> {
 	}
 
 	pub fn is_nonblocking(&self) -> bool {
-		matches!(self.code.first(), Some(14..=17 | 20 | 27))
+		matches!(self.code.first(), Some(14..=17 | 20 | 27 | 45))
 	}
 
 	pub fn is_child_description(&self) -> bool {
 		self.code.first() == Some(&27)
+	}
+
+	pub fn is_configuration_changed(&self) -> bool {
+		self.code.first() == Some(&45)
 	}
 
 	pub fn is_initializer(&self) -> bool {
@@ -475,6 +479,26 @@ impl<'a> Function<'a> {
 					if offset != 1 =>
 				{
 					return Err("invalid entry point marker");
+				},
+				Instruction::ConfigurationChanged => {
+					if !program.configuration_updates
+						|| start != 0 || self.component.is_none()
+						|| self.parameter_count != 1
+						|| self.slot_type(0) != Some(ScalarType::ComponentDescription)
+						|| !self.return_layout().is_empty()
+					{
+						return Err("invalid configuration-change method");
+					}
+				},
+				Instruction::ReadDescriptionConfiguration { component, field } => {
+					if !program.configuration_updates
+						|| program
+							.component(component)
+							.and_then(|component| component.configuration_type(field))
+							.is_none()
+					{
+						return Err("invalid description configuration field");
+					}
 				},
 				Instruction::ChildDescriptions => {
 					if start != 0

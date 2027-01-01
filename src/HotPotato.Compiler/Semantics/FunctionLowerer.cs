@@ -93,6 +93,7 @@ internal sealed partial class FunctionLowerer(
 				EntryPoint = function.EntryPoint,
 				Initializer = Initializer(function),
 				ChildDescriptions = function.ChildDescriptions,
+				ConfigurationChanged = function.ConfigurationChanged,
 				NonBlocking = function.Declaration.Children.Where(child => child.Kind == AstKind.Attributes)
 					.SelectMany(child => child.Children)
 					.Any(attribute => attribute.Value == "NonBlocking"),

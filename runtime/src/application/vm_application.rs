@@ -4,6 +4,7 @@ use crate::scheduler::{
 };
 use crate::{
 	ExecutionError, ExecutionLimits, NativeContext, Program, ScalarType,
+	deployment::DeploymentError,
 	memory::{BORROW_OWNER, TEMP_OWNER},
 	vm::{execute_component_debug, execute_component_words_with_context, execute_debug},
 };
@@ -54,6 +55,7 @@ impl VmApplication {
 		previous: Option<&Program<'_>>,
 	) -> Result<(), String> {
 		self.replace_at(program, previous, 0, false)
+			.map_err(|error| error.message().into())
 	}
 
 	pub(crate) fn replace_at(
@@ -62,10 +64,46 @@ impl VmApplication {
 		previous: Option<&Program<'_>>,
 		now: u64,
 		restart: bool,
-	) -> Result<(), String> {
+	) -> Result<(), DeploymentError> {
 		self.initialization_failed = false;
 		let candidate = PreparedRoot::evaluate(program, self.limits)?;
+		if !restart
+			&& !self.release
+			&& !program.is_release_application()
+			&& let Some(previous) = previous
+			&& let Some(node) = self.tree.root()
+			&& let Some(name) = Self::incompatible_layout(node, previous, program)
+		{
+			return Err(DeploymentError::RestartRequired(alloc::format!(
+				"component '{name}' layout changed; hot restart required"
+			)));
+		}
 		self.activate_prepared(program, previous, now, restart, candidate)
+			.map_err(DeploymentError::from)
+	}
+
+	fn incompatible_layout<'a>(
+		node: &'a VmComponentInstance,
+		previous: &Program<'_>,
+		program: &Program<'_>,
+	) -> Option<&'a str> {
+		let name = &node.description.component_type;
+		let old = previous
+			.component_index(name)
+			.and_then(|index| previous.component(index));
+		let new = program
+			.component_index(name)
+			.and_then(|index| program.component(index));
+		if old.zip(new).is_some_and(|(old, new)| {
+			old.layout_identity().is_some()
+				&& new.layout_identity().is_some()
+				&& !new.compatible_layout(&old)
+		}) {
+			return Some(name);
+		}
+		node.children()
+			.iter()
+			.find_map(|child| Self::incompatible_layout(child, previous, program))
 	}
 
 	pub(crate) fn activate_prepared(
@@ -83,11 +121,34 @@ impl VmApplication {
 				&mut self.runtime,
 			);
 		} else if let Some(previous) = previous {
-			self.runtime.remap_handlers(|handler| {
-				program.remap_component_method(previous, handler.function)
-			});
+			let tree = &self.tree;
+			self.runtime.remap_reload_handlers(
+				|handler| program.remap_component_method(previous, handler.function),
+				|handler| {
+					if handler.access == PayloadAccess::Read {
+						program.rebind_subscription(previous, handler.function)
+					} else {
+						program.remap_component_method(previous, handler.function)
+					}
+				},
+				|owner| {
+					tree.unique_instance(|node| {
+						node.id == owner
+							&& program
+								.component_index(&node.description.component_type)
+								.and_then(|index| program.component(index))
+								.is_some_and(|layout| {
+									layout.code_identity() == &node.description.code_identity
+								})
+					})
+					.ok()
+					.flatten()
+					.is_some()
+				},
+			);
 		}
 		let mut lifecycle = VmLifecycle::new(program, self.limits, now);
+		lifecycle.previous = previous;
 		lifecycle.prepared_root = Some((candidate.index, candidate.state));
 		if let Err(error) =
 			self.tree

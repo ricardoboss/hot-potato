@@ -223,6 +223,7 @@ public sealed partial class CompilerService
 		functions.RemoveAll(function =>
 			function.Initializer is null &&
 			!function.ChildDescriptions &&
+			!function.ConfigurationChanged &&
 			!referencedMethods.Contains(function.Name) &&
 			declarations.Functions[function.Name] is
 			{

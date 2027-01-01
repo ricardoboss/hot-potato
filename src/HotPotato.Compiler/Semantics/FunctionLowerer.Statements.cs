@@ -124,7 +124,7 @@ internal sealed partial class FunctionLowerer
 			return;
 		}
 
-		if (FindConfiguration(left) is not null)
+		if (FindConfiguration(left) is not null || FindDescriptionProperty(left) is not null)
 			Fail(left, "HP2002", "Component configuration is read-only after construction.");
 
 		if (left.Kind == AstKind.Discard && node.Value == "=")

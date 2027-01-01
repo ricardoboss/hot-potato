@@ -155,6 +155,16 @@ pub(super) fn validate(
 					}
 					push(&mut stack, ScalarType::ComponentDescription)?;
 				},
+				Instruction::ReadDescriptionConfiguration { component, field } => {
+					pop(&mut stack, ScalarType::ComponentDescription)?;
+					push(
+						&mut stack,
+						program
+							.component(component)
+							.and_then(|component| component.configuration_type(field))
+							.ok_or("invalid description configuration field")?,
+					)?;
+				},
 				Instruction::LoadConfiguration(index) => {
 					let component = function
 						.component()
@@ -172,6 +182,7 @@ pub(super) fn validate(
 				| Instruction::ReleaseEntryPoint
 				| Instruction::NonBlocking
 				| Instruction::Initialize
+				| Instruction::ConfigurationChanged
 				| Instruction::ChildDescriptions
 				| Instruction::CopyPacked { .. } => {},
 				Instruction::LoadLocal(slot) => push(

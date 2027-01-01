@@ -6,6 +6,30 @@ pub trait ComponentLifecycle<T, K, C, S, P, J = ()> {
 	type InitializationError;
 	type Fault;
 
+	fn preserves_instance(
+		&self,
+		old: &ComponentDescription<T, K, C>,
+		new: &ComponentDescription<T, K, C>,
+	) -> bool
+	where
+		T: Eq,
+		K: Eq,
+		C: Eq,
+	{
+		old.preserves_instance(new)
+	}
+
+	fn configuration_changed(
+		&mut self,
+		_: u64,
+		_: &mut S,
+		_: &mut C,
+		_: &ComponentDescription<T, K, C>,
+		_: &mut ApplicationRuntime<P, J>,
+	) -> Result<(), Self::Fault> {
+		Ok(())
+	}
+
 	/// Establish the descriptor's event wiring before initialization or child evaluation.
 	fn configure_connections(
 		&mut self,

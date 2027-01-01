@@ -23,6 +23,7 @@ namespace HotPotato.Compiler.Ir;
 [JsonDerivedType(typeof(ScheduleJob), nameof(ScheduleJob))]
 [JsonDerivedType(typeof(ConnectEvent), nameof(ConnectEvent))]
 [JsonDerivedType(typeof(LoadConfiguration), nameof(LoadConfiguration))]
+[JsonDerivedType(typeof(ReadDescriptionConfiguration), nameof(ReadDescriptionConfiguration))]
 [JsonDerivedType(typeof(ReleaseDescription), nameof(ReleaseDescription))]
 [JsonDerivedType(typeof(Constant), nameof(Constant))]
 [JsonDerivedType(typeof(LoadGlobal), nameof(LoadGlobal))]
@@ -136,6 +137,13 @@ public abstract record IrInstruction(SourceSpan Span)
 	}
 
 	public sealed record LoadConfiguration(IrSlot Target, IrField Field, SourceSpan Span) : IrInstruction(Span);
+
+	public sealed record ReadDescriptionConfiguration(
+		IrSlot Target,
+		IrSlot Description,
+		string Component,
+		IrField Field,
+		SourceSpan Span) : IrInstruction(Span);
 
 	public sealed record ReleaseDescription(IrSlot Description, SourceSpan Span) : IrInstruction(Span);
 
