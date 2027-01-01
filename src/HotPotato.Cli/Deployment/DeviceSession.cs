@@ -85,6 +85,27 @@ internal sealed class DeviceSession : IDisposable
 
 	private string Execute(byte operation, byte[] payload)
 	{
+		try
+		{
+			return ExecuteRequest(operation, payload);
+		}
+		catch (Exception exception) when (exception is not RestartRequiredException &&
+		                                  exception is IOException or TimeoutException or UnauthorizedAccessException
+			                                  or InvalidOperationException or ArgumentException)
+		{
+			var name = operation switch
+			{
+				3 => "Full upload",
+				4 => "Restart",
+				9 => "Inspect",
+				_ => ProtocolTrace.CommandName(operation),
+			};
+			throw new IOException($"{name} on {port} failed: {exception.Message}", exception);
+		}
+	}
+
+	private string ExecuteRequest(byte operation, byte[] payload)
+	{
 		var timeout = Stopwatch.StartNew();
 
 		while (serial is null)
@@ -110,7 +131,7 @@ internal sealed class DeviceSession : IDisposable
 				break;
 
 			if (timeout.ElapsedMilliseconds >= 10000)
-				throw new IOException($"Device {port} is busy.");
+				throw new IOException("Could not acquire the device session within 10 seconds.");
 		}
 
 		return ExecuteOwned(origin, operation, payload, trace ? CliFeedback.Trace : null).GetAwaiter().GetResult();

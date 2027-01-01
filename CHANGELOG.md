@@ -10,6 +10,8 @@
 
 ### Fixed
 
+- Include device operation, port, wire request and failure phase in CLI communication errors.
+
 - Preserve indentation for unbraced control-flow bodies, including nested conditionals and loops.
 - Show both read-only and mutable inferred borrows as parameter inlay hints.
 - Report context-appropriate ownership errors instead of suggesting borrows when ownership transfer is required.

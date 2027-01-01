@@ -57,7 +57,7 @@ Documentation version selectors live in their own sidebars. The full-screen play
 it does not load arbitrary device SDKs into the browser. Version changes preserve the current source, function and arguments.
 Run `pwsh -File website/Test-DocsAssembly.ps1` to exercise latest-version redirects and the compiler/SDK catalog.
 
-The ordinary unversioned build and `--serve` commands remain available for local authoring.
+The ordinary unversioned build and `--serve` commands remain available for local authoring. For navigation and version-selector reviews, assemble the matching versioned CLI and SDK snapshots and preview that portal: the unversioned authoring build combines both areas and does not display version selectors.
 
 ## Contributing
 

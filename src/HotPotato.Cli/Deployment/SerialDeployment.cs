@@ -11,6 +11,8 @@ namespace HotPotato.Cli.Deployment;
 internal sealed class SerialDeployment : IDisposable
 {
 	private const int MaxPayload = 32 * 1024;
+	private const int BaudRate = 115200;
+	private static readonly TimeSpan ResponseTimeout = TimeSpan.FromSeconds(5);
 	private static readonly byte[] magic = [.. "HPD1"u8];
 	private readonly SerialPort port;
 	private readonly Lock state = new();
@@ -35,14 +37,24 @@ internal sealed class SerialDeployment : IDisposable
 	{
 		this.notify = notify;
 		this.diagnostic = diagnostic;
-		port = new(name, 115200)
+		port = new(name, BaudRate)
 		{
 			ReadTimeout = 250,
 			WriteTimeout = 5000,
 			DtrEnable = false,
 			RtsEnable = false,
 		};
-		port.Open();
+		try
+		{
+			port.Open();
+		}
+		catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException)
+		{
+			port.Dispose();
+
+			throw new IOException($"Could not open serial device {name} at {BaudRate} baud: {exception.Message}", exception);
+		}
+
 		reader = Task.Run(ReadFrames);
 	}
 
@@ -160,11 +172,15 @@ internal sealed class SerialDeployment : IDisposable
 
 	private void ConfirmActivation(byte[] image, byte[] hash, Action<byte[]>? activated)
 	{
-		if (!SHA256.HashData(image).AsSpan().SequenceEqual(hash))
+		var expected = SHA256.HashData(image);
+		if (!expected.AsSpan().SequenceEqual(hash))
 		{
-			Fail(new IOException("Activation returned an unexpected image fingerprint."));
+			var exception = new IOException(
+				$"Activation fingerprint mismatch: expected {ProtocolTrace.Fingerprint(expected)}, " +
+				$"received {ProtocolTrace.Fingerprint(hash)}.");
+			Fail(exception);
 
-			throw new IOException("Activation returned an unexpected image fingerprint.");
+			throw exception;
 		}
 
 		previousImage = image;
@@ -187,7 +203,7 @@ internal sealed class SerialDeployment : IDisposable
 		capabilities ??= RuntimeCapabilities.Decode(RequestBytes(3, [], trace));
 
 		if (!capabilities.OptionalCommands.Contains(command))
-			throw new IOException("The device runtime does not support this command. Update the device runtime first.");
+			throw new IOException($"The device runtime does not support {ProtocolTrace.CommandName(command)}. Update the runtime first.");
 
 		return Request(command, payload, trace);
 	}
@@ -228,19 +244,27 @@ internal sealed class SerialDeployment : IDisposable
 			ProtocolTrace.Request(command, payload, trace);
 
 		var stopwatch = Stopwatch.StartNew();
+		var phase = "writing the request header";
 		DeploymentFrame response;
 
 		try
 		{
 			port.Write(header, 0, header.Length);
+			phase = "writing the request payload";
 			port.Write(payload, 0, payload.Length);
-			response = completion.Task.WaitAsync(TimeSpan.FromSeconds(5)).GetAwaiter().GetResult();
+			phase = $"waiting for a response ({ResponseTimeout.TotalSeconds:g} s limit)";
+			response = completion.Task.WaitAsync(ResponseTimeout).GetAwaiter().GetResult();
 		}
-		catch (Exception exception) when (exception is IOException or TimeoutException or InvalidOperationException)
+		catch (Exception exception) when (exception is IOException or TimeoutException or InvalidOperationException
+		                                  or UnauthorizedAccessException)
 		{
-			Fail(exception);
+			var hint = trace is null ? " Use --trace-protocol for more detail." : "";
+			var failure = new IOException(
+				$"{ProtocolTrace.CommandName(command)} request #{id} failed while {phase} " +
+				$"after {stopwatch.ElapsedMilliseconds} ms: {exception.Message}{hint}", exception);
+			Fail(failure);
 
-			throw;
+			throw failure;
 		}
 		finally
 		{
@@ -260,8 +284,10 @@ internal sealed class SerialDeployment : IDisposable
 			129 => throw new PatchBaseMismatchException(Encoding.UTF8.GetString(response.Payload)),
 			135 => throw new RestartRequiredException(Encoding.UTF8.GetString(response.Payload)),
 			PersistentProtocol.Busy => throw new DeploymentBusyException(Encoding.UTF8.GetString(response.Payload)),
-			255 => throw new IOException(Encoding.UTF8.GetString(response.Payload)),
-			_ => throw new IOException("Invalid response status."),
+			255 => throw new IOException($"Runtime rejected {ProtocolTrace.CommandName(command)} request #{id}: " +
+			                             Encoding.UTF8.GetString(response.Payload)),
+			_ => throw new IOException($"Unexpected response status 0x{response.Kind:X2} for " +
+			                           $"{ProtocolTrace.CommandName(command)} request #{id}."),
 		};
 	}
 
@@ -294,7 +320,7 @@ internal sealed class SerialDeployment : IDisposable
 				var length = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(5));
 
 				if (length > MaxPayload)
-					throw new IOException("Invalid response length.");
+					throw new IOException($"Invalid response length {length} bytes (maximum {MaxPayload}).");
 
 				var payload = new byte[length];
 				ReadExactly(payload, 0);
@@ -328,7 +354,8 @@ internal sealed class SerialDeployment : IDisposable
 				lock (state)
 				{
 					if (pending is null || pendingId != frame.CorrelationId || !pending.TrySetResult(frame))
-						throw new IOException("Unexpected response correlation ID.");
+						throw new IOException($"Unexpected response correlation ID {frame.CorrelationId}; " +
+						                      (pending is null ? "no request is pending." : $"expected {pendingId}."));
 
 					established = true;
 				}

@@ -6,21 +6,23 @@ namespace HotPotato.Cli.Deployment;
 
 internal static class ProtocolTrace
 {
+	public static string CommandName(byte command) => command switch
+	{
+		1 => "Upload", 2 => "Invoke", 3 => "Ping", 4 => "Patch", 5 => "Restart",
+		WifiProtocol.Configure => "Wi-Fi configure",
+		WifiProtocol.Status => "Wi-Fi status",
+		WifiProtocol.Forget => "Wi-Fi forget",
+		TimeProtocol.Configure => "NTP configure",
+		TimeProtocol.Status => "Time status",
+		TimeProtocol.Offset => "Local UTC offset",
+		PersistentProtocol.Install => "Install",
+		PersistentProtocol.Status => "Installed application status",
+		_ => $"Unknown ({command})",
+	};
+
 	public static void Request(byte command, byte[] payload, Action<string, string, string, long?>? emit = null)
 	{
-		var name = command switch
-		{
-			1 => "Upload", 2 => "Invoke", 3 => "Ping", 4 => "Patch", 5 => "Restart",
-			WifiProtocol.Configure => "Wi-Fi configure",
-			WifiProtocol.Status => "Wi-Fi status",
-			WifiProtocol.Forget => "Wi-Fi forget",
-			TimeProtocol.Configure => "NTP configure",
-			TimeProtocol.Status => "Time status",
-			TimeProtocol.Offset => "Local UTC offset",
-			PersistentProtocol.Install => "Install",
-			PersistentProtocol.Status => "Installed application status",
-			_ => $"Unknown ({command})",
-		};
+		var name = CommandName(command);
 		var details = command switch
 		{
 			1 or 5 or PersistentProtocol.Install when payload.Length >= 6 =>

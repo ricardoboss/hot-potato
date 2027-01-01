@@ -45,27 +45,34 @@ internal static class DeviceSessionWire
 		writer.Write(payload);
 		writer.Flush();
 
-		while (true)
+		try
 		{
-			switch (reader.ReadByte())
+			while (true)
 			{
-				case Trace:
-					var direction = reader.ReadString();
-					var message = reader.ReadString();
-					var color = reader.ReadString();
-					var elapsed = reader.ReadInt64();
-					CliFeedback.Trace(direction, message, color, elapsed < 0 ? null : elapsed);
+				switch (reader.ReadByte())
+				{
+					case Trace:
+						var direction = reader.ReadString();
+						var message = reader.ReadString();
+						var color = reader.ReadString();
+						var elapsed = reader.ReadInt64();
+						CliFeedback.Trace(direction, message, color, elapsed < 0 ? null : elapsed);
 
-					break;
-				case Success:
-					return reader.ReadString();
-				case Error:
-					throw new IOException(reader.ReadString());
-				case RestartRequired:
-					throw new RestartRequiredException(reader.ReadString());
-				default:
-					throw new IOException("Invalid local session response.");
+						break;
+					case Success:
+						return reader.ReadString();
+					case Error:
+						throw new IOException(reader.ReadString());
+					case RestartRequired:
+						throw new RestartRequiredException(reader.ReadString());
+					default:
+						throw new IOException("Invalid local session response.");
+				}
 			}
+		}
+		catch (EndOfStreamException exception)
+		{
+			throw new IOException("The local device session closed before returning a complete response.", exception);
 		}
 	}
 

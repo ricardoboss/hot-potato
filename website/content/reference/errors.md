@@ -325,3 +325,9 @@ An application declares a resource budget smaller than a function's required loc
 ## HP2014 — Possible resource admission rejection {#hp2014}
 
 The configured finite budget may reject a timer creation, event connection or job submission. Increase the relevant limit or handle the typed rejection. This warning does not prevent building the application.
+
+## Device communication
+
+Device errors identify the operation and port. Wire failures also identify the request, phase and elapsed time; for example, an installation can fail while negotiating runtime capabilities rather than while writing flash.
+
+Use `--trace-protocol` on the failing device command for decoded exchanges and boot diagnostics. Wi-Fi credentials are not included in the trace.

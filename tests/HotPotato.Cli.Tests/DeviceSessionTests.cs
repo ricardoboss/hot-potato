@@ -1,6 +1,7 @@
 // ReSharper disable AccessToDisposedClosure
 
 using System.IO.Pipes;
+using System.Security.Cryptography;
 using System.Text;
 using HotPotato.Cli.Deployment;
 using NUnit.Framework;
@@ -63,6 +64,56 @@ public sealed class DeviceSessionTests
 			Assert.That(DeviceSessionWire.Call(client, 2, [.. "Answer"u8], false), Is.EqualTo("42"));
 
 		await serve.WaitAsync(timeout.Token);
+	}
+
+	[TestCase(false)]
+	[TestCase(true)]
+	public async Task SharedSessionFailuresIncludeOperationAndPort(bool install)
+	{
+		var port = $"test-{Guid.NewGuid():N}";
+		using var reservation = DeviceSession.ReserveExclusive(port);
+		var normalized = OperatingSystem.IsWindows() ? port.ToUpperInvariant() : port;
+		var name = "hotpotato.device.v1." + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(normalized)));
+		using var server = new NamedPipeServerStream(name + ".requests",
+			PipeDirection.InOut,
+			1,
+			PipeTransmissionMode.Byte,
+			PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+		using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+		using var session = new DeviceSession(port, trace: false);
+		var serve = Serve();
+		var error = Assert.Throws<IOException>(() =>
+		{
+			if (install)
+				_ = session.Install([]);
+			else
+				_ = session.Invoke([.. "Answer"u8]);
+		});
+		Assert.That(error!.Message, install
+			? Does.Contain($"Install on {port} failed").And.Contain("The operation has timed out.")
+			: Does.Contain($"Invoke on {port} failed").And.Contain("Unknown function"));
+
+		await serve.WaitAsync(timeout.Token);
+
+		async Task Serve()
+		{
+			await server.WaitForConnectionAsync(timeout.Token);
+			await DeviceSessionWire.Serve(server,
+				(_, operation, _, _) =>
+				{
+					Assert.That(operation, Is.EqualTo(install ? PersistentProtocol.Install : (byte)2));
+
+					throw install ? new TimeoutException("The operation has timed out.") : new IOException("Unknown function");
+				});
+		}
+	}
+
+	[Test]
+	public void LocalWireExplainsAnIncompleteResponse()
+	{
+		using var stream = new MemoryStream();
+		Assert.That(() => DeviceSessionWire.Call(stream, 2, [.. "Answer"u8], false),
+			Throws.TypeOf<IOException>().With.Message.Contains("local device session closed before returning a complete response"));
 	}
 
 	[Test]
