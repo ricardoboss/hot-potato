@@ -4,10 +4,6 @@
 
 Work in list order.
 
-### Bugs
-
-- [ ] Fix large serial deployment requests lost during long synchronous callbacks. Instrumented ESP32 reproduction: a 4,915 ms service interval during a partial 14 KiB install filled the 4 KiB receive buffer and caused 56 UART FIFO overflows; the runtime rejected the incomplete payload. Fix transport flow control rather than only extending deadlines.
-
 ### Features
 
 - [ ] Verify the ARMv7/armhf and ARM64/arm64 Linux packages on physical Raspberry Pi 2 and 4 hardware. Cross-builds, package checksums, and clean installation, compilation and VM execution under emulated Debian 12 passed.
