@@ -35,8 +35,7 @@ checksums. The standalone installer validates the release manifest and installs 
 the toolchain's `versions/` directory, without changing the selected CLI, PATH or completion. Toolchain installers
 continue to bundle their current SDK. Both locations participate in the same project selection and lock policy.
 
-A future update checker discovers GitHub CLI releases tagged `cli/v<version>` and respects prerelease eligibility.
-It reports available updates without silently installing them.
+Decision (2027-01-01): Discover GitHub CLI releases tagged `cli/v<version>` after successful interactive human commands, before the CLI exits. Cache the results for 24 hours, share the cache across installed versions, and notify only once per eligible release. Suppress automatic checks for tooling, redirected streams and CI. The user configuration can disable automatic checks or enable prereleases; project prerelease preferences take precedence. `--check-for-updates` runs an explicit fresh check. Never install updates automatically.
 
 The selected source library remains trusted, compiler-provided and statically linked into application bytecode.
 Standalone compilation and the browser playground use the SDK embedded in the compiler. Project compilation and

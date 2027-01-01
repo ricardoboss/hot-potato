@@ -53,7 +53,22 @@ hotpotato --help
 
 ## Upgrade
 
-Extract a later bundle and run its installer. The installer keeps the newest installed CLI as the launcher while retaining previous versions and the same user PATH entry. Projects can select compatible installed versions using their [manifest](/getting-started/projects/#cli-version-selection). A future update command will check GitHub for newer releases.
+Extract a later bundle and run its installer. The installer keeps the newest installed CLI as the launcher while retaining previous versions and the same user PATH entry. Projects can select compatible installed versions using their [manifest](/getting-started/projects/#cli-version-selection). The CLI checks GitHub for newer CLI releases after successful interactive developer commands, at most once every 24 hours. It reports each eligible release once and never downloads or installs it automatically. Machine-readable commands, redirected output, the language server and CI do not run automatic checks.
+
+To check immediately:
+
+```sh
+hotpotato --check-for-updates
+```
+
+To disable automatic checks, create or edit the user configuration file: `%APPDATA%/HotPotato/config.toml` on Windows, or `${XDG_CONFIG_HOME:-$HOME/.config}/HotPotato/config.toml` on Linux.
+
+```toml
+check-for-updates = false
+allow-prerelease-updates = false
+```
+
+Prereleases are excluded by default. Set `allow-prerelease-updates = true` to include them outside a project; project toolchain prerelease preferences take precedence when specified. Explicit checks remain available when automatic checks are disabled.
 
 ## Choose where to run
 
@@ -61,4 +76,4 @@ Start on your computer with [your first program](/getting-started/first-program/
 
 ## Editor support
 
-See [Zed](/tools/editors/zed/) for extension installation and language-server setup.
+See [Zed](/tools/editors/zed/) and [VS Code](/tools/editors/vscode/) for extension installation and language-server setup.

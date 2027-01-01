@@ -16,6 +16,10 @@ internal static class CliApplication
 		{
 			Description = "List installed SDK versions and locations.",
 		});
+		root.Options.Add(new Option<bool>("--check-for-updates")
+		{
+			Description = "Check GitHub for newer CLI releases.",
+		});
 		root.Subcommands.Add(NewCommand.Create());
 		root.Subcommands.Add(CompileCommand.Create());
 		root.Subcommands.Add(BuildCommand.Create());

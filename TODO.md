@@ -4,10 +4,6 @@
 
 Work in list order.
 
-### Developer tooling
-
-- [ ] Discover newer CLI releases on GitHub, respecting the configured prerelease policy; never install updates silently.
-
 ### Features
 
 - [ ] Verify the ARMv7/armhf and ARM64/arm64 Linux packages on physical Raspberry Pi 2 and 4 hardware. Cross-builds, package checksums, and clean installation, compilation and VM execution under emulated Debian 12 passed.

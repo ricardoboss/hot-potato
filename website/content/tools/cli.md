@@ -17,6 +17,7 @@ hotpotato <command> --help
 | `--version` | No | Off | — | Show the running CLI version. |
 | `--info` | No | Off | — | Show installed CLI and SDK versions, the active project selection policy and SDK compiler compatibility range. |
 | `--list-sdks` | No | Off | — | List locally available SDK versions and locations. |
+| `--check-for-updates` | No | Off | — | Check GitHub for newer eligible CLI releases immediately. |
 | `-?`, `-h`, `--help` | No | Off | — | Show command help. |
 
 Use `hotpotato --help` or `hotpotato COMMAND --help` for the installed CLI's options. PowerShell completes commands, applicable file types, options and port names.

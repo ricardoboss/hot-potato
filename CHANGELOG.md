@@ -14,6 +14,8 @@
 
 ### Added
 
+- Check for newer eligible CLI releases after interactive commands, cache results daily, show one notice per release, and support explicit checks and persistent opt-out.
+
 - Specialize generic functions and component methods on demand, with lossless argument inference, explicit and array-inferred integer const arguments, and editor inlay hints.
 - Implement fixed-size inline arrays, checked variable indexing, safe default and literal construction, and compile-time ownership checking for moved and borrowed elements.
 - Define arithmetic capabilities through SDK interfaces with static abstract readonly operators and methods; user-defined structs and SDK-declared primitive types share the same contracts.

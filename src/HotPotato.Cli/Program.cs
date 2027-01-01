@@ -25,8 +25,11 @@ if (args is ["help", .. var topics])
 	args = [.. topics, "--help"];
 
 var result = root.Parse(args);
+if (args is ["--check-for-updates"])
+	return await UpdateCommand.Check(result, force: true);
+
 if (CliSelector.TryDispatch(result, originalArguments, out var exitCode))
-	return exitCode;
+	return await UpdateCommand.AfterCommand(result, args, exitCode);
 
 if (args is ["--info"])
 	return 0;
@@ -50,4 +53,4 @@ if (args is ["--list-sdks"])
 if (!Console.IsOutputRedirected && args.Any(argument => argument is "--help" or "-h" or "-?" or "/h" or "/?"))
 	return CliHelp.Show(result);
 
-return result.Invoke();
+return await UpdateCommand.AfterCommand(result, args, result.Invoke());
