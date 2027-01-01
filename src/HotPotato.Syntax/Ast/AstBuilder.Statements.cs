@@ -7,10 +7,10 @@ public sealed partial class AstBuilder
 	private AstNode Local(SyntaxNode node)
 	{
 		var children = Rules(node).Select(Lower).ToList();
-		if (Has(node, SyntaxTokenKind.KeywordVar))
-			children.Insert(0, Make(node, AstKind.Type, "var"));
-		if (Has(node, SyntaxTokenKind.KeywordConst))
-			children.Insert(0, Make(node, AstKind.Modifier, "const"));
+		if (Tokens(node).FirstOrDefault(token => token.Token?.Kind == SyntaxTokenKind.KeywordVar) is { } type)
+			children.Insert(0, Make(type, AstKind.Type, "var"));
+		if (Tokens(node).FirstOrDefault(token => token.Token?.Kind == SyntaxTokenKind.KeywordConst) is { } modifier)
+			children.Insert(0, Make(modifier, AstKind.Modifier, "const"));
 
 		return Make(node, AstKind.Variable, TokenText(node, SyntaxTokenKind.Identifier), children);
 	}

@@ -9,8 +9,8 @@ public sealed partial class AstBuilder
 		var rules = Rules(node).ToArray();
 		var declaration = Lower(rules[^1]);
 		var modifiers = rules[..^1].Select(Lower).ToList();
-		if (Has(node, SyntaxTokenKind.KeywordStatic))
-			modifiers.Add(Make(node, AstKind.Modifier, "static"));
+		if (Tokens(node).FirstOrDefault(token => token.Token?.Kind == SyntaxTokenKind.KeywordStatic) is { } modifier)
+			modifiers.Add(Make(modifier, AstKind.Modifier, "static"));
 
 		return declaration with
 		{
@@ -35,17 +35,10 @@ public sealed partial class AstBuilder
 			    token.Token?.Kind == SyntaxTokenKind.KeywordPrivate) is { } visibility)
 			children.Insert(0, Make(visibility, AstKind.Visibility, "private"));
 
-		if (Has(node, SyntaxTokenKind.KeywordExternal))
-			children.Insert(0, Make(node, AstKind.Modifier, "external"));
-
-		if (Has(node, SyntaxTokenKind.KeywordAbstract))
-			children.Insert(0, Make(node, AstKind.Modifier, "abstract"));
-
-		if (Has(node, SyntaxTokenKind.KeywordOverride))
-			children.Insert(0, Make(node, AstKind.Modifier, "override"));
-
-		if (Has(node, SyntaxTokenKind.KeywordVirtual))
-			children.Insert(0, Make(node, AstKind.Modifier, "virtual"));
+		foreach (var modifier in Tokens(node).Where(token => token.Token?.Kind is
+		         SyntaxTokenKind.KeywordExternal or SyntaxTokenKind.KeywordAbstract or
+		         SyntaxTokenKind.KeywordOverride or SyntaxTokenKind.KeywordVirtual))
+			children.Insert(0, Make(modifier, AstKind.Modifier, modifier.Token!.Text));
 
 		return Make(node, kind, name, children);
 	}
@@ -54,8 +47,8 @@ public sealed partial class AstBuilder
 	{
 		var name = TokenText(node, SyntaxTokenKind.Identifier) ?? (Has(node, "_") ? "_" : null);
 		var children = Rules(node).Select(Lower).ToList();
-		if (Has(node, SyntaxTokenKind.KeywordConst))
-			children.Insert(0, Make(node, AstKind.Modifier, "const"));
+		if (Tokens(node).FirstOrDefault(token => token.Token?.Kind == SyntaxTokenKind.KeywordConst) is { } modifier)
+			children.Insert(0, Make(modifier, AstKind.Modifier, "const"));
 
 		return Make(node, kind, name, children);
 	}

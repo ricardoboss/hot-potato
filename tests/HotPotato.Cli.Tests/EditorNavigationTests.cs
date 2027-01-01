@@ -241,6 +241,8 @@ public sealed class EditorNavigationTests
 			    [NonBlocking] public u32 Read() {
 			        return Count + ;
 			    }
+			    public override Result<void, void> Initialize() { return Ok(); }
+			    public virtual u32 Value() { return 7; }
 			}
 			enum Outcome { Ready, Error }
 			struct Packet { public u32 Value; }
@@ -276,8 +278,8 @@ public sealed class EditorNavigationTests
 		Assert.That(symbols.Select(Name), Is.EqualTo(new[] { "Clock", "ClockState", "Outcome", "Packet", "Helper" }));
 		Assert.That(symbols.Select(Kind), Is.EqualTo(new[] { 5, 5, 10, 23, 12 }));
 		var state = symbols[1].GetProperty("children").EnumerateArray().ToArray();
-		Assert.That(state.Select(Name), Is.EqualTo(new[] { "Count", "Read" }));
-		Assert.That(state.Select(Kind), Is.EqualTo(new[] { 7, 6 }));
+		Assert.That(state.Select(Name), Is.EqualTo(new[] { "Count", "Read", "Initialize", "Value" }));
+		Assert.That(state.Select(Kind), Is.EqualTo(new[] { 7, 6, 6, 6 }));
 		Assert.That(symbols[2].GetProperty("children").EnumerateArray().Select(Name),
 			Is.EqualTo(new[] { "Ready", "Error" }));
 		Assert.That(symbols[3].GetProperty("children").EnumerateArray().Select(Name), Is.EqualTo(new[] { "Value" }));
@@ -289,6 +291,9 @@ public sealed class EditorNavigationTests
 		Assert.That(end.GetProperty("character").GetInt32(), Is.EqualTo(33));
 		Assert.That(state[1].GetProperty("range").GetProperty("end").GetProperty("line").GetInt32(),
 			Is.EqualTo(8));
+
+		Assert.That(state[2].GetProperty("selectionRange").GetProperty("start").GetProperty("character").GetInt32(),
+			Is.EqualTo(39));
 
 		static string? Name(JsonElement symbol) => symbol.GetProperty("name").GetString();
 		static int Kind(JsonElement symbol) => symbol.GetProperty("kind").GetInt32();
