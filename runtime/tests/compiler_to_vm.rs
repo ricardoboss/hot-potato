@@ -132,53 +132,64 @@ fn state_auto_properties_use_existing_state_and_debug_only_getters() {
 	deployment.handle(UPLOAD, bytes.clone()).unwrap();
 	assert_eq!(
 		deployment
-			.handle(INVOKE, b"Counter.Count".to_vec())
+			.handle(INVOKE, b"CounterState.Count".to_vec())
 			.unwrap(),
 		b"5"
 	);
+	assert!(
+		deployment
+			.handle(INVOKE, b"Counter.Count".to_vec())
+			.is_err()
+	);
 	assert_eq!(
 		deployment
-			.handle(INVOKE, b"Counter.Ready".to_vec())
+			.handle(INVOKE, b"CounterState.ConfigurationCount".to_vec())
+			.unwrap(),
+		b"42"
+	);
+	assert_eq!(
+		deployment
+			.handle(INVOKE, b"CounterState.Ready".to_vec())
 			.unwrap(),
 		b"true"
 	);
 	assert!(
 		deployment
-			.handle(INVOKE, b"Counter.Secret".to_vec())
+			.handle(INVOKE, b"CounterState.Secret".to_vec())
 			.is_err()
 	);
 	assert!(
 		deployment
-			.handle(INVOKE, b"Counter.Hidden".to_vec())
+			.handle(INVOKE, b"CounterState.Hidden".to_vec())
 			.is_err()
 	);
 	assert!(
 		deployment
-			.handle(INVOKE, b"Counter.Count\x006".to_vec())
+			.handle(INVOKE, b"CounterState.Count\x006".to_vec())
 			.is_err()
 	);
 	assert_eq!(
 		deployment
-			.handle(INVOKE, b"Counter.Increment".to_vec())
+			.handle(INVOKE, b"CounterState.Increment".to_vec())
 			.unwrap(),
 		b""
 	);
 	assert_eq!(
 		deployment
-			.handle(INVOKE, b"Counter.Count".to_vec())
+			.handle(INVOKE, b"CounterState.Count".to_vec())
 			.unwrap(),
 		b"6"
 	);
 	assert_eq!(
 		deployment
-			.handle(INVOKE, b"Counter.InternalValue".to_vec())
+			.handle(INVOKE, b"CounterState.InternalValue".to_vec())
 			.unwrap(),
 		b"6"
 	);
 	deployment.handle(UPLOAD, bytes).unwrap();
 	assert_eq!(
 		deployment
-			.handle(INVOKE, b"Counter.Count".to_vec())
+			.handle(INVOKE, b"CounterState.Count".to_vec())
 			.unwrap(),
 		b"6"
 	);
@@ -198,6 +209,32 @@ namespace = "Properties"
 	)
 	.unwrap();
 	fs::copy(source, project.join("src/main.hp")).unwrap();
+
+	let output = compiler(repository)
+		.arg("build")
+		.arg(&project)
+		.args(["--configuration", "Debug"])
+		.output()
+		.unwrap();
+	assert!(
+		output.status.success(),
+		"{}",
+		String::from_utf8_lossy(&output.stderr)
+	);
+	let debug = fs::read(project.join("build/debug/properties.hpbc")).unwrap();
+	deployment.handle(UPLOAD, debug).unwrap();
+	assert_eq!(
+		deployment
+			.handle(INVOKE, b"Properties.CounterState.Count".to_vec())
+			.unwrap(),
+		b"5"
+	);
+	assert!(
+		deployment
+			.handle(INVOKE, b"Properties.Counter.Count".to_vec())
+			.is_err()
+	);
+
 	let output = compiler(repository)
 		.arg("build")
 		.arg(&project)
@@ -218,6 +255,78 @@ namespace = "Properties"
 			.any(|function| function.name().ends_with(".Count")
 				|| function.name().ends_with(".Ready"))
 	);
+}
+
+#[test]
+fn ambiguous_private_state_names_are_not_invocable_by_an_unqualified_identity() {
+	use hotpotato_vm::deployment::{Deployment, INVOKE, UPLOAD};
+	let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+	let directory = FixtureDirectory::new();
+	let project = &directory.0;
+	fs::create_dir(project.join("src")).unwrap();
+	fs::write(
+		project.join("hotpotato.toml"),
+		r#"
+[project]
+name = "ambiguous"
+version = "0.1.0"
+sdk = ">=0.1.0-alpha.14 <0.2.0"
+type = "application"
+namespace = "Shared"
+"#,
+	)
+	.unwrap();
+	fs::write(
+		project.join("src/Main.hp"),
+		r#"
+import Core.Components;
+class Root : StatelessComponent {
+    protected override List<ComponentDescription> DescribeChildren() {
+        return [new First(), new Second()];
+    }
+}
+[EntryPoint, NonBlocking]
+public ComponentDescription Start() { return new Root(); }
+"#,
+	)
+	.unwrap();
+	for (description, count) in [("First", 1), ("Second", 2)] {
+		fs::write(
+			project.join(format!("src/{description}.hp")),
+			format!(
+				r#"
+import Core.Components;
+public class {description} : StatefulComponent<State> {{}}
+class State : ComponentState<{description}, void> {{
+    public u32 Count {{ get; }} = {count};
+}}
+"#
+			),
+		)
+		.unwrap();
+	}
+	let output = compiler(repository)
+		.arg("build")
+		.arg(project)
+		.args(["--configuration", "Debug"])
+		.output()
+		.unwrap();
+	assert!(
+		output.status.success(),
+		"{}",
+		String::from_utf8_lossy(&output.stderr)
+	);
+	let mut deployment = Deployment::default();
+	deployment
+		.handle(
+			UPLOAD,
+			fs::read(project.join("build/debug/ambiguous.hpbc")).unwrap(),
+		)
+		.unwrap();
+	let error = deployment
+		.handle(INVOKE, b"Shared.State.Count".to_vec())
+		.unwrap_err();
+	assert!(format!("{error:?}").contains("ambiguous function 'Shared.State.Count'"));
 }
 
 #[test]
@@ -273,13 +382,13 @@ fn structured_named_invocation_formats_live_owned_results() {
 	for _ in 0..100 {
 		assert_eq!(
 			deployment
-				.handle(INVOKE, b"Root.Read\x001".to_vec())
+				.handle(INVOKE, b"RootState.Read\x001".to_vec())
 				.unwrap(),
 			cases[3].1.as_bytes()
 		);
 		assert_eq!(
 			deployment
-				.handle(INVOKE, b"Root.Read\x000".to_vec())
+				.handle(INVOKE, b"RootState.Read\x000".to_vec())
 				.unwrap(),
 			cases[4].1.as_bytes()
 		);
@@ -409,11 +518,11 @@ class CounterState : ComponentState<Counter, void> {
 	assert_eq!(a, [10i32.to_le_bytes(), 2i32.to_le_bytes()].concat());
 	let tick = program
 		.functions()
-		.position(|function| function.name() == "Counter.Tick")
+		.position(|function| function.name() == "CounterState.Tick")
 		.unwrap();
 	let read = program
 		.functions()
-		.position(|function| function.name() == "Counter.Read")
+		.position(|function| function.name() == "CounterState.Read")
 		.unwrap();
 	let limits = hotpotato_vm::ExecutionLimits::default();
 	assert_eq!(
@@ -725,12 +834,14 @@ ComponentDescription Create(bool choose) {
 	};
 	upload(&mut deployment, original).unwrap();
 	assert_eq!(
-		deployment.handle(INVOKE, b"Root.Tick".to_vec()).unwrap(),
+		deployment
+			.handle(INVOKE, b"RootState.Tick".to_vec())
+			.unwrap(),
 		b"11"
 	);
 	assert!(
 		deployment
-			.handle(INVOKE, b"Root.Internal".to_vec())
+			.handle(INVOKE, b"RootState.Internal".to_vec())
 			.is_err()
 	);
 	assert!(deployment.handle(INVOKE, b"Start".to_vec()).is_err());
@@ -741,7 +852,9 @@ ComponentDescription Create(bool choose) {
 	);
 	upload(&mut deployment, &reordered).unwrap();
 	assert_eq!(
-		deployment.handle(INVOKE, b"Root.Tick".to_vec()).unwrap(),
+		deployment
+			.handle(INVOKE, b"RootState.Tick".to_vec())
+			.unwrap(),
 		b"12"
 	);
 
@@ -750,14 +863,18 @@ ComponentDescription Create(bool choose) {
 		.handle(RESTART, fs::read(&image).unwrap())
 		.unwrap();
 	assert_eq!(
-		deployment.handle(INVOKE, b"Root.Tick".to_vec()).unwrap(),
+		deployment
+			.handle(INVOKE, b"RootState.Tick".to_vec())
+			.unwrap(),
 		b"11"
 	);
 
 	let changed = original.replace("count++;", "count = count + 2;");
 	upload(&mut deployment, &changed).unwrap();
 	assert_eq!(
-		deployment.handle(INVOKE, b"Root.Tick".to_vec()).unwrap(),
+		deployment
+			.handle(INVOKE, b"RootState.Tick".to_vec())
+			.unwrap(),
 		b"12"
 	);
 
@@ -765,7 +882,9 @@ ComponentDescription Create(bool choose) {
 		+ "\ni32 Divide(i32 value) { return 1 / value; }";
 	assert!(upload(&mut deployment, &fault).is_err());
 	assert_eq!(
-		deployment.handle(INVOKE, b"Root.Tick".to_vec()).unwrap(),
+		deployment
+			.handle(INVOKE, b"RootState.Tick".to_vec())
+			.unwrap(),
 		b"14"
 	);
 
@@ -775,14 +894,20 @@ ComponentDescription Create(bool choose) {
 			.is_err()
 	);
 	assert_eq!(
-		deployment.handle(INVOKE, b"Root.Tick".to_vec()).unwrap(),
+		deployment
+			.handle(INVOKE, b"RootState.Tick".to_vec())
+			.unwrap(),
 		b"16"
 	);
 
 	let crashing = original.replace("return count;", "return count / Divide(count);")
 		+ "\ni32 Divide(i32 value) { return value - value; }";
 	upload(&mut deployment, &crashing).unwrap();
-	assert!(deployment.handle(INVOKE, b"Root.Tick".to_vec()).is_err());
+	assert!(
+		deployment
+			.handle(INVOKE, b"RootState.Tick".to_vec())
+			.is_err()
+	);
 	assert!(
 		deployment
 			.take_application_fault()
@@ -790,7 +915,11 @@ ComponentDescription Create(bool choose) {
 			.contains("division by zero")
 	);
 	assert!(deployment.take_application_fault().is_none());
-	assert!(deployment.handle(INVOKE, b"Root.Tick".to_vec()).is_err());
+	assert!(
+		deployment
+			.handle(INVOKE, b"RootState.Tick".to_vec())
+			.is_err()
+	);
 
 	let project = directory.0.join("release-project");
 	fs::create_dir_all(project.join("src")).unwrap();
@@ -833,7 +962,7 @@ namespace = "RootApp"
 	deployment.handle(UPLOAD, release).unwrap();
 	assert!(
 		deployment
-			.handle(INVOKE, b"RootApp.Root.Tick".to_vec())
+			.handle(INVOKE, b"RootApp.RootState.Tick".to_vec())
 			.is_err()
 	);
 }
@@ -885,11 +1014,11 @@ public ComponentDescription Start() {
 	let program = Program::load(&bytes).unwrap();
 	let callback = program
 		.functions()
-		.position(|f| f.name() == "Root.OnTick")
+		.position(|f| f.name() == "RootState.OnTick")
 		.unwrap();
 	let read = program
 		.functions()
-		.position(|f| f.name() == "Root.Read")
+		.position(|f| f.name() == "RootState.Read")
 		.unwrap();
 	let mut application = VmApplication::new(ApplicationLimits {
 		event_handlers: 4,
@@ -945,11 +1074,11 @@ public ComponentDescription Start() {
 	let replacement = Program::load(&replacement_bytes).unwrap();
 	let new_read = replacement
 		.functions()
-		.position(|f| f.name() == "Root.Read")
+		.position(|f| f.name() == "RootState.Read")
 		.unwrap();
 	let new_callback = replacement
 		.functions()
-		.position(|f| f.name() == "Root.OnTick")
+		.position(|f| f.name() == "RootState.OnTick")
 		.unwrap();
 	assert_ne!(callback, new_callback);
 	application.replace(&replacement, Some(&program)).unwrap();
@@ -1031,7 +1160,9 @@ public ComponentDescription Start() {
 	};
 	upload(&mut deployment, original).unwrap();
 	assert_eq!(
-		deployment.handle(INVOKE, b"Root.Tick".to_vec()).unwrap(),
+		deployment
+			.handle(INVOKE, b"RootState.Tick".to_vec())
+			.unwrap(),
 		b"11"
 	);
 	let unrelated = original.replace(
@@ -1040,14 +1171,18 @@ public ComponentDescription Start() {
 	);
 	upload(&mut deployment, &unrelated).unwrap();
 	assert_eq!(
-		deployment.handle(INVOKE, b"Root.Tick".to_vec()).unwrap(),
+		deployment
+			.handle(INVOKE, b"RootState.Tick".to_vec())
+			.unwrap(),
 		b"12"
 	);
 
 	let replacement = original.replace("count = 10;", "count = 20;");
 	upload(&mut deployment, &replacement).unwrap();
 	assert_eq!(
-		deployment.handle(INVOKE, b"Root.Tick".to_vec()).unwrap(),
+		deployment
+			.handle(INVOKE, b"RootState.Tick".to_vec())
+			.unwrap(),
 		b"21"
 	);
 
@@ -1062,7 +1197,11 @@ public ComponentDescription Start() {
 			.unwrap()
 			.contains("InitError.InvalidConfiguration")
 	);
-	assert!(deployment.handle(INVOKE, b"Root.Tick".to_vec()).is_err());
+	assert!(
+		deployment
+			.handle(INVOKE, b"RootState.Tick".to_vec())
+			.is_err()
+	);
 	assert!(deployment.handle(PING, vec![]).is_ok());
 
 	let infallible = original
@@ -1073,7 +1212,9 @@ public ComponentDescription Start() {
 		);
 	upload(&mut deployment, &infallible).unwrap();
 	assert_eq!(
-		deployment.handle(INVOKE, b"Root.Tick".to_vec()).unwrap(),
+		deployment
+			.handle(INVOKE, b"RootState.Tick".to_vec())
+			.unwrap(),
 		b"11"
 	);
 
@@ -1094,7 +1235,9 @@ public ComponentDescription Start() { return new Root(); }
 "#;
 	upload(&mut deployment, inherited).unwrap();
 	assert_eq!(
-		deployment.handle(INVOKE, b"Root.Double".to_vec()).unwrap(),
+		deployment
+			.handle(INVOKE, b"RootState.Double".to_vec())
+			.unwrap(),
 		b"42"
 	);
 }
@@ -1122,13 +1265,13 @@ fn source_timer_runs_without_host_invocation_and_reloads() {
 	assert!(deployment.service(1200, |_| {}).unwrap());
 	assert_eq!(
 		deployment
-			.handle(INVOKE, b"Counter.Ticks".to_vec())
+			.handle(INVOKE, b"CounterState.Ticks".to_vec())
 			.unwrap(),
 		b"2"
 	);
 	assert_eq!(
 		deployment
-			.handle(INVOKE, b"Counter.Deadline".to_vec())
+			.handle(INVOKE, b"CounterState.Deadline".to_vec())
 			.unwrap(),
 		b"1200"
 	);
@@ -1143,7 +1286,7 @@ fn source_timer_runs_without_host_invocation_and_reloads() {
 	assert!(deployment.service(1300, |_| {}).unwrap());
 	assert_eq!(
 		deployment
-			.handle(INVOKE, b"Counter.Ticks".to_vec())
+			.handle(INVOKE, b"CounterState.Ticks".to_vec())
 			.unwrap(),
 		b"3"
 	);
@@ -1155,7 +1298,7 @@ fn source_timer_runs_without_host_invocation_and_reloads() {
 	assert!(deployment.service(1550, |_| {}).unwrap());
 	assert_eq!(
 		deployment
-			.handle(INVOKE, b"Counter.Ticks".to_vec())
+			.handle(INVOKE, b"CounterState.Ticks".to_vec())
 			.unwrap(),
 		b"1"
 	);
@@ -1163,13 +1306,13 @@ fn source_timer_runs_without_host_invocation_and_reloads() {
 	assert!(deployment.service(2150, |_| {}).unwrap());
 	assert_eq!(
 		deployment
-			.handle(INVOKE, b"Counter.Ticks".to_vec())
+			.handle(INVOKE, b"CounterState.Ticks".to_vec())
 			.unwrap(),
 		b"2"
 	);
 	assert_eq!(
 		deployment
-			.handle(INVOKE, b"Counter.Deadline".to_vec())
+			.handle(INVOKE, b"CounterState.Deadline".to_vec())
 			.unwrap(),
 		b"2150"
 	);
@@ -1213,7 +1356,7 @@ fn one_shot_tick_rearms_the_same_component_resource() {
 	}
 	assert_eq!(
 		deployment
-			.handle(INVOKE, b"DelayCounter.Ticks".to_vec())
+			.handle(INVOKE, b"DelayCounterState.Ticks".to_vec())
 			.unwrap(),
 		b"40"
 	);
@@ -1340,7 +1483,9 @@ public ComponentDescription Start() { return new Root(); }
 	};
 	upload(&mut deployment, original, 0);
 	assert_eq!(
-		deployment.handle(INVOKE, b"Child.Ticks".to_vec()).unwrap(),
+		deployment
+			.handle(INVOKE, b"ChildState.Ticks".to_vec())
+			.unwrap(),
 		b"0"
 	);
 	assert_eq!(
@@ -1349,35 +1494,47 @@ public ComponentDescription Start() { return new Root(); }
 	);
 	deployment.service(100, |_| {}).unwrap();
 	assert_eq!(
-		deployment.handle(INVOKE, b"Child.Ticks".to_vec()).unwrap(),
+		deployment
+			.handle(INVOKE, b"ChildState.Ticks".to_vec())
+			.unwrap(),
 		b"1"
 	);
 
 	let parent_changed = original.replace("return 7;", "return 8;");
 	upload(&mut deployment, &parent_changed, 110);
 	assert_eq!(
-		deployment.handle(INVOKE, b"Root.Value".to_vec()).unwrap(),
+		deployment
+			.handle(INVOKE, b"RootState.Value".to_vec())
+			.unwrap(),
 		b"8"
 	);
 	assert_eq!(
-		deployment.handle(INVOKE, b"Child.Ticks".to_vec()).unwrap(),
+		deployment
+			.handle(INVOKE, b"ChildState.Ticks".to_vec())
+			.unwrap(),
 		b"1"
 	);
 	deployment.service(200, |_| {}).unwrap();
 	assert_eq!(
-		deployment.handle(INVOKE, b"Child.Ticks".to_vec()).unwrap(),
+		deployment
+			.handle(INVOKE, b"ChildState.Ticks".to_vec())
+			.unwrap(),
 		b"2"
 	);
 
 	let child_changed = parent_changed.replace("ticks++;", "ticks = ticks + 2;");
 	upload(&mut deployment, &child_changed, 210);
 	assert_eq!(
-		deployment.handle(INVOKE, b"Child.Ticks".to_vec()).unwrap(),
+		deployment
+			.handle(INVOKE, b"ChildState.Ticks".to_vec())
+			.unwrap(),
 		b"0"
 	);
 	deployment.service(310, |_| {}).unwrap();
 	assert_eq!(
-		deployment.handle(INVOKE, b"Child.Ticks".to_vec()).unwrap(),
+		deployment
+			.handle(INVOKE, b"ChildState.Ticks".to_vec())
+			.unwrap(),
 		b"2"
 	);
 
@@ -1390,13 +1547,19 @@ public ComponentDescription Start() { return new Root(); }
 			.contains("TimerError.InvalidDuration")
 	);
 	assert!(deployment.take_application_fault().is_none());
-	assert!(deployment.handle(INVOKE, b"Child.Ticks".to_vec()).is_err());
+	assert!(
+		deployment
+			.handle(INVOKE, b"ChildState.Ticks".to_vec())
+			.is_err()
+	);
 	assert_eq!(
 		deployment.handle(INVOKE, b"Leaf.Read".to_vec()).unwrap(),
 		b"42"
 	);
 	assert_eq!(
-		deployment.handle(INVOKE, b"Root.Value".to_vec()).unwrap(),
+		deployment
+			.handle(INVOKE, b"RootState.Value".to_vec())
+			.unwrap(),
 		b"8"
 	);
 }
@@ -1468,13 +1631,17 @@ public ComponentDescription Start() { return new Root(); }
 		deployment.handle(INVOKE, b"Child.Read".to_vec()).unwrap(),
 		b"42"
 	);
-	deployment.handle(INVOKE, b"Root.Hide".to_vec()).unwrap();
+	deployment
+		.handle(INVOKE, b"RootState.Hide".to_vec())
+		.unwrap();
 	assert_eq!(
 		deployment.handle(INVOKE, b"Child.Read".to_vec()).unwrap(),
 		b"42"
 	);
 	assert_eq!(deployment.next_wake(0), None);
-	deployment.handle(INVOKE, b"Root.Rebuild".to_vec()).unwrap();
+	deployment
+		.handle(INVOKE, b"RootState.Rebuild".to_vec())
+		.unwrap();
 	assert_eq!(deployment.next_wake(0), Some(0));
 	assert_eq!(
 		deployment.handle(INVOKE, b"Child.Read".to_vec()).unwrap(),
@@ -1535,11 +1702,11 @@ public ComponentDescription Start() { return new Root(); }
 	let root = application.root().unwrap().id;
 	let complete = program
 		.functions()
-		.position(|f| f.name() == "Root.Complete")
+		.position(|f| f.name() == "State.Complete")
 		.unwrap();
 	let read = program
 		.functions()
-		.position(|f| f.name() == "Root.Read")
+		.position(|f| f.name() == "State.Read")
 		.unwrap();
 	let handler = Handler {
 		component: root,
@@ -1638,7 +1805,7 @@ public ComponentDescription Start() { return new Root(); }
 	assert!(!application.has_pending());
 	let new_read = replacement
 		.functions()
-		.position(|f| f.name() == "Root.Read")
+		.position(|f| f.name() == "State.Read")
 		.unwrap();
 	assert_eq!(
 		application
@@ -1717,11 +1884,15 @@ public ComponentDescription Start() { return new Root { StartValue = 7 }; }
 	};
 	upload(&mut deployment, original);
 	assert_eq!(
-		deployment.handle(INVOKE, b"Root.Tick".to_vec()).unwrap(),
+		deployment
+			.handle(INVOKE, b"RootState.Tick".to_vec())
+			.unwrap(),
 		b"8"
 	);
 	assert_eq!(
-		deployment.handle(INVOKE, b"Child.Tick".to_vec()).unwrap(),
+		deployment
+			.handle(INVOKE, b"ChildState.Tick".to_vec())
+			.unwrap(),
 		b"8"
 	);
 	let unrelated = original.replace(
@@ -1730,31 +1901,43 @@ public ComponentDescription Start() { return new Root { StartValue = 7 }; }
 	);
 	upload(&mut deployment, &unrelated);
 	assert_eq!(
-		deployment.handle(INVOKE, b"Root.Tick".to_vec()).unwrap(),
+		deployment
+			.handle(INVOKE, b"RootState.Tick".to_vec())
+			.unwrap(),
 		b"9"
 	);
 	assert_eq!(
-		deployment.handle(INVOKE, b"Child.Tick".to_vec()).unwrap(),
+		deployment
+			.handle(INVOKE, b"ChildState.Tick".to_vec())
+			.unwrap(),
 		b"9"
 	);
 	let changed = unrelated.replace("StartValue = 7", "StartValue = 11");
 	upload(&mut deployment, &changed);
 	assert_eq!(
-		deployment.handle(INVOKE, b"Root.Tick".to_vec()).unwrap(),
+		deployment
+			.handle(INVOKE, b"RootState.Tick".to_vec())
+			.unwrap(),
 		b"12"
 	);
 	assert_eq!(
-		deployment.handle(INVOKE, b"Child.Tick".to_vec()).unwrap(),
+		deployment
+			.handle(INVOKE, b"ChildState.Tick".to_vec())
+			.unwrap(),
 		b"12"
 	);
 	let defaults = changed.replace("new Root { StartValue = 11 }", "new Root()");
 	upload(&mut deployment, &defaults);
 	assert_eq!(
-		deployment.handle(INVOKE, b"Root.Tick".to_vec()).unwrap(),
+		deployment
+			.handle(INVOKE, b"RootState.Tick".to_vec())
+			.unwrap(),
 		b"6"
 	);
 	assert_eq!(
-		deployment.handle(INVOKE, b"Child.Tick".to_vec()).unwrap(),
+		deployment
+			.handle(INVOKE, b"ChildState.Tick".to_vec())
+			.unwrap(),
 		b"6"
 	);
 }
@@ -1795,19 +1978,25 @@ public ComponentDescription Start() { return new Root(5, offset: 2) { Extra = 9 
 	};
 	upload(&mut deployment, original);
 	assert_eq!(
-		deployment.handle(INVOKE, b"Root.Total".to_vec()).unwrap(),
+		deployment
+			.handle(INVOKE, b"RootState.Total".to_vec())
+			.unwrap(),
 		b"16"
 	);
 	let defaults = original.replace("new Root(5, offset: 2) { Extra = 9 }", "new Root(3)");
 	upload(&mut deployment, &defaults);
 	assert_eq!(
-		deployment.handle(INVOKE, b"Root.Total".to_vec()).unwrap(),
+		deployment
+			.handle(INVOKE, b"RootState.Total".to_vec())
+			.unwrap(),
 		b"8"
 	);
 	let alternate = defaults.replace("new Root(3)", "new Root(0)");
 	upload(&mut deployment, &alternate);
 	assert_eq!(
-		deployment.handle(INVOKE, b"Root.Total".to_vec()).unwrap(),
+		deployment
+			.handle(INVOKE, b"RootState.Total".to_vec())
+			.unwrap(),
 		b"5"
 	);
 }
@@ -1899,7 +2088,7 @@ public ComponentDescription Start() { return new Root(); }
 	};
 	upload(&mut deployment, original);
 	assert_eq!(
-		deployment.handle(INVOKE, b"Child.Tick".to_vec()).unwrap(),
+		deployment.handle(INVOKE, b"State.Tick".to_vec()).unwrap(),
 		b"16"
 	);
 	let same = original.replace(
@@ -1908,13 +2097,13 @@ public ComponentDescription Start() { return new Root(); }
 	);
 	upload(&mut deployment, &same);
 	assert_eq!(
-		deployment.handle(INVOKE, b"Child.Tick".to_vec()).unwrap(),
+		deployment.handle(INVOKE, b"State.Tick".to_vec()).unwrap(),
 		b"17"
 	);
 	let changed = same.replace("Step = 2, Interval = 10", "Step = 9, Interval = 10");
 	upload(&mut deployment, &changed);
 	assert_eq!(
-		deployment.handle(INVOKE, b"Child.Tick".to_vec()).unwrap(),
+		deployment.handle(INVOKE, b"State.Tick".to_vec()).unwrap(),
 		b"23"
 	);
 }
@@ -1983,7 +2172,7 @@ public ComponentDescription Start() { return new Root(); }
 	assert!(application.service(&program, 10, |_| {}).unwrap());
 	let reverse = program
 		.functions()
-		.position(|f| f.name() == "Root.Reverse")
+		.position(|f| f.name() == "RootState.Reverse")
 		.unwrap();
 	application
 		.invoke_component(&program, reverse, &[])
@@ -2066,7 +2255,7 @@ public ComponentDescription Start() { return new Root(); }
 		component: root_id,
 		function: program
 			.functions()
-			.position(|f| f.name() == "Root.OnSample")
+			.position(|f| f.name() == "State.OnSample")
 			.unwrap(),
 		rank: 0,
 		access: PayloadAccess::Read,
@@ -2125,11 +2314,11 @@ public ComponentDescription Start() { return new Root(); }
 	assert!(application.service(&program, 0, |_| {}).unwrap());
 	let read = program
 		.functions()
-		.position(|f| f.name() == "Root.Read")
+		.position(|f| f.name() == "State.Read")
 		.unwrap();
 	let alert = program
 		.functions()
-		.position(|f| f.name() == "Root.Alert")
+		.position(|f| f.name() == "State.Alert")
 		.unwrap();
 	assert_eq!(
 		application.invoke_component(&program, read, &[]).unwrap(),
@@ -2278,11 +2467,11 @@ public ComponentDescription Start() { return new Root(); }
 	application.activate(&program).unwrap();
 	let child = application.root().unwrap().children()[0].id;
 	let find = |name| program.functions().position(|f| f.name() == name).unwrap();
-	let send = find("Sensor.Send");
-	let count = find("Sensor.Count");
-	let read = find("Root.Read");
-	let enable = find("Root.EnableAlarm");
-	let unconnected = find("Sensor.SendUnconnected");
+	let send = find("SensorState.Send");
+	let count = find("SensorState.Count");
+	let read = find("RootState.Read");
+	let enable = find("RootState.EnableAlarm");
+	let unconnected = find("SensorState.SendUnconnected");
 	assert_eq!(
 		application
 			.invoke_component(&program, unconnected, &[99])
@@ -2355,20 +2544,20 @@ public ComponentDescription Start() { return new Root(); }
 	};
 	assert_eq!(
 		application
-			.invoke_component(&replacement, find_new("Sensor.Count"), &[])
+			.invoke_component(&replacement, find_new("SensorState.Count"), &[])
 			.unwrap(),
 		Some(4)
 	);
 	assert_eq!(
 		application
-			.invoke_component(&replacement, find_new("Sensor.Send"), &[55])
+			.invoke_component(&replacement, find_new("SensorState.Send"), &[55])
 			.unwrap(),
 		Some(0)
 	);
 	assert!(application.service(&replacement, 0, |_| {}).unwrap());
 	assert_eq!(
 		application
-			.invoke_component(&replacement, find_new("Root.Read"), &[])
+			.invoke_component(&replacement, find_new("RootState.Read"), &[])
 			.unwrap(),
 		Some(55)
 	);
@@ -2412,56 +2601,56 @@ fn timer_driven_source_events_are_autonomous_and_failed_wiring_cleans_up_only_th
 
 	assert_eq!(
 		application
-			.invoke_component(&program, find("Sensor.Count"), &[])
+			.invoke_component(&program, find("SensorState.Count"), &[])
 			.unwrap(),
 		Some(3)
 	);
 	assert_eq!(
 		application
-			.invoke_component(&program, find("Application.Latest"), &[])
+			.invoke_component(&program, find("ApplicationState.Latest"), &[])
 			.unwrap(),
 		Some(3)
 	);
 	application
-		.invoke_component(&program, find("Application.EnableAlarm"), &[])
+		.invoke_component(&program, find("ApplicationState.EnableAlarm"), &[])
 		.unwrap();
 	while application.service(&program, 300, |_| {}).unwrap() {}
 	assert_eq!(application.root().unwrap().children()[0].id, child);
 	while application.service(&program, 400, |_| {}).unwrap() {}
 	assert_eq!(
 		application
-			.invoke_component(&program, find("Sensor.Count"), &[])
+			.invoke_component(&program, find("SensorState.Count"), &[])
 			.unwrap(),
 		Some(4)
 	);
 	assert_eq!(
 		application
-			.invoke_component(&program, find("Application.Latest"), &[])
+			.invoke_component(&program, find("ApplicationState.Latest"), &[])
 			.unwrap(),
 		Some(1004)
 	);
 	assert_eq!(
 		application
-			.invoke_component(&program, find("Application.Received"), &[])
+			.invoke_component(&program, find("ApplicationState.Received"), &[])
 			.unwrap(),
 		Some(4)
 	);
 	while application.service(&program, 1000, |_| {}).unwrap() {}
 	assert_eq!(
 		application
-			.invoke_component(&program, find("Sensor.Count"), &[])
+			.invoke_component(&program, find("SensorState.Count"), &[])
 			.unwrap(),
 		Some(10)
 	);
 	assert_eq!(
 		application
-			.invoke_component(&program, find("Application.Latest"), &[])
+			.invoke_component(&program, find("ApplicationState.Latest"), &[])
 			.unwrap(),
 		Some(1010)
 	);
 	assert_eq!(
 		application
-			.invoke_component(&program, find("Application.Received"), &[])
+			.invoke_component(&program, find("ApplicationState.Received"), &[])
 			.unwrap(),
 		Some(5)
 	);
@@ -2522,7 +2711,7 @@ public ComponentDescription Start() { return new Root(); }
 	assert!(
 		program
 			.functions()
-			.all(|function| function.name() != "Signal.DescribeChildren"
+			.all(|function| function.name() != "SignalState.DescribeChildren"
 				&& function.name() != "Leaf.DescribeChildren")
 	);
 	let mut application = VmApplication::new(ApplicationLimits {
@@ -2535,20 +2724,20 @@ public ComponentDescription Start() { return new Root(); }
 	let find = |name| program.functions().position(|f| f.name() == name).unwrap();
 	assert_eq!(
 		application
-			.invoke_component(&program, find("Signal.Send"), &[])
+			.invoke_component(&program, find("SignalState.Send"), &[])
 			.unwrap(),
 		Some(0)
 	);
 	assert_eq!(
 		application
-			.invoke_component(&program, find("Signal.Send"), &[])
+			.invoke_component(&program, find("SignalState.Send"), &[])
 			.unwrap(),
 		Some(1)
 	);
 	assert!(application.service(&program, 0, |_| {}).unwrap());
 	assert_eq!(
 		application
-			.invoke_component(&program, find("Root.Count"), &[])
+			.invoke_component(&program, find("RootState.Count"), &[])
 			.unwrap(),
 		Some(1)
 	);
@@ -2628,10 +2817,10 @@ class State : ComponentState<Root, void> {
 	application.activate(&program).unwrap();
 	let child = application.root().unwrap().children()[0].id;
 	let find = |name| program.functions().position(|f| f.name() == name).unwrap();
-	let send = find("Sensor.Send");
-	let other = find("Sensor.SendOther");
-	let toggle = find("Root.Toggle");
-	let read = find("Root.Read");
+	let send = find("SensorState.Send");
+	let other = find("SensorState.SendOther");
+	let toggle = find("State.Toggle");
+	let read = find("State.Read");
 	let dispatch = |application: &mut VmApplication, expected| {
 		assert!(application.service(&program, 0, |_| {}).unwrap());
 		assert_eq!(
@@ -2905,10 +3094,10 @@ class State : ComponentState<Root, void> {
 	application.activate(&program).unwrap();
 	let child = application.root().unwrap().children()[0].id;
 	let find = |name| program.functions().position(|f| f.name() == name).unwrap();
-	let send = find("Sensor.Send");
-	let other = find("Sensor.SendOther");
-	let disconnect = find("Root.Disconnect");
-	let read = find("Root.Read");
+	let send = find("SensorState.Send");
+	let other = find("SensorState.SendOther");
+	let disconnect = find("State.Disconnect");
+	let read = find("State.Read");
 	let dispatch = |application: &mut VmApplication, expected| {
 		assert!(application.service(&program, 0, |_| {}).unwrap());
 		assert_eq!(
@@ -3048,7 +3237,7 @@ class State : ComponentState<Root, void> {
 	application.activate(&program).unwrap();
 	let find = |name| program.functions().position(|f| f.name() == name).unwrap();
 	let send = find("Sensor.Send");
-	let read = find("Root.Observed");
+	let read = find("State.Observed");
 
 	assert_eq!(
 		application.invoke_component(&program, send, &[1]).unwrap(),
@@ -3163,9 +3352,9 @@ class State : ComponentState<Root, void> {
 	.unwrap();
 	app.activate(&program).unwrap();
 	let find = |name| program.functions().position(|f| f.name() == name).unwrap();
-	let submit = find("Root.Submit");
-	let read = find("Root.Read");
-	let signal = find("Root.Signal");
+	let submit = find("State.Submit");
+	let read = find("State.Read");
+	let signal = find("State.Signal");
 	assert_eq!(
 		app.invoke_component(&program, submit, &[40]).unwrap(),
 		Some(0)
@@ -3387,7 +3576,7 @@ namespace = "CachedJob"
 		.unwrap() as u16;
 	let submit = program
 		.functions()
-		.find(|f| f.name() == "Root.Submit")
+		.find(|f| f.name() == "State.Submit")
 		.unwrap();
 	let mut direct = bytes.clone();
 	let target = native.to_le_bytes();
@@ -3419,10 +3608,10 @@ namespace = "CachedJob"
 	.unwrap();
 	app.activate(&program).unwrap();
 	let find = |name| program.functions().position(|f| f.name() == name).unwrap();
-	let run = find("Root.Run");
-	let read = find("Root.Read");
-	let length = find("Root.Length");
-	let fetch = find("Root.FetchResult");
+	let run = find("State.Run");
+	let read = find("State.Read");
+	let length = find("State.Length");
+	let fetch = find("State.FetchResult");
 	for _ in 0..50 {
 		assert_eq!(app.invoke_component(&program, run, &[40]).unwrap(), Some(0));
 		assert_eq!(
@@ -3584,8 +3773,8 @@ class State : ComponentState<Root, void> {
 	.unwrap();
 	app.activate(&program).unwrap();
 	let find = |name| program.functions().position(|f| f.name() == name).unwrap();
-	let submit = find("Root.Submit");
-	let current = find("Root.Current");
+	let submit = find("State.Submit");
+	let current = find("State.Current");
 	for (boolean, expected) in [(1, 42), (0, 9)].into_iter().cycle().take(40) {
 		assert_eq!(
 			app.invoke_component(&program, submit, &[boolean]).unwrap(),
@@ -3733,16 +3922,20 @@ fn child_initialization_callbacks_are_bounded_and_only_receive_application_error
 		deployment.handle_at(UPLOAD, candidate, 0).unwrap();
 		assert_eq!(
 			deployment
-				.handle(INVOKE, b"Root.Failures".to_vec())
+				.handle(INVOKE, b"RootState.Failures".to_vec())
 				.unwrap(),
 			expected_count
 		);
 		assert_eq!(
-			deployment.handle(INVOKE, b"Root.Last".to_vec()).unwrap(),
+			deployment
+				.handle(INVOKE, b"RootState.Last".to_vec())
+				.unwrap(),
 			expected_value
 		);
 		assert_eq!(
-			deployment.handle(INVOKE, b"Good.Alive".to_vec()).unwrap(),
+			deployment
+				.handle(INVOKE, b"GoodState.Alive".to_vec())
+				.unwrap(),
 			b"7"
 		);
 		assert!(
@@ -3815,7 +4008,7 @@ namespace = "DeepLifecycle"
 	let leaf_id = leaf.id;
 	let count = program
 		.functions()
-		.position(|function| function.name() == "DeepLifecycle.Leaf.Count")
+		.position(|function| function.name().ends_with(":DeepLifecycle.LeafState.Count"))
 		.unwrap();
 
 	for now in (50..=500).step_by(50) {
@@ -3836,7 +4029,7 @@ namespace = "DeepLifecycle"
 	deployment.handle_at(UPLOAD, release, 1000).unwrap();
 	assert!(
 		deployment
-			.handle(INVOKE, b"DeepLifecycle.Leaf.Count".to_vec())
+			.handle(INVOKE, b"DeepLifecycle.LeafState.Count".to_vec())
 			.is_err()
 	);
 	for now in (1050..=1500).step_by(50) {
@@ -3858,7 +4051,7 @@ namespace = "DeepLifecycle"
 	deployment.handle_at(UPLOAD, debug, 1700).unwrap();
 	assert_eq!(
 		deployment
-			.handle(INVOKE, b"DeepLifecycle.Leaf.Count".to_vec())
+			.handle(INVOKE, b"DeepLifecycle.LeafState.Count".to_vec())
 			.unwrap(),
 		b"0"
 	);
@@ -3983,12 +4176,12 @@ class State : ComponentState<Root, void> {
 	let find = |name| program.functions().position(|f| f.name() == name).unwrap();
 	for iteration in 1..=25 {
 		assert_eq!(
-			app.invoke_component(&program, find("Root.Run"), &[])
+			app.invoke_component(&program, find("State.Run"), &[])
 				.unwrap(),
 			Some(0)
 		);
 		assert_eq!(
-			app.invoke_component(&program, find("Root.Run"), &[])
+			app.invoke_component(&program, find("State.Run"), &[])
 				.unwrap(),
 			Some(2)
 		);
@@ -4001,7 +4194,7 @@ class State : ComponentState<Root, void> {
 		assert!(app.service(&program, 0, |_| {}).unwrap());
 		assert!(app.service(&program, 0, |_| {}).unwrap());
 		assert_eq!(
-			app.invoke_component(&program, find("Root.Count"), &[])
+			app.invoke_component(&program, find("State.Count"), &[])
 				.unwrap(),
 			Some(iteration * 4)
 		);
@@ -4037,12 +4230,12 @@ fn timer_strings_cross_ranked_event_connections_without_leaking() {
 			assert!(app.service(&program, iteration * 50, |_| {}).unwrap());
 		}
 		assert_eq!(
-			app.invoke_component(&program, find("TextCounter.Count"), &[])
+			app.invoke_component(&program, find("TextState.Count"), &[])
 				.unwrap(),
 			Some(iteration)
 		);
 		assert_eq!(
-			app.invoke_component(&program, find("TextCounter.ByteLength"), &[])
+			app.invoke_component(&program, find("TextState.ByteLength"), &[])
 				.unwrap(),
 			Some(6)
 		);
@@ -4317,7 +4510,7 @@ class State : ComponentState<Root, void> {
 	.cycle()
 	.take(40)
 	{
-		let invocation = format!("Root.Submit\0{}\0{limit}", u8::from(valid));
+		let invocation = format!("State.Submit\0{}\0{limit}", u8::from(valid));
 		assert_eq!(
 			device.handle(INVOKE, invocation.into_bytes()).unwrap(),
 			b"0"
@@ -4326,7 +4519,7 @@ class State : ComponentState<Root, void> {
 		device.complete_native_job(id, task.execute(), 0);
 		assert!(device.service(0, |_| {}).unwrap());
 		assert_eq!(
-			device.handle(INVOKE, b"Root.Current".to_vec()).unwrap(),
+			device.handle(INVOKE, b"State.Current".to_vec()).unwrap(),
 			expected
 		);
 	}
@@ -4641,7 +4834,7 @@ class State : ComponentState<Root, void> {
 	for index in 0..40 {
 		assert_eq!(
 			device
-				.handle(INVOKE, format!("Root.Submit\0{}", index % 2).into_bytes())
+				.handle(INVOKE, format!("State.Submit\0{}", index % 2).into_bytes())
 				.unwrap(),
 			b"0"
 		);
@@ -4649,7 +4842,7 @@ class State : ComponentState<Root, void> {
 		device.complete_native_job(id, task.execute(), 0);
 		assert!(device.service(0, |_| {}).unwrap());
 		assert_eq!(
-			device.handle(INVOKE, b"Root.Current".to_vec()).unwrap(),
+			device.handle(INVOKE, b"State.Current".to_vec()).unwrap(),
 			b"436"
 		);
 	}
@@ -4739,7 +4932,9 @@ class State : ComponentState<Root, void> {
 	let mut device = Deployment::with_target_bindings(http_sdk_bindings::BINDINGS, None).unwrap();
 	device.handle(UPLOAD, fs::read(image).unwrap()).unwrap();
 	assert_eq!(
-		device.handle(INVOKE, b"Root.StartFrames".to_vec()).unwrap(),
+		device
+			.handle(INVOKE, b"State.StartFrames".to_vec())
+			.unwrap(),
 		b"0"
 	);
 	epaper::reset();
@@ -4756,11 +4951,11 @@ class State : ComponentState<Root, void> {
 		device.complete_native_job(id, task.execute(), 0);
 		assert!(device.service(0, |_| {}).unwrap());
 		assert_eq!(
-			device.handle(INVOKE, b"Root.Last".to_vec()).unwrap(),
+			device.handle(INVOKE, b"State.Last".to_vec()).unwrap(),
 			expected
 		);
 		assert_eq!(
-			device.handle(INVOKE, b"Root.Count".to_vec()).unwrap(),
+			device.handle(INVOKE, b"State.Count".to_vec()).unwrap(),
 			(index + 1).to_string().as_bytes()
 		);
 	}
@@ -4849,7 +5044,7 @@ class State : ComponentState<Root, void> {
 	let mut device = Deployment::with_target_bindings(http_sdk_bindings::BINDINGS, None).unwrap();
 	device.handle(UPLOAD, compile("4")).unwrap();
 	assert_eq!(
-		device.handle(INVOKE, b"Root.Draw".to_vec()).unwrap(),
+		device.handle(INVOKE, b"State.Draw".to_vec()).unwrap(),
 		b"true"
 	);
 	let (job, task) = device.take_native_job().unwrap();
@@ -4865,7 +5060,7 @@ class State : ComponentState<Root, void> {
 	device.handle(UPLOAD, replacement).unwrap();
 	assert_ne!(device.active_fingerprint(), previous);
 	assert_eq!(
-		device.handle(INVOKE, b"Root.Draw".to_vec()).unwrap(),
+		device.handle(INVOKE, b"State.Draw".to_vec()).unwrap(),
 		b"true"
 	);
 	assert!(device.take_application_fault().is_none());
@@ -5104,11 +5299,11 @@ class State : ComponentState<Root, void> {
 	let mut app = VmApplication::new(ApplicationLimits::default()).unwrap();
 	app.activate(&program).unwrap();
 	let find = |name| program.functions().position(|f| f.name() == name).unwrap();
-	let submit = find("Root.SubmitUtc");
-	let date = find("Root.SubmitDate");
-	let offset = find("Root.SubmitOffset");
-	let owned = find("Root.SubmitOwned");
-	let read = find("Root.Read");
+	let submit = find("State.SubmitUtc");
+	let date = find("State.SubmitDate");
+	let offset = find("State.SubmitOffset");
+	let owned = find("State.SubmitOwned");
+	let read = find("State.Read");
 	assert_eq!(
 		app.invoke_component(&program, submit, &[1000]).unwrap(),
 		Some(0)
@@ -5210,16 +5405,18 @@ fn scoped_outcomes_and_inferred_borrows_preserve_public_state_properties() {
 	deployment.handle(UPLOAD, fs::read(image).unwrap()).unwrap();
 	for _ in 0..100 {
 		for (request, expected) in [
-			(b"Root.Run\x001\x001".as_slice(), b"42".as_slice()),
-			(b"Root.Run\x000\x001", b"1"),
-			(b"Root.Run\x001\x000", b"2"),
+			(b"RootState.Run\x001\x001".as_slice(), b"42".as_slice()),
+			(b"RootState.Run\x000\x001", b"1"),
+			(b"RootState.Run\x001\x000", b"2"),
 		] {
 			assert_eq!(
 				deployment.handle(INVOKE, request.to_vec()).unwrap(),
 				expected
 			);
 			assert_eq!(
-				deployment.handle(INVOKE, b"Root.Last".to_vec()).unwrap(),
+				deployment
+					.handle(INVOKE, b"RootState.Last".to_vec())
+					.unwrap(),
 				expected
 			);
 		}

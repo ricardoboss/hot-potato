@@ -36,7 +36,7 @@ public sealed class InheritanceTests
 			}
 			""");
 		Assert.That(result.Diagnostics, Is.Empty, string.Join(Environment.NewLine, result.Diagnostics));
-		Assert.That(result.Program!.Functions.Single(function => function.Name == "Clock.Read").NonBlocking,
+		Assert.That(result.Program!.Functions.Single(function => function.Name == "ClockState.Read").NonBlocking,
 			Is.True);
 	}
 
@@ -57,8 +57,8 @@ public sealed class InheritanceTests
 			}
 			""");
 		Assert.That(result.Diagnostics, Is.Empty, string.Join(Environment.NewLine, result.Diagnostics));
-		var infallible = result.Program!.Functions.Single(function => function.Name == "Infallible.Initialize");
-		var fallible = result.Program.Functions.Single(function => function.Name == "Fallible.Initialize");
+		var infallible = result.Program!.Functions.Single(function => function.Name == "InfallibleState.Initialize");
+		var fallible = result.Program.Functions.Single(function => function.Name == "FallibleState.Initialize");
 		Assert.That(infallible.Initializer!.Cases, Is.Empty);
 		Assert.That(fallible.Initializer!.Cases, Is.EqualTo(new[] { "Unavailable" }));
 	}
@@ -129,7 +129,7 @@ public sealed class InheritanceTests
 			function.Name.EndsWith(".RequestRebuild") || function.Name == "Leaf.Read").All(function =>
 			!function.DebugCallable), Is.True);
 		Assert.That(result.Program.Functions.Select(function => function.Name),
-			Does.Contain("Leaf.RequestRebuild").And.Contain("Sensor.RequestRebuild"));
+			Does.Contain("Leaf.RequestRebuild").And.Contain("SensorState.RequestRebuild"));
 	}
 
 	[Test]

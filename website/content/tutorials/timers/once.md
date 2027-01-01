@@ -15,7 +15,7 @@ Save as `DelayTimer.hp`:
 
 ```sh
 hotpotato upload DelayTimer.hp --target lilygo-t5-v2-4-q299-a
-hotpotato invoke DelayCounter.Ticks
+hotpotato invoke DelayCounterState.Ticks
 ```
 
 The callback rearms the timer and increments the counter only if that succeeds. Remove the rearm call (and increment the counter directly) to observe a single tick. Both repeating and one-shot timers are canceled when the component is disposed.

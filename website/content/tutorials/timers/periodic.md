@@ -46,8 +46,8 @@ public ComponentDescription Start() {
 
 ```sh
 hotpotato upload Counter.hp --target lilygo-t5-v2-4-q299-a
-hotpotato invoke Counter.Count
-hotpotato invoke Counter.Count
+hotpotato invoke CounterState.Count
+hotpotato invoke CounterState.Count
 ```
 
 Wait a few seconds between calls. The counter grows on its own. Change `1000` to `500` and observe the faster rate.

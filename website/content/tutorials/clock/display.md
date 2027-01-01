@@ -19,8 +19,8 @@ Save as `ClockDisplay.hp`:
 
 ```sh
 hotpotato upload ClockDisplay.hp --target lilygo-t5-v2-4-q299-a
-hotpotato invoke ClockDisplay.Completed
-hotpotato invoke ClockDisplay.Errors
+hotpotato invoke ClockState.Completed
+hotpotato invoke ClockState.Errors
 ```
 
 The time appears after synchronization and changes at the next minute. E-paper completion may occur after the exact minute boundary because the physical refresh takes time. Change the configured server or offset and verify the label updates automatically.

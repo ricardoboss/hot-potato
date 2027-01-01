@@ -107,9 +107,9 @@ public sealed partial class CompilerService
 
 		foreach (var component in declarations.Components.Values)
 		foreach (var field in component.Fields.Values.Where(field => field.DebugReadable))
-			if (declarations.Functions.ContainsKey($"{component.Name}.{field.Field.Name}"))
+			if (declarations.Functions.ContainsKey(component.StateMemberName(field.Field.Name)))
 				diagnostics.Add(new("HP2003",
-					$"Debug getter '{component.Name}.{field.Field.Name}' conflicts with a function.",
+					$"Debug getter '{component.StateMemberName(field.Field.Name)}' conflicts with a function.",
 					field.Declaration.Span));
 
 		if (diagnostics.Count != 0)
@@ -328,7 +328,7 @@ public sealed partial class CompilerService
 		var span = property.Declaration.Span;
 		var value = new IrSlot(0, field.Type);
 
-		return new($"{component.Name}.{field.Name}",
+		return new(component.StateMemberName(field.Name),
 			[field.Type],
 			[],
 			[value],

@@ -35,9 +35,9 @@ public ComponentDescription Start() {
 
 ```sh
 hotpotato upload Counter.hp --target lilygo-t5-v2-4-q299-a
-hotpotato invoke Counter.Count
-hotpotato invoke Counter.Increment
-hotpotato invoke Counter.Count
+hotpotato invoke CounterState.Count
+hotpotato invoke CounterState.Increment
+hotpotato invoke CounterState.Count
 ```
 
 The first count is 0 and the second is 1. Nothing happens without your command yet.

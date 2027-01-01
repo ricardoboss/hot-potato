@@ -6,7 +6,6 @@ Work in list order.
 
 ### Bugs
 
-- [ ] Preserve distinct component and state member identities, including named debugger invocation.
 
 ### Developer tooling
 
@@ -23,6 +22,7 @@ Work in list order.
 - [ ] Tentatively include Debian on Raspberry Pi 2 (ARMv7/armhf) and Raspberry Pi 4 (ARM64/arm64); confirm toolchain, package and hardware acceptance before committing to the release scope.
 - [ ] Generalize `Core.Bits.LeadingZeroCount` to numeric types; investigate inferred generic arguments and the `numeric` constraint. Define floating-point semantics before expanding the API.
 - [ ] Investigate a Markdown discovery convention for namespace and project documentation, shared by generated references and editor tooling.
+- [ ] Investigate inferring nonblocking guarantees from transitive effects instead of requiring annotations on every callback and helper; compare explicit blocking contracts at native boundaries with the existing guarantee assertions.
 
 ## Later work
 

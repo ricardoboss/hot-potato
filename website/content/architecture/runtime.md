@@ -74,7 +74,7 @@ public ComponentDescription Start() {
 }
 ```
 
-The runtime executes `Start()` on activation, creates the root and runs its initializer. A retained instance is not initialized again. A Debug invocation of `Counter.Tick` uses its persistent state. A Release build omits debug invocation markers and activates a fresh root.
+The runtime executes `Start()` on activation, creates the root and runs its initializer. A retained instance is not initialized again. A Debug invocation of `CounterState.Tick` uses its persistent state. A Release build omits debug invocation markers and activates a fresh root.
 
 ## Portable SDK bindings
 

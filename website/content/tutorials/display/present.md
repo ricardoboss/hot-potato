@@ -81,8 +81,8 @@ public ComponentDescription Start() {
 
 ```sh
 hotpotato upload FirstFrame.hp --target lilygo-t5-v2-4-q299-a
-hotpotato invoke DisplayDemo.Draw
-hotpotato invoke DisplayDemo.Displayed
+hotpotato invoke DisplayState.Draw
+hotpotato invoke DisplayState.Displayed
 ```
 
 `Draw` returns `true` when the job is admitted. After the panel has refreshed, `Displayed` returns `true` and you can see a black rectangle in the upper-left. If the second command runs too soon, repeat it after a second.

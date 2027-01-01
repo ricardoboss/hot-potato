@@ -78,8 +78,8 @@ public ComponentDescription Start() {
 
 ```sh
 hotpotato upload Reading.hp --target lilygo-t5-v2-4-q299-a
-hotpotato invoke Application.Latest
-hotpotato invoke Application.Received
+hotpotato invoke ApplicationState.Latest
+hotpotato invoke ApplicationState.Received
 ```
 
 The second handler has its own counter. If an event should keep only the latest entirely pending emission, annotate the event declaration with `[Coalescing]`. Coalescing is source-owned, not chosen by the subscriber.

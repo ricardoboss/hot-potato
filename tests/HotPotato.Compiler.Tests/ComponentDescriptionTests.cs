@@ -27,9 +27,9 @@ public sealed class ComponentDescriptionTests
 			""");
 		Assert.That(result.Diagnostics, Is.Empty, string.Join(Environment.NewLine, result.Diagnostics));
 		Assert.That(result.Program!.Components.Single().Name, Is.EqualTo("Clock"));
-		Assert.That(result.Program.Functions.Single(function => function.Name == "Clock.DescribeChildren").ChildDescriptions,
+		Assert.That(result.Program.Functions.Single(function => function.Name == "ClockState.DescribeChildren").ChildDescriptions,
 			Is.True);
-		Assert.That(result.Program.Functions.Single(function => function.Name == "Clock.Initialize").Initializer!.Cases,
+		Assert.That(result.Program.Functions.Single(function => function.Name == "ClockState.Initialize").Initializer!.Cases,
 			Is.Empty);
 		var description = result.Program.Functions.Single(function => function.EntryPoint).Blocks
 			.SelectMany(block => block.Instructions).OfType<IrInstruction.DescribeComponent>().Single();

@@ -10,11 +10,20 @@ impl NamedInvocation {
 	pub(crate) fn parse(program: &Program<'_>, request: &str) -> Result<Self, String> {
 		let mut fields = request.split('\0');
 		let name = fields.next().ok_or("missing function")?;
-		let (index, function) = program
-			.functions()
-			.enumerate()
-			.find(|(_, function)| function.name() == name)
-			.ok_or("function not found")?;
+		let mut matches = program.functions().enumerate().filter(|(_, function)| {
+			let actual = function.name();
+			actual == name
+				|| (function.component().is_some()
+					&& function.is_debug_callable()
+					&& (actual.starts_with("$private:") || actual.starts_with("$internal:"))
+					&& actual
+						.rsplit_once(':')
+						.is_some_and(|(_, source)| source == name))
+		});
+		let (index, function) = matches.next().ok_or("function not found")?;
+		if matches.next().is_some() {
+			return Err(format!("ambiguous function '{name}'"));
+		}
 		if program.debug_result_type(index).is_none()
 			&& !function.return_layout().scalar_type().is_some_and(|ty| {
 				ty.is_integer()

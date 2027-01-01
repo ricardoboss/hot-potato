@@ -15,8 +15,8 @@ Save as `ScheduledJob.hp`:
 
 ```sh
 hotpotato upload ScheduledJob.hp --target lilygo-t5-v2-4-q299-a
-hotpotato invoke ScheduledJob.SubmitUtc 0
-hotpotato invoke ScheduledJob.Completed
+hotpotato invoke ScheduledState.SubmitUtc 0
+hotpotato invoke ScheduledState.Completed
 ```
 
 A deadline of zero is overdue when UTC is valid, so the completion count should advance once. If UTC is not valid, configure time using the [clock tutorial](/tutorials/clock/).

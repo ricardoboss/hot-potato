@@ -15,9 +15,9 @@ Save this example as `OwnedEvents.hp`. The child emits a moved list. A mutable b
 
 ```sh
 hotpotato upload OwnedEvents.hp --target lilygo-t5-v2-4-q299-a
-hotpotato invoke Application.Latest
-hotpotato invoke Application.Length
-hotpotato invoke Application.Sum
+hotpotato invoke ApplicationState.Latest
+hotpotato invoke ApplicationState.Length
+hotpotato invoke ApplicationState.Sum
 ```
 
 The length is 2 and the sum is the sensor reading plus 1000. If queue admission fails, the rejected emission returns the original owned list. See the [ownership guide](/language/ownership/) for borrowing and move semantics.

@@ -19,6 +19,8 @@ One active application lives on the chip in V1. The resident runtime owns event 
 - Parents supply immutable configuration and wire children's typed events to handlers declaratively. Events use the ranked queue; no global event bus or direct access to another component's private mutable state. Connections are automatically removed when an instance disappears.
 - Initialization may fail through a typed result and is nonblocking. A failed child is cleaned up and absent from the active tree, with an optional typed error handler in its parent; absent a handler, report the error in runtime diagnostics and let unaffected components continue. Root initialization failure stops the application while the resident runtime stays available. Slow initialization work belongs in native jobs.
 
+- Decision (2027-01-01): State methods and readable state properties use the concrete state class identity, including source visibility and file scope for compiled symbols, and its fully qualified source name for debug invocation. Stateless methods use their component class name. Ambiguous source names are rejected. The old description-prefixed state names are not aliases; configuration and state storage remain distinct.
+
 ### Dispatch and native jobs
 
 - All application event handlers run sequentially and must satisfy `[NonBlocking]`. Dispatch never preempts a running handler. Native drivers may operate independently but must not execute Hot Potato handlers concurrently.

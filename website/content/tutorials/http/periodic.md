@@ -17,9 +17,9 @@ Save as `HttpGet.hp` and set your LAN URL:
 
 ```sh
 hotpotato upload HttpGet.hp --target lilygo-t5-v2-4-q299-a
-hotpotato invoke HttpMonitor.Status
-hotpotato invoke HttpMonitor.Bytes
-hotpotato invoke HttpMonitor.Failures
+hotpotato invoke HttpMonitorState.Status
+hotpotato invoke HttpMonitorState.Bytes
+hotpotato invoke HttpMonitorState.Failures
 ```
 
 Wait a few seconds between checks. Stop the server and verify that failures increase; restart it and observe recovery without restarting the app.

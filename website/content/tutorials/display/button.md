@@ -19,8 +19,8 @@ This version adds a border and text, a checkerboard, and two positions of a movi
 
 ```sh
 hotpotato upload Display.hp --target lilygo-t5-v2-4-q299-a
-hotpotato invoke DisplayDemo.Completed
-hotpotato invoke DisplayDemo.LastRefreshMs
+hotpotato invoke DisplayState.Completed
+hotpotato invoke DisplayState.LastRefreshMs
 ```
 
 Press the button after the first image appears. Each confirmed press advances the pattern. Small changes should use automatic partial refresh when the panel supports it. You can also invoke `DisplayDemo.ForceFull` to request a full refresh.

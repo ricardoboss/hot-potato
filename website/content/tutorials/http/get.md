@@ -76,9 +76,9 @@ public ComponentDescription Start() { return new HttpDemo(); }
 
 ```sh
 hotpotato upload HttpDemo.hp --target lilygo-t5-v2-4-q299-a
-hotpotato invoke HttpDemo.Submit
-hotpotato invoke HttpDemo.Status
-hotpotato invoke HttpDemo.Bytes
+hotpotato invoke HttpState.Submit
+hotpotato invoke HttpState.Status
+hotpotato invoke HttpState.Bytes
 ```
 
 After completion, expect a status of 200 and a body length matching your file. If you get 0, check that the server is reachable. Try decreasing the response budget or stopping the server to exercise the failure path.

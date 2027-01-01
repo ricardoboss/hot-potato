@@ -72,9 +72,9 @@ public ComponentDescription Start() { return new JobDemo(); }
 
 ```sh
 hotpotato upload JobDemo.hp --target lilygo-t5-v2-4-q299-a
-hotpotato invoke JobDemo.Submit
-hotpotato invoke JobDemo.Completed
-hotpotato invoke JobDemo.Succeeded
+hotpotato invoke JobState.Submit
+hotpotato invoke JobState.Completed
+hotpotato invoke JobState.Succeeded
 ```
 
 The first returns `true` when the job has been queued. Wait a second, then check `Completed`: it advances even though `Succeeded` is false. The callback executes after the worker finishes, not when you call `Schedule`.

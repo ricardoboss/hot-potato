@@ -15,11 +15,11 @@ This complete example combines that with the independently ranked receipt counte
 
 ```sh
 hotpotato upload Events.hp --target lilygo-t5-v2-4-q299-a
-hotpotato invoke Sensor.Count
-hotpotato invoke Application.Latest
-hotpotato invoke Application.EnableAlarm
-hotpotato invoke Application.Latest
-hotpotato invoke Sensor.Count
+hotpotato invoke SensorState.Count
+hotpotato invoke ApplicationState.Latest
+hotpotato invoke ApplicationState.EnableAlarm
+hotpotato invoke ApplicationState.Latest
+hotpotato invoke SensorState.Count
 ```
 
 The latest reading acquires an offset of 1000, and the sensor count keeps increasing. You can change which callback runs without resetting the child.

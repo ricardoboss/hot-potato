@@ -17,9 +17,9 @@ Save as `HttpPost.hp`, change the URL and upload:
 
 ```sh
 hotpotato upload HttpPost.hp --target lilygo-t5-v2-4-q299-a
-hotpotato invoke HttpPostMonitor.Status
-hotpotato invoke HttpPostMonitor.Bytes
-hotpotato invoke HttpPostMonitor.Headers
+hotpotato invoke HttpPostState.Status
+hotpotato invoke HttpPostState.Bytes
+hotpotato invoke HttpPostState.Headers
 ```
 
 Inspect the response on your server and device. Keep response byte budgets as small as the protocol allows; timeouts are 1–60 seconds. The client does not automatically follow redirects, establish tunnels or upgrade protocols. TLS is not implemented on this target yet.

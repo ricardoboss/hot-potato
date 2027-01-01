@@ -7,6 +7,7 @@
 - Preserve indentation for unbraced control-flow bodies, including nested conditionals and loops.
 - Show both read-only and mutable inferred borrows as parameter inlay hints.
 - Report context-appropriate ownership errors instead of suggesting borrows when ownership transfer is required.
+- Use concrete state class names for state methods and debug property getters, resolving file-scoped state identities without accepting the former description-prefixed names.
 
 ## 0.1.0
 

@@ -69,8 +69,8 @@ public ComponentDescription Start() {
 
 ```sh
 hotpotato upload Reading.hp --target lilygo-t5-v2-4-q299-a
-hotpotato invoke Sensor.Count
-hotpotato invoke Application.Latest
+hotpotato invoke SensorState.Count
+hotpotato invoke ApplicationState.Latest
 ```
 
 Both numbers advance. The parent does not poll the child. `Emit` returns a typed result because a pending event queue can be full; this minimal example uses `_ =` to deliberately discard that result. Check it when losing an event matters.

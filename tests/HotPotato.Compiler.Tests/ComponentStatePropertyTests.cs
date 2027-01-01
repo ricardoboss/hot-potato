@@ -10,7 +10,7 @@ public sealed class ComponentStatePropertyTests
 	{
 		var result = new CompilerService().Compile("""
 			import Core.Components;
-			public class Root : StatefulComponent<RootState> {}
+			public class Root : StatefulComponent<RootState> { public u32 Count { get; init; } = 42; }
 			class RootState : ComponentState<Root, void> {
 				public u32 Count { get; private set; } = 5;
 				public bool Ready { get; } = true;
@@ -19,19 +19,25 @@ public sealed class ComponentStatePropertyTests
 
 				[NonBlocking]
 				public void Increment() { Count++; Secret = Count; Hidden = Secret; }
+
+				[NonBlocking]
+				public u32 ConfigurationCount() { return Description.Count; }
 			}
 			""");
 		Assert.That(result.Diagnostics, Is.Empty, string.Join(Environment.NewLine, result.Diagnostics));
 		var component = result.Program!.Components.Single();
+		Assert.That(component.Configuration.Select(field => field.Name), Is.EqualTo(new[] { "Count" }));
+		Assert.That(component.Methods, Does.Contain("RootState.Increment").And.Contain("RootState.ConfigurationCount"));
+		Assert.That(component.Methods, Does.Not.Contain("Root.Increment"));
 		Assert.That(component.Fields.Select(field => field.Name),
 			Is.EqualTo(new[] { "Count", "Ready", "Secret", "Hidden" }));
 		Assert.That(component.Fields.Select(field => field.InitialBits), Is.EqualTo(new ulong[] { 5, 1, 8, 3 }));
 		Assert.That(component.DebugGetters.Select(getter => getter.Name),
-			Is.EqualTo(new[] { "Root.Count", "Root.Ready" }));
+			Is.EqualTo(new[] { "RootState.Count", "RootState.Ready" }));
 		Assert.That(component.DebugGetters.All(getter => getter.DebugCallable && getter.NonBlocking), Is.True);
 		Assert.That(component.DebugGetters.All(getter =>
 			getter.Blocks.Single().Instructions.Single() is IrInstruction.LoadField), Is.True);
-		Assert.That(result.Program.Functions.Any(function => function.Name == "Root.Count"), Is.False);
+		Assert.That(result.Program.Functions.Any(function => function.Name == "RootState.Count"), Is.False);
 	}
 
 	[TestCase("public u32 Count { get; }", "Count = 1;", "read-only")]

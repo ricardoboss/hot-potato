@@ -19,5 +19,7 @@ internal sealed record ComponentSymbol(string Name, AstNode Declaration, SourceS
 	public string ConfigurationDefault(ConfigurationPropertySymbol property, int word) =>
 		$"{ConfigurationDefault(property)}:{word}";
 
+	public string StateMemberName(string name) => $"{StateTypeName}.{name}";
+
 	public Dictionary<string, FunctionSymbol> Methods { get; } = new(StringComparer.Ordinal);
 }

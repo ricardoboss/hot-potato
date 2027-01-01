@@ -256,7 +256,7 @@ internal sealed partial class Declarations(
 			{
 				(null, true, { Source.Package: "$sdk", } sdkScope) => Qualified(node, sdkScope),
 				(null, _, _) => Key(node, scope),
-				_ => $"{component.Name}.{node.Value}",
+				_ => component.StateMemberName(node.Value!),
 			};
 
 		if (configurationConstructor is null && component is null && scope is not null && !CheckDuplicate(node, scope))
