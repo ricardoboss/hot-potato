@@ -11,7 +11,7 @@ Hot Potato is an experimental toolchain. The syntax baseline is broader than the
 | Formatting and source-highlighted diagnostics | Implemented |
 | Zed syntax highlighting | Local development extension; installed and verified in Zed on Windows. Grammar and queries validated against SDK and examples |
 | Language server | Standard stdio LSP with read-only project snapshots, unsaved document overlays, compiler diagnostics, unused-import hints, namespace completion, import quick fixes, auto-import, scoped Markdown hover, signature help, go-to-definition, find references and rename; native CLI protocol regressions verify navigation and generated SDK declarations; debugging remains planned |
-| Signed and unsigned integer operations, booleans, local slots, functions, scalar control flow | Executable subset |
+| Signed and unsigned integer operations, booleans, local slots, functions, scalar control flow | Executable subset including fixed-width bitwise operations and checked shift counts |
 | Compile-time scalar constant evaluation | Implemented for supported expressions |
 | Host bytecode VM and classic ESP32 VM | Tested on PC and physical ESP32 |
 | Browser-only playground | C# compiler and Rust VM run in WebAssembly |
@@ -25,8 +25,9 @@ Hot Potato is an experimental toolchain. The syntax baseline is broader than the
 | Abstract and virtual method contracts, explicit overrides | Generic base binding, inherited default implementations and inherited effect checks; concrete base storage and ordinary class instances are not implemented yet |
 | Owned lists of copyable inline values | Executable: allocation, append, length, indexing, explicit moves, call-scoped borrows and scope cleanup |
 | Ordinary classes, arrays, nested owned values, optional value semantics | Inline structs and tagged enums can own strings and lists with partial moves, disjoint borrows and active-variant cleanup; general classes, nested collections and optional value semantics remain in development |
-| Generated native SDK declarations, symbolic scalar bindings | Implemented for portable scalar functions |
-| Generic functions, lambdas, device-specific native libraries and general borrowing | Implementation incomplete; list ownership and effect contracts verified |
+| Generated native SDK declarations, symbolic native bindings | Implemented for typed target and portable resource bindings |
+| Generic functions and component methods | Demand-driven specialization, argument-only lossless inference, explicit integer const arguments, readonly SDK interface operator and static method contracts; class constraints and fixed-array length inference remain planned |
+| Lambdas, device-specific native libraries and general borrowing | Implementation incomplete; list ownership and effect contracts verified |
 | Windows and Linux x64 installers, unified CLI, local VM and ESP32 runtime bundle | Built and tested locally; Debian 12 and 13 clean installation verified |
 | Linux ARMv7 and ARM64 package candidates | Cross-built and tested in emulated Debian 12; physical Raspberry Pi verification pending |
 | Automatic tool updates, target detection and richer SDK libraries | Planned |

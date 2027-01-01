@@ -85,7 +85,7 @@ public u32 Count(u32 value) {
 }
 ```
 
-The versioned SDK provides `Core.Bits.LeadingZeroCount` as a native scalar binding. The binding manifest generates both the bodyless `external` declaration and runtime registration. Activation resolves qualified names and ABI signatures; the uploader validates the advertised signatures before transfer.
+The versioned SDK implements `Core.Bits.LeadingZeroCount` as an ordinary generic function. Its integer contracts specialize to primitive operations before bytecode is emitted. Device-specific services still use bodyless `external` declarations generated with the native binding registry. Activation resolves qualified names and ABI signatures; the uploader validates them before transfer.
 
 ## Configuration changes
 

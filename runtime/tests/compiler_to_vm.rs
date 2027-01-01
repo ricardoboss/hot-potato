@@ -627,7 +627,7 @@ fn generated_sdk_native_call() {
 	}
 
 	const BINDING: NativeBinding = NativeBinding {
-		name: "Core.Bits.LeadingZeroCount",
+		name: "Test.Native.ScalarCount",
 		parameters: &[ScalarType::U32],
 		return_layout: &[ScalarType::U32],
 		contextual: false,
@@ -659,15 +659,11 @@ fn generated_sdk_native_call() {
 	let source = directory.0.join("Native.hp");
 	fs::write(
 		&source,
-		"import Core.Bits; import Core.Components; class Root : StatelessComponent { protected override List<ComponentDescription> DescribeChildren() { return []; } } [EntryPoint] public ComponentDescription Start() { return new Root(); } public u32 Count(u32 value) { return LeadingZeroCount(value); }",
+		"import Test.Native; import Core.Components; class Root : StatelessComponent { protected override List<ComponentDescription> DescribeChildren() { return []; } } [EntryPoint] public ComponentDescription Start() { return new Root(); } public u32 Count(u32 value) { return ScalarCount(value); }",
 	)
 	.unwrap();
 	let image = directory.0.join("Native.hpbc");
 	compile(repository, &source, &image);
-
-	expect(&image, &["Count", "0"], "32");
-	expect(&image, &["Count", "1"], "31");
-	expect(&image, &["Count", "2147483648"], "0");
 
 	let bytes = fs::read(image).unwrap();
 	for registry in [&[][..], WRONG_SIGNATURE, WRONG_EFFECTS, DUPLICATE] {
@@ -678,10 +674,12 @@ fn generated_sdk_native_call() {
 		.functions()
 		.position(|function| function.name() == "Count")
 		.unwrap();
-	assert_eq!(
-		execute(&program, index, &[1], ExecutionLimits::default()),
-		Ok(Some(31))
-	);
+	for (input, expected) in [(0, 32), (1, 31), (2147483648, 0)] {
+		assert_eq!(
+			execute(&program, index, &[input], ExecutionLimits::default()),
+			Ok(Some(expected))
+		);
+	}
 	let wrong = Program::load_with_bindings(&bytes, WRONG_RESULT).unwrap();
 	assert_eq!(
 		execute(&wrong, index, &[1], ExecutionLimits::default())
@@ -690,7 +688,7 @@ fn generated_sdk_native_call() {
 		"invalid native return value"
 	);
 
-	let mut deployment = Deployment::default();
+	let mut deployment = Deployment::with_target_bindings(&[BINDING], None).unwrap();
 	assert!(deployment.handle(UPLOAD, bytes.clone()).is_ok());
 	assert_eq!(
 		deployment
@@ -707,17 +705,23 @@ fn generated_sdk_native_call() {
 	);
 	let mut invalid = bytes.clone();
 	let offset = invalid
-		.windows(b"Core.Bits.LeadingZeroCount".len())
-		.position(|name| name == b"Core.Bits.LeadingZeroCount")
+		.windows(b"Test.Native.ScalarCount".len())
+		.position(|name| name == b"Test.Native.ScalarCount")
 		.unwrap();
 	invalid[offset] = b'X';
 	assert!(deployment.handle(UPLOAD, invalid.clone()).is_err());
 
-	static TARGET: &[NativeBinding] = &[NativeBinding {
-		name: "Xore.Bits.LeadingZeroCount",
+	static TARGET: &[NativeBinding] = &[
+		BINDING,
+		NativeBinding {
+			name: "Xest.Native.ScalarCount",
+			..BINDING
+		},
+	];
+	static CORE_DUPLICATE: &[NativeBinding] = &[NativeBinding {
+		name: "Core.Timers.Timer.Tick",
 		..BINDING
 	}];
-	static CORE_DUPLICATE: &[NativeBinding] = &[BINDING];
 	assert!(Deployment::with_target_bindings(CORE_DUPLICATE, None).is_err());
 
 	let mut targeted = Deployment::with_target_bindings(TARGET, None).unwrap();
@@ -729,8 +733,8 @@ fn generated_sdk_native_call() {
 	for (capabilities, expected) in [(&core_capabilities, false), (&target_capabilities, true)] {
 		assert_eq!(
 			capabilities
-				.windows(TARGET[0].name.len())
-				.any(|name| name == TARGET[0].name.as_bytes()),
+				.windows(TARGET[1].name.len())
+				.any(|name| name == TARGET[1].name.as_bytes()),
 			expected
 		);
 		assert!(
@@ -790,6 +794,78 @@ fn generated_sdk_native_call() {
 			.unwrap(),
 		b"31"
 	);
+}
+
+#[test]
+fn sdk_generic_leading_zero_count_and_fixed_width_bit_operations() {
+	let runtime = Path::new(env!("CARGO_MANIFEST_DIR"));
+	let repository = runtime.parent().unwrap();
+	let directory = FixtureDirectory::new();
+	let source = directory.0.join("Bits.hp");
+	let image = directory.0.join("Bits.hpbc");
+	let mut program = String::from("import Core.Bits; import Core.Math;\n");
+	for ty in ["i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64"] {
+		program.push_str(&format!(
+			"public u32 Count{ty}({ty} value) {{ return LeadingZeroCount(value); }}\n"
+		));
+	}
+	program.push_str("public u8 Shift(u8 value, u32 count) { return value << count; }\n");
+	program.push_str("public i8 Signed(i8 value, u32 count) { return value >> count; }\n");
+	program.push_str("public u8 Mask(u8 value) { return ~value & <u8>0x0f; }\n");
+	program.push_str(
+		r#"
+struct OwnedNumber : IAddition<OwnedNumber> {
+	public u32 Number;
+	public string Tag;
+	public static OwnedNumber operator +(borrow OwnedNumber left, borrow OwnedNumber right) {
+		return new OwnedNumber { Number = left.Number + right.Number, Tag = left.Tag.Clone() };
+	}
+}
+
+T Add<T>(borrow T a, borrow T b) where T: IAddition<T> { return a + b; }
+
+public u32 OwnedAddition() {
+	var a = new OwnedNumber { Number = 20, Tag = "A" };
+	var b = new OwnedNumber { Number = 22, Tag = "B" };
+	var sum = Add(a, b);
+	if (a.Tag.ByteLength != 1 || b.Tag.ByteLength != 1 || sum.Tag.ByteLength != 1) return 0;
+	return sum.Number;
+}
+"#,
+	);
+
+	fs::write(&source, program).unwrap();
+	compile(repository, &source, &image);
+
+	for (ty, width) in [
+		("i8", 8),
+		("u8", 8),
+		("i16", 16),
+		("u16", 16),
+		("i32", 32),
+		("u32", 32),
+		("i64", 64),
+		("u64", 64),
+	] {
+		let name = format!("Count{ty}");
+		expect(&image, &[&name, "0"], &width.to_string());
+		expect(&image, &[&name, "1"], &(width - 1).to_string());
+		if ty.starts_with('i') {
+			expect(&image, &[&name, "-1"], "0");
+			expect(
+				&image,
+				&[&name, &((1u64 << (width - 1)) - 1).to_string()],
+				"1",
+			);
+		} else {
+			expect(&image, &[&name, &(1u64 << (width - 1)).to_string()], "0");
+		}
+	}
+	expect(&image, &["Shift", "255", "1"], "254");
+	expect(&image, &["Signed", "-128", "1"], "-64");
+	expect(&image, &["Mask", "240"], "15");
+	expect(&image, &["OwnedAddition"], "42");
+	expect_fault(&image, &["Shift", "1", "8"], "shift count out of range");
 }
 
 #[test]

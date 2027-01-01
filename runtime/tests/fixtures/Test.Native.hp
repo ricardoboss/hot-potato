@@ -21,3 +21,6 @@ public enum ReadResult {
 public external ReadResult Echo(move ReadResult request);
 [MayBlock]
 public external string EchoText(move string request);
+
+[Pure, NoAlloc]
+public external u32 ScalarCount(u32 value);

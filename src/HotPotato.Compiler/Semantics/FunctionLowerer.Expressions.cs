@@ -77,6 +77,10 @@ internal sealed partial class FunctionLowerer
 				Fail(node, "HP2002", "A borrow expression requires a borrowing context.");
 
 				return null!;
+			case AstKind.Unary when function.IsGenericDefinition && ContractOperator(node) is { } unaryContract:
+				return LowerContractOperator(node, unaryContract);
+			case AstKind.Unary when StructOperator(node) is { } unaryImplementation:
+				return LowerStructOperator(node, unaryImplementation);
 			case AstKind.Unary:
 				return BoundValue.Scalar(LowerUnary(node, context?.Scalar));
 			case AstKind.Match:
@@ -557,6 +561,11 @@ internal sealed partial class FunctionLowerer
 			"<=" => BinaryOperator.LessOrEqual,
 			">" => BinaryOperator.Greater,
 			">=" => BinaryOperator.GreaterOrEqual,
+			"&" => BinaryOperator.BitAnd,
+			"|" => BinaryOperator.BitOr,
+			"^" => BinaryOperator.BitXor,
+			"<<" => BinaryOperator.ShiftLeft,
+			">>" => BinaryOperator.ShiftRight,
 			_ => (BinaryOperator?)null,
 		};
 		if (op is null)
@@ -564,6 +573,15 @@ internal sealed partial class FunctionLowerer
 
 		var leftNode = node.Children[0];
 		var rightNode = node.Children[1];
+		if (IntegerValue.IsShift(op.Value))
+		{
+			var shifted = Scalar(LowerExpression(leftNode, context is { } operandType ? operandType : null), leftNode);
+			var count = Convert(Scalar(LowerExpression(rightNode, PrimitiveType.U32), rightNode),
+				PrimitiveType.U32, rightNode);
+
+			return EmitBinary(op.Value, shifted, count, node);
+		}
+
 		var expected = NaturalType(rightNode) ?? (context is { } scalar ? (ValueTypeSymbol)scalar : null);
 		var left = Scalar(LowerExpression(leftNode, expected), leftNode);
 		var right = Scalar(LowerExpression(rightNode, left.Type), rightNode);
@@ -625,6 +643,10 @@ internal sealed partial class FunctionLowerer
 				return operand;
 			case "-" when operand.Type.IsInteger():
 				return EmitBinary(BinaryOperator.Subtract, EmitConstant(operand.Type, 0, node), operand, node);
+			case "~" when operand.Type.IsInteger():
+				var mask = operand.Type.IsSigned() ? -BigInteger.One : (BigInteger.One << operand.Type.BitWidth()) - 1;
+
+				return EmitBinary(BinaryOperator.BitXor, operand, EmitConstant(operand.Type, mask, node), node);
 			case "!" when operand.Type == PrimitiveType.Bool:
 				return EmitBinary(BinaryOperator.Equal, operand, EmitConstant(PrimitiveType.Bool, 0, node), node);
 			default:
@@ -817,10 +839,10 @@ internal sealed partial class FunctionLowerer
 
 	private ValueTypeSymbol? NaturalType(AstNode node)
 	{
-		if (node.Kind == AstKind.Binary && function.IsGenericDefinition && ContractOperator(node) is { } operation)
+		if (node.Kind is AstKind.Binary or AstKind.Unary && function.IsGenericDefinition && ContractOperator(node) is { } operation)
 			return ContractType(operation.ReturnType);
 
-		if (node.Kind == AstKind.Binary && StructOperator(node) is { } implementation)
+		if (node.Kind is AstKind.Binary or AstKind.Unary && StructOperator(node) is { } implementation)
 			return implementation.ReturnType;
 
 		if (IsStringLiteral(node))

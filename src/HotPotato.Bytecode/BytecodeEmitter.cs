@@ -236,6 +236,12 @@ public static class BytecodeEmitter
 		    program.Functions.Any(function => function.ConfigurationChanged))
 			output.Write("CDUP"u8);
 
+		if (program.Functions.SelectMany(function => function.Blocks)
+		    .SelectMany(block => block.Instructions)
+		    .OfType<IrInstruction.Binary>()
+		    .Any(operation => operation.Operator is >= BinaryOperator.BitAnd and <= BinaryOperator.ShiftRight))
+			output.Write("BITS"u8);
+
 		if (debug)
 		{
 			var results = program.Functions.Select((function, index) => (function.DebugResultType, index))

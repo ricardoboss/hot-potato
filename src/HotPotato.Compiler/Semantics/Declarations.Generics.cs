@@ -56,8 +56,13 @@ internal sealed partial class Declarations
 				kinds |= kind;
 			}
 
-			if (kinds.HasFlag(GenericTypeConstraint.Class) ||
-			    kinds.HasFlag(GenericTypeConstraint.Struct) && kinds.HasFlag(GenericTypeConstraint.Enum))
+			if (kinds.HasFlag(GenericTypeConstraint.Class))
+			{
+				Unsupported(parameter, "Class generic constraints");
+
+				return null;
+			}
+			if (kinds.HasFlag(GenericTypeConstraint.Struct) && kinds.HasFlag(GenericTypeConstraint.Enum))
 			{
 				Report(parameter, "HP2002", $"Generic parameter '{name}' has incompatible type constraints.");
 

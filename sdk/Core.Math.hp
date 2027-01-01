@@ -41,3 +41,23 @@ public interface INumber<T> : IAddition<T>, ISubtraction<T>, IMultiplication<T>,
 	/// The multiplicative identity.
 	static abstract T One();
 }
+
+/// Bitwise operations on a value's representation.
+public interface IBitwise<T> {
+	static abstract T operator &(borrow T left, borrow T right);
+	static abstract T operator |(borrow T left, borrow T right);
+	static abstract T operator ^(borrow T left, borrow T right);
+	static abstract T operator ~(borrow T value);
+}
+
+/// Fixed-width shifts.
+public interface IShift<T> {
+	static abstract T operator <<(borrow T value, u32 count);
+	static abstract T operator >>(borrow T value, u32 count);
+}
+
+/// Arithmetic, comparison, and fixed-width integer bit operations.
+public interface IBinaryInteger<T> : INumber<T>, IBitwise<T>, IShift<T> {
+	/// The declared width, including any sign bit.
+	static abstract u32 BitWidth();
+}

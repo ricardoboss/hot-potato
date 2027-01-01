@@ -147,7 +147,7 @@ internal sealed class ConstantEvaluator(
 					var left = IntegerValue.Decode(binary.Left.Type, frame[binary.Left.Index]);
 					var right = IntegerValue.Decode(binary.Right.Type, frame[binary.Right.Index]);
 					frame[binary.Target.Index] = IntegerValue.Encode(binary.Target.Type,
-						IntegerValue.Calculate(binary.Operator, left, right));
+						IntegerValue.Calculate(binary.Operator, left, right, binary.Left.Type));
 
 					break;
 				case IrInstruction.StringOperation text:

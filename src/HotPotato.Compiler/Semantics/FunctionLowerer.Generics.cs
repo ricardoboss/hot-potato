@@ -125,7 +125,7 @@ internal sealed partial class FunctionLowerer
 		    IntegerValue.TryParse(expression.Value ?? "", out _))
 			return PrimitiveType.I32;
 
-		if (expression is { Kind: AstKind.Unary, Value: "move" or "borrow" or "borrow mutable", })
+		if (expression is { Kind: AstKind.Unary, Value: "move" or "borrow" or "borrow mutable" or "-" or "+", })
 			return InferenceType(expression.Children.Single());
 
 		return NaturalType(expression);

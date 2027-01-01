@@ -1,15 +1,6 @@
 mod byte_buffer;
 pub(crate) use byte_buffer::*;
 
-pub(crate) fn leading_zero_count(
-	_: Option<&mut crate::NativeContext<'_>>,
-	arguments: &[u64],
-	results: &mut [u64],
-) -> Result<(), &'static str> {
-	results[0] = u64::from((arguments[0] as u32).leading_zeros());
-	Ok(())
-}
-
 use crate::{NativeContext, scheduler::TimerError};
 
 fn write_timer_result(result: Result<u64, TimerError>, words: &mut [u64]) {

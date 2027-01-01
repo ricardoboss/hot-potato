@@ -45,7 +45,9 @@ internal static class IntegerValue
 	public static bool IsComparison(BinaryOperator op) =>
 		op is >= BinaryOperator.Equal and <= BinaryOperator.GreaterOrEqual;
 
-	public static BigInteger Calculate(BinaryOperator op, BigInteger left, BigInteger right) => op switch
+	public static bool IsShift(BinaryOperator op) => op is BinaryOperator.ShiftLeft or BinaryOperator.ShiftRight;
+
+	public static BigInteger Calculate(BinaryOperator op, BigInteger left, BigInteger right, PrimitiveType type) => op switch
 	{
 		BinaryOperator.Add => left + right,
 		BinaryOperator.Subtract => left - right,
@@ -58,8 +60,28 @@ internal static class IntegerValue
 		BinaryOperator.LessOrEqual => Bool(left <= right),
 		BinaryOperator.Greater => Bool(left > right),
 		BinaryOperator.GreaterOrEqual => Bool(left >= right),
+		BinaryOperator.BitAnd => left & right,
+		BinaryOperator.BitOr => left | right,
+		BinaryOperator.BitXor => left ^ right,
+		BinaryOperator.ShiftLeft => Shift(left, right, type, leftShift: true),
+		BinaryOperator.ShiftRight => Shift(left, right, type, leftShift: false),
 		_ => throw new ArgumentOutOfRangeException(nameof(op)),
 	};
+
+	private static BigInteger Shift(BigInteger value, BigInteger count, PrimitiveType type, bool leftShift)
+	{
+		var width = type.BitWidth();
+		if (count < 0 || count >= width)
+			throw new OverflowException($"Shift count must be between 0 and {width - 1}.");
+
+		if (!leftShift)
+			return value >> (int)count;
+
+		var modulus = BigInteger.One << width;
+		var bits = (value << (int)count) & (modulus - 1);
+
+		return type.IsSigned() && bits >= (modulus >> 1) ? bits - modulus : bits;
+	}
 
 	private static BigInteger Bool(bool value) => value ? BigInteger.One : BigInteger.Zero;
 }

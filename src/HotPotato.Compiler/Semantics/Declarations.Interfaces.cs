@@ -56,6 +56,15 @@ internal sealed partial class Declarations
 
 	private static bool SupportsPrimitiveOperator(PrimitiveType primitive, InterfaceMember operation)
 	{
+		if (operation.Name == "~")
+			return primitive.IsInteger() && operation.ReturnType.Scalar == primitive &&
+			       operation.Parameters is [{ Type.Scalar: var operand, }] && operand == primitive;
+
+		if (operation.Name is "<<" or ">>")
+			return primitive.IsInteger() && operation.ReturnType.Scalar == primitive &&
+			       operation.Parameters is [{ Type.Scalar: var operandType, }, { Type.Scalar: PrimitiveType.U32, }] &&
+			       operandType == primitive;
+
 		if (operation.Parameters.Count != 2 || operation.Parameters.Any(parameter => parameter.Type.Scalar != primitive))
 			return false;
 
@@ -69,7 +78,7 @@ internal sealed partial class Declarations
 		return operation.Name switch
 		{
 			"<" or "<=" or ">" or ">=" => operation.ReturnType.Scalar == PrimitiveType.Bool,
-			"+" or "-" or "*" or "/" or "%" => operation.ReturnType.Scalar == primitive,
+			"+" or "-" or "*" or "/" or "%" or "&" or "|" or "^" => operation.ReturnType.Scalar == primitive,
 			_ => false,
 		};
 	}

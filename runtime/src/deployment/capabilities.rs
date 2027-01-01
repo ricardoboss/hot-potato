@@ -20,6 +20,7 @@ const ABSOLUTE_UTC_JOBS: u8 = 14;
 const STRUCTURED_DEBUG_RESULTS: u8 = 15;
 const RELOAD_LAYOUTS: u8 = 16;
 const CONFIGURATION_UPDATES: u8 = 17;
+const BITWISE_OPERATIONS: u8 = 18;
 
 pub(crate) fn encode(
 	boot: Option<super::BootDiagnostics>,
@@ -135,6 +136,7 @@ pub(crate) fn encode(
 			STRUCTURED_DEBUG_RESULTS,
 			RELOAD_LAYOUTS,
 			CONFIGURATION_UPDATES,
+			BITWISE_OPERATIONS,
 		],
 	)?;
 

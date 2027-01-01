@@ -163,8 +163,8 @@ fn runtime_exposes_boot_diagnostics() {
 			&[
 				boot.encode().as_slice(),
 				&[
-					9, 1, 0, 5, 10, 17, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16,
-					17
+					9, 1, 0, 5, 10, 18, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16,
+					17, 18
 				],
 				&encoded_resource_limits(),
 			]
@@ -212,17 +212,7 @@ fn runtime_advertises_product_and_bytecode_versions() {
 	assert_eq!(&remaining[12..16], &(32 * 1024u32).to_le_bytes());
 	assert_eq!(remaining[16], 5);
 	let length = u16::from_le_bytes(remaining[17..19].try_into().unwrap()) as usize;
-	let signature = &remaining[19..19 + length];
-	assert_eq!(
-		u16::from_le_bytes(signature[..2].try_into().unwrap()) as usize,
-		length - 2
-	);
-	let name_length = u16::from_le_bytes(signature[2..4].try_into().unwrap()) as usize;
-	assert_eq!(
-		&signature[4..4 + name_length],
-		b"Core.Bits.LeadingZeroCount"
-	);
-	assert_eq!(&signature[4 + name_length..], &[8, 1, 0, 8, 5]);
+	assert_eq!(length, 0, "core has no scalar-only native bindings");
 
 	let extended = &remaining[19 + length..];
 	assert_eq!(extended[0], 6);
@@ -258,7 +248,8 @@ fn runtime_advertises_product_and_bytecode_versions() {
 		&value_bindings[3 + value_length..],
 		&[
 			&[
-				9, 1, 0, 5, 10, 17, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17
+				9, 1, 0, 5, 10, 18, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17,
+				18
 			][..],
 			&encoded_resource_limits(),
 		]

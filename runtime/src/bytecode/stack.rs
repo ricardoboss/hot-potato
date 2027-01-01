@@ -217,7 +217,14 @@ pub(super) fn validate(
 					if ty == ScalarType::Bool && !matches!(operator, Equal | NotEqual) {
 						return Err("invalid binary type");
 					}
-					pop(&mut stack, ty)?;
+					pop(
+						&mut stack,
+						if operator.is_shift() {
+							ScalarType::U32
+						} else {
+							ty
+						},
+					)?;
 					pop(&mut stack, ty)?;
 					let result = if matches!(
 						operator,

@@ -455,23 +455,6 @@
       "implementation": "string_byte_at"
     },
     {
-      "namespace": "Core.Bits",
-      "name": "LeadingZeroCount",
-      "documentation": "Count leading zero bits in the 32-bit unsigned [value]; zero returns 32.",
-      "return": "u32",
-      "parameters": [
-        {
-          "name": "value",
-          "type": "u32"
-        }
-      ],
-      "effects": [
-        "Pure",
-        "NoAlloc"
-      ],
-      "implementation": "leading_zero_count"
-    },
-    {
       "namespace": "Core.Timers.Timer",
       "name": "Create",
       "documentation": "Allocate a timer owned by the current component.\n\nSet [coalesce] to `true` to retain the latest pending tick instead of admitting every overdue tick.",

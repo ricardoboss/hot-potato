@@ -1,66 +1,90 @@
 import Core.Math;
 
-/// Signed 8-bit integer arithmetic contracts.
-public external struct i8 : INumber<i8> {
+/// Signed 8-bit integer arithmetic and bitwise contracts.
+public external struct i8 : IBinaryInteger<i8> {
 	/// The additive identity.
 	public static i8 Zero() { return 0; }
 
 	/// The multiplicative identity.
 	public static i8 One() { return 1; }
+
+	/// The declared width in bits.
+	public static u32 BitWidth() { return 8; }
 }
-/// Signed 16-bit integer arithmetic contracts.
-public external struct i16 : INumber<i16> {
+/// Signed 16-bit integer arithmetic and bitwise contracts.
+public external struct i16 : IBinaryInteger<i16> {
 	/// The additive identity.
 	public static i16 Zero() { return 0; }
 
 	/// The multiplicative identity.
 	public static i16 One() { return 1; }
+
+	/// The declared width in bits.
+	public static u32 BitWidth() { return 16; }
 }
-/// Signed 32-bit integer arithmetic contracts.
-public external struct i32 : INumber<i32> {
+/// Signed 32-bit integer arithmetic and bitwise contracts.
+public external struct i32 : IBinaryInteger<i32> {
 	/// The additive identity.
 	public static i32 Zero() { return 0; }
 
 	/// The multiplicative identity.
 	public static i32 One() { return 1; }
+
+	/// The declared width in bits.
+	public static u32 BitWidth() { return 32; }
 }
-/// Signed 64-bit integer arithmetic contracts.
-public external struct i64 : INumber<i64> {
+/// Signed 64-bit integer arithmetic and bitwise contracts.
+public external struct i64 : IBinaryInteger<i64> {
 	/// The additive identity.
 	public static i64 Zero() { return 0; }
 
 	/// The multiplicative identity.
 	public static i64 One() { return 1; }
+
+	/// The declared width in bits.
+	public static u32 BitWidth() { return 64; }
 }
-/// Unsigned 8-bit integer arithmetic contracts.
-public external struct u8 : INumber<u8> {
+/// Unsigned 8-bit integer arithmetic and bitwise contracts.
+public external struct u8 : IBinaryInteger<u8> {
 	/// The additive identity.
 	public static u8 Zero() { return 0; }
 
 	/// The multiplicative identity.
 	public static u8 One() { return 1; }
+
+	/// The declared width in bits.
+	public static u32 BitWidth() { return 8; }
 }
-/// Unsigned 16-bit integer arithmetic contracts.
-public external struct u16 : INumber<u16> {
+/// Unsigned 16-bit integer arithmetic and bitwise contracts.
+public external struct u16 : IBinaryInteger<u16> {
 	/// The additive identity.
 	public static u16 Zero() { return 0; }
 
 	/// The multiplicative identity.
 	public static u16 One() { return 1; }
+
+	/// The declared width in bits.
+	public static u32 BitWidth() { return 16; }
 }
-/// Unsigned 32-bit integer arithmetic contracts.
-public external struct u32 : INumber<u32> {
+/// Unsigned 32-bit integer arithmetic and bitwise contracts.
+public external struct u32 : IBinaryInteger<u32> {
 	/// The additive identity.
 	public static u32 Zero() { return 0; }
 
 	/// The multiplicative identity.
 	public static u32 One() { return 1; }
+
+	/// The declared width in bits.
+	public static u32 BitWidth() { return 32; }
 }
-/// Unsigned 64-bit integer arithmetic contracts.
-public external struct u64 : INumber<u64> {
+/// Unsigned 64-bit integer arithmetic and bitwise contracts.
+public external struct u64 : IBinaryInteger<u64> {
 	/// The additive identity.
 	public static u64 Zero() { return 0; }
 
 	/// The multiplicative identity.
 	public static u64 One() { return 1; }
+
+	/// The declared width in bits.
+	public static u32 BitWidth() { return 64; }
 }

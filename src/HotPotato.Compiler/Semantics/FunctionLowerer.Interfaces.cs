@@ -1,4 +1,5 @@
 using HotPotato.Compiler.Ir;
+using HotPotato.Compiler.Types;
 using HotPotato.Syntax.Ast;
 
 namespace HotPotato.Compiler.Semantics;
@@ -11,11 +12,10 @@ internal sealed partial class FunctionLowerer
 		var candidates = operands.SelectMany(type => type?.GenericParameter?.Interfaces ?? [])
 			.SelectMany(contract => contract.Contracts())
 			.SelectMany(contract => contract.Members)
-			.Where(operation => operation.Declaration.Kind == AstKind.Operator && operation.Name == node.Value && operation.Parameters.Count == operands.Length &&
-			                    operation.Parameters.Select(parameter => parameter.Type.Name)
-				                    .SequenceEqual(operands.Select(operand => operand?.Name)))
-			.GroupBy(operation => operation.ReturnType.Name, StringComparer.Ordinal)
-			.Select(group => group.First())
+			.Where(operation => operation.Declaration.Kind == AstKind.Operator && operation.Name == node.Value &&
+			                    MatchesOperands(node, operands, operation.Parameters))
+			.DistinctBy(operation => (operation.ReturnType.Name,
+				string.Join(",", operation.Parameters.Select(parameter => $"{parameter.Access}:{parameter.Type.Name}"))))
 			.ToArray();
 		if (candidates.Length > 1)
 			Fail(node, "HP2004", $"Ambiguous interface operator '{node.Value}'.");
@@ -29,12 +29,34 @@ internal sealed partial class FunctionLowerer
 		var candidates = operands.Select(type => type?.Structure).OfType<StructSymbol>().Distinct()
 			.SelectMany(structure => structure.StaticMembers)
 			.Where(operation => operation.Declaration.Kind == AstKind.Operator && operation.Declaration.Value == node.Value &&
-			                    operation.Parameters.Select(parameter => parameter.Type).SequenceEqual(operands))
+			                    MatchesOperands(node, operands, operation.Parameters))
 			.ToArray();
 		if (candidates.Length > 1)
 			Fail(node, "HP2004", $"Ambiguous struct operator '{node.Value}'.");
 
 		return candidates.SingleOrDefault();
+	}
+
+	private static bool MatchesOperands(AstNode node, IReadOnlyList<ValueTypeSymbol?> operands,
+		IReadOnlyList<ParameterSymbol> parameters)
+	{
+		if (operands.Count != parameters.Count)
+			return false;
+
+		for (var index = 0; index < operands.Count; index++)
+		{
+			if (operands[index]?.Name == parameters[index].Type.Name)
+				continue;
+
+			if (operands[index] is null && parameters[index].Type.Scalar is { } scalar && scalar.IsInteger() &&
+			    node.Children[index] is { Kind: AstKind.Literal, Children.Count: 0, Value: { } literal, } &&
+			    IntegerValue.TryParse(literal, out var value) && scalar.Fits(value))
+				continue;
+
+			return false;
+		}
+
+		return true;
 	}
 
 	private BoundValue LowerStructOperator(AstNode node, FunctionSymbol operation)
@@ -47,13 +69,14 @@ internal sealed partial class FunctionLowerer
 			var parameter = operation.Parameters[index];
 			if (parameter is { Access: ParameterAccess.Borrow, Type.IsOwned: true, })
 			{
-				var borrow = BorrowValue(operand, mutable: false, parameter.Type);
+				var borrow = WithTemporaryGuard(borrows.Count != 0,
+					() => BorrowValue(operand, mutable: false, parameter.Type));
 				borrows.Add(borrow);
 				arguments.AddRange(ConvertValue(borrow.Value, parameter.Type, operand).Slots);
 			}
 			else
-				arguments.AddRange(ConvertValue(LowerExpression(operand, parameter.Type),
-					parameter.Type, operand).Slots);
+				arguments.AddRange(ConvertValue(WithTemporaryGuard(borrows.Count != 0,
+					() => LowerExpression(operand, parameter.Type)), parameter.Type, operand).Slots);
 		}
 		var result = NewValue(operation.ReturnType);
 		Emit(new IrInstruction.Call(result.Slots, operation.Name, arguments, node.Span));
@@ -105,9 +128,9 @@ internal sealed partial class FunctionLowerer
 			var operand = node.Children[index];
 			var parameter = operation.Parameters[index];
 			if (parameter.Access == ParameterAccess.Borrow && NaturalType(operand)?.IsOwned == true)
-				borrows.Add(BorrowValue(operand, mutable: false));
+				borrows.Add(WithTemporaryGuard(borrows.Count != 0, () => BorrowValue(operand, mutable: false)));
 			else
-				_ = LowerExpression(operand);
+				_ = WithTemporaryGuard(borrows.Count != 0, () => LowerExpression(operand, ContractType(parameter.Type)));
 		}
 		foreach (var borrow in borrows.AsEnumerable().Reverse())
 			EndBorrow(borrow, node);

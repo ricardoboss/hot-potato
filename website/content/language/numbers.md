@@ -30,7 +30,17 @@ Lossless implicit conversions are allowed. A potentially lossy conversion uses a
 
 ## Arithmetic and comparisons
 
-The scalar compiler supports arithmetic, comparisons, conditions, locals, calls and loops. Integer overflow and division by zero fault. The grammar also recognizes compound bitwise operators and shifts; see [feature status](/reference/status/).
+The scalar compiler supports arithmetic, comparisons, conditions, locals, calls and loops. Integer overflow and division by zero fault. Bitwise AND, OR, XOR, complement and shifts preserve the operand width. Signed right shifts extend the sign bit; left shifts deliberately discard shifted-out bits. Shift counts outside zero through width minus one fault. Compound bitwise assignments are not implemented yet.
+
+The SDK's `LeadingZeroCount` works across all eight supported integer widths, including signed values.
+
+```hotpotato-run Answer | 8
+import Core.Bits;
+
+public u32 Answer() {
+    return LeadingZeroCount(<u8>0);
+}
+```
 
 Nested generic closing brackets can be adjacent; a shift operator must have adjacent characters. Whitespace does not resolve a generic-call ambiguity; parenthesize a comparison if necessary.
 

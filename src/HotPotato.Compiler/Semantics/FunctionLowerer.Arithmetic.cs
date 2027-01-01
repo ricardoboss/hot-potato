@@ -48,7 +48,7 @@ internal sealed partial class FunctionLowerer
 
 	private IrSlot EmitBinary(BinaryOperator op, IrSlot left, IrSlot right, AstNode node)
 	{
-		if (left.Type != right.Type)
+		if (!IntegerValue.IsShift(op) && left.Type != right.Type)
 		{
 			if (left.Type.CanConvertImplicitlyTo(right.Type))
 				left = Convert(left, right.Type, node);
@@ -58,12 +58,19 @@ internal sealed partial class FunctionLowerer
 				Fail(node, "HP2002", "Operands have no supported lossless common type.");
 		}
 
+		if (IntegerValue.IsShift(op) && right.Type != PrimitiveType.U32)
+			Fail(node, "HP2002", "A shift count must be a u32.");
+
 		var comparison = IntegerValue.IsComparison(op);
 		if (!left.Type.IsInteger() &&
 		    !(left.Type == PrimitiveType.Bool && op is BinaryOperator.Equal or BinaryOperator.NotEqual))
 			Fail(node, "HP2002", "Operator requires compatible integer operands.");
 
 		var type = comparison ? PrimitiveType.Bool : left.Type;
+		if (IntegerValue.IsShift(op) && known.TryGetValue(right.Index, out var count) &&
+		    (count < 0 || count >= left.Type.BitWidth()))
+			Fail(node, "HP2010", $"Shift count must be between 0 and {left.Type.BitWidth() - 1}.");
+
 		if (op is BinaryOperator.Divide or BinaryOperator.Remainder &&
 		    known.TryGetValue(right.Index, out var divisor) &&
 		    divisor.IsZero)
@@ -73,7 +80,7 @@ internal sealed partial class FunctionLowerer
 		{
 			try
 			{
-				return EmitConstant(type, IntegerValue.Calculate(op, a, b), node);
+				return EmitConstant(type, IntegerValue.Calculate(op, a, b, left.Type), node);
 			}
 			catch (DivideByZeroException)
 			{

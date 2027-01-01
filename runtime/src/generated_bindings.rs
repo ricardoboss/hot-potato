@@ -35,14 +35,6 @@ pub(crate) const BINDINGS: &[NativeBinding] = &[
 		invoke: NativeInvoke::Value(string_byte_at, &[crate::NativeValueAccess::Read, crate::NativeValueAccess::Inline]),
 	},
 	NativeBinding {
-		name: "Core.Bits.LeadingZeroCount",
-		parameters: &[ScalarType::U32],
-		return_layout: &[ScalarType::U32],
-		contextual: false,
-		effects: 5,
-		invoke: NativeInvoke::Direct(leading_zero_count),
-	},
-	NativeBinding {
 		name: "Core.Timers.Timer.Create",
 		parameters: &[ScalarType::Bool],
 		return_layout: &[ScalarType::U8, ScalarType::U64],

@@ -223,7 +223,9 @@ impl ScalarType {
 		left: u64,
 		right: u64,
 	) -> Result<u64, &'static str> {
-		if !self.valid_bits(left) || !self.valid_bits(right) {
+		let right_type = if operator.is_shift() { Self::U32 } else { self };
+
+		if !self.valid_bits(left) || !right_type.valid_bits(right) {
 			return Err("invalid binary operands");
 		}
 
@@ -231,6 +233,38 @@ impl ScalarType {
 			&& !matches!(operator, BinaryOperator::Equal | BinaryOperator::NotEqual)
 		{
 			return Err("invalid binary operands");
+		}
+
+		if operator.is_shift() {
+			if !self.is_integer() {
+				return Err("invalid binary operands");
+			}
+
+			let width = self.storage_width() * 8;
+			if right >= width as u64 {
+				return Err("shift count out of range");
+			}
+
+			return if operator == BinaryOperator::ShiftLeft {
+				let pad = 64 - width;
+				let shifted = (left << right) << pad;
+				Ok(if self.is_signed() {
+					((shifted as i64) >> pad) as u64
+				} else {
+					shifted >> pad
+				})
+			} else if self.is_signed() {
+				Ok(((left as i64) >> right) as u64)
+			} else {
+				Ok(left >> right)
+			};
+		}
+
+		match operator {
+			BinaryOperator::BitAnd => return Ok(left & right),
+			BinaryOperator::BitOr => return Ok(left | right),
+			BinaryOperator::BitXor => return Ok(left ^ right),
+			_ => {},
 		}
 
 		let order = if self.is_signed() {
@@ -315,6 +349,36 @@ mod tests {
 		);
 		assert_eq!(ScalarType::I8.eval(Subtract, 3, 5), Ok((-2i64) as u64));
 		assert_eq!(ScalarType::U32.eval(Divide, 1, 0), Err("division by zero"));
+	}
+
+	#[test]
+	fn fixed_width_bit_operations() {
+		use BinaryOperator::*;
+
+		assert_eq!(ScalarType::U8.eval(BitAnd, 0xf0, 0x3c), Ok(0x30));
+		assert_eq!(ScalarType::U8.eval(BitOr, 0x50, 0x0f), Ok(0x5f));
+		assert_eq!(
+			ScalarType::I8.eval(BitXor, u64::MAX, 0x7f),
+			Ok((-128i64) as u64)
+		);
+		assert_eq!(ScalarType::U8.eval(ShiftLeft, 0xff, 1), Ok(0xfe));
+		assert_eq!(
+			ScalarType::I8.eval(ShiftLeft, 0x40, 1),
+			Ok((-128i64) as u64)
+		);
+		assert_eq!(
+			ScalarType::I8.eval(ShiftRight, (-128i64) as u64, 1),
+			Ok((-64i64) as u64)
+		);
+		assert_eq!(ScalarType::U64.eval(ShiftRight, u64::MAX, 63), Ok(1));
+		assert_eq!(
+			ScalarType::U8.eval(ShiftRight, 1, 8),
+			Err("shift count out of range")
+		);
+		assert_eq!(
+			ScalarType::I64.eval(ShiftLeft, 1, 64),
+			Err("shift count out of range")
+		);
 	}
 
 	#[test]

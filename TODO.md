@@ -13,7 +13,7 @@ Work in list order.
 ### Features
 
 - [ ] Verify the ARMv7/armhf and ARM64/arm64 Linux packages on physical Raspberry Pi 2 and 4 hardware. Cross-builds, package checksums, and clean installation, compilation and VM execution under emulated Debian 12 passed.
-- [ ] Implement inferred generic function specialization, SDK-defined arithmetic and bitwise interface constraints, and generalize `Core.Bits.LeadingZeroCount` to integer types; use explicit bit conversions for floating-point representations (see [ADR 0014](docs/adr/provisional/0014-language-semantics.md#generic-numeric-functions-and-bit-operations-2027-01-01)).
+- [ ] Decide whether to implement inline fixed arrays and const-length inference in 0.1.1; explicit const specialization, arithmetic and bitwise SDK contracts are implemented.
 
 ## Later work
 

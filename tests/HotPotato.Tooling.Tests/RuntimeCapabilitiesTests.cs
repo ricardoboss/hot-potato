@@ -1,5 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text;
+using HotPotato.Bytecode;
+using HotPotato.Compiler;
 using HotPotato.Compiler.Types;
 using NUnit.Framework;
 
@@ -182,6 +184,19 @@ public sealed class RuntimeCapabilitiesTests
 			BytecodeFeatures = [17],
 		};
 		Assert.DoesNotThrow(() => capable.ValidateImage(image));
+	}
+
+	[Test]
+	public void RequiresBitwiseOperationsFeature()
+	{
+		var result = new CompilerService().Compile("public u8 Shift(u8 value, u32 count) { return value << count; }");
+		Assert.That(result.Diagnostics, Is.Empty, string.Join(Environment.NewLine, result.Diagnostics));
+		var image = BytecodeEmitter.Emit(result.Program!, debug: false).Bytes;
+		var older = RuntimeCapabilities.Decode(Payload("older", [2], 1, 32768));
+		Assert.That(() => older.ValidateImage(image),
+			Throws.TypeOf<IOException>().With.Message.Contains("bitwise operations"));
+
+		Assert.DoesNotThrow(() => (older with { BytecodeFeatures = [18], }).ValidateImage(image));
 	}
 
 	[Test]

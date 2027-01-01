@@ -28,6 +28,7 @@ public sealed record RuntimeCapabilities(
 	private const byte StructuredDebugResults = 15;
 	private const byte ReloadLayouts = 16;
 	private const byte ConfigurationUpdates = 17;
+	private const byte BitwiseOperations = 18;
 
 	public IReadOnlyList<NativeBindingSignature> NativeBindings { get; init; } = [];
 
@@ -543,6 +544,17 @@ public sealed record RuntimeCapabilities(
 		{
 			if (!BytecodeFeatures.Contains(ConfigurationUpdates))
 				throw new IOException($"Runtime {ProductVersion} does not support component configuration updates.");
+
+			if (reader.BaseStream.Position == reader.BaseStream.Length)
+				return;
+
+			marker = ReadExactly(reader, 4);
+		}
+
+		if (marker.AsSpan().SequenceEqual("BITS"u8))
+		{
+			if (!BytecodeFeatures.Contains(BitwiseOperations))
+				throw new IOException($"Runtime {ProductVersion} does not support bitwise operations.");
 
 			if (reader.BaseStream.Position == reader.BaseStream.Length)
 				return;

@@ -13,4 +13,9 @@ public enum BinaryOperator
 	LessOrEqual = 8,
 	Greater = 9,
 	GreaterOrEqual = 10,
+	BitAnd = 11,
+	BitOr = 12,
+	BitXor = 13,
+	ShiftLeft = 14,
+	ShiftRight = 15,
 }

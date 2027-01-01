@@ -11,6 +11,11 @@ pub(crate) enum BinaryOperator {
 	LessOrEqual,
 	Greater,
 	GreaterOrEqual,
+	BitAnd,
+	BitOr,
+	BitXor,
+	ShiftLeft,
+	ShiftRight,
 }
 
 impl TryFrom<u8> for BinaryOperator {
@@ -29,7 +34,18 @@ impl TryFrom<u8> for BinaryOperator {
 			8 => Ok(Self::LessOrEqual),
 			9 => Ok(Self::Greater),
 			10 => Ok(Self::GreaterOrEqual),
+			11 => Ok(Self::BitAnd),
+			12 => Ok(Self::BitOr),
+			13 => Ok(Self::BitXor),
+			14 => Ok(Self::ShiftLeft),
+			15 => Ok(Self::ShiftRight),
 			_ => Err("invalid binary operator"),
 		}
+	}
+}
+
+impl BinaryOperator {
+	pub(crate) fn is_shift(self) -> bool {
+		matches!(self, Self::ShiftLeft | Self::ShiftRight)
 	}
 }
