@@ -18,7 +18,7 @@ The [Windows x64 CLI bundle](https://github.com/ricardoboss/hot-potato/releases)
 - The Hot Potato SDK, including device runtime images and setup tools.
 - The local virtual machine.
 
-Hot Potato’s own source is MIT licensed. Bundles include the license and third-party notices.
+Hot Potatoâ€™s own source is MIT licensed. Bundles include the license and third-party notices.
 
 Extract the downloaded bundle into a directory, open PowerShell there, and run:
 
@@ -41,19 +41,6 @@ Extract a later bundle and run its installer. The installer keeps the newest ins
 
 Start on your computer with [your first program](/getting-started/first-program/). When you are ready for hardware, [prepare an embedded device](/getting-started/device/).
 
-## Zed language support
+## Editor support
 
-In a source checkout, run `.\editors\zed\Prepare-DevExtension.ps1` from the repository root. In Zed, invoke **zed: install dev extension** and select the printed directory (not `editors/zed`). Install the CLI first so Zed can launch `hotpotato lsp` from PATH. The extension supports syntax highlighting, completion, diagnostics, quick fixes, hover, navigation, references and rename. Enable `document_symbols` and `inlay_hints` for Hot Potato in your Zed settings to show breadcrumbs, the outline and inferred borrows:
-
-```json
-{
-    "languages": {
-        "Hot Potato": {
-            "document_symbols": "on",
-            "inlay_hints": { "enabled": true }
-        }
-    }
-}
-```
-
- Run `hotpotato restore` if a project dependency is missing.
+See [Zed](/tools/editors/zed/) for extension installation and language-server setup.

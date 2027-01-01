@@ -24,7 +24,10 @@ internal static class Navigation
 			"language/style",
 			"language/documentation",
 		]),
-		new("Tools", ["tools/playground"]),
+		new("Tools", ["tools/playground"],
+		[
+			new("Editors", ["tools/editors/zed"]),
+		]),
 		new("Tutorials", [],
 		[
 			new("Fibonacci",
