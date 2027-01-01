@@ -55,7 +55,7 @@ The model is inspired by Flutter's declarative composition and instance identity
 
 ## Planned refinement (2027-01-01)
 
-Preserve live state and compatible resources on compatible code and configuration changes, while retaining deterministic ownership and job safety. Incompatible state layout changes require explicit restart. Expose configuration-change notification as an SDK-defined virtual `OnConfigurationChanged` method with an empty default implementation, following the existing `Initialize` and `DescribeChildren` pattern. Application code uses normal overrides, not a specialized language construct. A configuration-change callback is nonblocking and receives the previous immutable configuration; `Description` exposes the new configuration. These refinements supersede the corresponding replacement rules when implemented.
+Preserve live state and compatible resources on compatible code and configuration changes, while retaining deterministic ownership and job safety. Incompatible state layout changes require explicit restart. Expose configuration-change notification as an SDK-defined virtual `OnConfigurationChanged` method with an empty default implementation, following the existing `Initialize` and `DescribeChildren` pattern. Application code uses normal overrides, not a specialized language construct. Reevaluate the root description factory on Debug hot reload, but do not call `Initialize` for retained state. A configuration-change callback is nonblocking and receives the previous immutable configuration; `Description` exposes the new configuration. These refinements supersede the corresponding replacement rules when implemented.
 
 ## Further decisions
 
