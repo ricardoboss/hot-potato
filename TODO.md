@@ -6,7 +6,7 @@ Work in list order.
 
 ### Bugs
 
-- [ ] Reproduce and fix intermittent large serial deployment timeouts during application callbacks. A consecutive 14 KiB persistent Debug installation timed out before any response; the next request succeeded and the installed application remained active. Verify UART reception and callback scheduling before changing request deadlines.
+- [ ] Fix large serial deployment requests lost during long synchronous callbacks. Instrumented ESP32 reproduction: a 4,915 ms service interval during a partial 14 KiB install filled the 4 KiB receive buffer and caused 56 UART FIFO overflows; the runtime rejected the incomplete payload. Fix transport flow control rather than only extending deadlines.
 
 ### Features
 
