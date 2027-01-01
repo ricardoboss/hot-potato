@@ -34,6 +34,7 @@ Work in list order.
 
 ### Developer tooling and deployment
 
+- [ ] Improve SDK upgrade ergonomics: automatically resolve an incompatible lock entry after manifest changes, preserve compatible locks, and report compiler/SDK incompatibility clearly.
 - [ ] Discover newer CLI releases on GitHub, respecting the configured prerelease policy; never install updates silently.
 - [ ] Submit the Zed extension to the official registry once stable enough for less frequent releases; use GitHub releases meanwhile.
 
