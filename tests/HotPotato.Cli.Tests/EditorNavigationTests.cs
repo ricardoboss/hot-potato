@@ -103,7 +103,8 @@ public sealed class EditorNavigationTests
 			var declarationHover = Result(9).GetProperty("contents").GetProperty("value").GetString();
 			Assert.That(declarationHover,
 				Does.StartWith("```hp\n[Pure]\npublic u32 Draw(\n    u32 canvas\n);\n```")
-					.And.Contain("Draws the").And.Contain("canvas"));
+					.And.Contain("Draws the").And.Contain("canvas")
+					.And.Contain("**Effects:** `Pure`, `ReadOnly`, `NoAlloc`, `NonBlocking`"));
 			Assert.That(Result(10).GetProperty("contents").GetProperty("value").GetString(),
 				Is.EqualTo(declarationHover));
 			var stub = new Uri(Result(5).GetProperty("uri").GetString()!).LocalPath;

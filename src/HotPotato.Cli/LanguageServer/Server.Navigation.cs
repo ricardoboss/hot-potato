@@ -67,7 +67,8 @@ internal sealed partial class Server
 		var effect = workspace.FunctionEffects(document).FirstOrDefault(candidate => candidate.Span == definition.Span);
 		if (effect is not null)
 		{
-			var guarantees = string.Join(", ", effect.Guarantees.Append(effect.MayBlock ? "May block" : "Nonblocking"));
+			var guarantees = string.Join(", ", effect.Guarantees.Append(effect.MayBlock ? "MayBlock" : "NonBlocking")
+				.Select(name => $"`{name}`"));
 			markdown += "\n\n**Effects:** " + guarantees;
 		}
 

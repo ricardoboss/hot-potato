@@ -3,7 +3,7 @@ title: Function effects
 description: Compiler-inferred guarantees and explicit effect contracts.
 ---
 
-The compiler infers effects through function calls. Hover over a function in the editor to see its proven guarantees. An inferred `[MayBlock]` hint identifies functions that may wait for an operation.
+The compiler infers effects through function calls. Hover over a function in the editor to see its proven guarantees, including `NonBlocking` when blocking is ruled out. An inferred `[MayBlock]` hint identifies functions that may wait for an operation.
 
 | Effect | Contract |
 | --- | --- |
