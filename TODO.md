@@ -7,7 +7,7 @@ Work in list order.
 ### Features
 
 - [ ] Tentatively include Debian on Raspberry Pi 2 (ARMv7/armhf) and Raspberry Pi 4 (ARM64/arm64); confirm toolchain, package and hardware acceptance before committing to the release scope.
-- [ ] Generalize `Core.Bits.LeadingZeroCount` to numeric types; investigate inferred generic arguments and the `numeric` constraint. Define floating-point semantics before expanding the API.
+- [ ] Implement inferred generic function specialization and generalize `Core.Bits.LeadingZeroCount` to integer types; use explicit bit conversions for floating-point representations (see [ADR 0014](docs/adr/provisional/0014-language-semantics.md#generic-numeric-functions-and-bit-operations-2027-01-01)).
 - [ ] Investigate a Markdown discovery convention for namespace and project documentation, shared by generated references and editor tooling.
 
 ## Later work
