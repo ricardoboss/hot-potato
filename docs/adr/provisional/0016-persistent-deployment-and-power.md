@@ -6,7 +6,7 @@
 
 ## Settled constraints
 
-Debug RAM deployment and Release cold replacement are supported. Both configurations may eventually choose flash storage. The resident runtime owns sleep and native resources. No device heartbeat unless a concrete need arises. Hardware reset reasons and opt-in host-side crash diagnostics are the development baseline; persistent crash logs remain deferred.
+Debug RAM deployment and Release cold replacement are supported. Both configurations may be explicitly installed persistently; upload and watch remain RAM-only. The resident runtime owns sleep and native resources. No device heartbeat unless a concrete need arises. Hardware reset reasons and opt-in host-side crash diagnostics are the development baseline; persistent crash logs remain deferred.
 
 Decision (2026-12-30): "Yeah, sounds good". The initial 4 MiB ESP32 target uses a fixed 1.5 MiB resident firmware partition from 0x10000 to 0x190000. Keep NVS and PHY at their existing offsets and reserve 0x190000–0x400000 (2,496 KiB) for application storage. The packaged partition table is defined by runtime/esp32/partitions.csv; USB runtime upgrades preserve the application partition and do not resize partitions automatically. Persistent image writing, recovery and autostart use the two-slot journal described below.
 
@@ -30,12 +30,17 @@ Decision (2026-12-31): "let's go with install". Use `hotpotato install` for pers
 
 Hardware verification (2026-12-31): alpha.47 installed a 13,387-byte Release clock image, reported identical installed and running fingerprints, and automatically drew a fresh waiting-for-NTP frame after a full power cycle before acquiring time. Portable tests cover interrupted writes and recovery; physical mid-update interruption remains untested.
 
+## Current baseline (2027-01-02)
+
+Persistent installation, boot recovery, RAM-only upload/watch, fixed partition layout, device-owned offset/NTP and absolute job scheduling are implemented. A two-slot flash journal commits a verified inactive image last; runtime and host tests cover interrupted writes and recovery. Cold power-loss currently invalidates the ESP32 wall clock until synchronization; warm reset preserves valid RTC time. Multiple persistent apps, sleep/wakeup policy and Wi-Fi deployment remain open. The physical regression checklist is separate from the implementation backlog.
+
 ## Decisions needed
 
-- Define retained state and power/sleep interactions, including timer wakeup, resource cleanup, and runtime recovery.
-- Define future Wi-Fi transport and its discovery/security workflow separately from the logical protocol.
+- Specify power/sleep/retained-state behavior, including timer wakeup, resource cleanup and runtime recovery.
+- Define multiple installed application ownership and resource admission before extending the single-app journal.
+- Define Wi-Fi transport discovery, authentication and security independently of the already implemented logical deployment protocol.
 
 ## Acceptance criteria
 
-- Approve storage, interrupted-write, recovery and boot semantics.
-- Verify actual flash updates, recovery after interruption and reboot, power behavior and safe application replacement on hardware.
+- Verify new storage/power/transport contracts in portable automated tests, preserving interruption recovery and safe replacement.
+- Track actual flash interruption, cold/warm reset and autonomous device behavior in [hardware verification](../../hardware-verification.md).

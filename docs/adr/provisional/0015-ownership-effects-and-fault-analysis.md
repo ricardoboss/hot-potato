@@ -10,14 +10,17 @@ Explicit effects are proof obligations. Infer guarantees when possible and conse
 
 Implement borrowing and move semantics for event payloads and native job inputs/results during the lifecycle milestone. Extend the same protections to ordinary classes, collections and native resource handles before broadening the device SDK. Order confirmed 2026-12-28.
 
+## Current baseline (2027-01-02)
+
+Compiler ownership analysis supports explicit moves, inferred readonly/mutable call borrows, disjoint inline fields and statically known array-element moves, conservative variable-index array borrows, borrowed/consuming matches and typed cleanup. Event and native-job list/string payload transfers, worker reservation/cancellation and fault cleanup have portable regressions. Pure, ReadOnly and NoAlloc guarantees and transitive MayBlock are inferred; trusted native contracts and explicit public/virtual boundary obligations remain. Editor inspections remove independently proved redundant private annotations. NonBlocking is not an attribute or bytecode effect. See [ADR 0006](../0006-function-effects.md), FunctionEffectTests, ListOwnershipTests, FixedArrayTests and runtime compiler-to-VM regressions.
+
 ## Decisions needed
 
-- Define detailed lifetime inference, disjoint access, reborrowing and returned-reference proof rules.
-- Define proof and inference strategy for recursion, generic specialization, indirect callable effects, deterministic failure, and native effect/lifetime contracts.
-- Establish allocation accounting, compile-time resource-bound heuristics, cleanup order and fault-time recovery of owned native resources.
-- Decide whether any extensible user-defined effect attributes are needed.
+- Extend lifetime/escape, reborrowing and returned-reference proofs to general classes, owned configuration/state, borrowed slices and native resource handles.
+- Complete proof/inference coverage for recursion, generic specialization, indirect callables, implicit construction/destruction, deterministic failure and native lifetime/effect contracts.
+- Define accounting and deterministic cleanup for nested owners and fault-time resource recovery; coordinate static resource bounds with [ADR 0011](0011-lifecycle-sdk-and-limits.md).
+- Consider user-defined effect attributes only if a concrete unmet contract requires them.
 
 ## Acceptance criteria
 
-- Approve the proof scope and fault cleanup contract without weakening accepted semantics.
-- Reproduce ownership, aliasing, effects, resource-limit and fault cases with positive and negative regression tests.
+- Positive/negative regressions across general owner layouts, aliasing, effects, resource bounds, partial moves and runtime fault cleanup; preserve existing safety contracts.

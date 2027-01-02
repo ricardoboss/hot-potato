@@ -29,7 +29,7 @@ The CLI exposes `hotpotato lsp` using standard Content-Length-framed JSON-RPC on
 
 Decision (2026-12-30): "Explicit imports with quick fixes and auto-import (recommended)". Keep imports scoped to each source file. The language server suggests import edits for unresolved type references using compiler visibility and namespace resolution; accepting an out-of-scope type completion adds the explicit import. It never writes source on its own.
 
-The [documentation-comment contract](0020-documentation-comments.md) defines shared Markdown rendering for the SDK reference and editor. SDK navigation uses on-demand declaration-only stubs generated from the embedded SDK; project navigation resolves to the actual project source.
+The [documentation-comment contract](0020-documentation-comments.md) defines shared Markdown rendering for the SDK reference and editor. SDK navigation uses on-demand declaration-only stubs generated from the selected SDK snapshot; project navigation resolves to the actual project source.
 
 Decision (2026-12-30): Add import namespace completion and editor-only unused-import hints, Go to Definition across actual project sources and generated SDK declaration projects, and Markdown hovers/signature help. Reuse semantic resolution and do not write or restore the user's source project during analysis.
 
@@ -49,4 +49,4 @@ Decision (2027-01-01): Register deterministic diagnostic fixes with one edit gen
 
 Alpha 35: the installed native CLI passed framed protocol tests against a multi-file project, and the Zed development extension rebuilt and launched that executable. An incomplete `timer.` expression offered Tick, Cancel, StartOnce and StartPeriodic; the live error indicator cleared after an unsaved correction. The original source file was not modified.
 
-Debugging, extension publication, and richer project presentation remain open in [ADR 0018](provisional/0018-editor-and-debugger-integration.md).
+GitHub release distribution for Zed and VS Code, compiler-backed references/rename, document symbols, ownership/generic hints and scoped fixes are implemented. Source debugger integration, registry publication and richer project presentation remain open in [ADR 0018](provisional/0018-editor-and-debugger-integration.md).

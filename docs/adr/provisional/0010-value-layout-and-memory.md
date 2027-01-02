@@ -14,16 +14,20 @@ Use a bounded runtime-owned object store with checked generation-tagged handles,
 
 Owned tagged unions pack scalar fields but reserve separate typed optional handle slots for the maximum number of owned references in any case. Inactive handle slots are empty; extracting a live handle requires a checked conversion, and the verifier forbids integer-to-handle conversions and raw copies of handle bytes. Copyable unions retain their compact overlapping scalar layout. Decision (2026-12-28): "Separate typed handle slots (recommended)".
 
+## Current baseline (2027-01-02)
+
+The packed multi-slot layout, typed handle slots, bounded checked object store, detached job allocations, immutable strings, inline structs/enums and fixed arrays are implemented. Fixed arrays use checked indexing and statically tracked moved elements; generic const lengths specialize to concrete layouts. Debug invocation reads structured values before releasing temporary owners. See [bytecode format](../../bytecode.md), the compiler's FixedArrayTests and ListOwnershipTests, and runtime compiler-to-VM regressions. Historical implementation evidence below records earlier stages, not outstanding work.
+
 ## Decisions needed
 
-- Define the concrete layout of composite types, discriminator/payload layout, alignment, padding, reference and span representation, and zero-sized values.
-- Define budget defaults and integrating persistent/temporary values, nested ownership, and deterministic cleanup on VM faults; measure allocator overhead and fragmentation.
-- Define the aggregate calling convention and layout identity shared by emitted bytecode and native ABI contracts.
+- Specify general owned class layout and nested ownership in persistent state, configuration and collections, including destruction and transfer.
+- Settle borrowed slice/reference representation and aggregate ABI/layout identity for those additional types; document alignment, padding and zero-sized values where still observable.
+- Define measurement and accounting of stack high-water, heap headroom and allocator overhead, together with the resource contracts in [ADR 0011](0011-lifecycle-sdk-and-limits.md).
 
 ## Acceptance criteria
 
-- Approve the layout and allocation contracts, including failure and cleanup behavior.
-- Demonstrate typed multi-word values, checked bounds, correct ownership transfer and rejection of incompatible bytecode before activation; measure memory cost on the ESP32.
+- Positive and negative compiler/VM regressions for nested owners, bounds, layout mismatch, transfer and deterministic cleanup, including allocation failure.
+- Specify safe resource metrics and validate their reporting; track device measurements separately in [hardware verification](../../hardware-verification.md).
 
 ## Implementation evidence
 

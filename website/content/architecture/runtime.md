@@ -15,7 +15,7 @@ Development host                  ESP32
                                    └──────────────────────────┘
 ```
 
-The same memory-safe Rust VM core runs on the PC and the ESP32. The device adapter uses safe Rust ESP-IDF HAL APIs for UART and a monotonic Rust clock. Both the portable VM and the device adapter forbid unsafe Rust. Before activation, the VM validates bytecode structure, operand stack types and branch joins. During execution, it checks integer operations and enforces instruction, stack and call-depth budgets.
+The same memory-safe Rust VM core runs on the PC and the ESP32. The device adapter uses safe Rust ESP-IDF HAL APIs for UART and a monotonic Rust clock. The portable VM forbids unsafe Rust; the ESP32 adapter isolates the exclusive flash-partition open in a narrow unsafe boundary. Before activation, the VM validates bytecode structure, operand stack types and branch joins. During execution, it checks integer operations and enforces instruction, stack and call-depth budgets.
 
 ## Stack machine
 
@@ -29,7 +29,7 @@ The device receives a full bounded, checksummed image, validates it and atomical
 
 ## Component lifecycle
 
-An application will return a declarative tree of explicitly connected stateful or stateless components, inspired by Flutter. Leaf components inherit an empty protected `DescribeChildren()` default, without allocating a child list. Overrides retain the protected visibility. Each component owns its own state; no arbitrary shared global state. Stateless components and component state classes call the protected `RequestRebuild()` explicitly; requests coalesce per component and reconcile its subtree at the next event boundary. A Debug reload preserves state and compatible resources when component identity and layout match. An incompatible live layout requires an explicit restart. Replaced instances release resources before initialization of their replacements. A root initialization failure stops the application and reports a diagnostic; the resident runtime remains available.
+An application returns a declarative tree of explicitly connected stateful or stateless components, inspired by Flutter. Leaf components inherit an empty protected `DescribeChildren()` default, without allocating a child list. Overrides retain the protected visibility. Each component owns its own state; no arbitrary shared global state. Stateless components and component state classes call the protected `RequestRebuild()` explicitly; requests coalesce per component and reconcile its subtree at the next event boundary. A Debug reload preserves state and compatible resources when component identity and layout match. An incompatible live layout requires an explicit restart. Replaced instances release resources before initialization of their replacements. A root initialization failure stops the application and reports a diagnostic; the resident runtime remains available.
 
 Events carry typed data. Hot Potato handlers execute serially and must be nonblocking. Numeric rank expresses queue priority: smaller numbers run first, with stable ordering as the default. Blocking native functions can run in jobs; completion handlers can receive sequential borrows, with a single ownership-consuming handler at the end. Old jobs must not invoke handlers from newer code versions.
 

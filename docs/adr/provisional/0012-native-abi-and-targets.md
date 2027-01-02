@@ -14,13 +14,13 @@ Generate SDK declarations and registrations from one versioned binding manifest.
 
 External bindings that need runtime-managed services receive a restricted runtime context; native resource operations are not dedicated timer-specific VM instructions. The context carries the owning component identity, monotonic time and access to bounded managed resource operations, without exposing pointers or scheduler internals to Hot Potato code. Decision (2026-12-28): "Restricted context for external bindings".
 
-Decision (2026-12-29): "Wi-Fi + HTTP(S) client first (recommended)". The networking SDK supports Wi-Fi connectivity and bounded HTTP request/response jobs using the existing native worker. Raw TCP/UDP socket APIs and Wi-Fi deployment are deferred. HTTPS must validate the server certificate. Decision (2026-12-29): "Bounded GET first (recommended)". A typed owned GET request contains URL, timeout and maximum response bytes. A successful response contains the HTTP status and an owned byte list; transport, budget, timeout and invalid-request failures use typed errors. Non-success HTTP status codes remain responses, not VM faults. Other HTTP methods, custom headers and request bodies are deferred. The worker reserves the requested maximum response bytes before network I/O; it returns an error rather than truncated success on oversized responses, and does not follow redirects automatically. Timeouts apply to native socket operations and elapsed time is checked between calls (no preemption). When HTTPS is implemented, it must verify the server certificate and use a valid device clock.
+Decision (2026-12-29): "Wi-Fi + HTTP(S) client first (recommended)". The networking SDK supports Wi-Fi connectivity and bounded HTTP request/response jobs using the existing native worker. Raw TCP/UDP socket APIs and Wi-Fi deployment are deferred. HTTPS must validate the server certificate. Decision (2026-12-29): "Bounded GET first (recommended)". A typed owned GET request contains URL, timeout and maximum response bytes. A successful response contains the HTTP status and an owned byte list; transport, budget, timeout and invalid-request failures use typed errors. Non-success HTTP status codes remain responses, not VM faults. Ordinary HTTP methods, custom headers and optional buffered request bodies are implemented; streaming, tunnels and upgrades remain deferred. The worker reserves the requested maximum response bytes before network I/O; it returns an error rather than truncated success on oversized responses, and does not follow redirects automatically. Timeouts apply to native socket operations and elapsed time is checked between calls (no preemption). When HTTPS is implemented, it must verify the server certificate and use a valid device clock.
 
 Decision (2026-12-29): "Device-owned Wi-Fi configuration (recommended)". Provision credentials through the device CLI, separately from application source and bytecode. The resident runtime owns connectivity across application replacement; application code cannot read saved credentials. Credentials must not enter upload traces or diagnostics.
 
 Decision (2026-12-29): "Persist in device NVS (recommended)". Store the configuration in device-owned non-volatile storage, not app images, and reconnect on boot. Obtain passwords through a masked local CLI prompt, not command-line arguments. Current development flash is unencrypted; encrypted storage remains a separate release/security decision.
 
-The portable deployment runtime now accepts an immutable target binding table alongside core bindings, rejecting duplicate symbolic names. Capability advertisement and full, restart, and differential activation use the same registry. The compiler-to-VM regression verifies these paths; the ESP32 cross-build passes. Actual platform drivers remain open.
+The portable deployment runtime now accepts an immutable target binding table alongside core bindings, rejecting duplicate symbolic names. Capability advertisement and full, restart, and differential activation use the same registry. The compiler-to-VM regression verifies these paths; the ESP32 cross-build passes. Additional platform drivers remain open.
 
 Decision (2026-12-29): "Bundle supported target manifests with SDK (recommended)". The active SDK embeds the manifests for supported boards and their generated declarations for offline checking. A target selected in the project manifest or by the CLI determines which declarations are available; target-independent projects see only core declarations. The binding catalog generates each target manifest, its SDK declarations, and the platform registration. Projects can select a target in `[project].target` or with `--target`; the selected declarations participate in the IR cache key, project watch and language-server analysis. The initial board is bundled; a test-only target fixture verifies compile-time visibility and runtime activation.
 
@@ -53,15 +53,20 @@ The production-path experiments (2026-12-30) produced a 971,648-byte firmware wi
 
 Alpha 42 hardware verification (2026-12-30): the matched installed CLI and 974,000-byte ESP32 firmware passed the production display demo (10,620-byte application image). Full refreshes took 5,393–5,408 ms, large changes selected full, the two small differential shifts took 1,136 and 1,132 ms, unchanged refresh took 0 ms, and an explicit full refresh succeeded. The dispatcher continued servicing timers during each refresh; Wi-Fi credentials survived. Visual confirmation of both shift directions was obtained on the identical 153-byte waveform during the preceding hardware experiment.
 
+## Current baseline (2027-01-02)
+
+The resident runtime and compiler support symbolic typed scalar and aggregate imports, typed results, opaque resource handles, restricted context/value access, per-slot borrows and moves, and detached budgeted native jobs. The binding manifest generates declarations and registration; pre-transfer capability checks and activation signature validation are implemented. The bundled T5 target has Wi-Fi, buffered HTTP, display and clock bindings. Linux host CLI/VM packages do not yet supply those device capabilities. See [native library contract](../0003-native-libraries.md), sdk/native-bindings.json, NativeBindingTests and runtime compiler-to-VM regressions.
+
 ## Decisions needed
 
-- Extend the scalar ABI to aggregate values, typed results, opaque resource handles, and borrow/ownership lifetimes; implement restricted contextual runtime services.
-- Specify manifest schema evolution and capability/ABI compatibility for target-specific driver APIs.
-- Specify per-board capabilities, resource and pin mappings, explicitly supported peripherals, and admission criteria for new devices.
-- Define hardware rendering and partial-redraw API boundaries based on the e-paper application.
+- Define composition of common capability SDK source, native platform providers and board/peripheral profiles, including manifest schema, provider resolution, ABI identity and duplicate/missing capabilities. Prove with the existing HTTP API on ESP32 and Linux first.
+- Define the extension of aggregate/handle lifetime and ownership contracts to general class/native-resource payloads, with [ADR 0010](0010-value-layout-and-memory.md) and [ADR 0015](0015-ownership-effects-and-fault-analysis.md).
+- Define board-specific capability/pin/resource mappings and admission criteria for additional devices.
+- Define the Graphics source-library boundary versus native display presentation, refresh and platform-specific pixel formats; keep platform-independent drawing out of the resident runtime.
+- Define JSON, TimeZone and Graphics as ordinary independently versioned Git source packages; use their real integration to settle remaining package requirements. HTTPS, raw sockets and Wi-Fi deployment remain later work.
 
 ## Acceptance criteria
 
-- Approve ABI ownership, error, and compatibility contracts and manifest schema.
-- Verify generated declarations against native registration, capability resolution, and a real target-specific driver including failure and resource cleanup.
-- Dynamic native loading remains deferred outside V1.
+- Compile one HTTP application against both platform profiles with the same source API; verify registration, capability resolution, signature validation, typed failure and owned cleanup.
+- Restore tagged source libraries, pin exact commits and execute ordinary applications without implicit native plug-ins.
+- Exercise unsupported capability and incompatible provider failures; cover hardware-only observations in [hardware verification](../../hardware-verification.md).

@@ -15,14 +15,17 @@ The initial shared language-server and Zed completion/diagnostics contract is se
 
 Decision (2026-12-29): "Skip icons for now". Defer the optional Zed icon theme for Hot Potato files; the language server and highlighting do not depend on it.
 
+## Current baseline (2027-01-02)
+
+[ADR 0019](../0019-language-server.md) and [ADR 0020](../0020-documentation-comments.md) cover the shared compiler-backed LSP and documentation model. Diagnostics/completion, imports, definition/references/rename, document symbols, hovers/signature help, generic and ownership hints, whole/range formatting and scoped fixes are implemented. Zed and VS Code use the same installed CLI; independent GitHub releases are in place, registry/Marketplace publication is deferred. Named Debug invocation returns structured values, including owned strings and lists. Source-level stepping/breakpoints and full IDE integration remain unimplemented.
+
 ## Decisions needed
 
-- Define publication and distribution of the Zed extension and additional editor integrations.
-- Define symbol navigation and additional LSP features beyond diagnostics/completion.
-- Define debugger transport, debug adapter and IDE integration boundaries, including multi-client behavior.
+- Define editor project/dependency presentation and command integration with the existing CLI/device session.
+- Define source debugger transport, debug adapter, breakpoints/stepping, stack/locals inspection and multi-client semantics without blocking the resident runtime.
+- Decide registry publication timing for Zed after extension stability; VS Code stays GitHub-only unless its distribution decision changes.
 
 ## Acceptance criteria
 
-- Approve the remaining editor and debugging architecture.
-- Open a real multi-file project, resolve a source dependency and navigate symbols.
-- Build, upload, watch and debug a running application through the editor with existing device/session semantics.
+- Verify a multi-file application and source dependency across the editor's project view and existing semantic navigation.
+- Build, upload, watch and debug through the editor, including concurrent sessions, failure diagnostics and a responsive runtime.

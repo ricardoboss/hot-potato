@@ -18,6 +18,7 @@ An accepted ADR records a settled contract, not a promise that every feature is 
 
 - [0013 — Incremental compiler artifacts and linking](0013-incremental-build-cache.md)
 - [0019 — Shared compiler-backed language server](0019-language-server.md)
+- [0020 — Markdown documentation and scoped references](0020-documentation-comments.md)
 
 ## Provisional
 
@@ -27,5 +28,5 @@ An accepted ADR records a settled contract, not a promise that every feature is 
 - [0014 — Remaining language and standard-library semantics](provisional/0014-language-semantics.md)
 - [0015 — Ownership, effect proofs, and fault cleanup](provisional/0015-ownership-effects-and-fault-analysis.md)
 - [0016 — Persistent deployment and power behavior](provisional/0016-persistent-deployment-and-power.md)
-- [0017 — Toolchain updates and release channels](provisional/0017-toolchain-updates-and-release-channels.md)
+- [0017 — Explicit toolchain update installation](provisional/0017-toolchain-updates-and-release-channels.md)
 - [0018 — Editor and debugger integration](provisional/0018-editor-and-debugger-integration.md)
